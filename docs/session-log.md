@@ -8,13 +8,14 @@ English | [中文](session-log.zh.md)
 
 | Path                           | Contents                                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------------- |
-| `sessions/records/<id>.json`   | Identity, generation, workspace, owner, fork origin, title, creation time and order    |
-| `sessions/records/.cleanup`    | Only the IDs and workspace bindings awaiting reclamation                               |
+| `sessions.json`                | Version 3 catalog: published conversations and pending cleanup                         |
 | `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
 | `attachments/<id>/<sha256>`    | Original uploads deduplicated within one conversation                                  |
 | `storages/workspace.json`      | Workspace registry, separate from session metadata                                     |
 
-Before upgrading, stop all instances and back up the entire Home. The first CLI launch with Session FS imports a version 3 `sessions.json` offline, including outstanding cleanup. It installs the complete set of headers before renaming the original to `sessions.json.v3.bak`. It does not rewrite logs or uploads. If interrupted, restart the same version with all instances stopped. A conflicting backup or an unsupported version stops import; do not merge directories by hand. Never run old and new releases against the same Home.
+The version 3 catalog needs no migration. Its rows retain their order. An existing row without a generation keeps a stable identity until deletion; recreating the same ID gives it a new generation. The generation is private to Session FS, not part of exported conversation records.
+
+Stop all instances before changing versions and back up the entire Home. A Home from an experimental build with `sessions/records/` is rejected, not treated as empty. To retrieve those conversations, run the matching build on a private copy of the Home and export from that copy. Preserve the original, including uploads and any backup. Do not combine the layouts or run different builds on the same Home.
 
 Do not edit live logs. Replacing a Profile does not isolate session storage.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import fs, {
+import {
   appendFileSync,
   existsSync,
   linkSync,
@@ -14,7 +14,6 @@ import fs, {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -25,7 +24,6 @@ import type {
   SessionPersistence,
   SessionSnapshot,
 } from '@mini-harness/sessions/persistence';
-import { offlineUpgrade } from '../src/metadata.ts';
 import { SessionFS } from '../src/persistence.ts';
 
 const noScopes = async () => {};
@@ -187,49 +185,37 @@ test('history remains absent until written; deletion rejects links outside manag
   assert.deepEqual(persistence.stat(snapshot.record.id), current);
 });
 
-test('v3 import validates before publication and resumes an interrupted offline switch without rewriting history', async (t) => {
+test('v3 rows keep their generation and unpublished resources recover without migrating history', async (t) => {
   const { session, paths, file } = fixture(t, [first]);
-  const root = join(paths.home, 'sessions');
-  const legacy = join(paths.home, 'sessions.json');
+  const catalog = join(paths.home, 'sessions.json');
   const original = readFileSync(file);
   const pending = { id: randomUUID(), workspaceId: null };
-  rmSync(join(root, 'records'), { recursive: true });
-  const run = () => offlineUpgrade(paths.home)!();
-  writeFileSync(legacy, JSON.stringify({ version: 2, sessions: [session] }));
-  assert.throws(run, /Unsupported conversation catalog version/);
-  writeFileSync(legacy, JSON.stringify({ version: 3, sessions: [session], pendingCleanup: [session] }));
-  assert.throws(run, /Invalid session cleanup journal/);
-  assert.ok(!existsSync(join(root, 'records')));
-  const content = JSON.stringify({ version: 3, sessions: [session], pendingCleanup: [pending] });
-  writeFileSync(legacy, content);
-  const move = fs.renameSync;
-  const fault = t.mock.method(fs, 'renameSync', (...args: Parameters<typeof move>) => {
-    if (args[0] === legacy) throw new Error('Interrupted archive');
-    move(...args);
-  });
-  syncBuiltinESMExports();
-  try {
-    assert.throws(run, /Interrupted archive/);
-    assert.throws(() => new SessionFS(paths), /all instances stopped/);
-    assert.equal(readFileSync(legacy, 'utf8'), content);
-  } finally {
-    fault.mock.restore();
-    syncBuiltinESMExports();
-  }
-  run();
-  assert.equal(offlineUpgrade(paths.home), undefined);
-  assert.equal(readFileSync(legacy + '.v3.bak', 'utf8'), content);
-  assert.deepEqual(readFileSync(file), original);
-  const restored = new SessionFS(paths);
-  const [snapshot] = restored.list();
+  const orphan = join(paths.home, 'sessions', 'unbound', pending.id + '.jsonl');
+  writeFileSync(orphan, 'uncommitted');
+  const storage = new SessionFS(paths);
+  writeFileSync(catalog, JSON.stringify({ version: 2, sessions: [session] }));
+  assert.throws(() => storage.list(), /Unsupported conversation catalog version/);
+  writeFileSync(catalog, JSON.stringify({ version: 3, sessions: [session], pendingCleanup: [session] }));
+  assert.throws(() => storage.list(), /Invalid session cleanup journal/);
+  const seed = JSON.stringify({ version: 3, sessions: [session], pendingCleanup: [pending] });
+  writeFileSync(catalog, seed);
+  const [snapshot] = storage.list();
   assert.ok(snapshot);
   assert.deepEqual(snapshot.record, session);
-  assert.deepEqual(read(restored, snapshot), [first]);
+  assert.deepEqual(read(storage, snapshot), [first]);
+  assert.equal(readFileSync(catalog, 'utf8'), seed);
   const forget = t.mock.fn(async (ids: readonly string[]) => assert.deepEqual(ids, [pending.id]));
-  await restored.recover(forget);
+  await storage.recover(forget);
   assert.equal(forget.mock.callCount(), 1);
-  restored.rename(snapshot, { title: 'Updated', titleSource: 'manual' });
-  assert.equal(new SessionFS(paths).stat(session.id)?.record.title, 'Updated');
-  assert.equal(existsSync(legacy), false);
-  assert.equal(readFileSync(legacy + '.v3.bak', 'utf8'), content);
+  assert.equal(existsSync(orphan), false);
+  const reopened = new SessionFS(paths);
+  assert.equal(
+    reopened.rename(snapshot, { title: 'Updated', titleSource: 'manual' }).generation,
+    snapshot.generation,
+  );
+  assert.equal(storage.stat(session.id)?.record.title, 'Updated');
+  assert.deepEqual(readFileSync(file), original);
+  mkdirSync(join(paths.home, 'sessions', 'records'));
+  assert.throws(() => new SessionFS(paths), /Experimental session layout/);
+  assert.deepEqual(readFileSync(file), original);
 });

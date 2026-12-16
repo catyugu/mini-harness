@@ -17,8 +17,6 @@ export interface CliDeclaration {
     { type: 'string' | 'boolean'; description: string; short?: string; value?: string }
   >;
   validate?(values: CliValues): string | undefined;
-  /** Return a one-time storage upgrade for the serving process. Run only after proving Home is offline. */
-  offlineUpgrade?(home: string): (() => void | Promise<void>) | undefined;
 }
 
 type Invocation = {

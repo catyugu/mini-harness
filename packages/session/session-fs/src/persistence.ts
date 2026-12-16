@@ -1,6 +1,7 @@
-import { lstatSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { withLease, tryLease } from '@mini-harness/platform/lease';
+import { tryLease } from '@mini-harness/platform/lease';
 import { DomainError } from '@mini-harness/platform/errors';
 import { syncDirectory } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
@@ -8,6 +9,7 @@ import { exportHistory } from '@mini-harness/sessions/jsonl';
 import {
   SessionCommitError,
   sessionIdPattern,
+  validateSession,
   type SessionPersistence,
   type SessionReader,
   type SessionRecord,
@@ -16,8 +18,8 @@ import {
   type SessionWriter,
 } from '@mini-harness/sessions/persistence';
 import { HistoryFile, HistoryReader, fileIndex, type FileIndex } from './history.ts';
-import { SessionDirectory, type Identity } from './metadata.ts';
-import { missing, nativeFile } from './storage.ts';
+import { SessionDirectory, current, type Identity, type State } from './catalog.ts';
+import { nativeFile } from './storage.ts';
 import {
   attachmentDirectory,
   deleteAttachments,
@@ -36,11 +38,11 @@ export class SessionFS implements SessionPersistence {
   }
 
   list(): readonly SessionSnapshot[] {
-    return withLease(this.directory.gate, () => this.directory.list(), 'shared');
+    return this.directory.read(({ published }) => [...published.values()]);
   }
 
   stat(id: string): SessionSnapshot | undefined {
-    return withLease(this.directory.gate, () => this.directory.get(id), 'shared');
+    return this.directory.read(({ published }) => published.get(id));
   }
 
   private hold(ids: readonly string[]) {
@@ -51,7 +53,7 @@ export class SessionFS implements SessionPersistence {
     try {
       for (const id of [...ids].sort()) {
         if (!sessionIdPattern.test(id)) throw new Error('Invalid conversation ID');
-        const lease = tryLease(join(this.directory.root, id + '.lock'));
+        const lease = tryLease(join(this.paths.home, 'sessions', id + '.lock'));
         if (!lease) return;
         leases.push(lease);
       }
@@ -61,81 +63,85 @@ export class SessionFS implements SessionPersistence {
     }
   }
 
-  private history(record: Identity) {
-    try {
-      const file = nativeFile(this.paths, record, false);
-      if (lstatSync(file, { throwIfNoEntry: false })) return file;
-    } catch (error) {
-      if (!missing(error)) throw error;
-    }
-  }
-
   create({ record, owner, entries, attachments }: SessionSnapshotInput): SessionSnapshot | undefined {
-    const { id } = record;
+    validateSession(record);
+    const { id, workspaceId } = record;
     using lease = this.hold([id]);
     if (!lease) throw new DomainError('conflict', 'Conversation is in use');
-    const data = this.directory;
-    const existing = withLease(
-      data.gate,
-      () => {
-        const pending = data.pending();
-        if (pending.has(id)) throw new DomainError('conflict', 'Conversation is being removed');
-        return data.get(id, pending);
-      },
-      'shared',
-    );
-    if (existing) return;
-    if (this.history(record) || attachmentDirectory(this.paths.home, id))
-      throw new DomainError('conflict', 'Conversation storage already exists');
-    const snapshot = data.stage(record);
-    try {
-      if (entries.length || attachments.length) {
-        const file = nativeFile(this.paths, record);
-        writeFileSync(file, exportHistory(record, entries), { flag: 'wx', mode: 0o600, flush: true });
-        syncDirectory(dirname(file));
-        if (attachments.length) storeAttachments(this.paths.home, id, attachments);
-      }
-      withLease(data.gate, () => data.publish(snapshot, owner));
+    const snapshot = { record, generation: randomUUID() };
+    const publish = (state: State) => {
+      if (
+        record.ownerId !== (owner?.record.id ?? null) ||
+        (owner && current(state, owner).record.workspaceId !== workspaceId)
+      )
+        throw new DomainError('conflict', 'Conversation owner changed before publication');
+      state.unpublished.delete(id);
+      state.published.set(id, snapshot);
       return snapshot;
+    };
+    const staged = entries.length || attachments.length;
+    const created = this.directory.update((state) => {
+      if (state.published.has(id)) return;
+      if (
+        state.unpublished.has(id) ||
+        nativeFile(this.paths.home, record) ||
+        attachmentDirectory(this.paths.home, id)
+      )
+        throw new DomainError('conflict', 'Conversation storage already exists');
+      if (!staged) return publish(state);
+      state.unpublished.set(id, { id, workspaceId });
+      return snapshot;
+    });
+    if (!staged || !created) return created;
+    try {
+      const file = nativeFile(this.paths.home, record, true)!;
+      writeFileSync(file, exportHistory(record, entries), { flag: 'wx', mode: 0o600, flush: true });
+      syncDirectory(dirname(file));
+      if (attachments.length) storeAttachments(this.paths.home, id, attachments);
+      return this.directory.update(publish);
     } catch (cause) {
-      if (cause instanceof SessionCommitError) throw cause;
-      this.reclaim(record);
-      data.discard(id);
+      if (!(cause instanceof SessionCommitError)) this.reclaim([record]);
       throw cause;
     }
   }
 
   rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot {
-    return withLease(this.directory.gate, () => this.directory.rename(session, title));
+    return this.directory.update((state) => {
+      const before = current(state, session);
+      if (title.titleSource === 'auto' && before.record.titleSource === 'manual') return before;
+      const next = {
+        ...before,
+        record: { ...before.record, title: title.title, titleSource: title.titleSource },
+      };
+      state.published.set(next.record.id, next);
+      return next;
+    });
   }
 
   open(session: SessionSnapshot): SessionReader {
     const { home } = this.paths;
     const data = this.directory;
-    const reader = withLease(
-      data.gate,
-      () => {
-        const current = data.require(session);
-        return new HistoryReader(this.history(current.record), current, this.histories);
-      },
-      'shared',
-    );
-    const directory = () => {
-      reader.assertOpen();
-      return attachmentDirectory(home, data.require(session).record.id);
-    };
+    const reader = data.read((state) => {
+      const stored = current(state, session);
+      return new HistoryReader(nativeFile(home, stored.record), stored, this.histories);
+    });
+    const directory = () =>
+      data.read((state) => {
+        reader.assertOpen();
+        return attachmentDirectory(home, current(state, session).record.id);
+      });
     return {
       revision: reader.revision,
       read: () => reader.read(),
       entry: (seq) => reader.entry(seq),
       get localAttachmentDirectory() {
-        return withLease(data.gate, directory, 'shared');
+        return directory();
       },
       readAttachment(contentId) {
-        const path = withLease(data.gate, directory, 'shared');
+        const path = directory();
         if (!path) return;
         const bytes = readAttachmentFile(path, contentId);
-        withLease(data.gate, () => data.require(session), 'shared');
+        data.read((state) => current(state, session));
         return bytes;
       },
       [Symbol.dispose]: () => reader[Symbol.dispose](),
@@ -149,11 +155,12 @@ export class SessionFS implements SessionPersistence {
     const lease = this.hold([session.record.id]);
     if (!lease) throw new DomainError('conflict', 'Conversation is open for writing in another instance');
     try {
-      const current = withLease(this.directory.gate, () => this.directory.require(session), 'shared');
-      const { record } = current;
-      const previous = fileIndex(this.histories, current);
-      const file = nativeFile(this.paths, record, !previous);
-      const log = new HistoryFile(file, current, validate, previous);
+      const stored = this.directory.read((state) => current(state, session));
+      const { record } = stored;
+      const previous = fileIndex(this.histories, stored);
+      const file = nativeFile(this.paths.home, record, !previous);
+      if (!file) throw new Error('Acknowledged session history is missing');
+      const log = new HistoryFile(file, stored, validate, previous);
       this.histories.set(record.id, log.index);
       let closed = false;
       const check = () => {
@@ -184,84 +191,57 @@ export class SessionFS implements SessionPersistence {
     }
   }
 
-  private reclaim(record: Identity) {
-    const file = this.history(record);
-    if (file) {
-      unlinkSync(file);
-      syncDirectory(dirname(file));
-    }
-    this.histories.delete(record.id);
-    deleteAttachments(this.paths.home, record.id);
-  }
-
-  private async cleanup(records: Identity[], forget: Forget) {
-    const data = this.directory;
-    await forget(records.map(({ id }) => id));
+  /** The ID leases outlive asynchronous scope cleanup and publication of the final state. */
+  private reclaim(records: Identity[]) {
     for (const record of records) {
-      this.reclaim(record);
-      data.discardHeader(record.id);
+      const file = nativeFile(this.paths.home, record);
+      if (file) {
+        unlinkSync(file);
+        syncDirectory(dirname(file));
+      }
+      this.histories.delete(record.id);
+      deleteAttachments(this.paths.home, record.id);
     }
-    // The mask must outlive every removed header, including after a crash.
-    data.syncRemovals();
-    withLease(data.gate, () => {
-      const pending = data.pending();
+    this.directory.update(({ unpublished }) => {
       for (const { id } of records)
-        if (!pending.delete(id)) throw new Error('Missing pending conversation removal');
-      data.publishRemoval(pending);
+        if (!unpublished.delete(id)) throw new Error('Missing unpublished conversation');
+      return true;
     });
   }
 
   async remove(sessions: readonly SessionSnapshot[], forget: Forget) {
     if (!sessions.length) return;
-    const chosen = new Map(sessions.map(({ record, generation }) => [record.id, generation]));
-    using lease = this.hold([...chosen.keys()]);
+    const ids = new Set(sessions.map(({ record }) => record.id));
+    using lease = this.hold([...ids]);
     if (!lease) throw new DomainError('conflict', 'A conversation is open for writing in another instance');
-    const data = this.directory;
-    const records = withLease(data.gate, () => {
-      const pending = data.pending();
-      const selected: Identity[] = [];
-      for (const { record, generation } of data.list(pending)) {
-        if (chosen.get(record.id) === generation) {
-          this.history(record);
-          attachmentDirectory(this.paths.home, record.id);
-          selected.push({ id: record.id, workspaceId: record.workspaceId });
-        } else if (record.ownerId && chosen.has(record.ownerId)) {
+    const records = this.directory.update((state) => {
+      for (const { record } of state.published.values())
+        if (record.ownerId && ids.has(record.ownerId) && !ids.has(record.id))
           throw new DomainError('conflict', 'The conversation tree changed before deletion');
-        }
-      }
-      if (selected.length !== sessions.length)
-        throw new DomainError('conflict', 'The conversation tree changed before deletion');
-      for (const item of selected) pending.set(item.id, item);
-      data.publishRemoval(pending);
-      return selected;
+      return sessions.map((session) => {
+        const { record } = current(state, session);
+        nativeFile(this.paths.home, record);
+        attachmentDirectory(this.paths.home, record.id);
+        const identity = { id: record.id, workspaceId: record.workspaceId };
+        state.published.delete(record.id);
+        state.unpublished.set(record.id, identity);
+        return identity;
+      });
     });
-    await this.cleanup(records, forget);
+    await forget([...ids]);
+    this.reclaim(records);
   }
 
   async recover(forget: Forget) {
-    const data = this.directory;
-    for (const name of readdirSync(data.staging)) {
-      if (!name.endsWith('.json')) continue;
-      const id = name.slice(0, -5);
-      using lease = this.hold([id]);
-      if (!lease) continue;
-      const staged = data.staged(id);
-      if (!staged) continue;
-      if (!this.stat(id)) this.reclaim(staged);
-      data.discard(id);
-    }
-    const batch = withLease(
-      data.gate,
-      () => {
-        const pending = data.pending();
-        if (!pending.size) return;
-        const lease = this.hold([...pending.keys()]);
-        if (lease) return { lease, records: [...pending.values()] };
-      },
-      'shared',
-    );
+    const batch = this.directory.read(({ unpublished }) => {
+      if (!unpublished.size) return;
+      const ids = [...unpublished.keys()];
+      const lease = this.hold(ids);
+      if (lease) return { lease, ids, records: [...unpublished.values()] };
+    });
     if (!batch) return;
     using _lease = batch.lease;
-    await this.cleanup(batch.records, forget);
+    await forget(batch.ids);
+    this.reclaim(batch.records);
   }
 }

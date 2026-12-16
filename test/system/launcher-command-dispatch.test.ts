@@ -57,18 +57,12 @@ test('launcher separates instance control from offline maintenance', { timeout: 
   await usageError(['--profile', 'web'], /explicit Profile/);
   await usageError(['plugin', '--profile', 'web', 'list'], /explicit Profile/);
   assert.equal(existsSync(home), false);
-  mkdirSync(home, { mode: 0o700 });
-  const legacy = join(home, 'sessions.json');
-  const original = JSON.stringify({ version: 3, sessions: [] });
-  writeFileSync(legacy, original);
 
   assert.match(
     await withStartupDiagnostics(home, () => run('web', '--cwd', cwd, '--detached', '--port', '0')),
     /started independently \(PID \d+\)/,
   );
 
-  assert.equal(existsSync(legacy), false);
-  assert.equal(readFileSync(legacy + '.v3.bak', 'utf8'), original);
   await usageError(['nosuchprofile'], /Unknown Profile: nosuchprofile/);
   await usageError(['nosuchprofile', 'status'], /Unknown Profile: nosuchprofile/);
 
@@ -81,14 +75,7 @@ test('launcher separates instance control from offline maintenance', { timeout: 
   const file = join(home, 'profiles', 'web', 'cordis.patch.yml');
   const before = readFileSync(file, 'utf8');
   assert.match(await run('web', '--help'), /--detached/);
-  writeFileSync(legacy, original);
-  try {
-    await inspect();
-    await assert.rejects(run('web', '--port', '0'), /Offline maintenance/);
-    assert.equal(readFileSync(legacy, 'utf8'), original);
-  } finally {
-    rmSync(legacy);
-  }
+  await inspect();
   const custom = join(home, 'profiles', 'custom');
   mkdirSync(custom);
   writeFileSync(join(custom, 'package.json'), JSON.stringify({ miniHarness: { profile: { bundles: [] } } }));

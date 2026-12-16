@@ -41,7 +41,7 @@ import {
 interface SessionView {
   snapshot: SessionSnapshot;
   scope?: ScopeKey;
-  projection?: { revision: string; index: HistoryIndex };
+  projection?: { revision: string; index: HistoryIndex; history?: SessionHistory };
   error?: string;
 }
 
@@ -53,7 +53,8 @@ export class SessionRegistry implements Sessions {
   private readonly deleting = new Set<string>();
   private readonly resources = new Set<SessionResources>();
   private readonly deletions = new Set<Promise<string[]>>();
-  private readonly histories = new Map<string, SessionHistory>();
+  private readonly writers = new Map<string, SessionLog>();
+  private readonly recent = new Set<string>();
   private closing = false;
   private resourceTransaction = Promise.resolve();
 
@@ -94,7 +95,7 @@ export class SessionRegistry implements Sessions {
       view.snapshot = snapshot;
       return view;
     }
-    this.histories.delete(record.id);
+    this.release(record.id);
     const fresh: SessionView = { snapshot };
     this.views.set(record.id, fresh);
     return fresh;
@@ -104,7 +105,7 @@ export class SessionRegistry implements Sessions {
     if (this.failure) return this.views.get(id);
     const snapshot = this.persistence.stat(id);
     if (snapshot) return this.accept(snapshot);
-    this.histories.delete(id);
+    this.release(id);
     this.views.delete(id);
   }
 
@@ -115,7 +116,7 @@ export class SessionRegistry implements Sessions {
     for (const snapshot of sessions) this.accept(snapshot);
     for (const id of this.views.keys())
       if (!records.has(id)) {
-        this.histories.delete(id);
+        this.release(id);
         this.views.delete(id);
       }
     return sessions;
@@ -125,7 +126,7 @@ export class SessionRegistry implements Sessions {
     const { id } = view.snapshot.record;
     const history = new SessionHistory(id);
     history.loadEntries(reader.read());
-    this.histories.delete(id);
+    this.recent.delete(id);
     view.projection = { revision: reader.revision, index: history.index };
     return history;
   }
@@ -234,8 +235,10 @@ export class SessionRegistry implements Sessions {
 
   dispose() {
     this.closing = true;
-    for (const history of this.histories.values()) if (history instanceof SessionLog) history.close();
-    this.histories.clear();
+    for (const writer of this.writers.values()) writer.close();
+    this.writers.clear();
+    this.recent.clear();
+    this.views.clear();
   }
 
   private newSession(
@@ -316,6 +319,8 @@ export class SessionRegistry implements Sessions {
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
+          if (this.views.get(origin.sessionId)?.snapshot.generation !== source?.generation)
+            throw new DomainError('conflict', 'Conversation changed before forking');
           const branch = log.branch(origin.entryId);
           history.loadEntries(structuredClone(branch).map((entry, index) => ({ ...entry, seq: index + 1 })));
           for (const entry of log.entries()) {
@@ -436,7 +441,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private fault(id: string, error: unknown) {
-    this.histories.delete(id);
+    this.release(id);
     const view = this.views.get(id);
     if (!view) return;
     delete view.projection;
@@ -460,39 +465,55 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  private readable(id: string) {
+  /** Full replay and indexed lookups share one generation and revision check. */
+  private history<T>(
+    id: string,
+    read: (history: SessionHistory) => T,
+    indexed?: (index: HistoryIndex, reader: SessionReader) => T,
+  ) {
+    const writer = this.writers.get(id);
+    if (writer) return read(writer);
     const view = this.view(id);
-    if (view?.error)
+    if (!view) return;
+    if (view.error)
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
-    return view;
+    return this.accessHistory(id, () => {
+      using reader = this.persistence.open(view.snapshot);
+      const cached = view.projection?.revision === reader.revision ? view.projection : undefined;
+      if (indexed && cached && !cached.history) return indexed(cached.index, reader);
+      const history = cached?.history ?? this.load(view, reader);
+      if (!indexed) {
+        view.projection!.history = history;
+        this.recent.delete(id);
+        this.recent.add(id);
+        if (this.recent.size > 32) {
+          const oldest = this.recent.values().next().value!;
+          this.recent.delete(oldest);
+          const projection = this.views.get(oldest)?.projection;
+          if (projection) delete projection.history;
+        }
+      }
+      return read(history);
+    });
   }
 
   private indexed<T>(
     id: string,
     read: (index: HistoryIndex, entry: (entryId: string) => ReturnType<SessionHistory['entry']>) => T,
   ) {
-    const active = this.histories.get(id);
-    if (active instanceof SessionLog) return read(active.index, (key) => active.entry(key));
-    const view = this.readable(id);
-    if (!view) return;
-    return this.accessHistory(id, () => {
-      using reader = this.persistence.open(view.snapshot);
-      const cached = view.projection;
-      if (!cached || cached.revision !== reader.revision) {
-        const history = this.load(view, reader);
-        return read(history.index, (key) => history.entry(key));
-      }
-      const { index } = cached;
-      return read(index, (key) => {
-        if (active) return active.entry(key);
-        const seq = index.entries.get(key)?.seq;
-        if (seq === undefined) return;
-        const entry = reader.entry(seq);
-        if (entry.id !== key || entry.seq !== seq) throw new Error('Indexed session record has changed');
-        freezeJson(entry);
-        return entry;
-      });
-    });
+    return this.history(
+      id,
+      (history) => read(history.index, (key) => history.entry(key)),
+      (index, reader) =>
+        read(index, (key) => {
+          const seq = index.entries.get(key)?.seq;
+          if (seq === undefined) return;
+          const entry = reader.entry(seq);
+          if (entry.id !== key || entry.seq !== seq) throw new Error('Indexed session record has changed');
+          freezeJson(entry);
+          return entry;
+        }),
+    );
   }
 
   historyPosition(id: string): SessionHistoryPosition | undefined {
@@ -534,8 +555,8 @@ export class SessionRegistry implements Sessions {
   }
 
   private writer(id: string): SessionLog {
-    const existing = this.histories.get(id);
-    if (existing instanceof SessionLog) return this.rememberHistory(id, existing);
+    const existing = this.writers.get(id);
+    if (existing) return existing;
     const record = this.available(id);
     const view = this.views.get(id)!;
     if (view.error && this.busy(id))
@@ -551,37 +572,30 @@ export class SessionRegistry implements Sessions {
           (record) => this.ctx.bail('session/display-group', id, record),
         ),
     );
+    this.recent.delete(id);
     delete view.projection;
     if (view.error) {
       delete view.error;
       this.notify(id);
     }
-    return this.rememberHistory(id, log);
+    this.writers.set(id, log);
+    for (const key of this.writers.keys()) {
+      if (this.writers.size <= 32) break;
+      if (key !== id && !this.busy(key)) this.release(key);
+    }
+    return log;
   }
 
-  private rememberHistory<History extends SessionHistory>(id: string, history: History): History {
-    this.histories.delete(id);
-    this.histories.set(id, history);
-    for (const [key, candidate] of this.histories) {
-      if (this.histories.size <= 32) break;
-      if (key === id || this.busy(key)) continue;
-      if (candidate instanceof SessionLog) candidate.close();
-      this.histories.delete(key);
-    }
-    return history;
+  private release(id: string) {
+    this.recent.delete(id);
+    this.writers.get(id)?.close();
+    this.writers.delete(id);
   }
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
-    const current = this.histories.get(id);
-    if (current instanceof SessionLog) return read(this.rememberHistory(id, current));
-    const view = this.readable(id);
-    if (!view) throw new DomainError('not_found', 'Conversation not found');
-    const history = this.accessHistory(id, () => {
-      using reader = this.persistence.open(view.snapshot);
-      if (current && view.projection?.revision === reader.revision) return current;
-      return this.load(view, reader);
-    });
-    return read(this.rememberHistory(id, history));
+    const history = this.history(id, (value) => value);
+    if (!history) throw new DomainError('not_found', 'Conversation not found');
+    return read(history);
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {
@@ -720,11 +734,7 @@ export class SessionRegistry implements Sessions {
       if (errors.length) throw new AggregateError(errors, 'Session resources could not be drained');
       await this.transactResources(async () => {
         await this.recover();
-        for (const id of ids) {
-          const history = this.histories.get(id);
-          if (history instanceof SessionLog) history.close();
-          this.histories.delete(id);
-        }
+        for (const id of ids) this.release(id);
         await this.persistence.remove(records, async (removed) => {
           for (const id of removed) this.views.delete(id);
           try {
