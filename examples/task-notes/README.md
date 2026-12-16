@@ -39,4 +39,4 @@ Disable the plugin to release its tool, routes and browser contributions. Previo
 
 [plugin.ts](src/plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.tsx](src/web.tsx) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
 
-The existing package verification builds this example against the installed package, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../docs/development.md) for the `pack:check` command and [plugin packaging](../../docs/plugins.md) when adapting the example.
+The examples suite builds this project against the installed package, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../docs/development.md#distribution) for `test:examples` and [plugin packaging](../../docs/plugins.md) when adapting the example.
