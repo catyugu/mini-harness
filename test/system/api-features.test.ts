@@ -408,5 +408,25 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal((await finish(fork.id)).body.run.state, 'completed');
   assert.notEqual(path, sourcePath);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
+
+  const siblingDraft = randomUUID();
+  const survivorDraft = randomUUID();
+  const pending = await uploads.put(
+    siblingDraft,
+    { workspaceId: null, sessionId: sibling.id },
+    { name: 'abandoned.txt', mimeType: 'text/plain', bytes: Buffer.from('pending sibling') },
+    0,
+  );
+  const survivor = await uploads.put(
+    survivorDraft,
+    target,
+    { name: 'survivor.txt', mimeType: 'text/plain', bytes },
+    0,
+  );
+  assert.deepEqual(staged().sort(), [pending.file.size, survivor.file.size].sort());
+  assert.equal((await request('/sessions/delete', 'POST', { ids: [sibling.id] })).status, 200);
+  assert.deepEqual(await waitUntil(staged, (sizes) => sizes.length === 1), [survivor.file.size]);
+  assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, fork.id] })).status, 200);
+  assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
 });

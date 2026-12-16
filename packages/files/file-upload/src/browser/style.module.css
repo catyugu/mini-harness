@@ -104,7 +104,10 @@
 }
 .entry {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 3px;
+  width: min(180px, calc(50% - 3px));
   min-width: 0;
 }
 .actions {

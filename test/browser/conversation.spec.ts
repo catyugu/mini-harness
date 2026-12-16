@@ -282,6 +282,8 @@ test('workspace references and uploaded files preserve draft identity and previe
     for (const request of upstream) request.destroy();
     await page.context().unroute(uploads);
   }
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeInViewport({ ratio: 0.99 });
   await page.screenshot({ path: testInfo.outputPath('uploads-enabled.png') });
 
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');
@@ -334,7 +336,35 @@ test('workspace references and uploaded files preserve draft identity and previe
   await expect(page.getByRole('button', { name: 'Remove discard.txt' })).toHaveCount(0);
   await expect.poll(stagedSizes).toEqual([]);
   expect(await add()).not.toBe(oldDraft);
+  await draft.fill('Keep @"notes.md"');
+  const workspaceReference = draft.getByRole('button', { name: 'notes.md', exact: true });
+  await expect(workspaceReference).toBeVisible();
   await page.getByRole('button', { name: 'Remove discard.txt' }).click();
+  await expect(workspaceReference).toBeVisible();
+  await expect.poll(stagedSizes).toEqual([]);
+
+  for (const source of ['drop', 'paste']) {
+    await page.locator('#composer').evaluate((form, input) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([input + ' contents'], input + '.txt', { type: 'text/plain' }));
+      form.dispatchEvent(
+        input === 'drop'
+          ? new DragEvent(input, { bubbles: true, cancelable: true, dataTransfer: transfer })
+          : new ClipboardEvent(input, { bubbles: true, cancelable: true, clipboardData: transfer }),
+      );
+    }, source);
+    await expect(page.getByRole('button', { name: 'Remove ' + source + '.txt' })).toBeVisible();
+  }
+  await expect.poll(stagedSizes).toHaveLength(2);
+  const requestsBeforeReferenceEdit = uploadRequests.length;
+  await draft.fill('Keep the uploads without a reference');
+  await expect(workspaceReference).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove drop.txt' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove paste.txt' })).toBeVisible();
+  expect(uploadRequests).toHaveLength(requestsBeforeReferenceEdit);
+  await draft.fill('/discard');
+  await draft.press('Enter');
+  await expect.poll(stagedSizes).toEqual([]);
 });
 
 test('the model picker filters providers and restores an accepted choice after reload', async ({

@@ -1,6 +1,7 @@
 export const en = {
   attachFiles: 'Attach files',
   files: 'Attachments',
+  file: 'FILE',
   dropFiles: 'Drop files to upload',
   previewFile: 'Preview {name}',
   loading: 'Loading file',
@@ -22,6 +23,7 @@ export const en = {
 export const zh: typeof en = {
   attachFiles: '添加文件',
   files: '附件',
+  file: '文件',
   dropFiles: '拖入文件即可上传',
   previewFile: '预览 {name}',
   loading: '正在加载文件',

@@ -12,14 +12,13 @@ function sizeLabel(size: number) {
   return Number(value.toFixed(value < 10 ? 1 : 0)) + ' ' + unit;
 }
 
-function attachmentCardLabel({ name, mimeType, size }: Pick<StoredFile, 'name' | 'mimeType' | 'size'>) {
+type AttachmentLabel = Pick<StoredFile, 'name' | 'mimeType' | 'size'>;
+
+function attachmentCardLabel({ name, mimeType, size }: AttachmentLabel, fileLabel: string) {
   const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
   const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
-  const detail = (pdf ? 'PDF' : (extension ?? 'FILE')) + ' · ' + sizeLabel(size);
-  return detail;
+  return (pdf ? 'PDF' : (extension ?? fileLabel)) + ' · ' + sizeLabel(size);
 }
-
-type AttachmentLabel = Pick<StoredFile, 'name' | 'mimeType' | 'size'>;
 
 export function FileAttachment({
   file,
@@ -73,7 +72,7 @@ export function FileAttachment({
       image
     );
   }
-  const detail = attachmentCardLabel(file);
+  const detail = attachmentCardLabel(file, t('file'));
   const contents = (
     <>
       <FileTypeIcon path={file.name} size={30} />
