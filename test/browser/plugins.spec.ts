@@ -326,9 +326,9 @@ export function apply(ctx) {
         recursive: true,
       });
       installClientFixture(paths, 'replace-new');
-      const root = resolve('docs/examples/workbench');
+      const root = resolve('dist/test/example-sources/workbench');
       await build(
-        mergeConfig(browserLibrary({ browser: resolve(root, 'src/panel.tsx') }), {
+        mergeConfig(browserLibrary({ browser: resolve(root, 'panel.tsx') }), {
           configFile: false,
           root,
           build: {
