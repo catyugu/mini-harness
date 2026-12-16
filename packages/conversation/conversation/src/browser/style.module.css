@@ -577,8 +577,12 @@
 }
 .conversation-record {
   min-width: 0;
-  overflow-x: auto;
   overflow-wrap: anywhere;
+}
+/* Keep horizontal overflow below sticky headers so they track the history viewport. */
+.conversation-record:not(:has(> [data-disclosure])),
+.conversation-record > [data-disclosure] > :not([data-disclosure-header]) {
+  overflow-x: auto;
 }
 
 .composer :global(.cm-editor) {
