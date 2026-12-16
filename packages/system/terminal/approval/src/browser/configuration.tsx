@@ -9,6 +9,12 @@ import {
 import { ConfigSchema, approvalTimeout } from '../index.ts';
 import { en, zh } from './locale.ts';
 
+declare module '@mini-harness/ui-slots' {
+  interface SlotMap {
+    'terminal.approval': { kind: 'single'; scope: 'root' };
+  }
+}
+
 function setup(ctx: Context) {
   ctx.locale.register('approval-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
@@ -17,11 +23,10 @@ function setup(ctx: Context) {
     [settingsTextField('defaultMode'), settingsNumberField('timeoutMs')],
     ctx.fiber.signal,
   );
-  ctx.miniSlots.inject('settings.plugin', () =>
+  ctx.miniSlots.inject('terminal.approval', () =>
     ctx.miniSlots.register(
       {
-        name: 'settings.plugin',
-        key: configuration.id,
+        name: 'terminal.approval',
         locale: 'approval-settings',
         store: form,
       },

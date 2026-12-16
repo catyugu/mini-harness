@@ -7,7 +7,7 @@ import { createShellRunner } from './command.ts';
 import type { ApprovalService } from '@mini-harness/approval';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import { ConfigSchema, type ShellDialect, type ShellInfo, type ShellSetting } from '../index.ts';
+import { ConfigSchema, type ShellDialect, type ShellInfo } from '../index.ts';
 
 export default {
   Config: defineConfig(ConfigSchema),
@@ -20,7 +20,7 @@ function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/terminal/frontend/browser/configuration');
   const sessions = ctx.harnessSessions;
   const options = ctx.fiber.effectiveConfig as {
-    shell: ShellSetting;
+    shell?: ShellDialect;
     executables?: Partial<Record<ShellDialect, string>>;
     timeoutMs: number;
     maxOutputBytes: number;

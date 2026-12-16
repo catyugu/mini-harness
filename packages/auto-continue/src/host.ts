@@ -17,13 +17,12 @@ import { marked, Guard } from './guard.ts';
 const namespace = 'auto-continue';
 interface State {
   mode: Mode | 'default';
-  paused: boolean;
   retries: number;
   iterations: number | 'done';
   guard?: string;
   source?: string;
 }
-const initial: State = { mode: 'default', paused: false, retries: 0, iterations: 0 };
+const initial: State = { mode: 'default', retries: 0, iterations: 0 };
 function policyRecord(data: State): PluginRecord<State> {
   return { type: 'plugin-record', namespace, key: 'policy', category: 'execution', data };
 }
@@ -55,15 +54,13 @@ function setup(ctx: Context) {
   });
   const enabled = (id: string) => {
     const state = read(id);
-    if (state.paused || !sessions.get(id)) return 'off';
+    if (!sessions.get(id)) return 'off';
     if (
       sessions.get(id)?.ownerId &&
       (!config().resumeSubagents ||
         sessions.ancestors(id).some((parent) => {
           const policy = read(parent.id);
-          return (
-            policy.paused || policy.mode === 'off' || runs.info(parent.id)?.cancellationReason === 'stop'
-          );
+          return policy.mode === 'off' || runs.info(parent.id)?.cancellationReason === 'stop';
         }))
     )
       return 'off';
@@ -107,23 +104,17 @@ function setup(ctx: Context) {
     web.harnessChanges.register(namespace);
     const status = (id: string) => {
       sessions.assertAvailable(id);
-      const { mode, paused } = read(id);
-      return { mode: resolveMode(mode), paused, pending: plans.has(id) };
+      const { mode } = read(id);
+      return { mode: resolveMode(mode), pending: plans.has(id) };
     };
     web.harnessRoutes.expose(continuation, {
       read: ({ id }) => status(id),
       change({ id, action }) {
         sessions.assertAvailable(id);
         if (action === resolveMode(read(id).mode)) return status(id);
-        if (action === 'off' || action === 'pause')
-          for (const child of sessions.descendants([id])) cancel(child);
+        if (action === 'off') for (const child of sessions.descendants([id])) cancel(child);
         else cancel(id);
-        save(
-          id,
-          action === 'pause' || action === 'resume'
-            ? { ...read(id), paused: action === 'pause' }
-            : { ...initial, mode: action },
-        );
+        save(id, { ...initial, mode: action });
         return status(id);
       },
     });
@@ -167,7 +158,7 @@ function setup(ctx: Context) {
     if (source === 'user') {
       const state = read(id);
       if (state.retries || state.iterations || state.guard || state.source)
-        save(id, { ...initial, mode: state.mode, paused: state.paused });
+        save(id, { ...initial, mode: state.mode });
     }
   });
   function plan(run: RunInfo) {
@@ -288,7 +279,6 @@ function setup(ctx: Context) {
         queued.set(id, messageId);
         save(id, {
           mode: state.mode,
-          paused: false,
           source: run.id,
           retries: retries + Number(!loop),
           iterations: nextIterations,
