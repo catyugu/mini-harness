@@ -9,21 +9,19 @@ import {
   settingsTextField,
 } from '@catyugu/mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@catyugu/mini-harness/ui-primitives';
+import { en, zh } from './locale.ts';
 import { ConfigSchema } from './shared.ts';
 
 declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
-    'example-notes': 'saved' | 'label';
+    'example-notes': keyof typeof en;
   }
 }
 export const inject = ['miniSlots', 'miniConfig', 'locale'];
 export function apply(ctx: Context) {
   const id = browserPluginId(ctx);
   const locale: LocaleService = ctx.locale;
-  locale.register('example-notes', {
-    en: { saved: 'Saved to task notes', label: 'Task note label' },
-    zh: { saved: '已保存到任务笔记', label: '任务笔记标签' },
-  });
+  locale.register('example-notes', { en, zh });
   ctx.miniSlots.inject('conversation.record', () =>
     ctx.miniSlots.register(
       {

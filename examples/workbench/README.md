@@ -1,6 +1,8 @@
 # Workbench
 
-Use the existing conversation state at two different scales. Build and pack this directory with the [example setup](../README.md#build-and-install), then install the tarball:
+English | [中文](README.zh.md)
+
+Use Node.js 22.19 or newer and a matching CLI. Copy this project outside the repository, run `npm install`, `npm run build` and `npm pack`, then [initialize an unused Web Profile](../README.md). **Initialization overwrites a Profile with the same name.**
 
 ```sh
 mini-harness docs-example plugin add ./mini-harness-example-workbench-1.0.0.tgz
@@ -8,7 +10,7 @@ mini-harness docs-example plugin add ./mini-harness-example-workbench-1.0.0.tgz
 
 ## Extend the default layout
 
-Add this to the Web Profile patch and start `mini-harness docs-example`:
+Replace the initial `[]` in `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
 
 ```yaml
 - insert:
@@ -18,11 +20,11 @@ Add this to the Web Profile patch and start `mini-harness docs-example`:
         replaceComposer: true
 ```
 
-The [Host](src/host.ts) contributes a [panel](src/panel.tsx) with a sidebar launcher, dialog, settings section and message action. Open **Example panel → Preview**. With `replaceComposer` enabled, type a draft and add a file in the [replacement composer](src/composer.tsx). Disabling the Entry restores the built-in editor with the draft and attachment intact.
+Start `mini-harness docs-example`. The [Host](src/host.ts) selects the [panel](src/panel.tsx) from the browser build. Open **Example panel → Preview**, try the settings section and use a message as a draft. With `replaceComposer` enabled, type in the [replacement editor](src/composer.tsx) and attach a file. Disable the entry: the default editor comes back with both intact.
 
-## Replace the root instead
+## Replace the browser root
 
-This independent browser Entry does not need the panel or its Host:
+Alternatively, use this independent browser entry. It needs neither the panel nor its Host:
 
 ```yaml
 - insert:
@@ -31,6 +33,6 @@ This independent browser Entry does not need the panel or its Host:
       runtime: browser
 ```
 
-The [workbench](src/web.tsx) renders session history and sends the shared draft. Its lower numeric `app.root` priority wins while the default layout is present. For a live switch, wait for **Example workbench** before disabling the old layout. Restore the default layout before removing the workbench.
+The [workbench](src/web.tsx) renders history and sends the shared draft. Its smaller `app.root` priority wins. Wait for **Example workbench** before disabling the default layout. Restore the layout before removing the workbench.
 
-Both browser entries use the same [Vite build](vite.config.mjs). Each has its own activation lifetime; assets remain available while either is active.
+The [Vite configuration](vite.config.mjs) builds `./frontend/browser` and `./frontend/workbench` under `dist/browser/`. Each entry owns its lifetime. See [Add a UI component](../../docs/cookbook/adding-a-ui-component.md). Remove the entries, run `mini-harness stop` and then `mini-harness docs-example plugin remove mini-harness-example-workbench`.

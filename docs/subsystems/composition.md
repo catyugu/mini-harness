@@ -1,11 +1,11 @@
 # Application composition
 
-[Profile](../../packages/app/profile/README.md) creates the root Context and provides launch resources for the selected [YAML Profile](../profiles.md). [Host](../../packages/app/host/README.md) owns the Home process and its lease. Profile boot mounts Include as an ordinary plugin. The server Loader owns its application Entries and scoped Entry groups. The module resolver uses Node ESM and maps package imports to the running installation.
+English | [中文](composition.zh.md)
 
-1. The launcher resolves the named Profile and dispatches the command. Inspection is read-only; starts, package operations and template replacement require exclusive Home ownership. The Profile Include owns its YAML and mounts enabled Entries in one subtree. [Cordis](../cordis.md) activates consumers as their injected services become available.
-2. The scope binding plugin maps its child Entry declarations to Cordis groups using domain-owned identities and ancestry. The Loader applies one recursive Entry composition and Cordis Fibers own its lifetime. See [scoped providers](../scoped-providers.md).
-3. Profile edits change the selected Profile layer, or the explicit Home configuration target. A versioned editor rejects changes since its snapshot inside the Loader queue. The Loader settles the candidate root and scoped entries and checks manifest requirements before the Profile writes YAML. A rejected update restores the previous declarations and leaves the file intact. External YAML changes enter the same transaction without persistence; see [Live configuration](../profiles.md#live-configuration).
-4. The Web Server derives browser resources from active Fiber-owned frontend contributions and independent application selections, using the committed Loader state for configuration identity. The browser loads those resources in its own Cordis runtime and mirrors public configuration independently of the roster. Configuration-only changes preserve successful Client instances. Plugin Manager reads runtime state and submits edits through the same configuration owner.
-5. During shutdown the host seals admission, quiesces domain work, drains requests and closes the Loader. Cordis releases effects with their owning Fibers.
+[Host](../../packages/app/host/README.md) owns the Home lease. [Profile](../../packages/app/profile/README.md) creates the root Context and launches the chosen [YAML composition](../profiles.md). Include and Loader have different jobs: one resolves and writes layers, the other owns the Entry Tree.
 
-See [configuration](../configuration.md) for ownership of other data, and [plugin packaging](../plugins.md) for declaring modules and browser resources.
+1. The launcher selects a Profile. Plain inspection is read-only; starts, package operations and template replacement need exclusive access. [Cordis](../cordis.md) activates consumers when their dependencies appear.
+2. [Scoped providers](../scoped-providers.md) map domain identities and ancestry into groups. Their Fibers own the resulting children.
+3. The editor checks the Entry version in the Loader queue. The candidate must reconcile root and scoped entries and satisfy Profile requirements before persistence. Failure rolls back runtime changes.
+4. Web App publishes browser entries from active contributions and explicit selections. The browser runs its own graph. Public configuration mirrors follow Host identity independently of that roster.
+5. Shutdown seals admission, quiesces work, drains requests and closes the Loader. Fibers release owned effects.

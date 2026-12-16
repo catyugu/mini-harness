@@ -1,42 +1,35 @@
 # Documentation rules
 
-Documentation is part of the implementation. Maintain English Markdown in the repository; do not maintain a parallel generated manual, translation tree, or archive. The bilingual Core Guidelines are the explicit exception; update both versions together.
+English | [中文](AGENTS.zh.md)
+
+All first-party Markdown is bilingual: root and maintenance documents, guides, package and plugin READMEs, examples and new topics. English and Simplified Chinese have equal status. Start from either and deliver both in one PR. A summary in the other language is not a translation. Do not translate vendored originals, licenses, third-party notices, code or declaration data. Explain generated navigation in both languages; ship mechanical data once.
+
+## Pairing
+
+Keep `foo.md`, `foo.zh.md` and `foo.i18n.yaml` together. Use one H1 followed immediately by the switcher paragraph. In English write `English | [中文](foo.zh.md)`; in Chinese write `[English](foo.md) | 中文`. Keep ordinary local links in the reader's language and target the corresponding heading. Move or delete both texts, their record and incoming links together.
+
+Match heading order and depth, lists, tables, links, inline commands and identifiers. Keep code fences and shared generated regions identical. Translate meaning, not sentence boundaries. Use Entry for 条目, Fiber for 激活实例, scope for 作用域, contract for 契约 and projection for 投影. Keep product identifiers and CLI output literal. Check current UI labels in their dictionaries.
+
+## Review and record
+
+```sh
+pnpm run doc-sync --list
+pnpm run doc-sync docs/cookbook/adding-a-tool.md
+# Only after reviewing both texts and resolving structural errors:
+pnpm run doc-sync --write docs/cookbook/adding-a-tool.md
+pnpm run doc-sync
+pnpm run check:i18n
+```
+
+`--list` only reports status. A path checks one pair; without arguments the check covers all discovered pairs. Verify both texts against the actual CLI, exported types, schemas, UI, examples and tests. Compare prerequisites, defaults, side effects, cancellation, errors and removal. Format the pair before using `--write` on that reviewed topic only. Structural errors block writing. CI, builds and formatting never approve translations. Do not bulk-refresh hashes or call a translation service from the build.
+
+The English heading slug path identifies each section. The preamble uses `/` and repeated paths start at `~2`. The record stores the first 16 hexadecimal digits of SHA-256 for each side's normalized Markdown including its heading, under `en` and `zh`. Switchers, code fences and generated blocks are handled separately. No residual block means no record. Digests detect edits, not factual or semantic agreement.
+
+Runtime dictionaries use a separate gate for exported locale metadata, browser keys and interpolation placeholders. Missing translations cannot rely on fallback. See [Locale](../packages/client/locale/README.md).
 
 ## One home per fact
 
-| Information                                                    | Authoritative home                      |
-| -------------------------------------------------------------- | --------------------------------------- |
-| Public type, signature, default, validation                    | Exported source or configuration schema |
-| Package behavior, ownership, lifecycle and extension contracts | Owning package README                   |
-| Cross-package coordination                                     | Relevant subsystem reference            |
-| Global structure and reading order                             | Architecture and documentation index    |
-| Profile file format, layer precedence and scope composition    | Configuration references                |
-| End-user workflows                                             | User guide                              |
-| Step-by-step extension development                             | Cookbook and linked runnable examples   |
-| Build, tests and distribution                                  | Development guide                       |
-| Repository-wide coding rules                                   | `docs/core-guidelines/`                 |
-| Project-specific implementation rules                          | `docs/code-style/`                      |
-
-Other documents should link to the owner rather than duplicate its reference material. A short contextual sentence or quick-start example is useful; a second API catalog or full description is not.
-
-## Writing package READMEs
-
-Begin with the problem solved and its boundary. Use the applicable headings, not a mandatory boilerplate template:
-
-- Responsibilities: owned state, resources, and what belongs elsewhere.
-- Usage: the smallest meaningful invocation or Profile entry using actual public exports.
-- Public API: services, exported types, events and observable semantics; link to source.
-- Configuration: link the schema, describe defaults or update semantics only where they matter.
-- Lifecycle and ownership: admission, cancellation, disposal, errors and invariants.
-- Dependencies and extension points: required versus optional services and how callers contribute or replace behavior.
-- Implementation: only important design decisions or non-obvious invariants.
-- Limitations and testing: guarantees not made, contract tests, and targeted verification.
-- Related documentation: link cross-package coordination or tutorials.
-
-Libraries should document functions and invariants, not invented services or configuration. UI plugins should document contributions, lifetime and shared state instead of listing every DOM file. Composition packages should document entry resolution and activation. A small package may need only a few sections.
-
-## Verification and maintenance
-
-Read actual source, exported types, schemas, manifests, and relevant tests. Follow [module imports](code-style/module-imports.md) for SDK examples and [test ownership](code-style/testing.md) when linking to verification suites. Reuse the install-checked projects in `examples/` where possible; distinguish illustrative snippets from verified runnable examples. Test significant new examples where practical.
-
-Keep descriptions of current behavior separate from normative design rules. Do not describe intended but unimplemented features as present. Delete superseded references rather than archiving them. Update all affected links when moving a document. Run the existing formatter; keep the PR focused and do not introduce documentation infrastructure without a demonstrated need.
+- Public signatures and validation belong in exported declarations and schemas. Explain non-obvious lifetime guarantees in the owning JSDoc. Do not maintain a second API table.
+- Put ownership, minimal public usage, dependencies, failure and disposal in the package README. Libraries document functions, UI features document contributions and composition packages explain resolution. Avoid fixed boilerplate.
+- Put coordination in [subsystem guides](README.md), commands in the user guide and build checks in [development](development.md). Reuse the [installed examples](../examples/README.md). Distinguish runnable projects from illustrative fragments.
+- Keep normative rules in [Core Guidelines](core-guidelines/README.md) and [code style](code-style/README.md). Describe implemented behavior separately. Published links must resolve in the installed package, without private source trees.

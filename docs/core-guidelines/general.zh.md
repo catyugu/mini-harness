@@ -40,21 +40,21 @@ Callbacks caused bugs before, so prefer other designs where possible.
 
 ### 注解
 
-一个规则分组是本目录中除 `README.md` 外、以分组命名的一对双语文件，例如 `general.md` 和 `general.zh.md`。其一级标题为 `<字母>：<名称>`，后接一段说明该分组范围的文字。`<字母>` 由一个或多个大写字母组成，在各分组之间唯一。[README.zh.md](README.zh.md) 列出全部分组和规则；新增规则时在同一变更中把它加入其中。
+一个规则分组是本目录中除 `README.md` 外、以分组命名的一对双语文件，例如 `general.md` 和 `general.zh.md`。其一级标题为 `<Letter>: <Name>`，后接一段说明该分组范围的文字。`<Letter>` 由一个或多个大写字母组成，在各分组之间唯一。[README.zh.md](README.zh.md) 列出全部分组和规则；新增规则时在同一变更中把它加入其中。
 
-一条规则是所属分组文件中的一个二级标题 `<字母>.<n>：<标题>`。标题前放一个 `<a id>` 锚点，取值为去掉点号的小写编号。`<n>` 按添加顺序从 1 开始计数。删除的规则编号不再复用。
+一条规则是所属分组文件中的一个二级标题 `<Letter>.<n>: <Title>`。标题前放一个 `<a id>` 锚点，取值为去掉点号的小写编号。`<n>` 按添加顺序从 1 开始计数。删除的规则编号不再复用。
 
 标题是一句陈述要求的祈使句。
 
-正文是按以下顺序排列的三级标题。`原因` 和 `检查方式` 必需。`反例` 与 `示例` 至少给出一个。其他标题没有内容时省略。括号中是英文版的标题。
+正文是按以下顺序排列的三级标题。原因（`Reason`）和检查方式（`Enforcement`）必需。反例（`Example, bad`）与示例（`Example`）至少给出一个。其他标题没有内容时省略。括号中是英文版的标题。
 
-- `原因`（`Reason`）：规则防止的缺陷或代价。
-- `反例`（`Example, bad`）：一处违规。
-- `示例`（`Example`）：同一场景下合规的代码。
-- `替代方案`（`Alternative`）：被禁止的写法应替换成什么。
-- `例外`（`Exception`）：规则不覆盖的情形。
-- `注解`（`Note`）：定义与细节。
-- `检查方式`（`Enforcement`）：拒绝违规的检查，或审查者需要标记的情形。
+- 原因（`Reason`）：规则防止的缺陷或代价。
+- 反例（`Example, bad`）：一处违规。
+- 示例（`Example`）：同一场景下合规的代码。
+- 替代方案（`Alternative`）：被禁止的写法应替换成什么。
+- 例外（`Exception`）：规则不覆盖的情形。
+- 注解（`Note`）：定义与细节。
+- 检查方式（`Enforcement`）：拒绝违规的检查，或审查者需要标记的情形。
 
 句子简短直接。
 
@@ -160,7 +160,7 @@ The Core Guidelines architecture check rejects direct assertions to `unknown`.
 - 加上门禁。任何违规都会让门禁失败。
 - 在同一变更中修复存量违规，不维护豁免列表。
 - 在现有 `pnpm run check` 验证路径中注册门禁，复用现有 CI 任务。
-- 在规则的 `检查方式` 中写明门禁名称。
+- 在规则的检查方式（`Enforcement`）中写明门禁名称。
 
 对 TypeScript 或 JavaScript 语法形式，优先使用现有类型感知 lint 规则或架构检查使用的 TypeScript 语法树。
 
@@ -418,7 +418,7 @@ export function fromVendor(server: VendorServer): Server {
 
 ### 注解
 
-写入外部系统时，在同一集成处转回外部格式。只有一个来源时，转换函数就可能够用；确有需要时再加接口或注册表。仓库实例见 [LLM 适配器实操手册](../cookbook/adding-a-model-provider.md)。
+写入外部系统时，在同一集成处转回外部格式。只有一个来源时，转换函数就可能够用；确有需要时再加接口或注册表。仓库实例见 [LLM 适配器实操手册](../cookbook/adding-a-model-provider.zh.md)。
 
 ### 检查方式
 

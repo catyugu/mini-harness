@@ -1,10 +1,8 @@
 # UI Theme
 
-Owns the application's visual tokens and selected color scheme. Controls and feature styles consume those tokens; Theme does not own their layout or behavior.
+English | [中文](README.zh.md)
 
-## Configuration and activation
-
-The [Web bundle](../../profiles/web.patch.yml) enables `@catyugu/mini-harness/ui-theme/host` as the live Entry `theme`. The [configuration schema](src/host.ts) accepts `system`, `light`, and `dark` for `appearance` and defaults to `system`. Add an override to the Profile's `cordis.patch.yml` to select a scheme.
+The Web bundle enables `@catyugu/mini-harness/ui-theme/host` as `theme`. Choose `system` (default), `light` or `dark` under General, or override the Entry in the [Profile](../../docs/profiles.md) file `cordis.patch.yml`:
 
 ```yaml
 - id: theme
@@ -12,22 +10,10 @@ The [Web bundle](../../profiles/web.patch.yml) enables `@catyugu/mini-harness/ui
     appearance: dark
 ```
 
-See [Profiles](../../../docs/profiles.md) for editing an existing Entry and layer precedence.
+The Host supplies the initial scheme. The browser follows accepted changes through the Entry mirror and sets `data-theme` on the document root. The `settings.general.item` contribution is optional. Removing Theme releases the subscription, attribute and stylesheet; removing Settings alone does not disable Theme.
 
-## Browser behavior and ownership
+## Styling a view
 
-The host plugin supplies the initial color scheme to the Web listener. [`appearance.tsx`](src/browser/appearance.tsx) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
+Use the semantic tokens from `style.css` rather than copying a palette or adding aliases. `foundation.css` supplies native reset and scrollbar defaults. Keep layout and local decoration in feature CSS Modules. Unlayered rules override the shared layers. See [UI Primitives](../client/ui-primitives/README.md).
 
-Theme contributes three native Light, Dark, and System buttons in `settings.general.item`, following DSH’s Appearance row, and reads the same typed Entry mirror through its registration-owned settings model. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
-
-## Design foundation
-
-`style.css` defines a static color palette and semantic tokens mapped directly to that palette. `foundation.css` defines the native reset and shared scrollbar skin, following [DSH](https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-theme/src/styles/scrollbar.css): 5px native scrollbars with transparent tracks and subdued theme colors that strengthen on hover, with a standard thin-scrollbar fallback and native forced-colors behavior. Features own their scroll containers and may override the native defaults. Components and features import their own CSS Modules for layout and surface styles; there is no global feature utility stylesheet. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Components consume semantic colors; do not add intermediate forwarding aliases or compatibility names. Keep local geometry and one-off decorative colors beside their owner.
-
-## Typography
-
-Use `--font-body` and `--line-body` for readable prose, `--font-ui` and `--line-ui` for controls and navigation, `--font-meta` for secondary information, `--font-caption` for timestamps and compact annotations, and `--font-code` with `--font-mono` for code. The default title scale is `--font-title`, `--font-heading`, and `--font-section`. These are shared defaults; contributed views may override them locally. Text sizing is independent of control and icon sizing. Both proportional and monospace stacks include Chinese platform fallbacks; the monospace generic family is last so an installed CJK face can handle Chinese code comments before a system fallback. Check the fonts actually installed in the target browser when reviewing Chinese text.
-
-## Verification
-
-[Settings tests](../../../test/browser/settings.spec.ts) cover live theme changes, persistence and reachable controls across viewport sizes. [File-view tests](../../../test/browser/files.spec.ts) exercise themed responsive panels. See [UI Primitives](../ui-primitives/README.md) for shared controls and [Settings](../../settings/README.md) for the contribution contract.
+Use `--font-body` for prose, `--font-ui` for controls, `--font-meta` and `--font-caption` for secondary information, and `--font-code` with `--font-mono` for code. Verify the installed Chinese font fallback and forced colors in the target browser. Text, icon and control sizes are independent.

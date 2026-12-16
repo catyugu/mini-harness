@@ -1,12 +1,19 @@
 # Greeting service
 
-Build and pack this directory with the [example setup](../README.md#build-and-install). Install the tarball in the initialized Web Profile:
+English | [中文](README.zh.md)
+
+This project connects a Cordis service to an HTTP route and a session tool. Copy the directory outside the repository. Use Node.js 22.19 or newer and a matching CLI. Run `npm install`, `npm run build` and `npm pack` in the copy. For an unpublished release, use [the local tarball command](../README.md) instead of the first command.
+
+## Enable the route
+
+Use an unused Profile name. **Initialization replaces the named Profile directory.**
 
 ```sh
+mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 
-Add both Entries to the Profile patch:
+Replace the initial `[]` in `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
 
 ```yaml
 - insert:
@@ -18,13 +25,17 @@ Add both Entries to the Profile patch:
       name: mini-harness-example-greeting-service/route
 ```
 
-Start `mini-harness docs-example`. An authenticated `GET /api/greeting/hello/Harness` returns `{"greeting":"Hello, Harness"}`. Disable the [service](src/index.ts) and the [route](src/route.ts) disappears; restore it and Cordis remounts the consumer. A browser plugin can import `greetingRemote` from `mini-harness-example-greeting-service/remote` and inject `remote.example/greeting` using the [shared contract](src/remote.ts).
+Start `mini-harness docs-example`. An authenticated `GET /api/greeting/hello/Harness` returns `{"greeting":"Hello, Harness"}`. Disable the [service](src/index.ts) and the [route](src/route.ts) disappears. Restore the service to remount the consumer. Browser clients import `greetingRemote` from `mini-harness-example-greeting-service/remote` using the [shared contract](src/remote.ts).
 
-To add the [scoped tool](src/tool.ts), put this Entry in an existing session group's `config` under [scoped composition](../../docs/scoped-providers.md):
+## Activate the scoped tool
+
+The [source](src/tool.ts) at `src/tool.ts` builds to `dist/tool.js`, exported as `./tool`. Put the following entry **inside an existing session group’s** `config`, not at the Profile root. The plugin requires the greeting service and a matching session scope.
 
 ```yaml
 - id: scoped-tool
   name: mini-harness-example-greeting-service/tool
 ```
 
-The tool `scoped_greeting` greets the owning session. A separate presentation hook displays “Greeting returned.” without changing the model's result. Sibling sessions do not receive the tool.
+`scoped_greeting` greets the owning session. The display hook shows “Greeting returned.” without changing the model result. Sibling sessions do not see the tool. [Add a tool](../../docs/cookbook/adding-a-tool.md) shows how to replace it with a tool that needs no session.
+
+Remove the group entry and the two Profile entries, run `mini-harness stop`, then `mini-harness docs-example plugin remove mini-harness-example-greeting-service`.

@@ -1,7 +1,9 @@
 # Profile
 
-A Profile is a named Cordis composition, its npm environment and its manifest policy. It owns addressing, inspection, initialization, module resolution and runtime boot/close. Include owns YAML composition and persistence; the Loader owns activation. Profile does not depend on Host.
+English | [中文](README.zh.md)
 
-The CLI inspects the effective declarations and imports selected Host modules for declarative options before initialization or activation. See [Profiles](../../../docs/profiles.md) for grammar, resolution, requirements and GUI switches.
+A Profile is a named Cordis composition, its npm environment and manifest policy. The Profile package locates and initializes it, resolves modules and owns boot and close. Include composes and persists YAML; the Loader activates entries. Profile does not depend on Host.
 
-`bootProfile()` returns the root Context and an asynchronous `close()`. Embedders prepare the Profile explicitly and must own the Home exclusively when sharing durable state. Startup checks activation failures and manifest requirements before the ready/start/open lifecycle. Close seals, quiesces, drains and disposes the composition. Plugins consume the immutable launch values and shutdown signal in `harnessLaunch`.
+The CLI inspects effective declarations and imports selected Host modules to collect options before activation. See [Profiles](../../../docs/profiles.md) for resolution, required capabilities and visible switches.
+
+Embedders prepare the Profile and exclusively own its Home when sharing persistent state. `bootProfile()` returns the root Context and asynchronous `close()`. Startup checks activation failures and requirements before ready, start and open. Close seals admission, quiesces, drains and disposes the graph. Plugins read immutable launch data and request shutdown through `harnessLaunch`.

@@ -1,3 +1,5 @@
 # Agent reasoning
 
-Publishes live and committed reasoning records in conversation history. Collapsed previews refresh once per second while streaming and show the beginning when committed; expanded text stays complete. The entries share one locale.
+English | [中文](README.zh.md)
+
+This plugin projects live and committed reasoning into conversation history. During streaming the collapsed preview refreshes once per second. Once committed it shows the beginning. Expanding always shows the complete available text. Both states use the same locale.

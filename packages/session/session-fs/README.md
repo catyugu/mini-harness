@@ -1,7 +1,9 @@
 # Session FS
 
-Session FS provides `harnessSessionPersistence` in the base Profile. It stores the catalog as JSON, conversation histories as JSONL and original uploads as content-addressed native files. It exposes the validated local upload directory through the optional Sessions persistence capability.
+English | [中文](README.zh.md)
 
-The plugin owns file layout, path validation, checksums, byte-offset indexes and flushes. It rejects symlinks and aliased hardlinks. While a history is indexed, the provider checks file identity on reads and reopen, and rejects recovery if the acknowledged bytes are truncated. Recovery can discard an incomplete final line after validating the complete prefix with Sessions. History removal is safe to repeat during cleanup recovery.
+The base `session-fs` Entry provides `harnessSessionPersistence`. It stores a JSON catalog, one JSONL history per conversation and original uploads addressed by content. A validated local upload directory is an optional persistence capability, not a portable assumption.
 
-See the [native storage reference](../../../docs/session-log.md) for paths, framing and durability. The [Sessions documentation](../sessions/README.md#providing-persistence) describes replacing the provider.
+It checks identity when indexing, reading and reopening. Symbolic links, aliased hard links, replaced files and truncation of acknowledged bytes are rejected. After validating the complete prefix, writable recovery may discard an incomplete last line. Cleanup can repeat a removal safely.
+
+See [native storage](../../../docs/session-log.md) for paths and durability and [Sessions](../sessions/README.md) for replacing this provider.

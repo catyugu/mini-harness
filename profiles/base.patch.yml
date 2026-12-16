@@ -57,6 +57,8 @@
       name: '@catyugu/mini-harness/file-access/host'
     - id: files
       name: '@catyugu/mini-harness/files/host'
+    - id: documentation
+      name: '@catyugu/mini-harness/documentation'
     - id: skills
       name: '@catyugu/mini-harness/skills/host'
     - id: background

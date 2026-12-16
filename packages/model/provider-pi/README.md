@@ -1,10 +1,12 @@
 # Pi provider
 
-Optional Pi transport, native catalog, custom provider connections and management UI. Generic selection and execution use [LLM](../llm/README.md) and [Models](../models/README.md).
+English | [中文](README.zh.md)
 
-## Pi configuration and credentials
+The base bundle loads one `@catyugu/mini-harness/provider-pi/host`. The application instance exposes Pi’s native chat catalog by default. A scoped instance contributes only explicitly configured connections. Other [model plugins](../models/README.md) work without Pi.
 
-The [base Profile](../../../profiles/base.patch.yml) enables one `@catyugu/mini-harness/provider-pi/host` plugin. Its default application configuration exposes Pi's native chat models without enumerating providers. Its sparse `providers` mapping contains only overrides and independent custom connections:
+## Configure a connection
+
+Use `providers` for sparse native overrides and independent connections. The key is both the provider identity and its credential namespace:
 
 ```yaml
 - id: pi
@@ -28,22 +30,14 @@ The [base Profile](../../../profiles/base.patch.yml) enables one `@catyugu/mini-
             maxTokens: 4096
 ```
 
-The mapping key is the provider identity, shared with the credential namespace. Omitted native `models` inherits Pi's catalog; an explicit empty array publishes no models. Native derivatives specify `templateId` to preserve the template protocol and metadata. Independent models use the connection protocol. For a native catalog containing multiple protocols, new independent models use a standard compatible protocol when available; unsupported combinations are rejected. `compat` and `cost` use Pi's actual schemas.
+Omit `models` to inherit native models. An empty array publishes none. Use `templateId` to retain a native protocol and metadata. Independent models use the connection protocol; a mixed native catalog needs a supported compatible protocol. `compat` and `cost` follow Pi’s schemas.
 
-Omit `thinkingLevels` to inherit a template (no explicit controls for independent models). An explicit mapping replaces all levels. Use `{}` for no controls, `{ high: deep }` to expose only high, and `off: null` for Pi's native off behavior. Strings such as `max: ultra` and `off: none` specify protocol values. Pi receives no reasoning option for either off or an unspecified level. Protocols can impose their own limits and remote support is checked only by making a request.
+Omitted `thinkingLevels` inherits a template; independent models have no explicit controls by default. A mapping replaces every level. Use `{}` for none, `{ high: deep }` for high alone or `off: null` for the native off behavior. Strings such as `max: ultra` map protocol values. Pi receives no reasoning option for off or an unspecified level. Test actual remote support with a request.
 
-Each enabled connection contributes its own generation to `harnessModels`. A configuration update validates the candidate and replaces only changed generations. Existing bindings through other connections are unaffected. Removal withdraws the selected contribution and aborts its authentication work. A scoped Pi plugin contributes only the connections explicitly configured in that scope, using the same priority and scope resolution as third-party plugins. Disable the application Pi entry without disabling independent model plugins.
+## Edit without losing credentials
 
-**Settings → Model** manages native and custom connections; **Settings → Plugins** manages the single Pi integration. Save and removal use the provider ID and a revision of its raw configuration, checked inside the Profile owner's serialized edit. Different providers can be edited independently; stale changes to the same provider are rejected. Private credential references and header expressions, other providers and unrelated settings are preserved. Restore removes native overrides rather than copying defaults. Discovery updates only the draft: an entered key wins; a saved custom API key can test an edited endpoint, but ambient or native credentials are used only for their saved connection. OAuth credentials are not forwarded to generic listing endpoints.
+Settings → Model edits connections through `provider-admin`. Each save checks that provider’s configuration revision within the Profile transaction. A conflict rejects a stale edit without replacing unrelated providers, private references or header expressions. Restoring native settings removes overrides. Only changed registrations are replaced; unaffected requests continue. Unloading Pi removes its management view and cancels its authentication work, not the generic directory.
 
-The shared `.credentials.yaml` document owns secrets under `llm-pi-ai/<provider-id>`. Blank key input preserves the saved value. Native disablement retains credentials and the provider remains available for re-enablement. Custom deletion removes its credential after the Profile commit only if no other configured Pi instance references that ID. Profile and credential commits are separate durable operations. The credential authority serializes writes across instances; a provider's bounded authentication task is refreshed on its own credential changes and ordinary listing joins existing work.
+Discovery changes the draft only. An entered key wins. A saved custom API key can test an edited endpoint; ambient and native credentials stay with their saved connection. Generic listing never receives OAuth credentials. Listing joins ongoing authentication work and rejects mixed revisions.
 
-## 提供方配置
-
-默认 Profile 只启用一个 Pi 插件；原生模型目录来自 Pi。通过 `providers` 映射声明稀疏覆盖、自定义连接和原生提供方停用状态。省略 `models` 继承原生目录，显式空数组表示清空。恢复默认值删除覆盖而不是复制默认目录。作用域内的 Pi 实例只注册显式配置的连接，模型选择仍由 `harnessModels` 负责。
-
-配置更新仅撤回变更的提供方代次，其他提供方的请求不受影响。设置界面以提供方 ID 和配置版本编辑连接，保留其他连接和私有表达式。凭据由独立的 `.credentials.yaml` 文档拥有；停用原生提供方保留凭据，删除自定义连接后仅在没有其他引用时移除凭据。
-
-The `provider-admin` Web entry depends on the Pi administration service and contributes its own settings page and projection. Disabling Pi withdraws its management interface while leaving the generic model directory active. Its settings do not require the generic model browser feature. The Host directory joins the active authentication work and rejects mixed Profile revisions rather than waiting for unrelated Loader work. The generic catalog refreshes from its own model-change notices. A failed credential operation does not undo the already committed Profile edit; reload before retrying the credential operation. Failed credential cleanup must be reported, not treated as a successful removal.
-
-[Adapter tests](tests/adapter.test.ts) cover protocol conversion, credentials, refresh failures and cancellation.
+Secrets live under `llm-pi-ai/<provider-id>` in `.credentials.yaml`. A blank key preserves the saved value. Disabling a native provider retains its credentials. After a custom connection is removed, the credential is deleted only if no configured Pi instance still references its ID. Profile and credential commits are separate: report cleanup errors and reload before retrying, rather than assuming the configuration rolled back.

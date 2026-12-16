@@ -2,7 +2,7 @@
 
 [English](prompt.md) | 中文
 
-适用于模型可见文本的规则，例如[系统提示词段落](../subsystems/execution.md)和工具描述。
+适用于模型可见文本的规则，例如[系统提示词段落](../subsystems/execution.zh.md)和工具描述。
 
 <a id="p1"></a>
 

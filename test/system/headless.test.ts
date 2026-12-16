@@ -42,6 +42,10 @@ test('headless CLI runs prompts through the model and exits with separate output
     stderr: '',
   });
   assert.deepEqual(prompts, [flagPrompt, stdinPrompt]);
+  for (const request of model.requests) {
+    const tools = request.tools as { function: { name: string } }[];
+    assert.equal(tools.filter(({ function: fn }) => fn.name === 'documentation').length, 1);
+  }
 
   await assert.rejects(run(['--cwd', paths.cwd, '--prompt', 'Fail', '--model', 'local-mock/unknown']), {
     code: 1,

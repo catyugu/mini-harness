@@ -1,16 +1,14 @@
 # Task notes
 
-This standalone TypeScript plugin records progress in the active conversation branch. Its browser entry contributes a settings field and renderers for saved notes and tool results. The server also demonstrates protected plugin storage and a child run with a request-bound wait.
+English | [中文](README.zh.md)
 
-## Build and activate
-
-Build and pack this directory with the [example setup](../README.md#build-and-install). The Host selects the exported `mini-harness-task-notes/frontend/browser` module. Install the tarball in the initialized Web Profile:
+Use Node.js 22.19 or newer and a matching CLI. Copy this project outside the repository, run `npm install`, `npm run build` and `npm pack`, then [initialize an unused Web Profile](../README.md). **Initialization overwrites a Profile with the same name.**
 
 ```sh
 mini-harness docs-example plugin add ./mini-harness-task-notes-1.0.0.tgz
 ```
 
-Add this insert patch to `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
+Replace the initial `[]` in `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
 
 ```yaml
 - insert:
@@ -18,25 +16,19 @@ Add this insert patch to `~/.mini-harness/profiles/docs-example/cordis.patch.yml
       name: mini-harness-task-notes/host
 ```
 
-Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `mini-harness docs-example`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
+Keep the ID `task-notes`: the [Host](src/plugin.ts) uses it to own records. Start `mini-harness docs-example`, select a tool-capable model and ask it to run `save_task_note`. Under Settings → Task notes change the label and save another note. A blank label is rejected. Existing records keep their saved titles.
 
-## Try the server capabilities
+## Follow the data
 
-These authenticated endpoints are relative to `/api/extensions/task-notes`. [Transport](../../packages/transport/README.md) documents the request contract.
+The `./host` export loads `dist/plugin.js` and contributes `./frontend/browser`. The [view](src/web.tsx) shares the [configuration schema](src/shared.ts), registers bilingual renderers and edits the accepted configuration. The [English metadata](locale/en.json) and [Chinese metadata](locale/zh.json) are exported separately from the [view dictionary](src/locale.ts). See [Add plugin settings](../../docs/cookbook/adding-a-settings-page.md).
 
-| Method and path          | Input and effect                                                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PUT /credential`        | Accepts a nonempty `token`, stores it with the plugin secrets service and reports credential presence.                                                             |
-| `GET /smoke`             | Reports the current label, instance setup state and credential presence.                                                                                           |
-| `POST /follow-up`        | Accepts `parentId` and `message`. Resolves the parent's committed model, creates a child and waits for its result. Returns `childId`, `runId`, Run state and text. |
-| `POST /cancel-follow-up` | Accepts `runId`. Cancels an active follow-up started by this plugin while its request is waiting. Reports whether cancellation was requested.                      |
+Use these authenticated paths under `/api/extensions/task-notes`:
 
-The follow-up route passes its request signal to Tasks. Closing that request ends the wait. The child Run continues in its own conversation. The [child-run cookbook](../../docs/cookbook/adding-a-subagent-provider.md) explains how to select the required lifetime.
+| Endpoint                 | Effect                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `PUT /credential`        | Save a nonempty `token` through plugin secrets and report presence only.                                                 |
+| `GET /smoke`             | Check the label, setup state and whether a credential exists.                                                            |
+| `POST /follow-up`        | Submit `parentId` and `message`. The child uses the committed parent model. Receive `childId`, `runId`, status and text. |
+| `POST /cancel-follow-up` | Submit `runId` to cancel an active follow-up while the request waits.                                                    |
 
-Disable the plugin to release its tool, routes and browser contributions. Previously committed records remain in the conversation; the history view falls back to their saved display metadata after the custom renderer is removed. Stop the example with `mini-harness stop`.
-
-## Read the implementation
-
-[plugin.ts](src/plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.tsx](src/web.tsx) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
-
-The examples suite builds this project against the installed package, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../docs/development.md#distribution) for `test:examples` and [plugin packaging](../../docs/plugins.md) when adapting the example.
+Disconnecting ends the wait, not the child Run. See [Run a child agent](../../docs/cookbook/adding-a-subagent-provider.md). Remove the entry to withdraw tools, routes and views. Saved notes still display through their stored metadata. Run `mini-harness stop` and `mini-harness docs-example plugin remove mini-harness-task-notes`.

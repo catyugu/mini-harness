@@ -1,27 +1,20 @@
-# Run a child agent with a selected provider
+# Run a child agent with a selected model
 
-Child agents use ordinary Sessions, Conversation and model providers. To supply another backend, [register a model provider](adding-a-model-provider.md), then select it for a child Run.
+English | [中文](adding-a-subagent-provider.zh.md)
 
-## Configure model-driven delegation
+Child agents use ordinary Sessions, Conversation and model providers. To supply another backend, [register a model provider](adding-a-model-provider.md) before selecting it for a child Run.
 
-In **Plugins → Subagents**, enable model selection, check the configured echo model and save. Ask a tool-capable agent to call `spawn` with a task and `model: { provider: "example", id: "echo" }`. Omit `model` to inherit the parent model. Use `fork` with the same arguments if the child needs the parent's prior conversation history. See [Subagents](../../packages/subagents/README.md#configuration) for model selection and limits.
+## Delegate through a tool
 
-Use the returned `sessionId` to find the child in the conversation tree and the `runId` to identify its initial Run, even if the child later accepts more work.
+Enable model selection in the Subagents settings and allow the configured echo model. Ask a tool-capable parent to use `spawn` with a task and `model: { provider: "example", id: "echo" }`. Omit `model` to inherit the parent choice. Use `fork` when the child needs earlier history. Keep `sessionId` for the child conversation and `runId` for this particular execution. See [Subagents](../../packages/subagents/README.md).
 
-## Submit a child from a plugin
+## Submit from a plugin
 
-The complete [Task notes follow-up endpoint](../../examples/task-notes/src/plugin.ts) demonstrates this sequence:
+See the [Task notes implementation](../../examples/task-notes/src/plugin.ts) and its [installation guide](../../examples/task-notes/README.md):
 
-1. Inject Sessions, Conversation, Models and Profile Scopes through Cordis.
-2. Validate the parent and message; prepare `session:<parentId>` before resolving scoped model services.
-3. Read the parent's committed model and verify it resolves in that composition.
-4. Create the child with `await harnessSessions.create({ ownerId: parentId, title })` and send `harnessConversation.send(child.id, { message, model, origin })`.
-5. Capture the handle from `currentRun(child.id)`, wait for it and use its Run ID to retrieve the saved result.
+1. Validate `parentId` and `message`. Resolve `session:<parentId>` before accessing scoped model services.
+2. Resolve the parent’s committed model in that composition.
+3. Create an owned child with `harnessSessions.create` and submit the input through `harnessConversation.send`.
+4. Capture `currentRun(child.id)` and wait on that Run ID, not whichever Run is current later.
 
-After enabling Task notes and sending a parent message with a configured model, call its authenticated `POST /api/extensions/task-notes/follow-up` endpoint with `parentId` and `message`. The response waits for the result. Disconnecting ends the wait. The child Run continues independently.
-
-For an endpoint that returns after admission, select a provider Context that outlives the request and return the child and Run IDs. Observe task failure and settlement through the [Tasks contract](../../packages/tasks/README.md). If several children share a capacity limit, use a task pool owned by the plugin.
-
-## Check lifecycle behavior
-
-Verify model selection, queued admission, cancellation, plugin removal and parent deletion. To wait from a model tool, use the execution's cooperative wait capability. A request waiting from an HTTP route has no enclosing Run. See [Execution](../subsystems/execution.md) for how cooperative waits use pool capacity.
+Disconnecting the HTTP request ends only its wait. For immediate acknowledgment, keep execution in a longer-lived provider Context and return both identifiers. In a serial model tool, use a cooperative wait so queued children can run; HTTP handlers hold no Run permit. Verify cancellation, provider removal and parent deletion against the [Tasks contract](../../packages/tasks/README.md).
