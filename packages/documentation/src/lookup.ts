@@ -7,6 +7,7 @@ import type { ToolResult } from '@mini-harness/tools';
 interface Navigation {
   modules: Record<string, string[]>;
   pages: Record<string, string>;
+  documents: Record<string, { hash: string; links: string[] }>;
   definitions: Record<string, number[]>;
   spans: { entry: string; file: string; start: number; end: number; hash: string }[];
 }
@@ -15,6 +16,7 @@ function result(text: string, state: 'finished' | 'error' = 'finished'): ToolRes
   return { state, content: [{ type: 'text', text }] };
 }
 
+const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 const own = <T>(map: Record<string, T>, key: string) => (Object.hasOwn(map, key) ? map[key] : undefined);
 
 function page(text: string, number: number, address: string, zh: boolean) {
@@ -49,6 +51,7 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
   try {
     const root = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')));
     async function read(file: string) {
+      if (posix.normalize(file) !== file || /[\\:]|^\//.test(file)) throw new Error('Invalid file');
       const absolute = resolve(root, file);
       if (!absolute.startsWith(root + sep) || (await realpath(absolute)) !== absolute)
         throw new Error('Untrusted package file');
@@ -56,7 +59,7 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
     }
     const manifest = JSON.parse(await read('package.json'));
     const index: Navigation = JSON.parse(await read('docs/reference/index.json'));
-    const { modules, definitions, pages, spans } = index;
+    const { modules, definitions, pages, spans, documents } = index;
     const names = [
       ...Object.keys(pages),
       ...Object.keys(modules).map((name) => 'modules/' + name),
@@ -67,10 +70,10 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
     for (const key of names) {
       if (!key.startsWith(prefix)) continue;
       const part = key.slice(prefix.length).split('/')[0];
-      if (part) children.add(prefix + part);
+      if (part) children.add(path === 'events' ? key : prefix + part);
     }
     const version = manifest.name + '@' + manifest.version;
-    if (!path && !match[1])
+    if (!path && !match[1] && !match[3])
       return result(
         [
           version,
@@ -104,7 +107,9 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
       const parts = [manifest.name + '/' + id, order.join(' → ')];
       if (order.includes('browser') && !order.includes('default') && !order.includes('node'))
         parts.push(zh ? '仅浏览器，不可在 Node 中运行时导入' : 'Browser only, not a Node runtime import');
-      if (id.endsWith('/host') || id.includes('/frontend/browser'))
+      else if (order.includes('default') || order.includes('node'))
+        parts.push(order.includes('browser') ? (zh ? 'Host 和浏览器' : 'Host and Browser') : 'Host');
+      if (own(definitions, 'modules/' + id + '/apply') || own(definitions, 'modules/' + id + '/default'))
         parts.push(zh ? '插件激活入口' : 'Plugin activation entry');
       return parts.join(' · ');
     }
@@ -117,42 +122,32 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
         )
       )
         throw new Error('Not a document');
+      const document = own(documents, source);
+      if (!document) throw new Error('Missing document');
       const body = await read(source);
+      if (digest(body) !== document.hash) throw new Error('Stale document');
       output.push(source, body);
-      if (file.endsWith('.md')) {
-        for (const link of body.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
-          const to = posix.join(posix.dirname(file), link[1]!).replace(/\.zh\.md$/, '.md');
-          const target = Object.keys(pages).find((key) => pages[key] === to);
-          if (target) links.add(target);
-        }
-        for (const key of body.matchAll(/[\x60]((?:modules|services|events|slots)\/[^\x60]+)[\x60]/g))
-          if (names.includes(key[1]!)) links.add(key[1]!);
-      }
+      for (const link of document.links) links.add(link);
     }
     for (const id of ids ?? []) {
       const span = spans[id]!;
       const target = manifest.exports[span.entry].types;
       const source = posix.join(posix.dirname(target), span.file);
-      if (!source.endsWith('.d.ts')) throw new Error('Not a declaration');
+      if (!target.startsWith('./') || !target.endsWith('.d.ts') || !source.endsWith('.d.ts'))
+        throw new Error('Not a declaration');
       const content = await read(source);
       const declaration = content.slice(span.start, span.end);
-      if (
-        span.start < 0 ||
-        span.end > content.length ||
-        !declaration ||
-        createHash('sha256').update(declaration).digest('hex').slice(0, 16) !== span.hash
-      )
+      if (span.start < 0 || span.end > content.length || !declaration || digest(declaration) !== span.hash)
         throw new Error('Stale declaration');
       const entry = span.entry.slice(2);
       const owner = module ? module.slice(0, module.lastIndexOf('/')) : entry;
-      output.push(
-        describe(owner),
-        span.file + ':' + content.slice(0, span.start).split('\n').length,
-        declaration,
-      );
+      output.push(describe(owner));
+      if (entry !== owner) output.push((zh ? '声明来源：' : 'Declared by: ') + describe(entry));
+      output.push(span.file + ':' + content.slice(0, span.start).split('\n').length, declaration);
       links.add('modules/' + owner);
+      links.add('modules/' + entry);
       for (const token of declaration.match(/\b[A-Z]\w*/g) ?? []) {
-        const key = 'modules/' + owner + '/' + token;
+        const key = 'modules/' + entry + '/' + token;
         if (key !== path && own(definitions, key)) links.add(key);
       }
     }

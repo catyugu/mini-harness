@@ -617,6 +617,8 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       }
       const root = await lookup('');
       assert.ok(root.includes('@catyugu/mini-harness@' + process.argv[2]));
+      assert.ok((await lookup('zh/README')).includes('zh/guides'));
+      assert.ok((await lookup('en/SECURITY')).includes('en/packages/skills'));
       assert.ok((await lookup('zh/cookbook/adding-a-tool')).includes('zh/examples/greeting-service'));
       assert.ok((await lookup('en/examples/greeting-service')).includes('src/tool.ts'));
       assert.ok((await lookup('en/examples/greeting-service/src/tool.ts')).includes('scoped_greeting'));
@@ -624,10 +626,14 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       assert.ok((await lookup('zh/modules/tools')).includes('@catyugu/mini-harness/tools'));
       const port = await lookup('zh/modules/tools/ToolPort');
       assert.ok(port.includes('register(tool:') && port.includes('requests cancellation'));
-      assert.ok((await lookup('en/events/harness/ready')).includes('harness/ready'));
-      assert.ok((await lookup('en/slots/sidebar.actions')).includes('sidebar.actions'));
+      assert.ok((await lookup('en/events')).includes('en/events/harness/ready'));
+      assert.ok((await lookup('en/events/harness/ready')).includes('Host'));
+      assert.ok((await lookup('en/slots')).includes('en/slots/sidebar.actions'));
+      assert.ok((await lookup('en/slots/sidebar.actions')).includes('Browser only'));
+      assert.ok((await lookup('en/slots/app.root')).includes('app.root'));
       assert.ok((await lookup('en/modules/ui-layout')).includes('Browser only'));
       assert.ok((await lookup('en/modules/profile/bootProfile')).includes('function bootProfile('));
+      assert.ok((await lookup('en/modules/documentation')).includes('Plugin activation entry'));
       process.stdout.write(JSON.stringify(responses));
     } finally {
       await loader.close();
@@ -729,18 +735,27 @@ async function checkPackage() {
     const inventory = new Set(normalFiles.map(({ path }) => path));
     assert.ok(inventory.has('docs/reference/index.json'));
     assert.ok(normalFiles.every(({ path }) => !path.endsWith('.i18n.yaml')));
-    for (const { path } of normalFiles) {
-      if (path.endsWith('.zh.md')) assert.ok(inventory.has(path.replace(/\.zh\.md$/, '.md')), path);
-    }
+    const { modules, documents } = JSON.parse(await readFile('dist/docs/reference/index.json', 'utf8'));
+    assert.deepEqual(
+      Object.keys(modules),
+      Object.keys(manifestEntries).map((entry) => entry.slice(2)),
+    );
     for (const [key, entry] of Object.entries<string | { types: string }>(manifestEntries)) {
       if (typeof entry !== 'string') assert.ok(inventory.has(entry.types.slice(2)), key);
     }
+    for (const path of Object.keys(documents)) assert.ok(inventory.has(path), 'Unpublished: ' + path);
+    for (const path of inventory) {
+      if (!path.endsWith('.md') || path.startsWith('vendor/') || path.endsWith('THIRD_PARTY_NOTICES.md'))
+        continue;
+      assert.ok(Object.hasOwn(documents, path), 'Unindexed: ' + path);
+      assert.ok(
+        inventory.has(path.replace(/(?:\.zh)?\.md$/, path.endsWith('.zh.md') ? '.md' : '.zh.md')),
+        path,
+      );
+    }
     console.log(
-      'Published documentation:',
-      normalFiles
-        .filter(({ path }) => /\.md$/.test(path) && !path.startsWith('vendor/'))
-        .map(({ path }) => path)
-        .join(' '),
+      'Published guide pairs:',
+      Object.keys(documents).filter((file) => file.endsWith('.zh.md')).length,
     );
     const publicFiles = normalFiles.filter(({ path }) =>
       /^(?:browser|packages\/app\/web-app\/public)\//.test(path),

@@ -19,7 +19,7 @@ npm run build
 npm pack
 ```
 
-For an unpublished release, replace the first command with `npm install --no-save /path/to/mini-harness.tgz`. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
+For an unpublished release, replace the first command with `npm install --no-save /path/to/mini-harness.tgz`. Omitting `--no-save` can replace the `peerDependencies` range with a local path that the target Profile cannot resolve. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
 
 Use an unused Profile name. **This command replaces the entire named Profile directory.** Run it once, not for each plugin you add to the same Profile.
 

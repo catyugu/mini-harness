@@ -115,6 +115,22 @@ test('Web runs with management disabled and persists edits to the sole user laye
     };
     assert.match(await read('en/cookbook/adding-a-tool'), /en\/examples\/greeting-service/);
     assert.match(await read('zh/cookbook/adding-a-tool'), /zh\/examples\/greeting-service/);
+    await profile.update([{ id: 'locale', config: { preference: 'zh' } }]);
+    assert.equal(await read('cookbook/adding-a-tool'), await read('zh/cookbook/adding-a-tool'));
+    assert.match(await read('en/cookbook/adding-a-tool'), /en\/examples\/greeting-service/);
+    const source = readFileSync(new URL('../../docs/profiles.md', import.meta.url), 'utf8');
+    let part = await read('en/profiles');
+    let whole = '';
+    let page = 1;
+    for (;;) {
+      const next = /\n\nNext: (\S+)$/.exec(part);
+      if (!next) break;
+      assert.equal(next[1], 'en/profiles#' + ++page);
+      whole += part.slice(0, next.index);
+      part = await read(next[1]!);
+    }
+    assert.equal((whole + part).split(source).length, 2);
+    assert.equal((await lookup('en/profiles#' + (page + 1))).state, 'error');
     await profile.update([{ id: 'documentation', disabled: true }]);
     assert.equal(docs().length, 0);
     assert.equal(tool.binding.available(), false);

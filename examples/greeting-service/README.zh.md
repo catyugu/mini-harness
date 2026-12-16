@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-本工程把一个 Cordis 服务接到 HTTP 路由和会话工具上。将目录复制到仓库外，准备 Node.js 22.19 或更新版本及配套 CLI。在副本中依次运行 `npm install`、`npm run build`、`npm pack`。若使用未发布的版本，安装时传入该发行包路径。
+本工程把一个 Cordis 服务接到 HTTP 路由和会话工具上。将目录复制到仓库外，准备 Node.js 22.19 或更新版本及配套 CLI。在副本中依次运行 `npm install`、`npm run build`、`npm pack`。若使用未发布的版本，请将第一条命令替换为[本地安装命令](../README.zh.md)。
 
 ## 启用路由
 

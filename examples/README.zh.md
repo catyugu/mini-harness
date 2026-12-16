@@ -19,7 +19,7 @@ npm run build
 npm pack
 ```
 
-目标版本尚未发布时，将第一条命令替换为 `npm install --no-save /path/to/mini-harness.tgz`。请使用配套的 CLI。TypeScript 预设和浏览器使用的 Vite 预设都来自已安装的包。
+目标版本尚未发布时，将第一条命令替换为 `npm install --no-save /path/to/mini-harness.tgz`。如果省略 `--no-save`，npm 可能把 `peerDependencies` 中的版本范围改成目标 Profile 无法解析的本地路径。请使用配套的 CLI。TypeScript 预设和浏览器使用的 Vite 预设都来自已安装的包。
 
 请使用未占用的 Profile 名。**下列命令会替换整个同名 Profile 目录。** 初始化一次即可，为同一 Profile 添加其他插件时不要重复执行。
 

@@ -38,7 +38,7 @@ export function apply(ctx: Context) {
 
 ## 构建、启用和调用
 
-使用 Node.js 22.19 或更新版本、配套的 CLI 和未使用过的 Profile 名。**初始化命令会覆盖同名 Profile 目录。** 在副本中运行：
+使用 Node.js 22.19 或更新版本、配套的 CLI 和未使用过的 Profile 名。**初始化命令会覆盖同名 Profile 目录。** 若使用未发布的版本，请将第一条命令替换为 `npm install --no-save /path/to/mini-harness.tgz`。否则 npm 可能把 `peerDependencies` 改成本地文件路径，导致 Profile 拒绝安装插件。在副本中运行：
 
 ```sh
 npm install
@@ -48,7 +48,7 @@ mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 
-如果目标版本尚未发布，请安装同一版本的发行包，不要依赖 npm 自动解析对等依赖。用下列序列替换初始的 `[]`，文件为 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`：
+用下列序列替换初始的 `[]`，文件为 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`：
 
 ```yaml
 - insert:

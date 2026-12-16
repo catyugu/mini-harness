@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-This project connects a Cordis service to an HTTP route and a session tool. Copy the directory outside the repository. Use Node.js 22.19 or newer and a matching CLI. Run `npm install`, `npm run build` and `npm pack` in the copy. For an unpublished release, supply its tarball to the install command.
+This project connects a Cordis service to an HTTP route and a session tool. Copy the directory outside the repository. Use Node.js 22.19 or newer and a matching CLI. Run `npm install`, `npm run build` and `npm pack` in the copy. For an unpublished release, use [the local tarball command](../README.md) instead of the first command.
 
 ## Enable the route
 

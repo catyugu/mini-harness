@@ -1,5 +1,6 @@
-import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, cpSync, existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, posix, resolve, sep } from 'node:path';
+import { marked } from 'marked';
 import { buildBrowser } from './build-browser.ts';
 import { writeReference } from './reference.ts';
 import {
@@ -84,25 +85,40 @@ for (const { specifier, address, directory, entry, target, frontend } of entries
   exports[specifier] = published;
 }
 
-for (const path of [
-  'README.md',
-  'SECURITY.md',
-  'LICENSE',
-  'THIRD_PARTY_NOTICES.md',
-  'docs',
-  'examples',
-  'profiles',
-]) {
+for (const path of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'examples', 'profiles']) {
   cpSync(path, join('dist', path), {
     recursive: true,
     filter: (file) => !file.endsWith('.i18n.yaml') && !/[/\\](?:node_modules|dist)$/.test(file),
   });
 }
 
-for (const { directory } of workspace.values()) {
-  if (directory.startsWith('vendor/') || !existsSync(join(directory, 'README.zh.md'))) continue;
-  for (const file of ['README.md', 'README.zh.md'])
-    cpSync(join(directory, file), join('dist/docs', directory, file));
+// Keep package guides independent of the layout of executable modules. Project
+// links from the checkout into the published tree without rewriting code samples.
+const publish = (file: string) => (file.startsWith('packages/') ? 'docs/' + file : file);
+for (const source of globSync(
+  ['README*.md', 'SECURITY*.md', 'docs/**/*.md', 'packages/**/README*.md', 'examples/**/*.md'],
+  {
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      'docs/{AGENTS,conventions,development}*.md',
+      'docs/{code-style,core-guidelines}/**',
+    ],
+  },
+)) {
+  const file = source.split(sep).join('/');
+  const output = publish(file);
+  let body = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
+  marked.walkTokens(marked.lexer(body), (token) => {
+    if (token.type !== 'link' && token.type !== 'image') return;
+    const [path] = token.href.split('#');
+    if (!path || /^(?:\w+:|\/\/)/.test(path)) return;
+    const target = publish(posix.join(posix.dirname(file), path));
+    const href = posix.relative(posix.dirname(output), target);
+    if (href !== path) body = body.replaceAll(token.raw, token.raw.replace('](' + path, '](' + href));
+  });
+  mkdirSync(join('dist', posix.dirname(output)), { recursive: true });
+  writeFileSync(join('dist', output), body);
 }
 
 const manifest = {
@@ -130,7 +146,10 @@ const manifest = {
     '!**/*.spec.js',
     '!docs/**/*.js',
     '!examples/**/*.js',
+    'README.md',
+    'README.zh.md',
     'SECURITY.md',
+    'SECURITY.zh.md',
     'THIRD_PARTY_NOTICES.md',
   ],
   engines,

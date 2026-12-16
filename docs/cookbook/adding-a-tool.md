@@ -38,7 +38,7 @@ export function apply(ctx: Context) {
 
 ## Build, activate and call
 
-Use Node.js 22.19 or newer, the matching CLI, and an unused Profile name. **The initialization command replaces the named Profile directory.** Inside the copy, run:
+Use Node.js 22.19 or newer, the matching CLI, and an unused Profile name. **The initialization command replaces the named Profile directory.** For an unpublished build, replace the first command with `npm install --no-save /path/to/mini-harness.tgz`. Otherwise npm can rewrite `peerDependencies` to a local file path and the Profile may reject the plugin. Inside the copy, run:
 
 ```sh
 npm install
@@ -48,7 +48,7 @@ mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 
-For an unpublished version install the same release tarball instead of relying on npm to resolve the peer. Replace the initial `[]` with this sequence in `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
+Replace the initial `[]` with this sequence in `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
 
 ```yaml
 - insert:
