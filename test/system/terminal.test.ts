@@ -489,7 +489,7 @@ test(
     const shellPrompt = (output: string) =>
       windows
         ? output.toLowerCase().includes((terminal.cwd + '>').toLowerCase())
-        : /(?:^|\n)[$#]/m.test(output);
+        : /[$#] *$/.test(output);
     await read(shellPrompt);
     await call('terminal_send', { input: 'node -i\r', timeoutMs: 0 });
     await read((output) => output.includes('Welcome to Node.js') && /^> *$/m.test(output));
@@ -681,7 +681,7 @@ test(
       const script = commands[shell];
       if (!executable || !script) continue;
       const { id } = await call('terminal_open', { shell });
-      if (shell === 'pwsh' || shell === 'powershell') await read(id, (output) => /PS [^\r\n]*>/.test(output));
+      if (shell === 'pwsh' || shell === 'powershell') await read(id, (output) => /PS [^>]*> *$/.test(output));
       await call('terminal_send', { id, input: script + '\r', timeoutMs: 0 });
       await read(id, (output) => output.includes('SCOPE-中文'));
       await call('terminal_close', { id });
