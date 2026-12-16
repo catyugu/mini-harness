@@ -108,6 +108,19 @@ function RecordView({
   );
 }
 
+// Move the row's natural position under its sticky header before removing the body.
+function anchorDisclosure(view: HTMLElement, target: EventTarget) {
+  if (!(target instanceof Element)) return false;
+  const trigger = target.closest('[data-disclosure-row][aria-expanded="true"]');
+  if (!trigger || trigger.closest('[data-history-scroll]') !== view) return false;
+  const header = trigger.closest('[data-disclosure-header]')!;
+  const row = header.closest('[data-disclosure]')!;
+  const offset = header.getBoundingClientRect().top - row.getBoundingClientRect().top;
+  if (offset <= 0) return false;
+  view.scrollTop -= offset;
+  return true;
+}
+
 function atBottom(view: HTMLElement) {
   return view.scrollHeight - view.clientHeight - view.scrollTop <= 24;
 }
@@ -141,6 +154,10 @@ function ExecutionBody({ active, children }: { active: boolean; children: ReactN
   return (
     <div
       ref={viewport}
+      data-history-scroll
+      onClickCapture={({ currentTarget, target }) => {
+        if (anchorDisclosure(currentTarget, target)) following.current = false;
+      }}
       className={css['execution-scroll']!}
       onScroll={({ currentTarget: node }) => {
         if (following.current && node.scrollTop === followedOffset.current) return;
@@ -654,6 +671,10 @@ export function registerHistory(ctx: Context) {
               className={css.messages!}
               aria-label={t('messages')}
               ref={viewport}
+              data-history-scroll
+              onClickCapture={({ currentTarget, target }) => {
+                if (anchorDisclosure(currentTarget, target)) setFollowing(false);
+              }}
               onScroll={({ currentTarget: node }) => {
                 if (following && node.scrollTop === followedOffset.current) return;
                 if (node.clientHeight) setFollowing(atBottom(node));

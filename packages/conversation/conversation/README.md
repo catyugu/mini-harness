@@ -4,6 +4,8 @@ Conversation owns message admission, delivery, Run coordination, transcript proj
 
 The `conversation-runtime` Profile entry provides `harnessConversation`. The independent `run-execution` entry provides the default `harnessRunExecution` strategy. `conversation-services` maps Conversation commands and projections to HTTP and connects the browser services. Replacing a strategy does not replace the domain or its synchronization contract.
 
+Expanded history rows keep their header at the top of the containing scroll area until the row ends. Collapsing a pinned row keeps its header in view within that area, including inside execution details.
+
 ## Message lifecycle
 
 [`@catyugu/mini-harness/conversation`](src/index.ts) exposes admission and query operations. `send(id, input)` returns a stable Message ID after the original input, attachments and selected delivery mode have been durably accepted. Supplying the same `messageId` again is idempotent, including after delivery, cancellation or failure. `create(input)` publishes a Session and its first ordinary accepted input together through Sessions initialization; it returns the Session summary and Message ID. Repeating the creation Message ID, including after a lost response or restart, returns that same published Session. Sessions owns the deterministic initialization identity and serializes publication.

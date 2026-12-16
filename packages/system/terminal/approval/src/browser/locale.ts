@@ -9,8 +9,6 @@ export const en = {
   once: 'Allow once',
   session: 'Allow for session and forks',
   stop: 'Stop',
-  saveConfiguration: 'Save approval settings',
-  saved: 'Saved.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   defaultMode: '默认审批模式',
@@ -23,8 +21,6 @@ export const zh: Record<keyof typeof en, string> = {
   once: '允许一次',
   session: '允许此对话及分支',
   stop: '停止',
-  saveConfiguration: '保存审批设置',
-  saved: '已保存。',
 };
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {

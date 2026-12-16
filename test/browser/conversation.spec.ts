@@ -403,12 +403,30 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(defaultMode).toHaveValue('standard');
   await defaultMode.selectOption('automatic');
   await expect(defaultMode).toHaveValue('automatic');
-  const saved = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),
-  );
-  await page.getByRole('button', { name: 'Save approval settings', exact: true }).click();
-  expect((await saved).ok()).toBe(true);
+  const timeout = page.getByRole('spinbutton', { name: 'Command timeout (ms)' });
+  const inherited = await timeout.inputValue();
+  await timeout.fill('45678');
+  async function submit(label: string, method: string) {
+    const writes = ['terminal', 'approval'].map((plugin) =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === method &&
+          new URL(response.url()).pathname === '/api/settings/plugins/' + plugin,
+      ),
+    );
+    await page.getByRole('button', { name: label, exact: true }).click();
+    for (const response of await Promise.all(writes)) expect(response.ok()).toBe(true);
+    // Applying the Profile can remount the catalog. Read back the persisted values.
+    await page.reload();
+    await page.getByRole('button', { name: 'Browse plugins' }).click();
+    await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+  }
+  await submit('Save configuration', 'PUT');
+  await expect(timeout).toHaveValue('45678');
+  await expect(defaultMode).toHaveValue('automatic');
+  await submit('Restore defaults', 'DELETE');
+  await expect(timeout).toHaveValue(inherited);
+  await expect(defaultMode).toHaveValue('standard');
 });
 
 test('the optional continuation menu follows the active session', async ({ page, launch }) => {

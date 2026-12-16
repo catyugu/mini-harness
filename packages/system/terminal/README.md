@@ -2,7 +2,7 @@
 
 Terminal contributes the `shell` tool and the persistent `terminal_*` tools. It owns interpreter selection, command output capture and conversation terminal IDs. [Process](../process/README.md) owns the native resources.
 
-Both surfaces come from one plugin, so they share the interpreter table, the working directory, the output limit and the optional Approval policy. **Plugins → Terminal** configures the default interpreter, command timeout and output byte limit. The approval mode and deadline appear below those controls. Use **Settings → Built-in plugins → Terminal** to switch both tools on or off. Disabling the entry removes both surfaces and drains the terminals it started.
+Both surfaces come from one plugin, so they share the interpreter table, the working directory, the output limit and the optional Approval policy. **Plugins → Terminal** configures the default interpreter, command timeout and output byte limit. The approval mode and deadline appear below those controls. One **Save configuration** button applies edits to both plugins. **Restore defaults** clears both sets of overrides and uses the inherited Profile values. Use **Settings → Built-in plugins → Terminal** to switch both tools on or off. Disabling the entry removes both surfaces and drains the terminals it started.
 
 The `terminal-web` adapter serves interpreter discovery and contributes tool cards and settings. Command completion and coalesced terminal activity emit `workspace/files-changed`.
 

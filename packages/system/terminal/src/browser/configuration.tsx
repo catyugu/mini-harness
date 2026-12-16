@@ -1,4 +1,5 @@
 import css from './style.module.css';
+import type { ComponentProps, ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import {
   clientConfig,
@@ -10,6 +11,23 @@ import {
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits, terminalRemote, type ShellInfo } from '../index.ts';
 import { en, zh } from './locale.ts';
+
+type ApprovalFields = Pick<
+  ComponentProps<typeof SettingsForm>,
+  'state' | 'onSave' | 'onDiscard' | 'children'
+> & {
+  onRestore(): void;
+};
+
+declare module '@mini-harness/ui-slots' {
+  interface SlotMap {
+    'terminal.approval': {
+      kind: 'single';
+      scope: 'root';
+      props: { renderForm(fields: ApprovalFields): ReactNode };
+    };
+  }
+}
 
 function registerConfiguration(ctx: Context) {
   const remote = ctx['remote.terminal'];
@@ -62,23 +80,42 @@ function registerConfiguration(ctx: Context) {
           ['timeoutMs', shellLimits.timeoutMs],
           ['maxOutputBytes', shellLimits.maxOutputBytes],
         ] as const;
-        return (
-          <>
+        const renderForm = (approval?: ApprovalFields) => {
+          const other = approval?.state;
+          const dirty = state.dirty || !!other?.dirty;
+          const saving = state.saving || !!other?.saving;
+          return (
             <SettingsForm
-              state={state}
-              onSave={actions.save}
-              onDiscard={actions.discard}
+              state={{
+                dirty,
+                saving,
+                writable: state.writable && (other?.writable ?? true),
+                invalid: state.invalid || !!other?.invalid,
+                saved: !dirty && !saving && (state.saved || !!other?.saved),
+                reason: state.reason ?? other?.reason,
+                error: state.error ?? other?.error,
+              }}
+              onSave={() => {
+                if (state.invalid || other?.invalid || saving) return;
+                if (state.dirty) void actions.save();
+                if (approval?.state.dirty) approval.onSave();
+              }}
+              onRestore={() => {
+                void actions.restore();
+                approval?.onRestore();
+              }}
+              onDiscard={() => {
+                actions.discard();
+                approval?.onDiscard();
+              }}
               formatError={formatError}
-              labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+              labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restoreDefaults') }}
             >
               <p className={css.hint!}>{t('permissions')}</p>
               <ConfigField
                 name="shell"
                 label={t('defaultInterpreter')}
                 value={current ?? ''}
-                overridden={state.fields.shell.overridden}
-                resetLabel={t('restore')}
-                onReset={() => actions.resetField('shell')}
                 onChange={(value) => actions.edit('shell', value)}
                 choices={[
                   ...(!current ? [{ value: '', label: t('noShell') }] : []),
@@ -99,17 +136,15 @@ function registerConfiguration(ctx: Context) {
                   min={minimum}
                   max={maximum}
                   value={state.fields[key].text}
-                  overridden={state.fields[key].overridden}
                   invalid={state.fields[key].invalid}
-                  resetLabel={t('restore')}
-                  onReset={() => actions.resetField(key)}
                   onChange={(value) => actions.edit(key, value)}
                 />
               ))}
+              {approval?.children}
             </SettingsForm>
-            {renderSlot('terminal.approval', {})}
-          </>
-        );
+          );
+        };
+        return renderSlot('terminal.approval', { renderForm }, { fallback: renderForm() });
       },
     ),
   );
