@@ -64,6 +64,19 @@ interface InstalledPackage {
   cli(...args: string[]): Promise<{ stdout: string }>;
 }
 
+function launcher(installed: string) {
+  return (home: string, ...args: string[]) =>
+    execFile(
+      process.execPath,
+      [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
+      {
+        cwd: installed,
+        env: { ...process.env, MINI_HARNESS_HOME: home },
+        timeout: 120000,
+      },
+    );
+}
+
 interface InstalledWeb {
   origin: string;
   token: string;
@@ -936,16 +949,7 @@ async function checkPackage() {
     const published = join(installed, 'node_modules', name);
     const { root, paths } = createFixturePaths(mock.url, published);
     fixtureRoot = root;
-    const cliWithHome = (home: string, ...args: string[]) =>
-      execFile(
-        process.execPath,
-        [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
-        {
-          cwd: installed,
-          env: { ...process.env, MINI_HARNESS_HOME: home },
-          timeout: 120000,
-        },
-      );
+    const cliWithHome = launcher(installed);
     const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
     const manifest = JSON.parse(await readFile(join(published, 'package.json'), 'utf8'));
     const decoy = join(work, 'other', 'node_modules', name);
@@ -1104,8 +1108,16 @@ async function checkPackage() {
     assert.match(headless.stdout, /Mock response/);
 
     const installation = { work, installed, name, published, version: manifest.version, paths, cli };
-    if (withExamples) await checkExamples(installation);
-    else await checkWeb(installation);
+    if (withExamples) {
+      // A loaded native module (the installed filesystem lease backend) stays mapped
+      // until process exit on Windows. Close that process before deleting the install.
+      const { stdout } = await execFile(process.execPath, [
+        process.argv[1]!,
+        '--installed-examples',
+        JSON.stringify(installation),
+      ]);
+      process.stdout.write(stdout);
+    } else await checkWeb(installation);
     const output = process.env.MINI_HARNESS_PACK_OUTPUT;
     if (output) await cp(join(work, filename), output);
     console.log(filename + ' passed clean installation, CLI, browser assets and native agent smoke checks');
@@ -1118,4 +1130,7 @@ async function checkPackage() {
   }
 }
 
-await checkPackage();
+if (process.argv[2] === '--installed-examples') {
+  const pkg: Omit<InstalledPackage, 'cli'> = JSON.parse(process.argv[3]!);
+  await checkExamples({ ...pkg, cli: launcher(pkg.installed).bind(null, pkg.paths.home) });
+} else await checkPackage();
