@@ -42,7 +42,15 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await openApp(page, host);
   await page.getByRole('button', { name: 'Open workspace panel' }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
-  await panel.getByRole('button', { name: /Workspace files/ }).click();
+  const filesEntry = panel.getByRole('button', { name: /Workspace files/ });
+  const changesEntry = panel.getByRole('button', { name: /Git changes/ });
+  for (const entry of [filesEntry, changesEntry]) {
+    const icon = entry.locator('img');
+    await expect(icon).toHaveAttribute('src', /\/assets\/icon-[\w-]+\.svg$/);
+    await expect.poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.screenshot({ path: 'test-results/workspace-panel-start-after.png' });
+  await filesEntry.click();
   const folder = panel.getByRole('button', { name: 'docs', exact: true });
   const guideEntry = panel.getByRole('button', { name: 'guide.md', exact: true });
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
@@ -265,6 +273,11 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await send('Edit twice');
   await expect(source).toContainText('const updated = 3;');
   await send('Fail to edit');
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
+  const groups = page.locator('[data-execution]');
+  await expect(groups).toHaveCount(3);
+  await expect(groups.last()).toHaveAttribute('data-open', 'false');
+  await groups.last().locator('[data-disclosure-row]').first().click();
   const failed = card('edit', 'Failed');
   const pathPreview = failed.locator('[data-disclosure-preview]');
   await expect(pathPreview).toHaveText(longPath);
@@ -278,10 +291,18 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await openTool(failed);
   await expect(failed.getByText(/Text to replace was not found/)).toBeVisible();
   await expect(failed.getByText(/"newText": "Never applied"/)).toBeVisible();
+  const argumentsBlock = failed.locator('pre').filter({ hasText: longPath }).first();
+  await expect(argumentsBlock).toBeVisible();
+  await expect
+    .poll(() => argumentsBlock.evaluate((node) => node.scrollWidth - node.clientWidth))
+    .toBeLessThanOrEqual(1);
   await expect(failed.locator('pre[data-code-block]')).toHaveCount(0);
 
   await page.reload();
   await activeTab('update.js');
+  await expect(groups).toHaveCount(3);
+  await groups.nth(0).locator('[data-disclosure-row]').first().click();
+  await groups.nth(1).locator('[data-disclosure-row]').first().click();
   const write = card('write');
   await openTool(write);
   await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);

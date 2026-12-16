@@ -12,6 +12,7 @@ import {
   expectInViewport,
   openApp,
   patchSettings,
+  settingsSection,
 } from '../support/browser.ts';
 
 test('workspace references and uploaded files preserve draft identity and preview ownership', async ({
@@ -111,7 +112,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   expect(JSON.stringify(mock.requests[0])).toContain('Review carefully.');
 
   await draft.fill('Keep this draft');
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByLabel('New conversation', { exact: true }).click();
   await expect(draft.locator('.cm-placeholder')).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Conversation tree' })
@@ -147,7 +148,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   await expect(panel.getByRole('tab', { name: 'task.txt' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByText('ATTACHED TASK', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Close workspace panel' }).click();
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByLabel('New conversation', { exact: true }).click();
   await page.setViewportSize({ width: 390, height: 700 });
   await page.locator('#composer input[type=file]').setInputFiles({
     name: 'upload.webm',
@@ -237,7 +238,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response', firstAnswerTimeout);
   expect(mock.requests.at(-1)?.model).toBe('second-model');
 
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByLabel('New conversation', { exact: true }).click();
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await chooseModel(page, 'local-mock second-model');
   const updated = page.waitForResponse(
@@ -334,10 +335,10 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toHaveText('');
   const approval = page.getByRole('listbox', { name: 'Approval' });
   await page.getByRole('button', { name: 'Approval: Ask when needed' }).click();
-  await approval.getByRole('option', { name: 'Auto-approve' }).click();
+  await approval.getByRole('option', { name: 'Full trust' }).click();
   await expect(approval).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Approval: Auto-approve' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Approval: Auto-approve' }).click();
+  await expect(page.getByRole('button', { name: 'Approval: Full trust' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Approval: Full trust' }).click();
   await approval.getByRole('option', { name: 'Ask when needed' }).click();
   await expect(approval).toBeHidden();
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
@@ -347,7 +348,15 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await patchSettings(host, [{ id: 'approval', disabled: false }]);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
-  await patchSettings(host, [{ id: 'terminal', disabled: true }]);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Built-in plugins').click();
+  const terminal = page.getByRole('switch', { name: 'Terminal', exact: true });
+  await expect(page.getByRole('switch', { name: 'Approval', exact: true })).toHaveCount(0);
+  await terminal.click();
+  await expect(terminal).not.toBeChecked();
+  await terminal.click();
+  await expect(terminal).toBeChecked();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
@@ -386,17 +395,38 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(page.getByRole('button', { name: 'Tool access: Normal' })).toHaveCount(0);
   await page.unroute(permission);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
-  await page.getByRole('button', { name: 'Approval settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+  const interpreter = page.getByRole('combobox', { name: 'Default interpreter', exact: true });
+  await expect(interpreter).toHaveValue(process.platform === 'win32' ? 'cmd' : 'sh');
+  await expect(interpreter.getByRole('option', { name: 'Platform default' })).toHaveCount(0);
   const defaultMode = page.getByRole('combobox', { name: 'Default approval mode', exact: true });
   await expect(defaultMode).toHaveValue('standard');
   await defaultMode.selectOption('automatic');
   await expect(defaultMode).toHaveValue('automatic');
-  const saved = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),
-  );
-  await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
-  expect((await saved).ok()).toBe(true);
+  const timeout = page.getByRole('spinbutton', { name: 'Command timeout (ms)' });
+  const inherited = await timeout.inputValue();
+  await timeout.fill('45678');
+  async function submit(label: string, method: string) {
+    const writes = ['terminal', 'approval'].map((plugin) =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === method &&
+          new URL(response.url()).pathname === '/api/settings/plugins/' + plugin,
+      ),
+    );
+    await page.getByRole('button', { name: label, exact: true }).click();
+    for (const response of await Promise.all(writes)) expect(response.ok()).toBe(true);
+    // Applying the Profile can remount the catalog. Read back the persisted values.
+    await page.reload();
+    await page.getByRole('button', { name: 'Browse plugins' }).click();
+    await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+  }
+  await submit('Save configuration', 'PUT');
+  await expect(timeout).toHaveValue('45678');
+  await expect(defaultMode).toHaveValue('automatic');
+  await submit('Restore defaults', 'DELETE');
+  await expect(timeout).toHaveValue(inherited);
+  await expect(defaultMode).toHaveValue('standard');
 });
 
 test('the optional continuation menu follows the active session', async ({ page, launch }) => {
@@ -436,18 +466,9 @@ test('the optional continuation menu follows the active session', async ({ page,
   await expect(button).toHaveAccessibleName(/Autonomous loop/);
   await button.click();
   await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
-  await page.getByRole('menuitem', { name: 'Pause', exact: true }).click();
-  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
-  await button.click();
-  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
-  await page.keyboard.press('Enter');
-  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
-  await expect(button).toBeFocused();
-  await button.click();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Tab');
-  await expect(button).not.toHaveAccessibleName(/Paused/);
-  await expect(button).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: 'Pause', exact: true })).toHaveCount(0);
+  await page.getByRole('menuitemradio', { name: 'Off', exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Off/);
   await patchSettings(host, [{ id: 'auto-continue', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(draft).toBeVisible();

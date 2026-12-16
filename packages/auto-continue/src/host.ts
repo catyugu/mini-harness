@@ -17,13 +17,12 @@ import { marked, Guard } from './guard.ts';
 const namespace = 'auto-continue';
 interface State {
   mode: Mode | 'default';
-  paused: boolean;
   retries: number;
   iterations: number | 'done';
   guard?: string;
   source?: string;
 }
-const initial: State = { mode: 'default', paused: false, retries: 0, iterations: 0 };
+const initial: State = { mode: 'default', retries: 0, iterations: 0 };
 function policyRecord(data: State): PluginRecord<State> {
   return { type: 'plugin-record', namespace, key: 'policy', category: 'execution', data };
 }
@@ -39,6 +38,9 @@ function offline() {
 function setup(ctx: Context) {
   const { harnessConversation: runs, harnessSessions: sessions } = ctx;
   const config = () => ctx.fiber.effectiveConfig as Static<typeof ConfigSchema>;
+  ctx.on('internal/update', () => {
+    ctx.get('harnessChanges')?.invalidate(namespace);
+  });
   const signal = ctx.fiber.signal;
   const plans = new Map<string, ReturnType<typeof setTimeout>>();
   const queued = new Map<string, string>();
@@ -55,15 +57,13 @@ function setup(ctx: Context) {
   });
   const enabled = (id: string) => {
     const state = read(id);
-    if (state.paused || !sessions.get(id)) return 'off';
+    if (!sessions.get(id)) return 'off';
     if (
       sessions.get(id)?.ownerId &&
       (!config().resumeSubagents ||
         sessions.ancestors(id).some((parent) => {
           const policy = read(parent.id);
-          return (
-            policy.paused || policy.mode === 'off' || runs.info(parent.id)?.cancellationReason === 'stop'
-          );
+          return policy.mode === 'off' || runs.info(parent.id)?.cancellationReason === 'stop';
         }))
     )
       return 'off';
@@ -107,23 +107,17 @@ function setup(ctx: Context) {
     web.harnessChanges.register(namespace);
     const status = (id: string) => {
       sessions.assertAvailable(id);
-      const { mode, paused } = read(id);
-      return { mode: resolveMode(mode), paused, pending: plans.has(id) };
+      const { mode } = read(id);
+      return { mode: resolveMode(mode), pending: plans.has(id) };
     };
     web.harnessRoutes.expose(continuation, {
       read: ({ id }) => status(id),
       change({ id, action }) {
         sessions.assertAvailable(id);
         if (action === resolveMode(read(id).mode)) return status(id);
-        if (action === 'off' || action === 'pause')
-          for (const child of sessions.descendants([id])) cancel(child);
+        if (action === 'off') for (const child of sessions.descendants([id])) cancel(child);
         else cancel(id);
-        save(
-          id,
-          action === 'pause' || action === 'resume'
-            ? { ...read(id), paused: action === 'pause' }
-            : { ...initial, mode: action },
-        );
+        save(id, { ...initial, mode: action });
         return status(id);
       },
     });
@@ -167,7 +161,7 @@ function setup(ctx: Context) {
     if (source === 'user') {
       const state = read(id);
       if (state.retries || state.iterations || state.guard || state.source)
-        save(id, { ...initial, mode: state.mode, paused: state.paused });
+        save(id, { ...initial, mode: state.mode });
     }
   });
   function plan(run: RunInfo) {
@@ -184,15 +178,16 @@ function setup(ctx: Context) {
     const output = assistant?.role === 'assistant' ? assistant : undefined;
 
     let reason: string;
+    let interruptedAt: number | undefined;
+    const answer =
+      run.state === 'completed' && output?.stopReason === 'stop'
+        ? runs.result(id, run.id)?.answer
+        : undefined;
     let loop = false;
     if (run.state === 'interrupted') {
       const activity = position.leafId && sessions.entry(id, position.leafId);
-      if (
-        !settings.resumeOnStartup ||
-        !activity ||
-        Date.now() - Date.parse(activity.timestamp) > settings.resumeWindowMs
-      )
-        return;
+      if (!activity) return;
+      interruptedAt = Date.parse(activity.timestamp);
       if (output?.stopReason === 'error' && output.errorKind !== 'transient') return;
       if (output?.stopReason === 'aborted' && output.errorKind && output.errorKind !== 'transient') return;
       reason = 'The host was interrupted.';
@@ -203,23 +198,27 @@ function setup(ctx: Context) {
     } else if (run.state === 'completed' && output?.stopReason === 'length') {
       reason = 'The previous response reached its output limit. Resume without repeating it.';
     } else if (run.state === 'completed' && output?.stopReason === 'stop') {
-      const answer = runs.result(id, run.id)?.answer;
       if (!answer?.trim()) reason = 'The last turn produced no visible answer. Provide the missing result.';
       else if (mode === 'loop') {
-        if (marked(answer, settings.stopMarker)) {
-          save(id, { ...state, iterations: 'done' });
-          return;
-        }
-        reason =
-          settings.loopPrompt +
-          ' When complete, finish with this marker alone on a line: ' +
-          settings.stopMarker;
+        reason = '';
         loop = true;
       } else return;
     } else return;
     const { iterations, retries } = state;
     const nextIterations = iterations + Number(loop);
-    if (loop ? iterations >= settings.maxLoopIterations : retries >= settings.maxRetries) return;
+    const allowed = (policy: Static<typeof ConfigSchema>) => {
+      if (
+        interruptedAt !== undefined &&
+        (!policy.resumeOnStartup || Date.now() - interruptedAt > policy.resumeWindowMs)
+      )
+        return false;
+      if (loop && answer && marked(answer, policy.stopMarker)) {
+        save(id, { ...state, iterations: 'done' });
+        return false;
+      }
+      return loop ? iterations < policy.maxLoopIterations : retries < policy.maxRetries;
+    };
+    if (!allowed(settings)) return;
     if (runs.summary(id).waitingForUser || runs.inputRestriction(id)) return;
     // A cancelled startup plan must not be armed again by another restart.
     if (run.state === 'interrupted') save(id, { ...state, source: run.id });
@@ -240,15 +239,17 @@ function setup(ctx: Context) {
       if (signal.aborted) return;
       try {
         changed(id);
+        const current = config();
         if (
           sessions.historyPosition(id) !== position ||
           position.sequence !== sequence ||
           enabled(id) !== mode ||
-          runs.info(id)?.id !== run.id
+          runs.info(id)?.id !== run.id ||
+          !allowed(current)
         )
           return;
         if (output?.errorKind === 'transient' && offline()) {
-          schedule(Math.max(5000, settings.cooldownMs));
+          schedule(Math.max(5000, current.cooldownMs));
           return;
         }
         const log = { entry: (key: string) => sessions.entry(id, key) };
@@ -269,8 +270,12 @@ function setup(ctx: Context) {
             ? 'The last tool finished.'
             : 'The last tool finished without result delivery.';
         const message = [
-          reason,
-          loop ? '' : settings.continuePrompt,
+          loop
+            ? current.loopPrompt +
+              ' When complete, finish with this marker alone on a line: ' +
+              current.stopMarker
+            : reason,
+          loop ? '' : current.continuePrompt,
           tool,
           'Inspect workspace and external state first. Never replay uncertain side effects or bypass user approval.',
         ]
@@ -288,7 +293,6 @@ function setup(ctx: Context) {
         queued.set(id, messageId);
         save(id, {
           mode: state.mode,
-          paused: false,
           source: run.id,
           retries: retries + Number(!loop),
           iterations: nextIterations,

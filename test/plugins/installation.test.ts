@@ -97,7 +97,7 @@ test(
       npm_config_ignore_scripts: 'true',
     };
     const run = (...args: string[]) =>
-      execFile(process.execPath, [cli, 'plugin', '--profile', 'web', ...args], {
+      execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
         env,
         cwd: paths.cwd,
         timeout: 12000,
@@ -124,6 +124,7 @@ test(
         if (files['locale/en.json']) {
           exports['./locale/en.json'] = './locale/en.json';
         }
+        if (files['icon.svg']) exports['./icon'] = './icon.svg';
       }
       const manifest = {
         name,
@@ -164,6 +165,8 @@ import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standalone/frontend/browser'); }
 `,
+      'icon.svg':
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>',
       'locale/en.json': JSON.stringify({
         meta: {
           [name]: { title: 'Fixture plugin', description: 'Static package text' },
@@ -234,6 +237,10 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     assert.equal(metadata.state, 'disabled');
     assert.equal(metadata.title, 'Fixture plugin');
     assert.equal(metadata.description, 'Static package text');
+    assert.equal(
+      metadata.icon,
+      'data:image/svg+xml;base64,' + Buffer.from(files['icon.svg']).toString('base64'),
+    );
     const response = await request('/settings', 'PATCH', { patches: [{ id: id, disabled: false }] });
     assert.equal(response.status, 200, await response.text());
     assert.equal(await (await request('/extensions/' + id + '/label')).json(), 'From dependency');
@@ -275,6 +282,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       (plugin: { id: string }) => plugin.id === standalone,
     );
     assert.equal(clientMetadata.title, 'Fixture client');
+    assert.equal(clientMetadata.icon, metadata.icon);
     const independentProfile = await (await request('/bootstrap')).json();
     const independent = independentProfile.ui.find((item: { id: string }) => item.id === standalone);
     assert.deepEqual(independentProfile.settings[standalone].config, { label: 'independent client' });

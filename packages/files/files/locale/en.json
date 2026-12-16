@@ -2,18 +2,15 @@
   "meta": {
     "@catyugu/mini-harness/files/host": {
       "title": "Workspace files",
-      "description": "Read, search and edit files within the workspace.",
-      "icon": "files"
+      "description": "Read, search and edit files within the workspace."
     },
     "@catyugu/mini-harness/files/web": {
       "title": "Workspace files API",
-      "description": "Expose workspace tree and file search routes.",
-      "icon": "files"
+      "description": "Expose workspace tree and file search routes."
     },
     "ui-files": {
       "title": "Workspace files UI",
-      "description": "Browse and manage workspace files in the browser.",
-      "icon": "files"
+      "description": "Browse and manage workspace files in the browser."
     }
   }
 }

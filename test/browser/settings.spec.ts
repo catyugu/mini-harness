@@ -5,6 +5,7 @@ import {
   readWebProfile,
   settingsSection,
   openApp,
+  patchSettings,
 } from '../support/browser.ts';
 
 test('settings and plugin configuration have distinct entries and persist changes', async ({
@@ -51,21 +52,39 @@ test('settings and plugin configuration have distinct entries and persist change
   await expect(settingsSection(page, 'General')).toBeFocused();
   await expect(settingsSection(page, 'Context')).toHaveCount(0);
   await expect(settingsSection(page, 'Model')).toBeVisible();
-  await expect(settingsSection(page, 'Built-in plugins')).toBeVisible();
+  await settingsSection(page, 'Built-in plugins').click();
+  await expect(dialog.getByRole('heading', { name: 'Other built-in plugins' })).toBeVisible();
+  const agentInventory = dialog.locator('[data-plugin-inventory="agent"]');
+  await expect(agentInventory).toHaveCount(1);
+  await expect(agentInventory.getByRole('switch')).toHaveCount(0);
+  const continuation = dialog.locator('[data-plugin-toggle="auto-continue"]');
+  await expect(continuation).toBeChecked();
+  await continuation.click();
+  await expect(continuation).not.toBeChecked();
+  await continuation.click();
+  await expect(continuation).toBeChecked();
+  await agentInventory.scrollIntoViewIfNeeded();
+  await expectInViewport(agentInventory, viewport);
+  await page.screenshot({ path: 'test-results/built-in-plugins-after.png' });
   await close.click();
   const catalog = page.locator('#pluginCatalog');
   const context = catalog.locator('button[data-plugin-row="context-management"]');
   const allPlugins = catalog.getByRole('button', { name: 'All plugins', exact: true });
-  const openContext = async () => {
+  const openCatalog = async () => {
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
-    await expect(context).toBeVisible();
-    for (const id of ['settings', 'model-admin', 'plugins']) {
-      await expect(catalog.locator('button[data-plugin-row="' + id + '"]')).toHaveCount(0);
-    }
-    await context.click();
   };
-  await openContext();
+  await openCatalog();
+  await expect(context).toBeVisible();
+  const artwork = context.locator('img');
+  await expect
+    .poll(() => artwork.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  const contextIcon = await artwork.getAttribute('src');
+  await expect(catalog.locator('button[data-plugin-row="run-execution"]')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/plugin-catalog-after.png' });
+  await context.click();
+  await expect(catalog.locator('header img')).toHaveAttribute('src', contextIcon!);
   const autoCompact = catalog.getByRole('switch', { name: 'Auto compaction' });
   const threshold = catalog.getByRole('spinbutton', { name: 'Trigger threshold (%)' });
   const summary = catalog.getByRole('combobox', { name: 'Summary model', exact: true });
@@ -94,7 +113,8 @@ test('settings and plugin configuration have distinct entries and persist change
 
   await page.reload();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
-  await openContext();
+  await openCatalog();
+  await context.click();
   await expect(autoCompact).not.toBeChecked();
   await expect(threshold).toHaveValue('90');
   await expect(summary).toHaveValue(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
@@ -139,6 +159,14 @@ test('settings and plugin configuration have distinct entries and persist change
   await context.click();
   await expect(threshold).toHaveValue('85');
   await page.setViewportSize({ width: 1280, height: 720 });
+  await allPlugins.click();
+  await page.screenshot({ path: 'test-results/plugin-catalog-desktop-after.png' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Built-in plugins').click();
+  await agentInventory.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/built-in-plugins-desktop-after.png' });
+  await close.click();
+  await context.click();
   await threshold.fill('95');
   await expect(apply).toBeEnabled();
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -157,4 +185,14 @@ test('settings and plugin configuration have distinct entries and persist change
     await expect(apply).toHaveCSS('background-color', backgroundColor);
     await expect(apply).toHaveCSS('color', color);
   }
+
+  await patchSettings(host, [{ id: 'context-management', disabled: true }]);
+  await expect(threshold).toHaveCount(0);
+  await expect(context).toHaveCount(0);
+  await expect(catalog).toBeFocused();
+  await patchSettings(host, [{ id: 'context-management', disabled: false }]);
+  await expect(context).toBeVisible();
+  await expect(threshold).toHaveCount(0);
+  await context.click();
+  await expect(threshold).toHaveValue('85');
 });

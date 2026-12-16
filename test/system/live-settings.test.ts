@@ -9,7 +9,7 @@ import { storedProfile } from '../support/profile.ts';
 import { MiniHarnessRuntime } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
-test('appearance, parallelism and child defaults update without interrupting a running session', async (t) => {
+test('plugin settings update without interrupting a running session', async (t) => {
   let entered: () => void;
   let release: () => void = () => {
     throw new Error('Not started');
@@ -38,30 +38,34 @@ test('appearance, parallelism and child defaults update without interrupting a r
   const pending = sendRun(runtime.ctx, item.id, 'Hold');
   await waiting;
   const original = runtime.ctx.harnessSessions.log(item.id);
+  const agent = runtime.ctx.harnessAgent;
+  const continuation = runtime.loader.get('auto-continue')!.fiber!.signal;
   await runtime.configuration.update([
     { id: 'theme', config: { appearance: 'dark' } },
+    { id: 'agent', config: { maxTurns: 16 } },
+    { id: 'auto-continue', config: { graceMs: 1500 } },
     { id: 'subagents', config: { maxParallel: 2 } },
   ]);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
+  assert.strictEqual(runtime.ctx.harnessAgent, agent);
+  assert.equal(continuation.aborted, false);
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
   assert.equal(Boolean(runtime.ctx.harnessConversation.currentRun(item.id)), true);
-  await assert.rejects(
-    runtime.configuration.editConfig('subagents', (current) => ({
-      ...current,
-      model: { provider: 'missing', id: 'unavailable' },
-    })),
-    /Unknown child model/,
-  );
-  await assert.rejects(
-    runtime.configuration.editConfig('subagents', (current) => ({
-      ...current,
-      model: { provider: 'local-mock', id: 'unavailable' },
-    })),
-    /Unknown child model/,
-  );
-  assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
-  assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
+  await runtime.configuration.editConfig('subagents', (current) => ({
+    ...current,
+    allowModelSelection: true,
+    allowedModels: [{ provider: 'missing', id: 'unavailable' }],
+  }));
+  const tools = runtime.ctx.harnessTools.list({
+    resourceId: item.id,
+    scope: runtime.ctx.harnessSessions.runScope(item.id),
+  });
+  for (const name of ['spawn', 'fork']) {
+    const tool = tools.find((tool) => tool.name === name);
+    assert.ok(tool);
+    assert.doesNotMatch(JSON.stringify(tool.parameters), /model/);
+  }
   await runtime.configuration.update([{ id: 'files', disabled: true }]);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'files')?.disabled, true);
   assert.equal(Boolean(runtime.ctx.harnessConversation.currentRun(item.id)), true);

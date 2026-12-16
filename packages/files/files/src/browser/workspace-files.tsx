@@ -136,7 +136,7 @@ export function setup(ctx: Context) {
   ctx.provide('miniFileTree', { open });
   tabs.contribute('files', {
     title: { en: en.workspaceFiles, zh: zh.workspaceFiles },
-    icon: 'files',
+    iconUrl: new URL('../../icon.svg', import.meta.url).href,
     description: { en: en.browse, zh: zh.browse },
     open: (workspaceId) => open('.', { workspaceId }),
   });

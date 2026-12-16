@@ -77,6 +77,7 @@ export default {
   Config,
   provide: ['harnessAgent'],
   apply(ctx) {
+    ctx.on('internal/update', () => {});
     contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/agent/frontend/browser');
     ctx.provide(
       'harnessAgent',

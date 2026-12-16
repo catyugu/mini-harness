@@ -1,0 +1,4 @@
+{
+  "extends": "@catyugu/mini-harness/build/tsconfig.json",
+  "files": ["src/index.ts", "src/route.ts", "src/tool.ts"]
+}

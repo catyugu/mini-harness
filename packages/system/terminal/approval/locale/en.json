@@ -2,18 +2,15 @@
   "meta": {
     "@catyugu/mini-harness/approval/host": {
       "title": "Approval",
-      "description": "Confirm dangerous commands and interactive terminals. Disabling this plugin removes approval prompts.",
-      "icon": "shield"
+      "description": "Confirm dangerous commands and interactive terminals. Disabling this plugin removes approval prompts."
     },
     "@catyugu/mini-harness/approval/web": {
       "title": "Approval API",
-      "description": "Expose pending requests, decisions and conversation approval mode.",
-      "icon": "shield"
+      "description": "Expose pending requests, decisions and conversation approval mode."
     },
     "ui-approval": {
       "title": "Approval UI",
-      "description": "Review tool requests and choose an approval mode.",
-      "icon": "shield"
+      "description": "Review tool requests and choose an approval mode."
     }
   }
 }

@@ -2,12 +2,12 @@ import { defineTool, type ToolResult } from '@mini-harness/tools';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { defineConfig } from '@mini-harness/platform/config';
-import { Type } from 'typebox';
+import { Type, type Static } from 'typebox';
 import { createShellRunner } from './command.ts';
 import type { ApprovalService } from '@mini-harness/approval';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import { ConfigSchema, type ShellDialect, type ShellInfo, type ShellSetting } from '../index.ts';
+import { ConfigSchema, type ShellInfo } from '../index.ts';
 
 export default {
   Config: defineConfig(ConfigSchema),
@@ -19,29 +19,29 @@ export default {
 function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/terminal/frontend/browser/configuration');
   const sessions = ctx.harnessSessions;
-  const options = ctx.fiber.effectiveConfig as {
-    shell: ShellSetting;
-    executables?: Partial<Record<ShellDialect, string>>;
-    timeoutMs: number;
-    maxOutputBytes: number;
-  };
-  const shells = discoverShells(options.shell, options.executables);
-  ctx.provide('harnessTerminal', { dialects: shells.info });
-  if (!shells.available.length) return;
-  const runShellCommand = createShellRunner(options.maxOutputBytes);
-  registerTerminalTools(ctx, shells, options.maxOutputBytes);
+  function configure(options: Static<typeof ConfigSchema>) {
+    const shells = discoverShells(options.shell, options.executables);
+    const runShellCommand = createShellRunner(options.maxOutputBytes);
+    return { shells, runShellCommand, timeoutMs: options.timeoutMs, maxOutputBytes: options.maxOutputBytes };
+  }
+  let current = configure(ctx.fiber.effectiveConfig as Static<typeof ConfigSchema>);
+  ctx.on('internal/update', (next) => {
+    current = configure(next as Static<typeof ConfigSchema>);
+  });
+  ctx.provide('harnessTerminal', { dialects: () => current.shells.info() });
+  registerTerminalTools(ctx, () => current);
   const tool = (sessionId: string, caller: Context) =>
     defineTool({
       name: 'shell',
       label: 'Shell',
       description:
         'Run a one-shot command in the working directory. Configured default: ' +
-        shells.defaultTitle +
+        current.shells.defaultTitle +
         '. For long builds or tests, use start_background and set timeoutMs as needed.',
       parameters: Type.Object(
         {
           command: Type.String({ minLength: 1, maxLength: 16000 }),
-          shell: shellArgument(shells.available),
+          shell: shellArgument(current.shells.available),
           timeoutMs: Type.Optional(
             Type.Integer({
               minimum: 1,
@@ -58,6 +58,7 @@ function apply(ctx: Context) {
         const { signal, write, assertAllowed } = invocation;
         sessions.assertAvailable(sessionId);
         const cwd = sessions.workingDirectory(sessionId);
+        const { shells, runShellCommand, timeoutMs: defaultTimeout } = current;
         const dialect = shells.select(args.shell);
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
@@ -81,17 +82,18 @@ function apply(ctx: Context) {
               ? {}
               : { windowsVerbatimArguments: dialect.windowsVerbatimArguments }),
           };
-          const timeoutMs = args.timeoutMs ?? options.timeoutMs;
+          const timeoutMs = args.timeoutMs ?? defaultTimeout;
           assertAllowed();
           const startedAt = performance.now();
           try {
             const output = await runShellCommand(execution, command, timeoutMs, signal, write);
             let state: ToolResult['state'] = 'finished';
-            if (output.reason === 'cancelled') state = 'cancelled';
+            if (output.failure) state = 'error';
+            else if (output.reason === 'cancelled') state = 'cancelled';
             else if (output.reason || output.code !== 0) state = 'error';
             return {
               content: [{ type: 'text', text: JSON.stringify(output) }],
-              summary: output.reason ?? 'Exit ' + output.code,
+              summary: output.failure ?? output.reason ?? 'Exit ' + output.code,
               state,
               details: {
                 exitCode: output.code,
@@ -111,6 +113,7 @@ function apply(ctx: Context) {
     });
   ctx.harnessTools.register({
     name: 'shell',
+    visible: () => current.shells.available.length > 0,
     resolve: tool,
   });
 }

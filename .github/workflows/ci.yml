@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: [ubuntu-24.04, windows-latest, macos-latest]
         node: ['22', '24']
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +96,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  third-party-plugins-linux:
+  examples-linux:
     needs: format
     runs-on: ubuntu-24.04
     container:
@@ -115,10 +115,10 @@ jobs:
       # The pinned official image contains Chromium Headless Shell and system dependencies.
       - name: Build with strict TypeScript
         run: pnpm run build
-      - name: Verify third-party plugins from the installed npm package
-        run: pnpm run pack:verify --browser
+      - name: Verify examples as local plugins against the installed package
+        run: pnpm run test:examples
 
-  third-party-plugins-windows:
+  examples-windows:
     needs: format
     runs-on: windows-latest
     steps:
@@ -134,5 +134,5 @@ jobs:
       - run: pnpm exec playwright install chromium --only-shell
       - name: Build with strict TypeScript
         run: pnpm run build
-      - name: Verify third-party plugins from the installed npm package
-        run: pnpm run pack:verify --browser
+      - name: Verify examples as local plugins against the installed package
+        run: pnpm run test:examples

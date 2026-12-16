@@ -97,6 +97,8 @@ export function webServer(
     PROFILE_PATCH_FILENAME,
   );
   const build = browserBuild(profile, libraries);
+  const bootstrapUrl = build.imports['@catyugu/mini-harness/web-app/bootstrap'];
+  if (!bootstrapUrl) throw new Error('Missing browser bootstrap');
   const importMap = JSON.stringify({ imports: build.imports }).replaceAll('<', '\\u003c');
   const sharedStyles = [...build.styles]
     .map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">')
@@ -197,6 +199,7 @@ export function webServer(
           const page = template
             .replace('<html lang="en">', '<html lang="en"' + themeAttribute + '>')
             .replace('EDITOR_STYLE_NONCE', nonce)
+            .replace('BOOTSTRAP_URL', bootstrapUrl)
             .replace('<!-- MINI_HARNESS_SHARED_STYLES -->', sharedStyles)
             .replace(
               '<!-- MINI_HARNESS_IMPORT_MAP -->',

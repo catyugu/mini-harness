@@ -4,13 +4,13 @@ Child agents use ordinary Sessions, Conversation and model providers. To supply 
 
 ## Configure model-driven delegation
 
-Enable Subagents in Plugins. Ask a tool-capable model to call `spawn` with a task and the registered provider and model. For the echo example, use `provider: "example"` and `model: "echo"`. Use `fork` with the same arguments if the child needs the parent's prior conversation history. See [Subagents](../../packages/subagents/README.md#configuration) for model selection and limits.
+In **Plugins → Subagents**, enable model selection, check the configured echo model and save. Ask a tool-capable agent to call `spawn` with a task and `model: { provider: "example", id: "echo" }`. Omit `model` to inherit the parent model. Use `fork` with the same arguments if the child needs the parent's prior conversation history. See [Subagents](../../packages/subagents/README.md#configuration) for model selection and limits.
 
 Use the returned `sessionId` to find the child in the conversation tree and the `runId` to identify its initial Run, even if the child later accepts more work.
 
 ## Submit a child from a plugin
 
-The complete [Task notes follow-up endpoint](../examples/task-notes/src/plugin.ts) demonstrates this sequence:
+The complete [Task notes follow-up endpoint](../../examples/task-notes/src/plugin.ts) demonstrates this sequence:
 
 1. Inject Sessions, Conversation, Models and Profile Scopes through Cordis.
 2. Validate the parent and message; prepare `session:<parentId>` before resolving scoped model services.

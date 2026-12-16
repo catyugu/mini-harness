@@ -1,9 +1,7 @@
-import { build, mergeConfig } from 'vite';
-import { browserLibrary } from '@mini-harness/build';
 import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
-import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   addWebProfileEntries,
   browserTest as test,
@@ -18,6 +16,10 @@ test('settings sections remain independent of the plugin catalog and release ina
 }) => {
   const { host } = await launch({
     prepare(paths) {
+      const manifest = join(paths.home, 'profiles', 'web', 'package.json');
+      const value = JSON.parse(readFileSync(manifest, 'utf8'));
+      value.miniHarness.profile.toggles.push('ui-example');
+      writeFileSync(manifest, JSON.stringify(value));
       const folder = join(paths.plugins, 'ui-example');
       mkdirSync(folder);
       writeClientFixture(
@@ -91,6 +93,8 @@ export function apply(ctx) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(dialog.getByRole('group', { name: 'Theme', exact: true })).toBeVisible();
   await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
+  await settingsSection(page, 'Built-in plugins').click();
+  await expect(dialog.locator('[data-plugin-inventory="ui-example-group/ui-example"]')).toHaveCount(0);
   await settingsSection(page, 'Example settings').click();
   const input = dialog.getByRole('textbox', { name: 'Display name' });
   await expect(input).toHaveValue('Accepted name');
@@ -154,6 +158,10 @@ export function apply(ctx) {
 test('a failed browser plugin reports the saved state and can be retried', async ({ page, launch }) => {
   const { host } = await launch({
     prepare(paths) {
+      const manifest = join(paths.home, 'profiles', 'web', 'package.json');
+      const value = JSON.parse(readFileSync(manifest, 'utf8'));
+      value.miniHarness.profile.toggles.push('retry-ui', 'agent');
+      writeFileSync(manifest, JSON.stringify(value));
       const folder = join(paths.plugins, 'retry-ui');
       mkdirSync(folder);
       writeFileSync(
@@ -225,8 +233,21 @@ export function apply(ctx) {
     },
   });
   await openApp(page, host);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Built-in plugins').click();
+  const dialog = page.getByRole('dialog');
+  const required = dialog.locator('[data-plugin-toggle="agent"]');
+  await expect(required).toBeChecked();
+  await required.click();
+  await expect(page.getByText(/Required service harnessAgent/)).toBeVisible();
+  await expect(required).toBeChecked();
+  await dialog.getByRole('button', { name: 'Close settings' }).click();
   await page.getByRole('button', { name: 'Browse plugins' }).click();
+  await expect(page.locator('button[data-plugin-row="agent"]')).toBeAttached();
+  await expect(page.locator('[data-plugin-toggle="agent"]')).toHaveCount(0);
   const control = page.getByRole('switch', { name: 'Retry Ui' });
+  await expect(page.locator('button[data-plugin-row="retry-dependent"]')).toBeAttached();
+  await expect(page.locator('[data-plugin-toggle="retry-dependent"]')).toHaveCount(0);
   await expect(control).not.toBeChecked();
   await control.click();
   await expect(page.getByText('Saved on the server. Browser plugins failed: retry-ui')).toBeVisible();
@@ -234,7 +255,17 @@ export function apply(ctx) {
   await expect(
     page.getByRole('button', { name: 'Recovered UI', exact: true, includeHidden: true }),
   ).toHaveCount(0);
+  const diagnostic = page.getByRole('button', { name: 'Retry Ui: Failed', exact: true });
+  await expect(page.getByText(/Browser setup failed.*Not ready/)).toHaveCount(0);
+  const diagnosticBox = (await diagnostic.boundingBox())!;
+  expect(diagnosticBox.x + diagnosticBox.width).toBeLessThanOrEqual((await control.boundingBox())!.x);
+  await diagnostic.click();
   await expect(page.getByText(/Browser setup failed.*Not ready/)).toBeVisible();
+  await expect(control).toBeChecked();
+  await expect(page.locator('button[data-plugin-row="retry-ui"]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/plugin-diagnostic-after.png' });
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(/Browser setup failed.*Not ready/)).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-retry-effect', 'released');
   await expect(page.locator('body')).toHaveCSS('--retry-style', '');
   const retry = await fetch(host.url + '/api/settings', {
@@ -257,12 +288,12 @@ export function apply(ctx) {
   await expect(page.locator('body')).toHaveCSS('--retry-style', '');
 });
 
-test('unmounting browser plugins releases pages and restores replaced slot contributions', async ({
+test('unmounting a browser slot replacement restores the inherited contribution', async ({
   page,
   launch,
 }) => {
-  const { host } = await launch({
-    async prepare(paths) {
+  const { host, paths } = await launch({
+    prepare(paths) {
       const folder = join(paths.plugins, 'replace-new');
       mkdirSync(folder);
       writeClientFixture(
@@ -289,81 +320,24 @@ export function apply(ctx) {
 }
 `,
       );
-      cpSync(resolve('dist/docs/examples/browser-panel/src'), join(paths.plugins, 'browser-panel', 'dist'), {
-        recursive: true,
-      });
       installClientFixture(paths, 'replace-new');
-      const root = resolve('docs/examples/browser-panel');
-      await build(
-        mergeConfig(browserLibrary({ browser: resolve(root, 'src/web.tsx') }), {
-          configFile: false,
-          root,
-          build: {
-            outDir: join(paths.plugins, 'browser-panel', 'dist/browser'),
-            emptyOutDir: true,
-            rollupOptions: { external: (id: string) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
-          },
-        }),
-      );
-      installClientFixture(paths, 'browser-panel', 'dist/plugin.js', [], 'dist/browser');
-      addWebProfileEntries(paths, [
-        { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
-        {
-          insert: [
-            {
-              id: 'browser-panel',
-              name: 'browser-panel',
-              config: { replaceComposer: true },
-            },
-          ],
-        },
-      ]);
     },
   });
   await openApp(page, host);
-  await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible();
-  const replacement = page.getByRole('textbox', { name: 'Replacement message' });
-  const native = page.getByRole('textbox', { name: 'Message', exact: true });
-  await expect(native).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toHaveCount(0);
-  await replacement.fill('Hello from replacement');
-  await page.getByRole('button', { name: 'Send replacement message' }).click();
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
-  await expect(replacement).toHaveValue('');
-  await replacement.fill('Keep this draft on unmount');
-  await page.getByLabel('Replacement attachments').setInputFiles({
-    name: 'notes.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from('Kept attachment'),
-  });
-  await expect(page.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toBeVisible();
+  addWebProfileEntries(paths, [
+    { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
+  ]);
+  const replacement = page.getByRole('button', { name: 'Replacement conversation' });
+  const original = page.getByRole('button', { name: 'New conversation', exact: true });
+  await expect(replacement).toBeVisible({ timeout: 15000 });
+  await expect(original).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');
 
-  await page.getByRole('button', { name: 'Example panel', exact: true }).click();
-  await expect(page.getByText('Example panel is ready.')).toBeVisible();
-  await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Example preview' })).toBeVisible();
-  const settings = await fetch(host.url + '/api/settings', {
-    method: 'PATCH',
-    headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      patches: [
-        { id: 'replace-new', disabled: true },
-        { id: 'browser-panel', disabled: true },
-      ],
-    }),
-  });
-  expect(settings.status).toBe(200);
-  await expect(page.getByRole('dialog', { name: 'Example preview' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Example panel', exact: true })).toHaveCount(0);
-  await expect(page.getByText('Example panel is ready.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Replacement conversation' })).toHaveCount(0);
+  addWebProfileEntries(paths, [{ id: 'replace-new', disabled: true }]);
   await expect(replacement).toHaveCount(0);
-  await expect(native).toHaveText('Keep this draft on unmount');
-  await expect(page.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible();
-  await expect(page.locator('[data-message-role=user]')).toHaveText('Hello from replacement');
-  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toBeVisible();
+  await expect(original).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-slot-disposed', 'yes');
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');

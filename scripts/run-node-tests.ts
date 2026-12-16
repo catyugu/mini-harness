@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -10,13 +11,15 @@ function discover(directory: string): string[] {
     return entry.isFile() && entry.name.endsWith('.test.js') ? [path] : [];
   });
 }
-const tests = [...discover('dist/test'), ...discover('dist/packages'), ...discover('dist/apps')].sort();
+const tests = [...discover('dist/test'), ...discover('dist/packages')].sort();
 if (!tests.length) throw new Error('No Node tests found');
 // Every suite owns an isolated application home and port, so the runner process is the only
 // shared resource. Four files is the reviewed ceiling: higher values looked faster locally but
 // made Windows CI and small machines less predictable.
 const concurrency = '4';
 const result = spawnSync(process.execPath, ['--test', '--test-concurrency=' + concurrency, ...tests], {
+  // Test homes require physical paths. macOS exposes /private/var through the /var symlink.
+  env: { ...process.env, TMPDIR: realpathSync.native(tmpdir()) },
   stdio: 'inherit',
 });
 if (result.error) throw result.error;

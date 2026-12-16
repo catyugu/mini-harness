@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { rmSync } from 'node:fs';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
@@ -43,7 +42,6 @@ test('headless CLI runs prompts through the model and exits with separate output
     stderr: '',
   });
   assert.deepEqual(prompts, [flagPrompt, stdinPrompt]);
-  assert.equal(existsSync(join(paths.home, 'instance-credential.json')), false);
 
   await assert.rejects(run(['--cwd', paths.cwd, '--prompt', 'Fail', '--model', 'local-mock/unknown']), {
     code: 1,

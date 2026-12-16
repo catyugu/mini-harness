@@ -5,15 +5,21 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./bootstrap": {
+      "browser": "./src/browser/main.ts"
+    },
+    "./public": "./public",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./web-authentication": "./src/instance-credential.ts"
   },
   "dependencies": {
-    "@mini-harness/host": "workspace:*",
+    "@mini-harness/profile": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
   }
 }

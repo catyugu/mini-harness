@@ -1,8 +1,8 @@
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import type { ProviderModelDefinition } from '@mini-harness/provider-pi';
@@ -209,7 +209,7 @@ export function writeProviderConfiguration(home: string, configuration: FixtureP
   writeAtomic(file, stringify(profile));
 }
 
-export function createFixturePaths(mockUrl: string) {
+export function createFixturePaths(mockUrl: string, distribution = resolve('dist')) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
   const cwd = join(root, 'workspace');
   mkdirSync(cwd);
@@ -249,15 +249,19 @@ export function createFixturePaths(mockUrl: string) {
       private: true,
       type: 'module',
       miniHarness: {
-        profile: {
-          bundles: [
-            '@catyugu/mini-harness/profiles/base.patch.yml',
-            '@catyugu/mini-harness/profiles/' + name + '.patch.yml',
-          ],
-        },
+        profile: parse(readFileSync(join('profiles', 'defaults', name + '.yml'), 'utf8')),
       },
     });
     writeJson(join(profile, 'cordis.patch.yml'), shared);
+  }
+  // The fixture represents an already prepared local plugin environment.
+  for (const directory of [
+    paths.home,
+    ...['web', 'headless'].map((name) => join(paths.home, 'profiles', name)),
+  ]) {
+    const scope = join(directory, 'node_modules', '@catyugu');
+    mkdirSync(scope, { recursive: true });
+    symlinkSync(distribution, join(scope, 'mini-harness'), 'junction');
   }
   return { root, paths };
 }

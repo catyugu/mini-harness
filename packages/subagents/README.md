@@ -10,7 +10,7 @@ Subagents is an optional Cordis plugin for cooperation between conversations in 
 - `send_message` delivers to another Session in the same tree. It defaults to Steer and also accepts Interrupt and Queue. Sending leaves the sender's Run active. An idle recipient wakes automatically unless paused.
 - `subagent_control` supports `status`, `wait`, `stop` and `trajectory`. Status and wait can target another Session in the same tree. Stop and trajectory are limited to a direct child. Stop requires a matching active Run and pauses automatic delivery in that child before requesting cancellation.
 
-Both creation tools return the same receipt with `sessionId` and `runId` once the child Run is admitted, including when queued. The child continues if the caller's Run ends or is cancelled. Ownership is independent of fork provenance. An unowned conversation that only inherits history belongs to a separate tree. Deleting an owner Session drains and removes its descendants.
+Both creation tools return `sessionId` and `runId` once the child Run is admitted, including when queued. The child continues if the caller's Run ends or is cancelled. Ownership is independent of fork provenance. An unowned conversation that only inherits history belongs to a separate tree. Deleting an owner Session drains and removes its descendants.
 
 Pass `sessionId` to identify the target of a control action and an optional `runId` to select a specific Run. If you omit `runId`, the tool uses the live Run or the latest settlement on the selected branch. When the Session has no Run, status can still return its identity and title. Status and wait include the selected Run's outcome and saved answer when available.
 
@@ -20,9 +20,11 @@ Wait returns immediately for a settled Run. Waiting for a live Run requires the 
 
 ## Configuration
 
-Use **Plugins → Subagents** to set the maximum child depth, concurrent child Runs and optional default child model. Choosing **Inherit parent model** clears the override. The defaults are one child level and four concurrent Runs. The same pool applies to initial Runs, follow-ups and automatic wakeups in sessions managed by Subagents. The pool governs admission only; disabling Subagents does not revoke already admitted Runs. Lowering the limit lets active Runs finish before admitting more work. See the [plugin schema](src/index.ts).
+Use **Plugins → Subagents** to set the maximum child depth and the number of concurrent child Runs. The defaults are one child level and four concurrent Runs. The same pool applies to initial Runs, follow-ups and automatic wakeups in sessions managed by Subagents. The pool governs admission only; disabling Subagents does not revoke already admitted Runs. Lowering the limit lets active Runs finish before admitting more work. See the [plugin schema](src/index.ts).
 
-Both creation tools accept optional `provider` and `model` overrides. An explicit provider selects that provider and uses its default model if no model ID is supplied. Without a provider override, the configured child model takes precedence over the parent model, and an explicit model ID uses that selected provider. The child resolves the selection when it accepts the task.
+Both `spawn` and `fork` inherit the direct parent's model when `model` is omitted, even if that model is outside the allowed list. To permit overrides, enable **Allow the agent to choose models for subagents** and check the configured models it may use. Turning the switch off preserves your selections.
+
+All sessions, including nested subagents, share one global policy. The optional `model: { provider, id }` argument is available only when `allowModelSelection` is enabled and the pair is in `allowedModels` and configured in the application catalog. A session-specific catalog cannot grant access. Unauthorized overrides are rejected before creating a session.
 
 ## Completion and recovery
 

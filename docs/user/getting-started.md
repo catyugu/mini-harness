@@ -2,31 +2,32 @@
 
 ## Install and start
 
-Requires Node.js 22.19 or later, with npm available for plugin installation. Windows and Linux are covered by CI; macOS is not yet verified. The public alpha may introduce breaking changes to package exports, configuration and persisted data.
+Requires Node.js 22.19 or later, with npm available for plugin installation. CI builds and runs Node.js 22 and 24 tests on Windows, Linux and macOS. The public alpha may introduce breaking changes to package exports, configuration and persisted data.
 
 ```sh
 npm install -g @catyugu/mini-harness@alpha
-mini-harness --detached
+mini-harness web --detached
 ```
+
+On macOS, automatic shell selection uses `sh`. Choose Zsh in the Terminal plugin settings for Zsh syntax. Start mini-harness from a terminal where your tools are on `PATH`, including Homebrew tools. If macOS denies access to a workspace, check Files and Folders permissions for the launching terminal in System Settings → Privacy & Security.
 
 Use the same install command to update to the latest alpha. To uninstall, stop the instance and run `npm uninstall -g @catyugu/mini-harness`. Your application home is not removed by npm.
 
-Open the URL printed by the detached command. If that terminal is gone, `mini-harness status` prints the same address, credential included. Foreground startup (`mini-harness`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
+Open the URL printed by the detached command. If that terminal is gone, `mini-harness status` prints the same address, credential included. Foreground startup (`mini-harness web`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
 
-Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. The default application uses the Web [Profile](../profiles.md).
+Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. Select the Web [Profile](../profiles.md) explicitly to start the browser interface.
 
-| Command                               | Effect                                                               |
-| ------------------------------------- | -------------------------------------------------------------------- |
-| `mini-harness --cwd /path/to/project` | Use a working directory for unbound conversations and tools          |
-| `mini-harness --port 3838`            | Use a different Web port                                             |
-| `mini-harness --detached`             | Start Web independently of the current terminal                      |
-| `mini-harness status`                 | Show the running instance's phase, Profile, PID and openable address |
-| `mini-harness stop`                   | Stop the instance                                                    |
-| `mini-harness web --reset-token`      | Start Web with a new browser credential after stopping the instance  |
+| Command                                   | Effect                                                               |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| `mini-harness web --cwd /path/to/project` | Use a working directory for unbound conversations and tools          |
+| `mini-harness web --port 3838`            | Use a different Web port                                             |
+| `mini-harness web --detached`             | Start Web independently of the current terminal                      |
+| `mini-harness status`                     | Show the running instance's phase, Profile, PID and openable address |
+| `mini-harness stop`                       | Stop the instance                                                    |
 
-`status` and `stop` describe the configuration directory, so a Profile name before either changes nothing.
+`status` and `stop` are Home-level commands; use them without a Profile name.
 
-An open tab reconnects after restart on the same port and application home if the credential is unchanged. After rotating it, open the new launch URL. Closing the terminal does not stop a detached instance.
+Every restart generates a new Web credential. To reconnect an open tab, open the new launch URL from `mini-harness status`. Closing the terminal does not stop a detached instance.
 
 To run one prompt without a browser, use `mini-harness headless --prompt 'Summarize this workspace'`. Headless uses configured providers and remembers its model selection separately from Web. See [Headless](../../packages/app/headless/README.md).
 
@@ -58,7 +59,7 @@ Refreshing, disconnecting or switching conversations leaves runs active. Reopen 
 
 In a new or existing conversation, open **Auto continue** beside the attachment controls. Until you choose a mode, the conversation uses the default in **Plugins → Auto continue** (initially **Recovery only**). It can recover a temporary provider failure, truncated or silent response, detected repetition or recent host interruption. Authentication failures, permanent limits and unclassified errors need your attention.
 
-**Autonomous loop** also asks the model to check unfinished work after a successful answer. By default it ends at a standalone `[DONE]` line or after 20 follow-ups. Each follow-up can incur additional model charges. **Pause** cancels a scheduled attempt. **Resume** applies to future responses. Choose **Off** for this conversation or disable the plugin in **Settings → Built-in plugins**.
+**Autonomous loop** also asks the model to check unfinished work after a successful answer. By default it ends at a standalone `[DONE]` line or after 20 follow-ups. Each follow-up can incur additional model charges. Choose **Off** for this conversation or disable the plugin in **Settings → Built-in plugins**.
 
 Sending your own message takes priority. An unanswered question or pending approval blocks automatic continuation. Review external changes when a tool outcome is unknown. Child recovery is off by default. See [policy and limits](../../packages/auto-continue/README.md).
 
@@ -72,17 +73,17 @@ A tool approval takes over the message box until every approval is settled. Revi
 
 Search or rename conversations, copy messages, retry errors, and edit/resend a persisted user message. You can edit a previous message while the response continues. Submitting the edit cancels the existing Run, waits for cleanup and starts a new active branch; exports retain every branch. Retry continues an accepted failed Run without repeating the original input. The status row below the composer shows run statistics, token usage and current context. Use the composer context settings to override Plugins → Context Management, including before the first message. Open the context usage statistic to inspect the input budget. Send `/compact` to compact the conversation. Expand a completed checkpoint row to inspect its summary. Surrounding whitespace does not affect standalone composer commands. Compaction keeps a checkpoint and recent context while preserving visible history and message identities.
 
-With Subagents enabled, ask the model to spawn a child for a fresh task or fork a child that needs the prior conversation. Child conversations can exchange messages with others in the same tree. A child reports its initial Run's outcome to its direct parent and stays available for follow-up work. **Plugins → Subagents** controls maximum depth, concurrency and the optional default child model. See [Subagents](../../packages/subagents/README.md) for the tools and settings.
+With Subagents enabled, ask the model to spawn a child for a fresh task or fork a child that needs the prior conversation. Child conversations can exchange messages with others in the same tree. A child reports its initial Run's outcome to its direct parent and stays available for follow-up work. **Plugins → Subagents** controls maximum depth, concurrency and which configured models the agent can choose. Children inherit their direct parent's model unless the agent chooses an authorized alternative. See [Subagents](../../packages/subagents/README.md) for the tools and settings.
 
 Expand the conversation tree to view descendants. Use checkboxes for bulk export or permanent deletion; selecting a parent includes its descendants. Stop active conversations before exporting. Exports contain metadata, the complete native JSONL histories and original attachments. Deletion drains affected work and removes the selected trees and their owned files. There is no archive state.
 
 ## Enable tools and set permissions
 
-Use **Settings → Built-in plugins → Optional plugins** to toggle Files, Skills, Subagents, Terminal, Session helper and other optional bundled capabilities. Configure Agent and enabled Subagents or Terminal from the Plugins page, which also manages local plugins. Built-in infrastructure is listed for reference in Settings. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.
+Use **Settings → Built-in plugins** for the feature switches selected by the Profile. The Plugins page lists all entries, including local plugins and built-in infrastructure, and offers configuration views and explicitly selected switches. Edits that would remove a required capability are rejected. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.
 
-The tool-access icon on the left side of the composer opens **Normal** and **Read-only** choices. Read-only excludes tools requiring normal access and restricts descendants. The adjacent shield icon opens the independent approval mode: **Ask when needed** or **Auto-approve**. Automatic approval never overrides read-only access.
+The tool-access icon on the left side of the composer opens **Normal** and **Read-only** choices. Read-only excludes tools requiring normal access and restricts descendants. The adjacent shield icon opens the independent approval mode: **Ask when needed** or **Full trust**. Full trust never overrides read-only access.
 
-Tool access and approval mode persist per conversation and are copied to forks, independently of active work. A subagent conversation follows the approval mode of the conversation that created it until it records its own. Set the default approval mode for new conversations and the timeout in **Plugins → Approval**. Disabling it removes confirmation prompts, but does not override Tool Access. Terminal configures the interpreter and execution limits; it requests approval for detected dangerous commands and for opening interactive terminals. Read-only closes active terminals. See [Terminal](../../packages/system/terminal/README.md), [Approval](../../packages/system/terminal/approval/README.md), and [the security model](../../SECURITY.md).
+Tool access and approval mode persist per conversation and are copied to forks, independently of active work. A subagent conversation follows the approval mode of the conversation that created it until it records its own. Set the default approval mode for new conversations and the timeout in **Plugins → Terminal**, below the interpreter and execution limits. Turn Terminal on or off in **Settings → Built-in plugins**. In Ask when needed mode, Terminal requests approval for detected dangerous commands and for opening interactive terminals. Read-only closes active terminals. See [Terminal](../../packages/system/terminal/README.md), [Approval](../../packages/system/terminal/approval/README.md), and [the security model](../../SECURITY.md).
 
 ## Load skills and instructions
 

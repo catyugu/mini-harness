@@ -12,14 +12,13 @@ const text = Type.Union([
 export const PluginMetadataSchema = Type.Object({
   id: Type.String(),
   external: Type.Boolean(),
+  toggle: Type.Boolean(),
   module: Type.Optional(Type.String()),
   error: Type.Optional(Type.String()),
   state: Type.Enum(['disabled', 'inactive', 'declared', 'ready', 'failed']),
   title: text,
   description: text,
-  icon: Type.Optional(
-    Type.Union([Type.String(), Type.Object({ path: Type.String(), viewBox: Type.Optional(Type.String()) })]),
-  ),
+  icon: Type.Optional(Type.String()),
 });
 export const pluginRemote = defineRemoteService('remote.plugins', {
   list: endpoint({

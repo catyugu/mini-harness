@@ -1,1 +1,1 @@
-export { default } from './headless.ts';
+export { default, cli } from './headless.ts';

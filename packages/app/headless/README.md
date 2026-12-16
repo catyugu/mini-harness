@@ -12,4 +12,4 @@ mini-harness headless --help
 
 When `--prompt` is omitted, the plugin reads UTF-8 from piped stdin until EOF. The final assistant answer goes to stdout after the Run settles. Errors go to stderr and set exit status 1. The conversation and its history are saved by the usual session services. Run the Profile in the foreground.
 
-The plugin awaits its one-shot run in `harness/open`, after Profile startup and recovery. It requests process shutdown through `harnessLaunch` so the launcher can close the Profile after boot completes.
+The module declares its CLI options without activating a plugin. The plugin awaits its one-shot run in `harness/open`, after Profile startup and recovery. It requests process shutdown through `harnessLaunch` so Host can close the Profile after boot completes.

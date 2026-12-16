@@ -3,7 +3,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { defineConfig } from '@mini-harness/platform/config';
 import { isRunning, transcriptSelection } from '@mini-harness/conversation';
-import type { ModelChoice, ModelSelection } from '@mini-harness/llm';
+import type { ModelChoice } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionInitialization } from '@mini-harness/sessions';
@@ -20,13 +20,18 @@ const creationTools = {
   spawn: { label: 'Spawn', context: 'Start a child agent with empty history.' },
   fork: { label: 'Fork', context: 'Start a child agent with your history from before this tool call batch.' },
 };
-const childParameters = Type.Object({
-  task: Type.String({ minLength: 1, maxLength: 12000 }),
-  provider: Type.Optional(Type.String({ maxLength: 160 })),
-  model: Type.Optional(Type.String({ maxLength: 160 })),
-});
 
-type ChildRequest = Static<typeof childParameters>;
+function childParameters(choices: ModelChoice[]) {
+  const task = Type.String({ minLength: 1, maxLength: 12000 });
+  const options = { additionalProperties: false };
+  if (!choices.length) return Type.Object({ task }, options);
+  const model = Type.Union(
+    choices.map(({ provider, id }) =>
+      Type.Object({ provider: Type.Literal(provider), id: Type.Literal(id) }, options),
+    ),
+  );
+  return Type.Object({ task, model: Type.Optional(model) }, options);
+}
 
 const managedNamespace = 'subagents/managed';
 const managedKey = 'managed';
@@ -34,19 +39,6 @@ const response = (value: unknown) => ({
   state: 'finished' as const,
   content: [{ type: 'text' as const, text: JSON.stringify(value) }],
 });
-
-function childModel(
-  { provider, model }: ChildRequest,
-  inherited: () => ModelChoice | undefined,
-): ModelSelection {
-  const explicitProvider = provider?.trim();
-  const explicitModel = model?.trim();
-  if (explicitProvider)
-    return explicitModel ? { provider: explicitProvider, id: explicitModel } : { provider: explicitProvider };
-  const choice = inherited();
-  if (!choice) throw new DomainError('invalid_input', 'Configure a model before starting a child agent');
-  return { provider: choice.provider, id: explicitModel || choice.id };
-}
 
 function childTitle(task: string) {
   const action = task
@@ -71,17 +63,23 @@ function apply(ctx: Context) {
     if (sessions.pluginRecords(id, managedNamespace, { key: managedKey }).length) return { pool };
   });
   ctx.on('internal/update', (next) => {
-    const { model, maxParallel } = next as SubagentPolicy;
-    if (model && !ctx.harnessModels.resolve(model))
-      throw new DomainError('invalid_input', 'Unknown child model: ' + model.provider + '/' + model.id);
-    pool.limit = maxParallel;
+    pool.limit = (next as SubagentPolicy).maxParallel;
   });
+
+  function choices(): ModelChoice[] {
+    const { allowModelSelection, allowedModels } = policy();
+    if (!allowModelSelection || !allowedModels.length) return [];
+    const models = ctx.harnessModels.list();
+    return allowedModels.filter(({ provider, id }) =>
+      models.some((m) => m.configured && m.provider === provider && m.id === id),
+    );
+  }
 
   const canCreate = (id: string) => sessions.ancestors(id).length < policy().maxDepth;
   async function createChild(
     ownerId: string,
     kind: keyof typeof creationTools,
-    request: ChildRequest,
+    request: { task: string; model?: ModelChoice },
     { signal, executionId, callId, assertAllowed }: ToolContext,
   ) {
     signal.throwIfAborted();
@@ -94,10 +92,14 @@ function apply(ctx: Context) {
         throw new DomainError('invalid_input', 'Fork requires a recorded conversation tool call');
       origin = { sessionId: ownerId, entryId: execution.toolCallParent(ownerId, executionId, callId) };
     }
-    const model = childModel(
-      request,
-      () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
-    );
+    const selected = request.model;
+    if (
+      selected &&
+      !choices().some(({ provider, id }) => selected.provider === provider && selected.id === id)
+    )
+      throw new DomainError('invalid_input', 'Choose an authorized child model or omit model to inherit.');
+    const model = selected ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model);
+    if (!model) throw new DomainError('invalid_input', 'Configure a model before starting a child agent');
     const prepared = execution.prepare({
       message: request.task,
       model,
@@ -137,21 +139,27 @@ function apply(ctx: Context) {
     ctx.harnessTools.register({
       name,
       visible: canCreate,
-      resolve: (ownerId) =>
-        defineTool({
+      resolve: (ownerId) => {
+        const allowed = choices();
+        return defineTool({
           name,
           access: 'normal',
           label,
           description:
             context +
-            ' Returns sessionId and runId on admission. Specify provider and/or model to override the default. Use subagent_control to inspect, wait for, or stop the run.',
-          parameters: childParameters,
+            ' Returns sessionId and runId on admission.' +
+            (allowed.length
+              ? ' Optionally choose an authorized model or omit it to inherit the parent model.'
+              : '') +
+            ' Use subagent_control to inspect, wait for, or stop the run.',
+          parameters: childParameters(allowed),
           isConcurrencySafe: () => true,
           async execute(request, context) {
             const receipt = await createChild(ownerId, name, request, context);
             return { ...response(receipt), details: receipt };
           },
-        }),
+        });
+      },
     });
   }
 

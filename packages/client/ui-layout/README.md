@@ -13,7 +13,7 @@ Browser plugins import [`@catyugu/mini-harness/ui-layout`](src/index.ts) and inj
 | `miniDialogs` | Request a lifetime-bound confirmation.                                                |
 | `miniLayout`  | Close the navigation drawer.                                                          |
 
-The [browser panel example](../../../docs/examples/browser-panel/src/web.tsx) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
+The [browser panel example](../../../examples/workbench/src/panel.tsx) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
 
 ```tsx
 const notes = ctx.miniTabs.register<{ text: string }>('example.notes', {
@@ -42,6 +42,8 @@ The fragment assumes a browser plugin injecting `miniTabs` and `miniSlots`, with
 Page IDs occupy the `main` keyed slot. Features register their page and sidebar action directly with their own locale and injected capabilities. The calling Fiber owns each registration. Removing the selected page returns to the default page. Features compose `Modal` directly and own its open state and pending interaction; no separate dialog registration wraps their view. Use `miniDialogs.confirm(message, { signal, title, confirmLabel })` for a confirmation; it resolves to `false` on cancellation or lifetime end.
 
 Register tab content directly in `panel.tab` and optional title content in `panel.tab.title`, using the tab type as their key. The title seat receives current data and the localized title; without a contribution it renders the title string. Each ordinary registration supplies its own injection and locale and can be replaced independently through `miniSlots.register`. Titles are presentation-only and must not contain interactive controls.
+
+Panel entries supply their own artwork through `iconUrl`, a browser image URL. A feature can use `new URL('../../icon.svg', import.meta.url).href` from its browser source to reuse its package's exported icon through Vite's asset pipeline. This does not change file type or control icons.
 
 Tab types and panel entries belong to the registering Cordis fiber. Choose a stable, namespaced string for each type. A tab is identified by workspace, type and key. Opening the same identity selects the existing tab. An optional `signal` bounds the lifetime of a temporary tab.
 

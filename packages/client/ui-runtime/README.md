@@ -1,6 +1,6 @@
 # UI Runtime
 
-Supplies browser configuration editors, observable sources, remote stores and Fiber-scoped resource providers. The [Web Shell](../../../apps/web/index.html) starts the browser Cordis graph. Feature plugins own their snapshots and views.
+Supplies browser configuration editors, observable sources, remote stores and Fiber-scoped resource providers. The [Web Shell](../../app/web-app/public/index.html) starts the browser Cordis graph. Feature plugins own their snapshots and views.
 
 ## Public contracts
 
@@ -12,7 +12,7 @@ Authenticated calls and change-feed reconnection belong to [Transport](../../tra
 
 ## Configuration and graph lifetime
 
-The [Web Shell](../../../apps/web/src/modules.ts) maintains a read-only `miniConfig.resolve(entryId)` source independently of the Client roster. Removing a Host configuration owner publishes absence to that source. Changes to public values update only affected sources. Configuration publication and roster reconciliation run in the same native `EntryTree` queue. The tree reconciles when the roster or its asset identity changes, so an ordinary configuration save does not dispose unrelated plugins, dialogs or stylesheet effects.
+The [Web Shell](../../app/web-app/src/browser/modules.ts) maintains a read-only `miniConfig.resolve(entryId)` source independently of the Client roster. Removing a Host configuration owner publishes absence to that source. Changes to public values update only affected sources. Configuration publication and roster reconciliation run in the same native `EntryTree` queue. The tree reconciles when the roster or its asset identity changes, so an ordinary configuration save does not dispose unrelated plugins, dialogs or stylesheet effects.
 
 [`clientConfig`](src/browser/config.ts) builds an editor around that source and a shared object schema. The schema determines the consumer's type through runtime validation. Its snapshot separates current, inherited and authored values from version/editability metadata. `save(config, baselineVersion)` and `restore(baselineVersion)` call the versioned Host editor, refresh the authoritative mirror and return the accepted snapshot. The caller owns its transient draft baseline; a later mirror version never silently upgrades a stale form's write. A read overtaken by a newer version refreshes and retries instead of leaving the editor stuck. React receives selector hooks and commands through the contribution’s `store` and `inject` shares. `SettingsFormModel` stages field text over that accepted source, captures its first-edit version, and owns save/restore progress and feedback. It preserves untouched override fields and retains invalid or rejected drafts. A registration can appear in both Plugins and Settings: closing either surface retains the shared draft while another reader remains. The final reader leaving discards it and invalidates pending form feedback, so a late write cannot replace a reopened draft. Shared form components only render that state.
 
@@ -40,4 +40,4 @@ Web Shell 管理浏览器 Cordis 插件图、只读配置镜像和变更通知�
 
 ## Verification
 
-Existing [browser graph tests](../../../test/system/browser-graph.test.ts), [projection tests](../../../apps/web/tests/projections.test.ts) and [plugin browser tests](../../../test/browser/plugins.spec.ts) exercise publication, live updates, invalidation isolation and cleanup. See [Settings](../../settings/README.md) and [Transport](../../transport/README.md).
+Existing [browser graph tests](../../../test/system/browser-graph.test.ts), [projection tests](../../app/web-app/tests/projections.test.ts) and [plugin browser tests](../../../test/browser/plugins.spec.ts) exercise publication, live updates, invalidation isolation and cleanup. See [Settings](../../settings/README.md) and [Transport](../../transport/README.md).

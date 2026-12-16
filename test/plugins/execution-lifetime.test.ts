@@ -1,4 +1,4 @@
-import { bootProfile } from '@mini-harness/host';
+import { bootProfile } from '@mini-harness/profile';
 import { historicalMessage, seedInboxPause } from '../support/runs.ts';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';

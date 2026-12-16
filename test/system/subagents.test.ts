@@ -1,3 +1,4 @@
+import type { MiniHarnessRuntime } from '../support/profile.ts';
 import { sessionEvent } from '@mini-harness/conversation';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
@@ -42,8 +43,20 @@ function receipt(result: Pick<ToolDisplay, 'state' | 'content' | 'details'>) {
   return { sessionId, runId };
 }
 
+const childModel = { provider: 'local-mock', id: 'mock-model' };
+
+// Direct tool calls in these fixtures have no parent turn to inherit from.
+async function createParent(runtime: MiniHarnessRuntime) {
+  await runtime.configuration.editConfig('subagents', (current) => ({
+    ...current,
+    allowModelSelection: true,
+    allowedModels: [childModel],
+  }));
+  return runtime.ctx.harnessSessions.create();
+}
+
 async function spawn(ctx: Context, ownerId: string, task: string) {
-  const result = await runTool(agentTool(ctx, ownerId, 'spawn'), task, { task, provider: 'local-mock' });
+  const result = await runTool(agentTool(ctx, ownerId, 'spawn'), task, { task, model: childModel });
   return receipt(result);
 }
 
@@ -218,7 +231,7 @@ test('child initialization distinguishes uncommitted input from uncertain catalo
   const { runtime } = app;
   const ctx = runtime.ctx;
   const { harnessSessions: sessions, harnessSessionPersistence: storage } = ctx;
-  const parent = await sessions.create();
+  const parent = await createParent(app.runtime);
   seedInboxPause(sessions.log(parent.id));
   const published: string[] = [];
   const observe = (id: string) => {
@@ -314,7 +327,7 @@ test('reopening a log after a failed settlement does not replay accepted input',
     harnessConversation: execution,
     harnessSessionPersistence: storage,
   } = ctx;
-  const parent = await sessions.create();
+  const parent = await createParent(app.runtime);
   seedInboxPause(sessions.log(parent.id));
   const open = storage.openWriter.bind(storage);
   const fault = t.mock.method(storage, 'openWriter', (...[session, validate]: Parameters<typeof open>) => {
@@ -415,8 +428,7 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
       if ('runId' in result) return { tool: 'subagent_control', args: { action: 'wait', ...result } };
       return input === 'Root task' ? 'Root finished' : 'Child finished';
     }
-    if (last?.content === 'Root task')
-      return { tool: 'spawn', args: { task: 'Child task', provider: 'local-mock' } };
+    if (last?.content === 'Root task') return { tool: 'spawn', args: { task: 'Child task' } };
     if (last?.content.endsWith('] Child task')) return { tool: 'spawn', args: { task: 'Leaf task' } };
     if (last?.content.endsWith('] Leaf task')) {
       const child = expectPresent(
@@ -431,7 +443,7 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
   await app.runtime.configuration.update([
     {
       id: 'subagents',
-      config: { maxDepth: 2, maxParallel: 1, model: { provider: 'local-mock', id: 'mock-model' } },
+      config: { maxDepth: 2, maxParallel: 1 },
     },
   ]);
   const ctx = app.runtime.ctx;
@@ -530,7 +542,7 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
-  const parent = await sessions.create();
+  const parent = await createParent(app.runtime);
   seedInboxPause(sessions.log(parent.id));
   const first = await spawn(ctx, parent.id, 'First child');
   await firstEntered.promise;
@@ -594,7 +606,7 @@ test(
     });
     const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;
-    const parent = await sessions.create();
+    const parent = await createParent(app.runtime);
     seedInboxPause(sessions.log(parent.id));
     const receiver = await spawn(ctx, parent.id, 'Original child input');
     const sender = await spawn(ctx, parent.id, 'Sender input');
@@ -707,7 +719,7 @@ test(
     });
     const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;
-    const parent = await sessions.create();
+    const parent = await createParent(app.runtime);
     seedInboxPause(sessions.log(parent.id));
     const empty = await sessions.create({ ownerId: parent.id });
     const grandchild = await sessions.create({ ownerId: empty.id });
@@ -797,7 +809,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
   });
   const ctx = app.runtime.ctx;
   const { harnessConversation: execution } = ctx;
-  parentId = (await ctx.harnessSessions.create()).id;
+  parentId = (await createParent(app.runtime)).id;
   const child = await spawn(ctx, parentId, 'Report to owner');
   await entered.promise;
   const childRun = expectPresent(execution.currentRun(child.sessionId), 'reporting child');
@@ -847,7 +859,7 @@ test(
     const { runtime } = app;
     const ctx = runtime.ctx;
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;
-    const parent = await sessions.create();
+    const parent = await createParent(app.runtime);
     const child = await spawn(ctx, parent.id, 'Start before disabling');
     await entered.promise;
     const childRun = expectPresent(execution.currentRun(child.sessionId), 'initial child run');
@@ -943,7 +955,7 @@ test('restart projects an unknown creation outcome without starting another chil
             type: 'toolCall',
             id: 'unknown-creation',
             name: 'spawn',
-            arguments: { task: 'Previous child', provider: 'local-mock' },
+            arguments: { task: 'Previous child' },
           },
         ],
       },

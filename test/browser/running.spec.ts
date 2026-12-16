@@ -416,10 +416,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
   }
 });
 
-test('an open tab recovers credentials and reconnects to the same instance after restart', async ({
-  page,
-  launch,
-}) => {
+test('an open tab recovers with a new credential after restart', async ({ page, launch }) => {
   const { host, paths } = await launch();
   await openApp(page, host);
   const composer = page.getByRole('textbox', { name: 'Message' });
@@ -451,7 +448,11 @@ test('an open tab recovers credentials and reconnects to the same instance after
   );
   const restarted = await startIsolatedHost(paths, Number(new URL(host.url).port));
   try {
-    expect(restarted.token).toBe(host.token);
+    expect(restarted.token).not.toBe(host.token);
+    await expect(page.locator('#startupStatus')).toContainText('Session authorization expired', {
+      timeout: 10000,
+    });
+    await page.evaluate((token) => (location.hash = 'token=' + token), restarted.token);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await composer.fill('After restart');
     await send.click();
@@ -608,6 +609,8 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await session.click();
     await expect(page.locator('[data-run-termination][data-state=failed]')).toBeVisible();
     await expect(failedTurn.getByRole('group')).toBeVisible();
+    await expect(failedTurn.locator('[data-execution][data-open=true]')).toHaveCount(0);
+    await failedTurn.locator('[data-execution]').first().locator('[data-disclosure-row]').first().click();
     await expect(failedTurn.locator('[data-reasoning] [data-disclosure-preview]')).toHaveText(
       'Inspect the directory before continuing.',
     );

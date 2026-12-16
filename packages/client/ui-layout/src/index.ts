@@ -32,7 +32,7 @@ export interface RightTabType<T> {
 
 export interface RightPanelEntry {
   title: LocalizedText;
-  icon: string;
+  iconUrl: string;
   description: LocalizedText;
   order?: number;
   open(scope: string): void;

@@ -1,17 +1,33 @@
 import css from './style.module.css';
+import type { ComponentProps, ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import {
   clientConfig,
+  createNotifier,
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
 } from '@mini-harness/ui-runtime';
-import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema, shellLimits } from '../index.ts';
-import { terminalRemote } from '../index.ts';
-import { defaultShell, type ShellInfo } from '../index.ts';
+import { ConfigSchema, shellLimits, terminalRemote, type ShellInfo } from '../index.ts';
 import { en, zh } from './locale.ts';
+
+type ApprovalFields = Pick<
+  ComponentProps<typeof SettingsForm>,
+  'state' | 'onSave' | 'onDiscard' | 'children'
+> & {
+  onRestore(): void;
+};
+
+declare module '@mini-harness/ui-slots' {
+  interface SlotMap {
+    'terminal.approval': {
+      kind: 'single';
+      scope: 'root';
+      props: { renderForm(fields: ApprovalFields): ReactNode };
+    };
+  }
+}
 
 function registerConfiguration(ctx: Context) {
   const remote = ctx['remote.terminal'];
@@ -27,32 +43,22 @@ function registerConfiguration(ctx: Context) {
     status = value;
     notifications.notify();
   };
-  void remote
-    .dialects({})
-    .then((shells) => publish({ shells }))
-    .catch((error: unknown) => {
-      if (!ctx.fiber.signal.aborted) publish({ error });
-    });
+  let revision = 0;
+  async function refresh() {
+    const request = ++revision;
+    try {
+      const shells = await remote.dialects({});
+      if (request === revision && !ctx.fiber.signal.aborted) publish({ shells });
+    } catch (error) {
+      if (request === revision && !ctx.fiber.signal.aborted) publish({ error });
+    }
+  }
+  ctx.effect(() => ctx.miniConfig.resolve(configuration.id).subscribe(refresh));
+  void refresh();
 
   const form = new SettingsFormModel(
     configuration,
-    [
-      settingsTextField('shell'),
-      settingsNumberField('timeoutMs'),
-      settingsNumberField('maxOutputBytes'),
-      {
-        field: 'executables',
-        format: (value) => JSON.stringify(value ?? {}),
-        parse: (text) => ({
-          kind: 'set',
-          value: Object.fromEntries(
-            Object.entries(JSON.parse(text) as Record<string, string>)
-              .map(([id, path]) => [id, path.trim()])
-              .filter(([, path]) => path),
-          ),
-        }),
-      },
-    ],
+    [settingsTextField('shell'), settingsNumberField('timeoutMs'), settingsNumberField('maxOutputBytes')],
     ctx.fiber.signal,
   );
   ctx.miniSlots.inject('settings.plugin', () =>
@@ -60,11 +66,12 @@ function registerConfiguration(ctx: Context) {
       {
         name: 'settings.plugin',
         key: configuration.id,
+        children: { 'terminal.approval': { kind: 'single', scope: 'root' } },
         locale: 'terminal-settings',
         inject: () => ({ hooks: { dialects } }),
         store: form,
       },
-      function TerminalConfiguration({ useStore, actions, useDialects, t, formatError }) {
+      function TerminalConfiguration({ renderSlot, useStore, actions, useDialects, t, formatError }) {
         const state = useStore((value) => value);
         const { shells, error } = useDialects((value) => value);
         if (!shells)
@@ -73,69 +80,77 @@ function registerConfiguration(ctx: Context) {
               {error ? formatError(error) : t('loadingInterpreters')}
             </p>
           );
-        const executables = JSON.parse(state.fields.executables.text) as Record<string, string>;
+        const selected = state.fields.shell.text;
+        const current = selected || shells.find((shell) => shell.native)?.id;
         const limits = [
           ['timeoutMs', shellLimits.timeoutMs],
           ['maxOutputBytes', shellLimits.maxOutputBytes],
         ] as const;
-        return (
-          <SettingsForm
-            state={state}
-            onSave={actions.save}
-            onRestore={actions.restore}
-            onDiscard={actions.discard}
-            formatError={formatError}
-            labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
-          >
-            <p className={css.hint!}>{t('permissions')}</p>
-            <ConfigField
-              name="shell"
-              label={t('defaultInterpreter')}
-              value={state.fields.shell.text}
-              overridden={state.fields.shell.overridden}
-              resetLabel={t('restore')}
-              onReset={() => actions.resetField('shell')}
-              onChange={(value) => actions.edit('shell', value)}
-              choices={[
-                { value: defaultShell, label: t('platformDefault') },
-                ...shells.map(({ id, title, executable }) => ({
-                  value: id,
-                  label: title + (executable ? '' : t('unavailableSuffix')),
-                })),
-              ]}
-            />
-            {shells.map(({ id, title, executable }) => (
+        const renderForm = (approval?: ApprovalFields) => {
+          const other = approval?.state;
+          const dirty = state.dirty || !!other?.dirty;
+          const saving = state.saving || !!other?.saving;
+          return (
+            <SettingsForm
+              state={{
+                dirty,
+                saving,
+                writable: state.writable && (other?.writable ?? true),
+                invalid: state.invalid || !!other?.invalid,
+                saved: !dirty && !saving && (state.saved || !!other?.saved),
+                reason: state.reason ?? other?.reason,
+                error: state.error ?? other?.error,
+              }}
+              onSave={() => {
+                if (state.invalid || other?.invalid || saving) return;
+                if (state.dirty) void actions.save();
+                if (approval?.state.dirty) approval.onSave();
+              }}
+              onRestore={() => {
+                void actions.restore();
+                approval?.onRestore();
+              }}
+              onDiscard={() => {
+                actions.discard();
+                approval?.onDiscard();
+              }}
+              formatError={formatError}
+              labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restoreDefaults') }}
+            >
+              <p className={css.hint!}>{t('permissions')}</p>
               <ConfigField
-                key={id}
-                label={title}
-                name={id}
-                description={t(executable ? 'detectedExecutable' : 'notFound')}
-                value={executables[id] ?? ''}
-                placeholder={executable ?? t('notFound')}
-                onChange={(value) =>
-                  actions.edit('executables', JSON.stringify({ ...executables, [id]: value }))
-                }
+                name="shell"
+                label={t('defaultInterpreter')}
+                value={current ?? ''}
+                onChange={(value) => actions.edit('shell', value)}
+                choices={[
+                  ...(!current ? [{ value: '', label: t('noShell') }] : []),
+                  ...shells.map(({ id, title, executable }) => ({
+                    value: id,
+                    label: title + (executable ? '' : t('unavailableSuffix')),
+                  })),
+                ]}
+                disabled={!shells.length}
               />
-            ))}
-            {limits.map(([key, { minimum, maximum }]) => (
-              <ConfigField
-                key={key}
-                label={t(key)}
-                name={key}
-                description={t(key === 'timeoutMs' ? 'timeoutDescription' : 'outputDescription')}
-                type="number"
-                min={minimum}
-                max={maximum}
-                value={state.fields[key].text}
-                overridden={state.fields[key].overridden}
-                invalid={state.fields[key].invalid}
-                resetLabel={t('restore')}
-                onReset={() => actions.resetField(key)}
-                onChange={(value) => actions.edit(key, value)}
-              />
-            ))}
-          </SettingsForm>
-        );
+              {limits.map(([key, { minimum, maximum }]) => (
+                <ConfigField
+                  key={key}
+                  label={t(key)}
+                  name={key}
+                  description={t(key === 'timeoutMs' ? 'timeoutDescription' : 'outputDescription')}
+                  type="number"
+                  min={minimum}
+                  max={maximum}
+                  value={state.fields[key].text}
+                  invalid={state.fields[key].invalid}
+                  onChange={(value) => actions.edit(key, value)}
+                />
+              ))}
+              {approval?.children}
+            </SettingsForm>
+          );
+        };
+        return renderSlot('terminal.approval', { renderForm }, { fallback: renderForm() });
       },
     ),
   );

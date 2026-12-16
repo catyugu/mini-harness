@@ -1,24 +1,19 @@
-import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
+import { scopeComposition, scopeDeclarations, setWebRequirements } from '../support/profile.ts';
 import { toolRecords, conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { expectPresent } from '../support/required.ts';
 import { Context } from '@mini-harness/cordis';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writePlugin } from '../support/plugin-fixture.ts';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { fixture } from '../support/api-fixture.ts';
 import { readProviderConfiguration } from '../support/mock-provider.ts';
 
 const providerFixture = new URL('../support/scoped-providers.js', import.meta.url).href;
 
-const examples = fileURLToPath(new URL('../../docs/examples/', import.meta.url));
-function copyExample(directory: string, id: string) {
-  cpSync(join(examples, id), join(directory, id), { recursive: true });
-}
 test('configured scopes share application resource owners', async (t) => {
   const { app } = await fixture(t);
   const root = app.runtime.ctx;
@@ -55,17 +50,42 @@ test('configured scopes share application resource owners', async (t) => {
 
 test('external services and their declared consumers compose through Cordis service ownership', async (t) => {
   const { paths, request } = await fixture(t);
-  copyExample(paths.plugins, 'greeting-route');
-  copyExample(paths.plugins, 'greeting-service');
+  writePlugin(
+    paths.plugins,
+    'greeting-service',
+    `
+export const provide = ['exampleGreeting'];
+export function apply(ctx) {
+  ctx.provide('exampleGreeting', { greet: (name) => 'Hello, ' + name });
+}
+`,
+  );
+  writePlugin(
+    paths.plugins,
+    'greeting-route',
+    `
+import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+export const inject = ['exampleGreeting', 'harnessRoutes'];
+const hello = endpoint({
+  method: 'GET',
+  path: '/api/greeting/hello/:name',
+  input: Type.Object({ name: Type.String() }),
+  output: Type.Object({ greeting: Type.String() }),
+});
+export function apply(ctx) {
+  ctx.harnessRoutes.register(hello, ({ name }) => ({
+    greeting: ctx.exampleGreeting.greet(name) + (ctx.get('exampleSuffix') ?? ''),
+  }));
+}
+`,
+  );
   const patch = (data: unknown) => request('/settings', 'PATCH', { patches: data });
   const endpoint = '/greeting/hello/Harness';
   assert.equal(
     (
       await patch([
         {
-          insert: [
-            { id: 'greeting-route', name: '../../plugins/greeting-route/src/plugin.js', disabled: false },
-          ],
+          insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/plugin.js', disabled: false }],
         },
       ])
     ).status,
@@ -78,7 +98,7 @@ test('external services and their declared consumers compose through Cordis serv
         { id: 'greeting-route', disabled: false },
         {
           insert: [
-            { id: 'greeting-service', name: '../../plugins/greeting-service/src/plugin.js', disabled: false },
+            { id: 'greeting-service', name: '../../plugins/greeting-service/plugin.js', disabled: false },
           ],
         },
       ])
@@ -145,7 +165,29 @@ test('scoped plugins inherit services and contributions and release their own re
   const { app, paths, root, request, mock } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Finished greeting' : { tool: 'scoped_greeting', args: {} },
   );
-  copyExample(paths.plugins, 'scoped-tool');
+  writePlugin(
+    paths.plugins,
+    'scoped-greeting',
+    `
+import { scopeOf } from '@catyugu/mini-harness/scopes';
+export const inject = ['exampleGreeting', 'harnessSessions', 'harnessTools'];
+export function apply(ctx) {
+  const sessions = ctx.harnessSessions;
+  const session = sessions.list().find(({ id }) => sessions.scope(id) === scopeOf(ctx));
+  if (!session) throw new Error('Mount the greeting tool in a session scope.');
+  ctx.harnessTools.register({
+    name: 'scoped_greeting', access: 'always', description: 'Return a greeting',
+    parameters: { type: 'object' },
+    async execute() {
+      return { state: 'finished', content: [{ type: 'text', text: ctx.exampleGreeting.greet(session.id) }] };
+    },
+  });
+  ctx.on('tool-presentation/content', ({ tool, content }) =>
+    tool === 'scoped_greeting' ? [{ type: 'text', text: 'Greeting returned.' }] : content,
+  );
+}
+`,
+  );
   const cleaned = join(root, 'released');
   writePlugin(
     paths.plugins,
@@ -194,7 +236,7 @@ export const apply = (ctx, config) => {
       ],
     },
     [sessionKey]: {
-      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-tool/src/plugin.js', disabled: false }],
+      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-greeting/plugin.js', disabled: false }],
     },
   };
   const enabled = await request('/settings', 'PATCH', { patches: [scopeComposition(scopes)] });
@@ -567,8 +609,13 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   }
 });
 
-test('scoped model catalogs govern explicit runs and inherited or model-selected delegation without changing siblings', async (t) => {
+test('scoped models support inheritance without expanding global subagent authorization', async (t) => {
   const { app, paths, request, mock } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const scopedChoice = { provider: 'scoped-only', id: 'parent-model' };
+  const applicationChoice = ctx.harnessModelPreference.recent();
+  assert.ok(applicationChoice);
+  const scopedOverride = { provider: 'scoped-only', id: applicationChoice.id };
   writePlugin(
     paths.plugins,
     'scoped-models',
@@ -577,14 +624,15 @@ import { resolveThinking } from '@catyugu/mini-harness/model-selection';
 export const inject = ["harnessModels"];
 export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {
-      const provider = 'scoped-only';
-      const ids = ['child-model', 'parent-model'];
-      const resolve = (choice) => {
-        const id = choice.id;
-        if (choice?.provider !== provider || !ids.includes(id)) return undefined;
-        return { provider, id };
-      };
-      const list = () => ids.map(id => ({ provider, id, name: id, configured: true, thinkingLevels: ['off'], input: ['text'] }));
+      const models = ${JSON.stringify([scopedChoice, applicationChoice, scopedOverride])};
+      const [, allowed, local] = models;
+      const resolve = ({ provider, id }) => models.find(m => m.provider === provider && m.id === id);
+      const list = () => models.map(m => ({ ...m, name: m.id, configured: true, thinkingLevels: ['off'], input: ['text'] }));
+      const calls = new Map([
+        ['Delegate inherited', { name: 'spawn', arguments: { task: 'Inherited child task' } }],
+        ['Delegate explicit', { name: 'spawn', arguments: { task: 'Explicit child task', model: allowed } }],
+        ['Delegate scoped', { name: 'fork', arguments: { task: 'Scoped child task', model: local } }],
+      ]);
       const source = {
         list, available: async () => list(),
         resolve(choice) {
@@ -598,26 +646,22 @@ export const apply = (ctx) => {
           const model = resolve(request.model);
           const last = request.messages.at(-1);
           const text = last.content.filter(part => part.type === 'text').map(part => part.text).join('');
-          if (last.role === 'user' && (text === 'Delegate inherited' || text === 'Delegate explicit' || text === 'Delegate provider')) {
-            if (!request.tools.some(tool => tool.name === 'spawn')) throw new Error('Spawn tool unavailable');
-            const explicit = text === 'Delegate explicit';
-            const providerOnly = text === 'Delegate provider';
-            yield { type: 'done', message: { role: 'assistant', provider, model: model.id, timestamp: Date.now(), stopReason: 'toolUse',
-              content: [{ type: 'toolCall', id: providerOnly ? 'delegate-provider' : explicit ? 'delegate-explicit' : 'delegate-inherited', name: 'spawn',
-                arguments: { task: providerOnly ? 'Provider child task' : explicit ? 'Explicit child task' : 'Inherited child task', ...(providerOnly ? { provider } : explicit ? { provider, model: 'child-model' } : {}) } }] } };
+          const call = last.role === 'user' && calls.get(text);
+          if (call) {
+            if (!request.tools.some(tool => tool.name === call.name)) throw new Error('Missing tool: ' + call.name);
+            yield { type: 'done', message: { role: 'assistant', provider: model.provider, model: model.id, timestamp: Date.now(), stopReason: 'toolUse',
+              content: [{ type: 'toolCall', id: text.replace(' ', '-'), ...call }] } };
           } else {
             const answer = 'Scoped ' + model.id;
             yield { type: 'text-delta', text: answer };
-            yield { type: 'done', message: { role: 'assistant', provider, model: model.id, timestamp: Date.now(), stopReason: 'stop',
+            yield { type: 'done', message: { role: 'assistant', provider: model.provider, model: model.id, timestamp: Date.now(), stopReason: 'stop',
               content: [{ type: 'text', text: answer }] } };
           }
         }
       };
       ctx.harnessModels.register(source, adapter);
       ctx.provide('harnessModelSelection', ({ models }, requested, previous) => {
-        const binding = models.resolve(
-          requested.model ?? previous?.model ?? { provider, id: 'child-model' },
-        );
+        const binding = models.resolve(requested.model ?? previous?.model ?? allowed);
         if (!binding) return 'Model unavailable';
         const thinking = resolveThinking(binding.capabilities, requested.thinkingLevel, previous?.thinkingLevel);
         if (typeof thinking === 'string') return thinking;
@@ -626,13 +670,20 @@ export const apply = (ctx) => {
     };
 `,
   );
-  const parent = await app.runtime.ctx.harnessSessions.create();
-  const sibling = await app.runtime.ctx.harnessSessions.create();
-  const scopedChoice = { provider: 'scoped-only', id: 'parent-model' };
-  const applicationChoice = app.runtime.ctx.harnessModelPreference.recent();
-  assert.equal(app.runtime.ctx.harnessModels.resolve(scopedChoice), undefined);
+  const parent = await ctx.harnessSessions.create();
+  const sibling = await ctx.harnessSessions.create();
+  assert.equal(ctx.harnessModels.resolve(scopedChoice), undefined);
+  assert.equal(ctx.harnessModels.resolve(scopedOverride), undefined);
   const configured = await request('/settings', 'PATCH', {
     patches: [
+      {
+        id: 'subagents',
+        config: {
+          maxDepth: 2,
+          allowModelSelection: true,
+          allowedModels: [applicationChoice, scopedOverride],
+        },
+      },
       scopeComposition({
         ['session:' + parent.id]: {
           isolate: { harnessModels: true, harnessModelSelection: true },
@@ -646,58 +697,41 @@ export const apply = (ctx) => {
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
 
-  assert.equal(
-    await sendRun(app.runtime.ctx, parent.id, 'Delegate inherited', undefined, {
-      model: scopedChoice,
-    }),
-    'Scoped parent-model',
-  );
-  assert.deepEqual(app.runtime.ctx.harnessModelPreference.recent(), applicationChoice);
-  assert.equal(
-    await sendRun(app.runtime.ctx, parent.id, 'Delegate explicit', undefined, {
-      model: scopedChoice,
-    }),
-    'Scoped parent-model',
-  );
-  assert.equal(
-    await sendRun(app.runtime.ctx, parent.id, 'Delegate provider', undefined, {
-      model: scopedChoice,
-    }),
-    'Scoped parent-model',
-  );
-  assert.equal(
-    await sendRun(app.runtime.ctx, parent.id, 'Continue without an explicit model'),
-    'Scoped parent-model',
-  );
-  assert.deepEqual(conversationHistory(app.runtime.ctx, parent.id).selection?.model, scopedChoice);
-  const children = app.runtime.ctx.harnessSessions.list().filter(({ ownerId }) => ownerId === parent.id);
-  await Promise.all(children.map(({ id }) => app.runtime.ctx.harnessConversation.currentRun(id)?.result));
-  assert.equal(children.length, 3);
-  const providerChild = children.find(({ title }) => title === 'Provider child task');
-  assert.ok(providerChild);
-  assert.deepEqual(conversationHistory(app.runtime.ctx, providerChild.id).selection?.model, {
-    provider: 'scoped-only',
-    id: 'child-model',
-  });
-  assert.equal(app.runtime.ctx.harnessConversation.info(providerChild.id)?.state, 'completed');
+  for (const task of ['Delegate inherited', 'Delegate explicit']) {
+    assert.equal(
+      await sendRun(ctx, parent.id, task, undefined, { model: scopedChoice }),
+      'Scoped parent-model',
+    );
+    assert.deepEqual(ctx.harnessModelPreference.recent(), applicationChoice);
+  }
+  assert.equal(await sendRun(ctx, parent.id, 'Continue without an explicit model'), 'Scoped parent-model');
+  assert.deepEqual(conversationHistory(ctx, parent.id).selection?.model, scopedChoice);
+  const children = ctx.harnessSessions.list().filter(({ ownerId }) => ownerId === parent.id);
+  await Promise.all(children.map(({ id }) => ctx.harnessConversation.currentRun(id)?.result));
+  assert.equal(children.length, 2);
   const inherited = children.find(({ title }) => title === 'Inherited child task');
   const explicit = children.find(({ title }) => title === 'Explicit child task');
   assert.ok(inherited);
   assert.ok(explicit);
-  assert.deepEqual(conversationHistory(app.runtime.ctx, inherited.id).selection?.model, scopedChoice);
-  assert.deepEqual(conversationHistory(app.runtime.ctx, explicit.id).selection?.model, {
-    provider: 'scoped-only',
-    id: 'child-model',
-  });
-  assert.equal(app.runtime.ctx.harnessConversation.info(inherited.id)?.state, 'completed');
-  assert.equal(app.runtime.ctx.harnessConversation.info(explicit.id)?.state, 'completed');
+  assert.deepEqual(conversationHistory(ctx, inherited.id).selection?.model, scopedChoice);
+  assert.deepEqual(conversationHistory(ctx, explicit.id).selection?.model, applicationChoice);
+  assert.equal(ctx.harnessConversation.info(inherited.id)?.state, 'completed');
+  assert.equal(ctx.harnessConversation.info(explicit.id)?.state, 'completed');
   assert.deepEqual(
-    toolRecords(conversationHistory(app.runtime.ctx, parent.id).timeline).map(({ content }) => content.state),
-    ['finished', 'finished', 'finished'],
+    toolRecords(conversationHistory(ctx, parent.id).timeline).map(({ content }) => content.state),
+    ['finished', 'finished'],
   );
-  assert.deepEqual(app.runtime.ctx.harnessModelPreference.recent(), applicationChoice);
-  assert.equal(await sendRun(app.runtime.ctx, sibling.id, 'Use the application model'), 'Mock response');
-  assert.deepEqual(conversationHistory(app.runtime.ctx, sibling.id).selection?.model, applicationChoice);
+
+  // The same model ID under a scoped-only provider cannot revive a stale global grant.
+  assert.equal(await sendRun(ctx, inherited.id, 'Delegate scoped'), 'Scoped parent-model');
+  const [rejected] = toolRecords(conversationHistory(ctx, inherited.id).timeline);
+  assert.ok(rejected);
+  assert.equal(rejected.content.state, 'error');
+  assert.match(JSON.stringify(rejected.content.content), /Invalid arguments for fork/);
+  assert.deepEqual(ctx.harnessSessions.descendants([inherited.id]), [inherited.id]);
+  assert.deepEqual(ctx.harnessModelPreference.recent(), applicationChoice);
+  assert.equal(await sendRun(ctx, sibling.id, 'Use the application model'), 'Mock response');
+  assert.deepEqual(conversationHistory(ctx, sibling.id).selection?.model, applicationChoice);
   assert.equal(mock.requests.length, 1);
 });
 
@@ -817,7 +851,9 @@ export function apply(ctx) {
 });
 
 test('existing sessions inherit workspace contributions after the workspace plugin is reactivated', async (t) => {
-  const { app, paths, request, mock } = await fixture(t);
+  const { app, paths, request, mock } = await fixture(t, undefined, (paths) =>
+    setWebRequirements(paths, ['harnessWeb']),
+  );
   writePlugin(
     paths.plugins,
     'workspace-reload',

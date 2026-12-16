@@ -26,7 +26,13 @@ test('keeps record and message-footer occurrences across History re-renders', as
   const { host } = await launch({
     reply: async ({ messages }) => {
       const last = messages.at(-1);
-      if (last?.role === 'user') return { tool: 'ls', args: { path: '.' }, text: 'Checking the workspace.' };
+      if (last?.role === 'user')
+        return {
+          tool: 'ls',
+          args: { path: '.' },
+          text: 'Checking the workspace.',
+          thinking: 'Inspect first.',
+        };
       if (last?.role === 'tool' && modelSteps++ === 0)
         return { tool: 'await_probe', args: {}, text: 'Waiting for the probe.' };
       await modelReleased;
@@ -108,6 +114,26 @@ test('keeps record and message-footer occurrences across History re-renders', as
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const record = page.locator('.probe-record');
   const footers = page.locator('.probe-footer');
+  const executions = page.locator('[data-execution]');
+  const firstToolGroup = executions.nth(1);
+  const active = executions.last();
+  const header = (group: typeof executions) => group.locator('[data-disclosure-row]').first();
+  await expect(executions).toHaveCount(3);
+  await expect(page.locator('[data-execution][data-open=true]')).toHaveCount(1);
+  await expect(
+    page.locator(
+      '[data-message-row=assistant] > [data-execution], [data-message-row=assistant] > [data-message-role=assistant]',
+    ),
+  ).toHaveText([
+    'Execution details',
+    'Checking the workspace.',
+    'Execution details',
+    'Waiting for the probe.',
+    /Execution details/,
+  ]);
+  await expect(active).toHaveAttribute('data-open', 'true');
+  await expect(record).toHaveCount(0);
+  await header(firstToolGroup).click();
   await expect(record).toHaveText('record:0');
   await expect(footers).toHaveCount(1);
   await expect(footers.first()).toHaveText('footer:0');
@@ -126,10 +152,30 @@ test('keeps record and message-footer occurrences across History re-renders', as
   await expect(record).toHaveText('record:1');
   await expect(footers.first()).toHaveText('footer:1');
   expect(await probeStats()).toEqual(beforeTimelineUpdate);
-  returnTool();
-  releaseModel();
+  await header(active).click();
+  await expect(active.locator('[data-execution-parts]')).toHaveCount(0);
+  const other = await page.context().newPage();
+  try {
+    await openApp(other, host);
+    const fresh = other.locator('[data-execution]');
+    const expectFresh = async () => {
+      await expect(fresh).toHaveCount(3);
+      await expect(fresh.last()).toHaveAttribute('data-open', 'true');
+      await expect(fresh.locator('[data-execution-parts]')).toHaveCount(1);
+      expect(await other.evaluate(() => globalThis.__bindingProbe?.record.injected)).toBe(0);
+    };
+    await expectFresh();
+    await other.reload();
+    await expectFresh();
+  } finally {
+    await other.close();
+    returnTool();
+    releaseModel();
+  }
   await expect(page.getByText('Probe complete', { exact: true })).toBeVisible();
   await expect(footers).toHaveCount(2);
+  await expect(active).toHaveAttribute('data-open', 'false');
+  await expect(firstToolGroup).toHaveAttribute('data-open', 'true');
   const beforeRename = await probeStats();
   await page.getByRole('button', { name: 'Probe binding', exact: true }).hover();
   await page.getByRole('button', { name: 'Rename Probe binding' }).click();
@@ -139,6 +185,11 @@ test('keeps record and message-footer occurrences across History re-renders', as
   await expect(record).toHaveText('record:1');
   await expect(footers.first()).toHaveText('footer:1');
   expect(await probeStats()).toEqual(beforeRename);
+  await page.reload();
+  await expect(executions).toHaveCount(3);
+  await expect(page.locator('[data-execution][data-open=true]')).toHaveCount(0);
+  await expect(executions.locator('[data-execution-parts]')).toHaveCount(0);
+  await expect(record).toHaveCount(0);
 });
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
@@ -149,11 +200,13 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   const thinkingNext = Promise.withResolvers<void>();
   const thinkingDone = Promise.withResolvers<void>();
   const firstThought = 'Inspect the workspace first.';
-  const nextThought = '\n' + 'Review the existing files. '.repeat(30) + 'Ready to list the directory.';
+  const nextThought = '\n' + 'Review the existing files. '.repeat(320) + 'Ready to list the directory.';
+  let settleListing!: () => void;
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
   });
+  const finalReady = Promise.withResolvers<void>();
   const finalMarkdown = [
     '### Workspace',
     '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
@@ -212,9 +265,12 @@ Below display math`,
           ],
         };
       }
+      await finalReady.promise;
       return finalMarkdown;
     },
-    prepare(paths) {
+    prepare(paths, root) {
+      const release = join(root, 'settle-listing');
+      settleListing = () => writeFileSync(release, '');
       const cwd = join(paths.home, 'default-workspace');
       mkdirSync(cwd, { recursive: true });
       writeFileSync(join(cwd, longPath), 'Wide listing');
@@ -225,14 +281,22 @@ Below display math`,
         paths.plugins,
         'bad-renderer',
         `
+    import { existsSync } from 'node:fs';
+    import { setTimeout } from 'node:timers/promises';
     export const inject = ["harnessSessions"];
     import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
     export const apply = (ctx) => {
           contributeFrontend(ctx, 'browser', 'bad-renderer/frontend/browser');
           ctx.on("runs/tool-result", async (_content, { sessionId, tool }) => {
-            if (tool === 'ls') await ctx.harnessSessions.records(sessionId, {
+            if (tool !== 'ls') return;
+            const records = ctx.harnessSessions.records(sessionId, {
               pluginId: 'bad-renderer', instanceId: 'bad-renderer'
-            }).append({}, { kind: 'progress', title: 'Tool progress record' });
+            });
+            await records.append({}, { kind: 'progress', title: 'Tool progress record' });
+            for (let index = 0; index < 24; index++)
+              await records.append({}, { kind: 'progress', title: 'Progress entry ' + index });
+            while (!existsSync(${JSON.stringify(release)}))
+              await setTimeout(10, undefined, { signal: ctx.fiber.signal });
           });
         };
     `,
@@ -303,8 +367,11 @@ Below display math`,
   const grepCard = toolCard('grep');
   const list = listCard.locator('[data-disclosure-row]').first();
   const shell = shellCard.locator('[data-disclosure-row]').first();
-  const execution = history.locator('[data-execution]');
+  const groups = history.locator('[data-execution]');
+  const thinkingGroup = groups.first();
+  const execution = groups.nth(1);
   const executionHeader = execution.locator('[data-disclosure-row]').first();
+  const thinkingHeader = thinkingGroup.locator('[data-disclosure-row]').first();
   const reasoning = page.locator('[data-reasoning]');
   const reasonHeader = reasoning.locator('[data-disclosure-row]');
   try {
@@ -322,14 +389,30 @@ Below display math`,
       thinkingNext.resolve();
       thinkingDone.resolve();
     }
-    await expect(execution.locator('[data-execution-parts] > *')).toHaveText([
-      /Thinking/,
-      'Checking the workspace (intermediate file).',
-      'Tool progress record',
-      /ls/,
-    ]);
+    await expect(groups).toHaveCount(2);
+    await expect(thinkingGroup).toHaveAttribute('data-open', 'false');
+    await expect(thinkingGroup.locator('[data-execution-parts]')).toHaveCount(0);
+    await expect(execution).toHaveAttribute('data-open', 'true');
+    await expect(execution.getByText('Progress entry 23', { exact: true })).toBeAttached();
+    const scroller = execution.locator('[data-execution-parts]').locator('..');
+    const expectFollowing = () =>
+      expect
+        .poll(() =>
+          scroller.evaluate((node) => ({
+            capped: node.clientHeight <= Math.min(400, innerHeight / 2),
+            overflowing: node.scrollHeight > node.clientHeight,
+            following: node.scrollHeight - node.clientHeight - node.scrollTop <= 24,
+          })),
+        )
+        .toEqual({ capped: true, overflowing: true, following: true });
+    // Settle only after the pending card has scrolled off the top. It then moves to the tail.
+    await expect(listCard).toHaveAttribute('data-state', 'pending');
+    await expectFollowing();
+    settleListing();
+    await expect(listCard).toHaveAttribute('data-state', 'finished');
+    await expectFollowing();
     await expect(history.locator('[data-message-row=assistant] [role=group]')).toHaveCount(0);
-    const intermediateLink = execution.getByRole('link', { name: 'intermediate file' });
+    const intermediateLink = history.getByRole('link', { name: 'intermediate file' });
     await expect(executionHeader).toHaveText('Execution details');
     await expect(intermediateLink).toBeVisible();
     await intermediateLink.click();
@@ -338,8 +421,24 @@ Below display math`,
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close workspace panel' }).click();
     await list.click();
-  } finally {
+    const scrollInner = (bottom: boolean) =>
+      scroller.evaluate(async (node, bottom) => {
+        node.scrollTop = bottom ? node.scrollHeight : 0;
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+      }, bottom);
+    await scrollInner(false);
     continueTools();
+    await expect(shellCard).toContainText('Done');
+    await expect(scroller).toHaveJSProperty('scrollTop', 0);
+    await scrollInner(true);
+    await shell.click();
+    await expectFollowing();
+  } finally {
+    settleListing();
+    continueTools();
+    finalReady.resolve();
   }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
   await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
@@ -353,13 +452,15 @@ Below display math`,
       .poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n')))
       .toBe(finalMarkdown);
   };
-  await expect(execution).toHaveAttribute('data-open', 'true');
-  await copyFinal();
-  await executionHeader.click();
-  await expect(list).toBeHidden();
+  await expect(groups).toHaveCount(2);
+  await expect(page.locator('[data-execution][data-open=true]')).toHaveCount(0);
+  await expect(groups.locator('[data-execution-parts]')).toHaveCount(0);
+  await expect(list).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
   await copyFinal();
+  await thinkingHeader.click();
   await executionHeader.click();
+  await expect(execution.locator('[data-execution-parts]').locator('..')).toHaveJSProperty('scrollTop', 0);
   await expect(listCard).toHaveAttribute('data-open', 'false');
   await expect(shell).toBeVisible();
   const markdown = page.locator('[data-message-role=assistant]').filter({
@@ -432,9 +533,7 @@ Below display math`,
     await expect.poll(horizontalLayout).toEqual(before);
     const output = shellCard.locator('pre').last();
     await expect(output).toContainText(longLine);
-    await expect
-      .poll(() => output.evaluate((node) => node.scrollWidth - node.clientWidth))
-      .toBeGreaterThan(0);
+    await expect.poll(() => output.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     await shell.click();
     await list.click();
   }
@@ -462,7 +561,17 @@ Below display math`,
   await expect(reasonHeader).toHaveText('Thinking');
   await expect(reasoning.locator('p')).toHaveText(firstThought + nextThought);
   await expect(reasoning.locator('p')).toBeVisible();
+  const thoughtView = thinkingGroup.locator('[data-execution-parts]').locator('..');
+  const headerOffset = () =>
+    reasonHeader.evaluate((button) => {
+      const view = button.closest('[data-execution-parts]')!.parentElement!;
+      return Math.abs(button.getBoundingClientRect().top - view.getBoundingClientRect().top);
+    });
+  await thoughtView.evaluate((view) => (view.scrollTop = 180));
+  await expect(thoughtView).toHaveJSProperty('scrollTop', 180);
+  expect(await headerOffset()).toBeLessThan(2);
   await reasonHeader.click();
+  expect(await headerOffset()).toBeLessThan(2);
   await expect(reasoning.locator('p')).toBeHidden();
   expect(failures.some((message) => message.includes('conversation.tool-view (bad-renderer)'))).toBe(true);
   expect(unhandled).toEqual([]);
@@ -478,10 +587,12 @@ Below display math`,
   await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
   await page.reload();
   await expect(markdown).toBeVisible();
-  await expect(execution).toHaveAttribute('data-open', 'true');
+  await expect(groups).toHaveCount(2);
+  await expect(groups.locator('[data-execution-parts]')).toHaveCount(0);
   await expect(executionHeader).toHaveText('Execution details');
-  await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
+  await expect(history.getByRole('link', { name: 'intermediate file' })).toBeVisible();
   await copyFinal();
+  await thinkingHeader.click();
   await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/^Inspect the workspace first\./);
 
   const prompt = page.getByRole('textbox', { name: 'Message' });

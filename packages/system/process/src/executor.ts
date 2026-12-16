@@ -1,65 +1,197 @@
-import { spawn } from 'node:child_process';
+/// <reference lib="es2024.promise" />
+import { PassThrough, type Readable, type Writable } from 'node:stream';
 import type { ProcessCommand, ProcessExit, RunningProcess } from './index.ts';
+import { startPosix } from './posix.ts';
+import { startWindows } from './windows.ts';
 
-export function cancelWith(signal: AbortSignal | undefined, terminate: () => void) {
-  signal?.addEventListener('abort', terminate, { once: true });
-  if (signal?.aborted) terminate();
-  return () => signal?.removeEventListener('abort', terminate);
+const terminationBudgetMs = 10000;
+const graceMs = 3000;
+
+export interface NativeProcess {
+  stdin: Writable;
+  stdout: Readable;
+  stderr: Readable;
+  finished: Promise<ProcessExit>;
+  empty: Promise<void>;
+  released: Promise<void>;
+  terminate(): void;
+  abandon(): void;
 }
 
-export function startProcess(command: ProcessCommand, signal?: AbortSignal): RunningProcess {
+export function startProcess(
+  command: ProcessCommand,
+  signal?: AbortSignal,
+  warn: (message: string) => void = (message) => console.warn(message),
+): { child: RunningProcess; released: Promise<void> } {
   signal?.throwIfAborted();
-  const { file, args = [], cwd, env, windowsVerbatimArguments } = command;
-  const windows = process.platform === 'win32';
-  const child = spawn(file, args, {
-    cwd,
-    env,
-    stdio: 'pipe',
-    windowsHide: true,
-    windowsVerbatimArguments,
-    detached: !windows,
-  });
+  const native =
+    process.platform === 'win32'
+      ? startWindows(command, terminationBudgetMs, graceMs, warn)
+      : startPosix(command, graceMs, warn);
+  const direct = Promise.withResolvers<ProcessExit>();
+  const drained = Promise.withResolvers<boolean>();
+  const settled = Promise.withResolvers<void>();
+  const ioReleased = Promise.withResolvers<void>();
+  const released = Promise.all([native.released, ioReleased.promise]).then(() => {});
+  // Raw stdio clients need not await every observation to own their resources.
+  void direct.promise.catch(() => {});
+  void settled.promise.catch(() => {});
+  let empty = false;
+  let stdinClosed = false;
+  let remaining = 2;
+  let complete = true;
+  let done = false;
+  let deadline: NodeJS.Timeout | undefined;
+  let drainTimer: NodeJS.Timeout | undefined;
+  let closeTimer: NodeJS.Timeout | undefined;
+  let ioCleanupTimer: NodeJS.Timeout | undefined;
 
-  function killGroup() {
-    if (!child.pid) return;
-    try {
-      process.kill(-child.pid, 'SIGKILL');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') child.kill('SIGKILL');
+  function finishObservation() {
+    done = true;
+    clearTimeout(deadline);
+    clearTimeout(drainTimer);
+    clearTimeout(closeTimer);
+    signal?.removeEventListener('abort', terminate);
+  }
+
+  function settle() {
+    if (remaining !== 0 || !stdinClosed) return;
+    clearTimeout(ioCleanupTimer);
+    ioReleased.resolve();
+    if (!done && empty) {
+      finishObservation();
+      settled.resolve();
     }
   }
 
-  let termination: Promise<void> | undefined;
-  function abort() {
-    if (!windows) return killGroup();
-    if (!child.pid) return;
-    termination = new Promise<void>((done) => {
-      const killer = spawn('taskkill.exe', ['/pid', String(child.pid), '/T', '/F'], {
-        stdio: 'ignore',
-        windowsHide: true,
-      });
-      const finish = () => {
-        if (child.exitCode === null) child.kill();
-        done();
-      };
-      killer.once('error', finish);
-      killer.once('exit', finish);
-    });
+  function closeOutput() {
+    for (const { source, stream } of outputs) {
+      if (!source.readableEnded) complete = false;
+      source.unpipe(stream);
+      if (!stream.destroyed && !stream.writableEnded) stream.end();
+      source.destroy();
+    }
   }
 
-  if (!windows) child.once('exit', killGroup);
-  const release = cancelWith(signal, abort);
-  const finished = new Promise<ProcessExit>((resolve, reject) => {
-    let failure: Error | undefined;
-    child.once('error', (error) => {
-      failure = error;
+  function fail(error: unknown) {
+    if (done) return;
+    const failure = error instanceof Error ? error : new Error(String(error));
+    finishObservation();
+    warn('Ordinary process lifecycle failure: ' + failure.message);
+    direct.reject(failure);
+    drained.resolve(false);
+    settled.reject(failure);
+    // The caller has settled, but the provider still owns native and I/O cleanup.
+    if (remaining || !stdinClosed) {
+      ioCleanupTimer = setTimeout(() => {
+        warn('Could not confirm ordinary process I/O was released');
+        ioReleased.resolve();
+      }, graceMs);
+    }
+    native.stdin.destroy();
+    closeOutput();
+    try {
+      native.abandon();
+    } catch (cleanup) {
+      warn('Ordinary process cleanup failed: ' + String(cleanup));
+    }
+  }
+
+  function drain() {
+    native.stdin.destroy();
+    if (done || (!remaining && stdinClosed)) return;
+    drainTimer = setTimeout(() => {
+      closeOutput();
+      if (remaining || !stdinClosed)
+        closeTimer = setTimeout(() => fail(new Error('Process I/O handles did not close')), 1000);
+    }, graceMs);
+  }
+
+  function pipe(source: Readable) {
+    const stream = new PassThrough();
+    source.on('error', fail);
+    source.once('close', () => {
+      if (!source.readableEnded) complete = false;
+      if (!stream.destroyed && !stream.writableEnded) stream.end();
+      if (--remaining !== 0) return;
+      drained.resolve(complete);
+      settle();
     });
-    child.once('close', async (code, signalCode) => {
-      release();
-      await termination;
-      if (failure) reject(failure);
-      else resolve({ code, signal: signalCode });
+    stream.once('close', () => {
+      if (!source.readableEnded) source.destroy();
     });
+    source.pipe(stream);
+    return { source, stream };
+  }
+
+  // Preserve already-buffered output even when a descendant holds a pipe open.
+  const outputs = [pipe(native.stdout), pipe(native.stderr)] as const;
+  native.stdin.once('close', () => {
+    stdinClosed = true;
+    settle();
   });
-  return { stdin: child.stdin, stdout: child.stdout, stderr: child.stderr, finished };
+  native.stdin.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_DESTROYED') fail(error);
+  });
+  void native.finished.then(
+    (status) => {
+      direct.resolve(status);
+      // Every ordinary process owns its remaining descendants after direct exit.
+      terminate();
+      drain();
+    },
+    (error: unknown) => {
+      direct.reject(error);
+      if (signal?.aborted && error instanceof Error && error.name === 'AbortError') drain();
+      else fail(error);
+    },
+  );
+  void native.empty.then(() => {
+    empty = true;
+    settle();
+  }, fail);
+
+  function terminate() {
+    if (done || deadline) return;
+    deadline = setTimeout(
+      () => fail(new Error('Process range termination exceeded ' + terminationBudgetMs + 'ms')),
+      terminationBudgetMs,
+    );
+    if (!empty) {
+      try {
+        native.terminate();
+      } catch (error) {
+        fail(error);
+      }
+    }
+  }
+  signal?.addEventListener('abort', terminate, { once: true });
+  if (signal?.aborted) terminate();
+
+  const child: RunningProcess = {
+    stdin: native.stdin,
+    stdout: outputs[0].stream,
+    stderr: outputs[1].stream,
+    finished: direct.promise,
+    outputComplete: drained.promise,
+    waitForExit(observer) {
+      if (!observer) return settled.promise.then(() => true);
+      if (observer.aborted) return Promise.resolve(false);
+      return new Promise<boolean>((resolve, reject) => {
+        const cancel = () => resolve(false);
+        observer.addEventListener('abort', cancel, { once: true });
+        void settled.promise.then(
+          () => {
+            observer.removeEventListener('abort', cancel);
+            resolve(true);
+          },
+          (error: unknown) => {
+            observer.removeEventListener('abort', cancel);
+            reject(error);
+          },
+        );
+      });
+    },
+  };
+  return { child, released };
 }

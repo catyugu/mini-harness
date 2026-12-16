@@ -123,10 +123,26 @@
   min-width: 0;
   padding-block: 16px 12px;
 }
+.message-list [data-disclosure][data-open='true'] > [data-disclosure-header] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.message-list [data-disclosure][data-open='true'] > [data-disclosure-header] > button {
+  flex: 1;
+}
 .assistant-turn {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+.execution-scroll {
+  /* ExecutionBody owns tail following when a settled tool moves past earlier records. */
+  overflow-anchor: none;
+  isolation: isolate;
+  max-height: min(400px, 50vh);
+  overflow: auto;
 }
 .execution-parts {
   display: grid;
@@ -191,6 +207,7 @@
   color: var(--muted);
 }
 .composer :global(.cm-content) {
+  caret-color: var(--ink);
   display: block;
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -562,8 +579,12 @@
 }
 .conversation-record {
   min-width: 0;
-  overflow-x: auto;
   overflow-wrap: anywhere;
+}
+/* Keep horizontal overflow below sticky headers so they track the history viewport. */
+.conversation-record:not(:has(> [data-disclosure])),
+.conversation-record > [data-disclosure] > :not([data-disclosure-header]) {
+  overflow-x: auto;
 }
 
 .composer :global(.cm-editor) {

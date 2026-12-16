@@ -1,5 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { realpathSync, rmSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, realpathSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { Paths } from '@mini-harness/platform';
 import { createConnection, createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { readLocalSecret, writeLocalSecret } from '@mini-harness/platform/local-secret';
@@ -169,10 +173,79 @@ export async function requestInstance(
   home: string,
   operation: Operation,
 ): Promise<InstanceStatus | undefined> {
+  if (!lstatSync(home, { throwIfNoEntry: false })) return;
   const credential = readLocalSecret(join(home, controlFile));
   if (!credential) return;
   const match = controlFormat.exec(credential);
   const address = match && lockAddresses(home)[Number(match[1])];
   if (!match || !address) throw new Error('Invalid instance control key');
   return exchange(address, operation + ' ' + match[2] + '\n');
+}
+
+export async function detachProfile(argv: readonly string[], paths: Paths) {
+  const log = join(paths.home, 'server.log');
+  const output = openSync(log, 'a', 0o600);
+  let child;
+  try {
+    child = spawn(process.execPath, argv, {
+      cwd: paths.cwd,
+      env: { ...process.env, MINI_HARNESS_HOME: paths.home, MINI_HARNESS_DETACHED_CHILD: '1' },
+      detached: true,
+      stdio: ['ignore', output, output],
+      windowsHide: true,
+    });
+  } finally {
+    closeSync(output);
+  }
+  try {
+    await once(child, 'spawn');
+    const deadline = Date.now() + 30000;
+    while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) {
+      const status = await requestInstance(paths.home, 'status');
+      if (status && status.pid === child.pid && status.phase === 'running') {
+        console.log('mini-harness started independently (PID ' + child.pid + ')');
+        for (const detail of status.details) console.log(detail);
+        return;
+      }
+      await sleep(100);
+    }
+    const reason = child.exitCode ?? child.signalCode ?? 'startup timed out';
+    throw new Error('Detached Profile process did not become ready (' + reason + '). See ' + log);
+  } catch (error) {
+    child.kill();
+    throw error;
+  } finally {
+    child.unref();
+  }
+}
+
+export async function controlInstance(home: string, operation: Operation) {
+  const status = await requestInstance(home, operation);
+  if (!status) {
+    console.log('mini-harness is not running');
+    return operation === 'status' ? 1 : 0;
+  }
+  if (operation === 'status') {
+    const line = `mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`;
+    console.log([line, ...status.details].join(' '));
+    return 0;
+  }
+  const deadline = Date.now() + 10000;
+  do {
+    await sleep(100);
+    const current = await requestInstance(home, 'status');
+    if (current?.pid === status.pid) continue;
+    if (!current) {
+      try {
+        const unlock = await lockInstance(home);
+        await unlock();
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') continue;
+        throw error;
+      }
+    }
+    console.log('mini-harness stopped');
+    return 0;
+  } while (Date.now() < deadline);
+  throw new Error('mini-harness is still shutting down');
 }

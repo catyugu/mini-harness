@@ -1,6 +1,6 @@
 # Add a model provider
 
-A provider pairs model discovery with a streaming adapter. The complete [local echo example](../examples/model-provider/src/plugin.ts) uses ordinary package imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
+A provider pairs model discovery with a streaming adapter. The complete [local echo example](../../examples/model-provider/) uses ordinary package imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
 
 ## 1. Define discovery and capabilities
 
@@ -22,26 +22,25 @@ The example injects `harnessModels` and binds the pair to one activation:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ModelSource } from '@catyugu/mini-harness/llm';
-import type { LlmAdapter } from '@catyugu/mini-harness/llm';
+import type { LlmAdapter, ModelSource } from '@catyugu/mini-harness/llm';
 
 export function registerProvider(ctx: Context, source: ModelSource, adapter: LlmAdapter) {
   ctx.harnessModels.register(source, adapter);
 }
 ```
 
-Build the repository, then add this entry to the example Profile created in [create a plugin](creating-a-plugin.md):
+Build and install the [provider package](../../examples/model-provider/), then add this Entry to the Web Profile patch:
 
 ```yaml
-plugins:
-  - id: example-provider
-    module: /absolute/path/to/mini-harness/dist/docs/examples/model-provider/src/plugin.js
+- insert:
+    - id: example-provider
+      name: mini-harness-example-model-provider
 ```
 
 Start the Profile and choose **Example echo** in the model selector. Sending `Hello` produces `Echo: Hello`. Disable the entry and confirm its model disappears from discovery. The effect unregisters discovery and transport together.
 
 ## 4. Adapt and verify the provider
 
-Replace the deterministic stream with your provider's API while keeping the public contracts. Check a completed response, provider failure, cancellation and disabling the Entry during streaming. Calling the registration's disposer removes future selection; disposing the provider Fiber cancels its in-flight streams. Use [extension tests](../../test/plugins/extensions.test.ts) for examples of native tool calls, retry hooks and scoped adapter replacement. The build compiles the echo example; compilation alone does not verify an external provider's protocol.
+Replace the deterministic stream with your provider's API while keeping the public contracts. Check a completed response, provider failure, cancellation and disabling the Entry during streaming. Calling the registration's disposer removes future selection; disposing the provider Fiber cancels its in-flight streams. Use [extension tests](../../test/plugins/extensions.test.ts) for examples of native tool calls, retry hooks and scoped adapter replacement. The installed-package check sends a message through the local echo model; it does not verify an external provider's protocol.
 
 A transport-only override can register with `harnessModels` when it deliberately reuses an existing catalog's capabilities. Use [scoped composition](../scoped-providers.md) to target a workspace or session. Registering a model source does not require implementing the built-in Pi provider store or its settings UI.

@@ -18,10 +18,13 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   const scope = '/workspaces/' + defaultId;
   const defaultPath = workspaces.get(defaultId).path;
   const invalidChildModel = await request('/settings', 'PATCH', {
-    patches: [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }],
+    patches: [{ id: 'subagents', config: { allowedModels: [{ provider: 'nonexistent', id: '' }] } }],
   });
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
-  assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
+  assert.equal(
+    app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.allowedModels,
+    undefined,
+  );
   writeFileSync(join(defaultPath, 'note.md'), 'workspace note');
   mkdirSync(join(paths.home, 'skills', 'verify'), { recursive: true });
   writeFileSync(

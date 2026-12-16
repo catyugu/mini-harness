@@ -9,7 +9,7 @@ import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap'
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 
-export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
+export const publicRoot = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/public'));
 export const mimeTypes = new Map([
   ['.avif', 'image/avif'],
   ['.css', 'text/css'],

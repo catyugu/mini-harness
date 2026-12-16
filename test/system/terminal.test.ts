@@ -135,6 +135,7 @@ test('Shell preserves workspace, environment and native interpreter output', asy
   }
   const dialects = await shellCatalog(request);
   const available = dialects.filter(({ executable }) => executable).map(({ id }) => id);
+  if (process.platform === 'darwin') assert.ok(available.includes('zsh'));
   for (const id of available) {
     let command = "printf '%s %s' 中文 'word'";
     if (id === 'cmd') command = 'node -e "process.stdout.write(process.argv[1])" "中文 word"';
@@ -211,47 +212,89 @@ test('independent shell calls use one task, retain output channels and do not du
   assert.equal((await request(base)).status, 404);
 });
 
-test('foreground Shell streams live output and commits one final result', async (t) => {
-  const command =
-    "node -e \"console.log('live-shell-output');const timer=setInterval(()=>{if(require('node:fs').existsSync('release-shell-test')){clearInterval(timer);console.error('final-shell-output')}},20)\"";
-  const { app, request } = await fixture(t, ({ messages }) =>
-    messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
-  );
-  const { harnessConversation: runs, harnessSessions: sessions } = app.runtime.ctx;
-  const { id } = await sessions.create();
-  const root = workspaceRoot(app.runtime.ctx);
-  const events: StreamEvent[] = [];
-  const work = sendRun(app.runtime.ctx, id, 'Stream shell output', (event) => events.push(event));
-  const release = () => writeFileSync(join(root, 'release-shell-test'), '');
-  try {
-    await waitUntil(
-      () => runs.snapshot(id).records,
-      (tools) => tools.some((tool) => tool.streams?.stdout?.includes('live-shell-output')),
-    );
-    const active = (await request('/sessions/' + id + '/history')).body;
-    assert.match(active.records[0].streams.stdout, /live-shell-output/);
-    assert.ok(
-      events.some(
-        (event) =>
-          event.type === 'record-update' && event.operation === 'append' && event.channel === 'stdout',
-      ),
-    );
-    release();
-    assert.equal(await work, 'Done');
-    const completed = (await request('/sessions/' + id + '/history')).body;
-    assert.deepEqual(completed.records, []);
-    const results = toolRecords(completed.timeline);
-    assert.equal(results.length, 1);
-    const [result] = results;
-    assert.ok(result);
-    assert.equal(result.id, active.records[0].id);
-    assert.deepEqual(result.content.details, { exitCode: 0, timeoutMs: 15000 });
-    assert.match(JSON.stringify(result.content.content), /final-shell-output/);
-  } finally {
-    release();
-    await work.catch(() => {});
-  }
-});
+test(
+  'foreground Shell streams output and releases managed work on Stop and Interrupt',
+  { timeout: 35000 },
+  async (t) => {
+    const command =
+      "node -e \"console.log('live-shell-output');const timer=setInterval(()=>{if(require('node:fs').existsSync('release-shell-test')){clearInterval(timer);console.error('final-shell-output')}},20)\"";
+    const heldCommand = 'node -e "console.log(\'held-shell-ready\');setInterval(()=>{},1000)"';
+    const { app, request } = await fixture(t, ({ messages }) => {
+      const last = messages.at(-1);
+      if (last?.role === 'tool') return 'Done';
+      if (last?.content === 'Reply after Interrupt') return 'Resumed';
+      if (last?.content === 'Hold shell')
+        return { tool: 'shell', args: { command: heldCommand, timeoutMs: 60000 } };
+      return { tool: 'shell', args: { command, timeoutMs: 15000 } };
+    });
+    const { harnessConversation: runs, harnessSessions: sessions } = app.runtime.ctx;
+    const { id } = await sessions.create();
+    const root = workspaceRoot(app.runtime.ctx);
+    const events: StreamEvent[] = [];
+    const work = sendRun(app.runtime.ctx, id, 'Stream shell output', (event) => events.push(event));
+    const release = () => writeFileSync(join(root, 'release-shell-test'), '');
+    try {
+      await waitUntil(
+        () => runs.snapshot(id).records,
+        (tools) => tools.some((tool) => tool.streams?.stdout?.includes('live-shell-output')),
+      );
+      const active = (await request('/sessions/' + id + '/history')).body;
+      assert.match(active.records[0].streams.stdout, /live-shell-output/);
+      assert.ok(
+        events.some(
+          (event) =>
+            event.type === 'record-update' && event.operation === 'append' && event.channel === 'stdout',
+        ),
+      );
+      release();
+      assert.equal(await work, 'Done');
+      const completed = (await request('/sessions/' + id + '/history')).body;
+      assert.deepEqual(completed.records, []);
+      const results = toolRecords(completed.timeline);
+      assert.equal(results.length, 1);
+      const [result] = results;
+      assert.ok(result);
+      assert.equal(result.id, active.records[0].id);
+      assert.deepEqual(result.content.details, { exitCode: 0, timeoutMs: 15000 });
+      assert.match(JSON.stringify(result.content.content), /final-shell-output/);
+    } finally {
+      release();
+      await work.catch(() => {});
+    }
+
+    for (const mode of ['stop', 'interrupt'] as const) {
+      const { id: held } = await sessions.create();
+      const cancelled = assert.rejects(
+        sendRun(app.runtime.ctx, held, 'Hold shell'),
+        /Stopped by the user|Interrupted by a new message/,
+      );
+      await waitUntil(
+        () => runs.snapshot(held).records,
+        (records) => records.some((record) => record.streams?.stdout?.includes('held-shell-ready')),
+      );
+      const previous = expectPresent(runs.currentRun(held), 'running shell');
+      const started = performance.now();
+      if (mode === 'stop') assert.equal(runs.stop(held, previous.id), true);
+      else
+        runs.send(held, { message: 'Reply after Interrupt', origin: { source: 'user' }, mode: 'interrupt' });
+      await cancelled;
+      assert.ok(performance.now() - started < 10000);
+      if (mode === 'interrupt') {
+        const replacement = runs.currentRun(held);
+        if (replacement) await replacement.result;
+        await waitUntil(
+          async () => (await request('/sessions/' + held + '/history')).body,
+          (history) => JSON.stringify(history.timeline).includes('Resumed'),
+        );
+      } else assert.equal(runs.currentRun(held), undefined);
+      const history = (await request('/sessions/' + held + '/history')).body;
+      const records = toolRecords(history.timeline);
+      assert.equal(records.length, 1);
+      assert.equal(records[0]?.content.state, 'cancelled');
+      assert.match(JSON.stringify(records[0]?.content.content), /held-shell-ready/);
+    }
+  },
+);
 
 test('Shell grants match exact commands and Approval can be withdrawn independently', async (t) => {
   const { app, paths, request } = await fixture(t);
@@ -401,6 +444,7 @@ test(
     const terminal = await run('Open a terminal');
     assert.equal(terminal.status, 'running');
     assert.equal(await realpath(terminal.cwd), await realpath(root));
+    await app.runtime.configuration.editConfig('terminal', (current) => ({ ...current, timeoutMs: 90000 }));
     assert.deepEqual(await run('List terminals'), [
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
@@ -444,9 +488,7 @@ test(
     const windows = process.platform === 'win32';
     writeFileSync(join(root, 'terminal-cwd-test'), '');
     const shellPrompt = (output: string) =>
-      windows
-        ? output.toLowerCase().includes((terminal.cwd + '>').toLowerCase())
-        : /(?:^|\n)[$#]/m.test(output);
+      windows ? output.toLowerCase().includes((terminal.cwd + '>').toLowerCase()) : /[$#] *$/.test(output);
     await read(shellPrompt);
     await call('terminal_send', { input: 'node -i\r', timeoutMs: 0 });
     await read((output) => output.includes('Welcome to Node.js') && /^> *$/m.test(output));
@@ -622,25 +664,40 @@ test(
     const { id, workspaceId } = await sessions.create();
     ctx.harnessApprovals.setMode(id, 'automatic');
     const call = (name: string, args = {}) => terminalResult(ctx, id, name, args);
-    const read = (terminalId: string, accept: (output: string) => boolean) =>
-      readUntil(ctx, id, terminalId, ({ output }) => accept(output));
+    const read = (terminalId: string, phase: string, accept: (output: string) => boolean, revision = 0) =>
+      readUntil(ctx, id, terminalId, ({ output }) => accept(output), revision).catch((cause: unknown) => {
+        throw new Error('Terminal did not reach ' + phase, { cause });
+      });
 
-    const scripts = {
-      bash: `export MH_PTY_TEST='中文'; printf 'SCOPE-%s\\n' "$MH_PTY_TEST"`,
-      pwsh: "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)",
+    const posixPrompt = /[$#%] *$/;
+    const bash = {
+      prompt: posixPrompt,
+      command: `export MH_PTY_TEST='中文'; printf 'SCOPE-%s\\n' "$MH_PTY_TEST"`,
     };
-    const commands: Record<string, string> = { ...scripts, powershell: scripts.pwsh };
+    const pwsh = {
+      prompt: /PS [^>]*> *$/,
+      command: "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)",
+    };
+    const probes: Record<string, typeof bash> = { bash, zsh: bash, pwsh, powershell: pwsh };
     for (const { id: shell, executable } of await shellCatalog(request)) {
-      const script = commands[shell];
-      if (!executable || !script) continue;
+      const probe = probes[shell];
+      if (!executable || !probe) continue;
       const { id } = await call('terminal_open', { shell });
-      if (shell !== 'bash') await read(id, (output) => /PS [^\r\n]*>/.test(output));
-      await call('terminal_send', { id, input: script + '\r', timeoutMs: 0 });
-      await read(id, (output) => output.includes('SCOPE-中文'));
+      try {
+        // A started PTY can emit control sequences before the shell accepts the command.
+        const ready = await read(id, shell + ' prompt', (output) => probe.prompt.test(output));
+        await call('terminal_send', { id, input: probe.command + '\r', timeoutMs: 0 });
+        await read(id, shell + ' Unicode output', (output) => output.includes('SCOPE-中文'), ready.revision);
+      } catch (error) {
+        await call('terminal_close', { id }).catch(() => {});
+        throw error;
+      }
       await call('terminal_close', { id });
     }
 
     const terminal = await call('terminal_open', {});
+    const nativePrompt = process.platform === 'win32' ? /> *$/ : posixPrompt;
+    const ready = await read(terminal.id, 'native shell prompt', (output) => nativePrompt.test(output));
     const nodeJob = (name: string) =>
       `node -e "console.log('JOB-' + '${name}:' + process.pid); setInterval(()=>{},1000)"`;
     const background = nodeJob('BACK');
@@ -660,7 +717,7 @@ test(
       if (fore) jobs.add(Number(fore));
       return back !== undefined && fore !== undefined;
     };
-    const { output: running } = await read(terminal.id, track);
+    const { output: running } = await read(terminal.id, 'both job PID markers', track, ready.revision);
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
     const opening = tool(ctx, id, 'terminal_open');
     const log = sessions.log(id);
@@ -687,5 +744,6 @@ test(
       Boolean,
     );
     assert.equal(stopped, true);
+    jobs.clear();
   },
 );

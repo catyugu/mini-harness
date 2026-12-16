@@ -1,12 +1,11 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { spawn } from 'node:child_process';
-import { parseArgs } from 'node:util';
+import type { CliDeclaration } from '@mini-harness/profile';
 import { DomainError } from '@mini-harness/platform/errors';
 import { assertData, type profileEntries } from '@mini-harness/cordis-include/profile';
 import { defineConfig } from '@mini-harness/platform/config';
 import { Check, Type, type Static } from '@mini-harness/transport/endpoint';
 import { webServer } from './server.ts';
-import { detachWeb } from './detached.ts';
 
 const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
@@ -18,18 +17,30 @@ const schema = Type.Object({
   libraries: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
 });
 
+export const cli: CliDeclaration = {
+  options: {
+    port: {
+      type: 'string',
+      value: 'number',
+      description: 'Listen port (default ' + defaultPort + '; 0 selects an OS-assigned port)',
+    },
+    detached: { type: 'boolean', description: 'Run independently of the terminal' },
+    'no-open': { type: 'boolean', description: 'Do not open a browser' },
+  },
+  validate({ port }) {
+    if (
+      port !== undefined &&
+      (typeof port !== 'string' || !/^\d+$/.test(port) || !Check(schema.properties.port, Number(port)))
+    )
+      return 'Invalid port';
+  },
+};
+
 function validateWebEntries(entries: ReturnType<typeof profileEntries>) {
   for (const { id, runtime, declaration } of entries) {
     if (runtime !== 'browser') continue;
-    const { group, required, disabled, inject, isolate, intercept, config } = declaration;
-    if (
-      group ||
-      required ||
-      inject ||
-      isolate ||
-      intercept ||
-      (disabled != null && typeof disabled !== 'boolean')
-    )
+    const { group, disabled, inject, isolate, intercept, config } = declaration;
+    if (group || inject || isolate || intercept || (disabled != null && typeof disabled !== 'boolean'))
       throw new DomainError('invalid_input', 'Web entry requires a module and data configuration: ' + id);
     assertData(config);
   }
@@ -89,55 +100,25 @@ const plugin: Plugin.Object = {
     }
 
     if (!launch.interactive) return;
-    ctx.on('harness/ready', () => {
-      const { values } = parseArgs({
-        args: [...launch.args],
-        options: {
-          help: { type: 'boolean', short: 'h' },
-          port: { type: 'string' },
-          detached: { type: 'boolean' },
-          'no-open': { type: 'boolean' },
-          'reset-token': { type: 'boolean' },
-        },
-      });
-      if (values.help) {
-        console.log(`Web options:
-  --port <number>  Listen port (default ${defaultPort}; 0 selects an OS-assigned port)
-  --detached       Run independently of the terminal
-  --no-open        Do not open a browser
-  --reset-token    Replace the stored browser credential`);
-        launch.shutdown();
-        return;
-      }
-      const port = values.port === undefined ? config.port : Number(values.port);
-      if ((values.port !== undefined && !/^\d+$/.test(values.port)) || !Check(schema.properties.port, port))
-        throw new Error('Invalid port');
-      const background = values.detached && process.env.MINI_HARNESS_WEB_BACKGROUND === '1';
-      if (background) delete process.env.MINI_HARNESS_WEB_BACKGROUND;
-      if (values.detached && !background) {
-        const paths = ctx.harnessState.paths;
-        launch.shutdown(0, () => detachWeb(launch.argv, paths));
-        return;
-      }
-      ctx.on('harness/open', async () => {
-        const token = ctx.harnessWebToken(values['reset-token']);
-        const listening = await listen(port);
-        openedPorts.set(launch, listening);
-        const url = 'http://127.0.0.1:' + listening;
-        const address = url + '/#token=' + token;
-        console.log('mini-harness listening at ' + (background ? url : address));
-        if (values.detached || values['no-open']) return;
-        let command = 'xdg-open';
-        if (process.platform === 'win32') command = 'rundll32';
-        else if (process.platform === 'darwin') command = 'open';
-        const child = spawn(
-          command,
-          process.platform === 'win32' ? ['url.dll,FileProtocolHandler', address] : [address],
-          { stdio: 'ignore', detached: true, windowsHide: true },
-        );
-        child.on('error', () => {});
-        child.unref();
-      });
+    const { values, background } = launch;
+    const port = values.port === undefined ? config.port : Number(values.port);
+    ctx.on('harness/open', async () => {
+      const listening = await listen(port);
+      openedPorts.set(launch, listening);
+      const url = 'http://127.0.0.1:' + listening;
+      const address = url + '/#token=' + web.token;
+      console.log('mini-harness listening at ' + (background ? url : address));
+      if (background || values['no-open']) return;
+      let command = 'xdg-open';
+      if (process.platform === 'win32') command = 'rundll32';
+      else if (process.platform === 'darwin') command = 'open';
+      const child = spawn(
+        command,
+        process.platform === 'win32' ? ['url.dll,FileProtocolHandler', address] : [address],
+        { stdio: 'ignore', detached: true, windowsHide: true },
+      );
+      child.on('error', () => {});
+      child.unref();
     });
   },
 };

@@ -28,7 +28,7 @@ test('native configuration rejects a browser settings proposal before publishing
     runtime: 'browser',
   };
   const invalidWeb = await request('/settings', 'PATCH', {
-    patches: [{ insert: [{ ...webEntry, required: true }] }],
+    patches: [{ insert: [{ ...webEntry, inject: ['missing'] }] }],
   });
   assert.equal(invalidWeb.status, 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
@@ -156,7 +156,7 @@ test('explicit browser module declarations never import browser code in Node and
             { id: 'invalid-assets', name: 'asset-fixture/invalid' },
             { id: 'metadata-free', name: './metadata-free.mjs' },
             { id: 'unrelated', name: 'asset-fixture/unrelated' },
-            { id: 'browser-only', name: 'asset-fixture/browser-only' },
+            { id: 'browser-only', name: 'asset-fixture/browser-only', disabled: true },
           ],
         },
       ]),
@@ -184,6 +184,11 @@ test('explicit browser module declarations never import browser code in Node and
   assert.equal(published.errors?.['metadata-free'], undefined);
   assert.ok(app.runtime.loader.get('unrelated')?.active);
   assert.equal(app.runtime.loader.get('browser-only')?.active, false);
+  const rejectedHost = await request('/settings', 'PATCH', {
+    patches: [{ id: 'browser-only', disabled: false }],
+  });
+  assert.equal(rejectedHost.status, 400);
+  assert.match(rejectedHost.body.error, /browser-only/);
   assert.ok(!published.ui.some(({ id }) => id === 'unrelated' || id === 'browser-only'));
   assert.equal(app.runtime.loader.get('standalone'), undefined);
   assert.deepEqual(published.ui.find(({ id }) => id === 'standalone')?.config, { label: 'public' });
