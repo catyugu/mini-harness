@@ -307,7 +307,9 @@ export function clientConfig<S extends TObject>(
         notify();
         return;
       }
-      if (snapshot.version === current.version && deepEqual(snapshot.config, current.config, true)) return;
+      const unchanged =
+        snapshot.version === current.version && deepEqual(snapshot.config, current.config, true);
+      if (unchanged && snapshot.reason?.code !== 'owner_unavailable') return;
       snapshot = {
         ...snapshot,
         config: current.config,

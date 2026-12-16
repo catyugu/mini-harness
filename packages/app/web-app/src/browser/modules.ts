@@ -1,6 +1,6 @@
 import { remoteServices } from '@mini-harness/transport/client';
 import { type Context } from '@mini-harness/cordis';
-import { EntryTree, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
+import { EntryTree, pluginModule, sameData, type EntryOptions } from '@mini-harness/cordis-loader';
 import type {
   BrowserProfile,
   BrowserEntry,
@@ -12,35 +12,23 @@ function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
 }
 
 export function browserModules(ctx: Context) {
-  const configurations = new Map<
-    string,
-    {
-      value: PublicPluginConfig | undefined;
-      listeners: Set<() => void>;
-    }
-  >();
-  function configuration(id: string) {
-    let source = configurations.get(id);
-    if (!source) {
-      source = { value: undefined, listeners: new Set() };
-      configurations.set(id, source);
-    }
-    return source;
-  }
+  const configurations = new Map<string, PublicPluginConfig>();
+  const notifications = new EventTarget();
   ctx.provide('miniConfig', {
-    resolve(id) {
-      const observable = configuration(id);
-      return {
-        getSnapshot: () => observable.value,
-        subscribe(listener) {
-          observable.listeners.add(listener);
-          return () => {
-            observable.listeners.delete(listener);
-            if (!observable.value && !observable.listeners.size) configurations.delete(id);
-          };
-        },
-      };
-    },
+    resolve: (id) => ({
+      getSnapshot: () => configurations.get(id),
+      subscribe(listener) {
+        const receive = () => {
+          try {
+            listener();
+          } catch (error) {
+            ctx.logger.error(error);
+          }
+        };
+        notifications.addEventListener(id, receive);
+        return () => notifications.removeEventListener(id, receive);
+      },
+    }),
   });
   const stylesheets = new Map<string, { link: HTMLLinkElement; ready: Promise<void>; owners: number }>();
   function stylesheet(href: string, context: Context) {
@@ -102,35 +90,28 @@ export function browserModules(ctx: Context) {
           await services([]);
           epoch = snapshot.epoch;
         }
-        const selected = snapshot.ui;
-        const retry = new Set<string>();
-        for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
-          const source = configuration(id);
-          const value = snapshot.settings[id];
-          if (
-            source.value?.version === value?.version &&
-            JSON.stringify(source.value?.config) === JSON.stringify(value?.config)
-          )
-            continue;
-          if (entries.get(id)?.error !== undefined) retry.add(id);
-          source.value = value;
-          for (const listener of source.listeners) {
-            try {
-              listener();
-            } catch (error) {
-              ctx.logger.error(error);
-            }
+        const changed = new Set(configurations.keys());
+        for (const [id, value] of Object.entries(snapshot.settings)) {
+          const current = configurations.get(id);
+          if (current?.version === value.version && sameData(current.config, value.config))
+            changed.delete(id);
+          else {
+            configurations.set(id, value);
+            changed.add(id);
           }
-          if (!value && !source.listeners.size) configurations.delete(id);
         }
+        for (const id of changed) if (!Object.hasOwn(snapshot.settings, id)) configurations.delete(id);
+        const selected = snapshot.ui.map(entry);
+        const stable = changed.size
+          ? selected.filter(({ id }) => !changed.has(id) || entries.get(id)?.error === undefined)
+          : selected;
+        for (const id of changed) notifications.dispatchEvent(new Event(id));
         await services(snapshot.services);
-        if (retry.size) await composition.update(selected.filter(({ id }) => !retry.has(id)).map(entry));
-        return new Map(
-          [...(await composition.update(selected.map(entry)))].map(([id, error]) => [
-            id,
-            new Error('Browser setup failed: ' + String(error), { cause: error }),
-          ]),
-        );
+        if (stable.length < selected.length) await composition.update(stable);
+        const failures = await composition.update(selected);
+        for (const [id, cause] of failures)
+          failures.set(id, new Error('Browser setup failed: ' + String(cause), { cause }));
+        return failures;
       });
     },
   };
