@@ -1,24 +1,26 @@
 # Tools
 
-Tools owns scoped registration, resolution, validation and execution of tool definitions. Inject `harnessTools` and use [`@catyugu/mini-harness/tools`](src/index.ts) to register typed tools or resource-specific factories.
+English | [中文](README.zh.md)
+
+`@catyugu/mini-harness/tools` owns scoped registration, selection and the tool contract. Inject `harnessTools` and call `ToolPort.register` from the calling plugin, as in [Add a tool](../../docs/cookbook/adding-a-tool.md). Use a `ToolFactory` if the implementation depends on the caller’s resource ID. Never infer a session from the UI.
+
+## Selection and disposal
+
+A registration belongs to the caller’s service, scope and Fiber. Passing a provider Fiber also binds execution and removal to that activation. Ending either activation withdraws it. Removing a scoped override restores the inherited definition; a stale selection cannot invoke its replacement.
+
+The synchronous disposer returned by `register` may run inside the tool itself. It removes the definition and requests cancellation, including background calls. Dispose the provider Fiber to wait for outstanding work before releasing resources. Give independently disposable resources their own provider Fiber.
+
+Resource-bound discovery and invocation both check policy. A standalone selection needs no resource policy. `access: 'normal'` requires Normal mode; `access: 'always'` permits both modes. Recheck `context.assertAllowed()` after asynchronous preparation and before a new side effect.
 
 ## Invocation
 
-[`@catyugu/mini-harness/tools/execution`](src/execution.ts) exposes `runTool`, which validates the arguments and returns a Promise for the result.
+Import `runTool` from `@catyugu/mini-harness/tools/execution`. It validates the arguments and settles on the provider Fiber.
 
 ```ts
-const tool = ctx.harnessTools.list({ resourceId: sessionId }).find(({ name }) => name === 'inspect');
-if (tool) await runTool(tool, callId, { path: 'README.md' }, { signal });
+const tool = ctx.harnessTools.list({ resourceId: sessionId }).find(({ name }) => name === 'documentation');
+if (tool) await runTool(tool, callId, { path: 'modules/tools' }, { signal });
 ```
 
-Tool execution uses the providing Cordis Fiber. Registration uses the caller’s service and scope and binds removal automatically to its Fiber. An explicitly delegated Fiber binds execution and removal to that activation as well; either activation ending withdraws the contribution. The synchronous unregister function removes the definition and requests cancellation of accepted calls, including independently scheduled calls. It can be called from the tool itself. Fiber disposal waits for execution to settle before releasing its effects. Put resources that require independent disposal in a dedicated provider Fiber, with the registration owned by that Fiber. Removing a scoped override restores inherited selection. A definition selected before a replacement cannot invoke the replacement. Tools checks the selected policy at discovery and invocation. Every tool declares `access: 'normal'` or `access: 'always'` (both modes). Resource-bound selections require an active policy; standalone selections do not. After asynchronous preparation, a provider must call `context.assertAllowed()` before starting a new side effect.
+`executeToolCalls` binds each call to its selection. `ToolScheduler` drains started jobs before returning. Concurrent-safe jobs run in bounded groups; serial jobs form barriers. Only serial tools may use `context.waitFor` to wait for another task on behalf of the enclosing Run. A skipped job cannot acknowledge tool-owned events. A tool declaring the `background` tag allows independent scheduling; Background owns admission and result projection.
 
-`ToolContext` provides the call ID, cancellation signal, progress updates and an output writer. An execution environment can also supply a whole-task wait function or a background report function. A tool that supports independent execution declares the `background` tag. [Background](../background/README.md) owns independent admission and result projection.
-
-Conversation owns the system prompt, tool schemas, settlement submission and model delivery, with scoped hooks for request preparation and projection.
-
-`executeToolCalls` binds each call to its selected tool and owns invocation and settlement. The `ToolScheduler` schedules the resulting jobs and drains started work before returning. A job can run its bound invocation or explicitly skip it; skipped calls cannot acknowledge tool-owned events. The default scheduler runs concurrency-safe jobs in bounded groups, with serial jobs acting as barriers. Tool failures and skipped calls close the model protocol through tool results. The `toolFailure` helper is exported from the root Tools contract so model projections need not load execution helpers.
-
-Tool results supply public presentation metadata directly in `details`. Tool-specific business results belong in `content`; durable plugin state belongs to its owning plugin. The execution layer transports `ToolContext.write(text, channel)` for both foreground and background work; consumers own the output buffers.
-
-Tool executions return content blocks and an explicit terminal `state`: `finished`, `error`, `skipped`, `denied`, or `cancelled`.
+Pass `context.signal` through I/O and use `context.update` for progress. Consumers buffer output from `context.write`. Put the model result in `content`, presentation facts in `details` and durable data in the owning plugin. End with `finished`, `error`, `skipped`, `denied` or `cancelled`. Conversation handles model delivery, including failures.

@@ -1,0 +1,222 @@
+import { createHash } from 'node:crypto';
+import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { marked } from 'marked';
+import ts from 'typescript';
+
+interface Span {
+  entry: string;
+  file: string;
+  start: number;
+  end: number;
+  hash: string;
+}
+
+type Export = string | { types: string; browser?: string; default?: string; node?: string };
+const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
+const portable = (path: string) => path.split(sep).join('/');
+
+/** The staged manifest, not workspace conventions, defines the available imports. */
+export function writeReference(directory: string) {
+  const root = resolve(directory);
+  const { name, exports }: { name: string; exports: Record<string, Export> } = JSON.parse(
+    readFileSync(join(root, 'package.json'), 'utf8'),
+  );
+  const owners = new Map<string, string>();
+  const modules: Record<string, string[]> = Object.create(null);
+  const definitions: Record<string, number[]> = Object.create(null);
+  const spans: Span[] = [];
+  const activations: string[] = [];
+  for (const [key, target] of Object.entries(exports)) {
+    const id = key.slice(2);
+    if (typeof target === 'string') {
+      modules[id] = [key.includes('*') ? 'pattern' : 'resource'];
+      continue;
+    }
+    if (!target.types) throw new Error(key + ': missing types condition');
+    const file = resolve(root, target.types);
+    if (!file.startsWith(root + sep) || !existsSync(file)) throw new Error(key + ': missing ' + target.types);
+    modules[id] = Object.keys(target);
+    if (!owners.has(file)) owners.set(file, key);
+  }
+
+  const program = ts.createProgram([...owners.keys()], {
+    module: ts.ModuleKind.NodeNext,
+    types: [],
+    skipLibCheck: true,
+  });
+  const checker = program.getTypeChecker();
+  const inside = (source: ts.SourceFile) => resolve(source.fileName).startsWith(root + sep);
+  const identities = new Map<ts.Node, number>();
+  function index(node: ts.Node, entry: string) {
+    if (ts.isVariableDeclaration(node)) node = node.parent.parent;
+    const previous = identities.get(node);
+    if (previous !== undefined) return previous;
+    const source = node.getSourceFile();
+    const start = node.getStart(source, true);
+    const end = node.end;
+    entry = owners.get(resolve(source.fileName)) ?? entry;
+    const target = exports[entry];
+    if (
+      !target ||
+      typeof target === 'string' ||
+      !inside(source) ||
+      start < 0 ||
+      start >= end ||
+      end > source.text.length
+    )
+      throw new Error(entry + ': invalid declaration ' + source.fileName);
+    const file = portable(relative(dirname(resolve(root, target.types)), source.fileName));
+    const hash = digest(source.text.slice(start, end));
+    const id = spans.length;
+    spans.push({ entry, file, start, end, hash });
+    identities.set(node, id);
+    return id;
+  }
+
+  // Traverse only declaration edges reachable from public roots. A merged Context
+  // contains both runtimes; the file declaring each member determines its source.
+  for (const [file, entry] of owners) {
+    const source = program.getSourceFile(file);
+    if (!source) throw new Error(entry + ': missing declaration source ' + file);
+    for (const statement of source.statements) {
+      if (
+        (ts.isExportDeclaration(statement) || ts.isImportDeclaration(statement)) &&
+        statement.moduleSpecifier
+      ) {
+        const linked = checker
+          .getSymbolAtLocation(statement.moduleSpecifier)
+          ?.declarations?.find(ts.isSourceFile);
+        if (linked && inside(linked) && !owners.has(resolve(linked.fileName)))
+          owners.set(resolve(linked.fileName), entry);
+      }
+    }
+  }
+
+  const seen = new Map<string, ts.Symbol>();
+  function addMembers(type: ts.InterfaceDeclaration, group: string, entry: string) {
+    for (const member of type.members) {
+      const key = member.name;
+      if (!key || (!ts.isIdentifier(key) && !ts.isStringLiteral(key))) continue;
+      const path = group + '/' + key.text;
+      const symbol = checker.getSymbolAtLocation(key);
+      if (!symbol || (seen.has(path) && (seen.get(path) !== symbol || !ts.isMethodSignature(member))))
+        throw new Error(entry + ': ambiguous member ' + path);
+      seen.set(path, symbol);
+      (definitions[path] ??= []).push(index(member, entry));
+    }
+  }
+
+  // Follow aliases to the original declarations. Keep an external export at its public boundary.
+  for (const [entry, target] of Object.entries(exports)) {
+    if (typeof target === 'string') continue;
+    const source = program.getSourceFile(resolve(root, target.types));
+    const module = source && checker.getSymbolAtLocation(source);
+    if (!module) throw new Error(entry + ': missing declaration module');
+    const items = checker.getExportsOfModule(module);
+    // Match the loader's callable or { apply } contract, not a path suffix
+    // or an arbitrary default export. Do not evaluate the module.
+    const plugin =
+      items.find((item) => item.name === 'default') ?? items.find((item) => item.name === 'apply');
+    if (plugin) {
+      const type = checker.getTypeOfSymbolAtLocation(plugin, source);
+      const apply = plugin.name === 'default' && type.getProperty('apply');
+      if (
+        type.getCallSignatures().length ||
+        type.getConstructSignatures().length ||
+        (apply && checker.getTypeOfSymbolAtLocation(apply, source).getCallSignatures().length)
+      )
+        activations.push(entry.slice(2));
+    }
+    for (const item of items) {
+      const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
+      if (!symbol.declarations?.length) throw new Error(entry + ': unresolved ' + item.name);
+      const local = symbol.declarations.filter((node) => inside(node.getSourceFile()));
+      const declarations = local.length ? local : (item.declarations ?? []);
+      const address = 'modules/' + entry.slice(2) + '/' + item.name;
+      if (!declarations.length || definitions[address] || Object.hasOwn(modules, address.slice(8)))
+        throw new Error(entry + ': missing or ambiguous export ' + item.name);
+      definitions[address] = [...new Set(declarations.map((node) => index(node, entry)))];
+    }
+  }
+
+  for (const [file, entry] of owners) {
+    for (const statement of program.getSourceFile(file)!.statements) {
+      if (entry === './ui-slots' && ts.isInterfaceDeclaration(statement) && statement.name.text === 'SlotMap')
+        addMembers(statement, 'slots', entry);
+      if (
+        !ts.isModuleDeclaration(statement) ||
+        !ts.isStringLiteral(statement.name) ||
+        !statement.body ||
+        !ts.isModuleBlock(statement.body)
+      )
+        continue;
+      const contract = statement.name.text;
+      for (const type of statement.body.statements) {
+        if (!ts.isInterfaceDeclaration(type)) continue;
+        const kind = type.name.text;
+        if (contract === name + '/cordis' && kind === 'Context') addMembers(type, 'services', entry);
+        if (contract === name + '/cordis' && kind === 'Events') addMembers(type, 'events', entry);
+        if (contract === name + '/ui-slots' && kind === 'SlotMap') addMembers(type, 'slots', entry);
+      }
+    }
+  }
+
+  const pages: Record<string, string> = Object.create(null);
+  const files = globSync(['README.md', 'SECURITY.md', 'docs/**/*.md', 'examples/**/*'], {
+    cwd: root,
+    exclude: ['**/node_modules/**', '**/dist/**'],
+  })
+    .map(portable)
+    .sort();
+  for (const file of files) {
+    if (file.endsWith('.zh.md')) continue;
+    if (!/\.(?:md|tsx?|json|mjs|css)$/.test(file)) continue;
+    if (file.endsWith('.md') && !existsSync(join(root, file.replace(/\.md$/, '.zh.md'))))
+      throw new Error('Missing translation: ' + file);
+    const path =
+      file === 'docs/README.md'
+        ? 'guides'
+        : file
+            .replace(/^docs\//, '')
+            .replace(/\/README\.md$/, '')
+            .replace(/\.md$/, '');
+    if (pages[path] || definitions[path]) throw new Error('Duplicate documentation address: ' + path);
+    pages[path] = file;
+  }
+
+  // Resolve guide links once while the Markdown parser is available. The
+  // installed tool only follows these logical addresses, never arbitrary links.
+  const addresses = new Map<string, string>();
+  for (const [key, file] of Object.entries(pages)) {
+    addresses.set(file, key);
+    if (file.endsWith('.md')) addresses.set(file.replace(/\.md$/, '.zh.md'), key);
+  }
+  const documents: Record<string, { hash: string; links: string[] }> = Object.create(null);
+  for (const [file, key] of addresses) {
+    const body = readFileSync(join(root, file), 'utf8');
+    const links = new Set<string>();
+    if (file.endsWith('.md')) {
+      marked.walkTokens(marked.lexer(body), (token) => {
+        if (token.type === 'codespan') {
+          const address = token.text.replace(/^(?:en|zh)\//, '');
+          if (definitions[address] || (address.startsWith('modules/') && modules[address.slice(8)]))
+            links.add(address);
+        }
+        if (token.type !== 'link' && token.type !== 'image') return;
+        const [path] = token.href.split('#');
+        if (!path || /^(?:\w+:|\/\/)/.test(path)) return;
+        const target = addresses.get(posix.join(posix.dirname(file), path));
+        if (!target) throw new Error(file + ': unpublished link ' + path);
+        if (target !== key) links.add(target);
+      });
+    }
+    documents[file] = { hash: digest(body), links: [...links] };
+  }
+  const output = join(root, 'docs/reference');
+  mkdirSync(output, { recursive: true });
+  writeFileSync(
+    join(output, 'index.json'),
+    JSON.stringify({ modules, activations, definitions, spans, pages, documents }) + '\n',
+  );
+}

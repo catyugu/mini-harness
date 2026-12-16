@@ -1,25 +1,15 @@
 # Cordis in mini-harness
 
-The [vendored implementation](../vendor/cordis/README.md) is shared by Node and the browser and exposes Core as `@catyugu/mini-harness/cordis` and Loader as `@catyugu/mini-harness/cordis-loader`. Consult the owning modules for their contracts.
+English | [中文](cordis.zh.md)
 
-## Native framework mechanisms
+Node and the browser use the same framework but separate graphs. Import Core from `@catyugu/mini-harness/cordis` and Loader from `@catyugu/mini-harness/cordis-loader`. A Context resolves services and events; a Fiber owns one activation.
 
-The [plugin composition contracts](code-style/plugin-composition.md) govern which mechanisms a plugin uses. The sections below describe their runtime semantics.
+## Activation
 
-A Context is the service and event lookup environment. A Fiber owns an activation of a plugin. Declare required services with `inject`, provided services with `provide`, and supply `apply(ctx, config)`. Missing dependencies leave the consumer waiting. Use `ctx.provide(name, value)` to supply a service; `ctx.get(name)` is appropriate for intentional optional dependencies. Type service contracts by augmenting the public Cordis module.
+Declare required services in `inject` and provided ones in `provide`. A missing dependency leaves the consumer waiting. In `apply(ctx, config)`, publish with `ctx.provide`, use `ctx.get` for genuinely optional lookups and augment the public Cordis module for typing. Use `ctx.on` for activation-owned events. The event owner specifies scope and dispatch, not a global bus.
 
-An effect owns resources and their disposers. Registration services that bind their own effects (such as Tools, Prompt, Models and Transport registrations) are called directly; use `ctx.effect()` only for resources not already owned by a registration contract. Event listeners registered by `ctx.on` are activation-owned. Events are dispatched in registration order unless explicitly prepended; the event owner selects scope and dispatch semantics. Do not invent an application-wide plugin event bus.
+Tools, Prompt, Models and Transport already own registrations. Do not wrap their disposers twice. Use `ctx.effect` for unowned resources. Observe `ctx.fiber.signal` and track asynchronous work with `ctx.fiber.run(work, requestSignal)`. Teardown aborts and drains work before releasing effects; dependencies remain available during disposal.
 
-## Local runtime contracts
+## Changes
 
-Each activation has a cancellation signal (`ctx.fiber.signal`). Use `ctx.fiber.run(work, requestSignal)` for asynchronous work whose completion must be drained during disposal. Teardown aborts and drains tracked work, then releases effects. Injected services stay available while their dependents dispose.
-
-The Entry Tree serializes changes to named entries and their groups. Groups own child activations through their Cordis Fiber. A composition-owning plugin registers its child composer with the Entry Tree for the lifetime of its activation; the composer reconciles children in the same transaction. Native Config schemas validate effective configuration; the Entry holds raw and effective values. Loaded Fibers receive `internal/update` and a listener can handle or reject the candidate. Without a listener handling the update, Cordis restarts the activation. Nested fibers read their owning Entry's configuration but retain their own lifetime.
-
-For differences from upstream, see the [vendored source and local changes](../vendor/cordis/README.md) and [framework tests](../test/framework/cordis.test.ts).
-
-## Product-specific mechanisms
-
-The vendored [Profile Include](../vendor/cordis-include/src/index.ts) resolves Profile layers and persists accepted configuration. The server Loader owns the Entry Tree. Profile Scopes binds configured resource identities to Loader groups, and Web Server publishes browser assets. Runtime scope keys and persistent Profile addresses are distinct. See [scoped providers](scoped-providers.md). Feature services own their state. The browser has its own Context and Fibers and connects to the server over HTTP.
-
-Read [composition](subsystems/composition.md) for the full application flow and [create a plugin](cookbook/creating-a-plugin.md) for an end-to-end example.
+The Loader serializes Entry Tree updates. Group activations own their children. Native `Config` validates effective values; Entries retain raw and effective configuration. An `internal/update` handler can accept or reject changes. Unhandled updates restart that activation. Include persists accepted layers; [scopes](scoped-providers.md) bind domain identities. Follow [composition](subsystems/composition.md) or [build a plugin](cookbook/creating-a-plugin.md).

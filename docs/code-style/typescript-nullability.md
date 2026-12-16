@@ -1,20 +1,12 @@
 # TypeScript nullability and invariants
 
-**Nullability must represent a legitimate domain state. The producer owns the invariant; consumers should be able to rely on it.**
+English | [中文](typescript-nullability.zh.md)
 
-| Rule                                            | Avoid                                                      | Prefer                                                                     |
-| ----------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Required internal data is non-null.             | `service?: Service` for a required dependency              | `service: Service`, guaranteed by injection                                |
-| Resolve external uncertainty once.              | Defaults or validation repeated in consumers               | Validate `unknown` and resolve effective config at entry                   |
-| Use absence only when meaningful.               | `T \| undefined` for incomplete initialization or a defect | Complete construction or explicit lifecycle stages                         |
-| Encode state-dependent fields together.         | `running: boolean; run?: Run`                              | A discriminated union of idle and running states                           |
-| Distinguish lookup from required access.        | Repeated nullable lookups by ID                            | `find(id)` for optional lookup; required value or explicit error otherwise |
-| Keep optional capability checks at composition. | `ctx.get('requiredService')?.execute()`                    | Required `inject` and direct service access                                |
-| Do not conceal broken invariants.               | `runtime?.execute()`; `value ?? {}`                        | A non-null contract or one explicit invariant check                        |
-| Do not confuse falsy values with absence.       | `timeout \|\| defaultTimeout`                              | `timeout ?? defaultTimeout` when omission is legal                         |
-| Do not fabricate a stronger type.               | `value!`, `value as T`, or double assertions without proof | Narrow the type or fix the producer                                        |
+**Nullability represents a legitimate domain state, not implementation uncertainty.** The producer establishes the invariant. Consumers should rely on it rather than repeating defensive checks.
 
 ## Effective configuration
+
+Validate `unknown` at the boundary. Resolve defaults once, preserving legitimate zero or false values. A required injected service is not optional. Do not conceal failed initialization with `runtime?.execute()` or `value ?? {}`.
 
 ```ts
 type Config = { timeoutMs: number };
@@ -34,7 +26,9 @@ function execute(config: Config) {
 }
 ```
 
-## State and resource contracts
+## State and resources
+
+Group fields whose availability follows a real state transition. Do not add a variant or a boolean for every uncertainty.
 
 ```ts
 // Avoid: illegal field combinations are representable.
@@ -62,24 +56,10 @@ declare function requireSession(id: string): Session;
 declare function executeSession(session: Session): void;
 ```
 
-These names illustrate distinct contracts; do not add both lookup methods without a consumer. Pass acquired resources directly while their lifetime is guaranteed.
+These are distinct contracts, not a requirement to implement every method. Pass an acquired resource while its lifetime is guaranteed.
 
 ## Absence and failure
 
-| Type                       | Meaning                                          |
-| -------------------------- | ------------------------------------------------ |
-| `T`                        | Required value.                                  |
-| `T \| undefined`           | Legitimate absence or omission.                  |
-| `T \| null`                | Explicit emptiness or clearing.                  |
-| `T \| null \| undefined`   | Only when omission and clearing differ.          |
-| `T[]`                      | Collection, possibly empty.                      |
-| Exception or typed failure | Operation failure, following its error contract. |
-| `unknown`                  | Data not yet validated.                          |
+`T` is required. Use `undefined` for legitimate omission and `null` for explicit clearing. Allow both only when omission and clearing differ. An empty `T[]` is a collection. Do not collapse cancellation, failure, lookup misses and unfinished initialization into the same absent value. Follow the operation's error contract without a universal result wrapper.
 
-Do not use `undefined` interchangeably for cancellation, failed execution, missing resources, and unfinished initialization. Do not add a general result wrapper unless callers need to branch on failure types.
-
-## Compiler checks
-
-Keep `strict` enabled. `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` are mandatory; actual options live in [tsconfig.json](../../tsconfig.json). Address diagnostics with better contracts, narrowing, iteration, or tuples rather than scattered fallbacks and assertions.
-
-Repeated downstream null checks are a reason to reconsider the producer and its contract, not to propagate optionality further.
+Keep `strict`, `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` in [tsconfig.json](../../tsconfig.json). Prefer narrowing, iteration, tuples or a stronger producer contract to unsupported `value!` or `value as T` assertions.

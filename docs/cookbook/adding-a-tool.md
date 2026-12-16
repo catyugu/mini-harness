@@ -1,10 +1,10 @@
 # Add a tool
 
-Start with a built [plugin entry](creating-a-plugin.md). A tool contributes a native schema and executor to `harnessTools`; the calling execution layer supplies the task, signal and resource context.
+English | [中文](adding-a-tool.zh.md)
 
-## Register a small tool
+Start with a copy of the [Greeting service](../../examples/greeting-service/README.md) outside the repository. It already has a TypeScript preset and a `./tool` export. Replace `src/tool.ts` with the module below. This simpler tool needs no greeting service or session group.
 
-This complete server module uses ordinary package exports and a JSON schema. Save it as `plugin.ts` in your plugin project and compile it using the same TypeScript setup as [Task notes](../examples/task-notes/README.md).
+## Register the tool
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -34,16 +34,32 @@ export function apply(ctx: Context) {
 }
 ```
 
-The native executor validates arguments before invocation. `ToolDefinition<Args>` describes the TypeScript side; keep that type consistent with the schema. If you build schemas with TypeBox, `defineTool` infers arguments from the schema instead. Tool results use native text/image content rather than a provider SDK response.
+`ToolDefinition` describes the TypeScript arguments. The executor validates the JSON schema before invoking the tool. If you use TypeBox, `defineTool` infers the argument type. Return native text or image blocks and a terminal state, not a provider response.
 
-## Activate and exercise it
+## Build, activate and call
 
-Declare the compiled JavaScript file as `module` in the Profile, as in the [creation walkthrough](creating-a-plugin.md). Choose a model that supports tool calls and ask it to call `hello` with your name. The displayed result should contain the greeting. Newly enabled tools are advertised on the next model turn. Disable the entry and send another turn: `hello` should no longer be advertised. Removal also immediately invalidates old invocation leases and cancels and drains outstanding calls.
+Use Node.js 22.19 or newer, the matching CLI, and an unused Profile name. **The initialization command replaces the named Profile directory.** For an unpublished build, replace the first command with `npm install --no-save /path/to/mini-harness.tgz`. Otherwise npm can rewrite `peerDependencies` to a local file path and the Profile may reject the plugin. Inside the copy, run:
 
-Declare `access: 'always'` for tools available in both modes and `access: 'normal'` for tools that modify resources. After asynchronous preparation, call `context.assertAllowed()` before starting a new side effect. Already started operations follow the cancellation contract, not rollback. This example is safe to run concurrently. Omit concurrency safety for operations that require serialization. Pass `context.signal` to cancellable I/O and report progress with `context.update`. Removal revokes outstanding invocations and drains their work.
+```sh
+npm install
+npm run build
+npm pack
+mini-harness docs-example --from-default-profile web --dump-config
+mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
+```
 
-## Resolve a conversation or another resource
+Replace the initial `[]` with this sequence in `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
 
-Use a `ToolFactory` when the implementation depends on the resource ID passed by the caller. The [Task notes tool](../examples/task-notes/src/plugin.ts) resolves the session and writes through Sessions; it does not infer the selected conversation from browser state. The [scoped greeting](../examples/scoped-tool/src/plugin.ts) demonstrates a contribution mounted specifically in a session scope and a separate display transform.
+```yaml
+- insert:
+    - id: hello
+      name: mini-harness-example-greeting-service/tool
+```
 
-[Tools](../../packages/tools/README.md) owns argument validation, serial barriers, and provider-bound invocation. Use `runTool` for programmatic calls. A serial tool waiting on behalf of the enclosing run can use `context.waitFor`; do not use that whole-task waiting boundary from a concurrently executing tool.
+Start `mini-harness docs-example`. Configure a tool-capable model and ask it to call `hello` with `{"name":"Ada"}`. Expect `Hello, Ada`. Remove the entry; the next model turn must not offer it. Stop with `mini-harness stop`, then run `mini-harness docs-example plugin remove mini-harness-example-greeting-service`.
+
+## Respect ownership
+
+Use `access: 'always'` only when safe in both permission modes. Mutations require `access: 'normal'`. After asynchronous preparation, call `context.assertAllowed()` before starting a side effect. Pass `context.signal` to cancellable I/O. Removal revokes future calls and requests cancellation; it does not roll back completed operations. Only independent calls may opt into concurrency.
+
+See [Tools](../../packages/tools/README.md) for factory resolution and disposal. In `documentation`, open `services/harnessTools` then `modules/tools` for the installed declaration of `ToolPort.register`. Compare the [original scoped tool](../../examples/greeting-service/src/tool.ts) with the replacement above.

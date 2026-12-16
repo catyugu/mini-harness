@@ -2,7 +2,6 @@ import { build, mergeConfig, type Plugin } from 'vite';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { browserLibrary } from '@mini-harness/build';
-import { entryTarget, installedAddress, type workspacePackages } from '@mini-harness/build/assembly';
 
 function copyLicenses(modules: Iterable<string>) {
   const output = 'dist/browser-licenses';
@@ -31,30 +30,15 @@ function copyLicenses(modules: Iterable<string>) {
   copyFileSync('scripts/licenses/KaTeX-fonts.OFL', join(output, 'KaTeX-fonts.OFL'));
 }
 
-export async function buildBrowser(workspace: ReturnType<typeof workspacePackages>, packageName: string) {
+export async function buildBrowser(inputs: Record<string, string>, primitivesDirectory: string) {
   const root = 'browser';
-  const runtime = {
-    react: './react.ts',
-    'react/jsx-runtime': './jsx-runtime.ts',
-    'react-dom': './react-dom.ts',
-    'react-dom/client': './react-dom-client.ts',
+  const entries = {
+    ...inputs,
+    react: resolve('scripts/react/react.ts'),
+    'react/jsx-runtime': resolve('scripts/react/jsx-runtime.ts'),
+    'react-dom': resolve('scripts/react/react-dom.ts'),
+    'react-dom/client': resolve('scripts/react/react-dom-client.ts'),
   };
-  const inputs: Record<string, string> = {};
-  const libraries: string[] = [];
-  const features: string[] = [];
-  for (const { name: owner, directory, exports: entries = {} } of workspace.values()) {
-    for (const [key, target] of Object.entries(entries)) {
-      const address = packageName + installedAddress(owner, key).slice(1);
-      const frontend = key === './frontend/browser' || key.startsWith('./frontend/browser/');
-      if (!frontend && (typeof target === 'string' || !target.browser)) continue;
-      const source = entryTarget(target, 'browser');
-      if (!source) throw new Error('Missing browser target: ' + address);
-      inputs[address] = resolve(directory, source);
-      if (frontend) features.push(address);
-      else libraries.push(address);
-    }
-  }
-  for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve('scripts/react', file);
 
   const licenses: Plugin = {
     name: 'bundled-licenses',
@@ -62,9 +46,9 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
       copyLicenses(this.getModuleIds());
     },
   };
-  const primitives = resolve(workspace.get('@mini-harness/ui-primitives')!.directory).replaceAll('\\', '/');
+  const primitives = resolve(primitivesDirectory).replaceAll('\\', '/');
   const output = await build(
-    mergeConfig(browserLibrary(inputs), {
+    mergeConfig(browserLibrary(entries), {
       configFile: false,
       resolve: { dedupe: ['react', 'react-dom'] },
       plugins: [
@@ -97,19 +81,12 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
     }),
   );
   if (!('output' in output)) throw new Error('Expected browser build output');
-  const entries = new Map(
-    output.output.flatMap((chunk) =>
-      chunk.type === 'chunk' && chunk.isEntry ? [[chunk.name, chunk.fileName] as const] : [],
-    ),
-  );
-  const resource = (name: string) => {
-    const entry = entries.get(name);
-    if (!entry) throw new Error('Missing browser entry: ' + name);
-    return [name, posix.join(root, entry)] as const;
-  };
-  return {
-    resources: root,
-    imports: new Map([...libraries, ...Object.keys(runtime)].map(resource)),
-    frontendExports: new Map(features.map(resource)),
-  };
+  const files = new Map<string, string>();
+  for (const chunk of output.output) {
+    if (chunk.type === 'chunk' && chunk.isEntry) files.set(chunk.name, posix.join(root, chunk.fileName));
+  }
+  for (const name of Object.keys(entries)) {
+    if (!files.has(name)) throw new Error('Missing browser entry: ' + name);
+  }
+  return { root, files };
 }

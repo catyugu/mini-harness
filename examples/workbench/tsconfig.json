@@ -1,0 +1,7 @@
+{
+  "extends": "@catyugu/mini-harness/build/tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx"
+  },
+  "files": ["src/host.ts", "src/panel.tsx", "src/web.tsx"]
+}

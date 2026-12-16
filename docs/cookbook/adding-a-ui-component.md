@@ -1,35 +1,17 @@
 # Add a UI component
 
-The browser runs its own Cordis graph. Start with the build-checked [Example panel](../examples/browser-panel/src/web.tsx), which contributes a sidebar page, a dialog, a settings category and an assistant-message action. Its optional [composer component](../examples/browser-panel/src/web/composer.tsx) demonstrates replacing presentation while sharing the existing draft/controller state.
+English | [中文](adding-a-ui-component.zh.md)
 
-## 1. Choose the owning extension point
+Start with [Workbench](../../examples/workbench/README.md). The [panel](../../examples/workbench/src/panel.tsx) contributes a page, a dialog, a settings section and a message action. The [composer](../../examples/workbench/src/composer.tsx) changes the editor without replacing conversation state.
 
-Use [UI Layout](../../packages/client/ui-layout/README.md) for pages, dialogs and workspace tabs; [Conversation](../../packages/conversation/conversation/README.md) for message actions, history renderers and composer state; and [UI Slots](../../packages/client/ui-slots/README.md) for a declared outlet. The [frontend reference](../subsystems/frontend.md) maps these owners.
+## Choose an owner
 
-The example injects only the services it uses, imports controls from `@catyugu/mini-harness/ui-primitives`, and registers contributions directly; native registration owns its calling Fiber. Its page and dialog live with the browser plugin. A slot component receives a signal for its selected instance. Declare observable hook sources, explicit callbacks and locale in the registration options; wait for another owner with `miniSlots.inject`. The component reads injected selector hooks, receives locale helpers and uses its signal for view resources.
+Use [Layout](../../packages/client/ui-layout/README.md) for pages, dialogs and tabs, [Conversation](../../packages/conversation/conversation/README.md) for message actions and drafts, and [Slots](../../packages/client/ui-slots/README.md) for declared outlets. Import controls from `@catyugu/mini-harness/ui-primitives`. Register observable sources, callbacks and locale in setup. Use `miniSlots.inject` to wait for optional outlets and the view signal to release view-specific work.
 
-## 2. Publish the browser entry
+## Publish the browser entry
 
-Compile the Host with TypeScript and build the browser module with Vite using the [Task notes configuration](../examples/task-notes/vite.config.mjs). The Host exports the native `Config` that validates `replaceComposer`.
+Compile the Host with TypeScript. Bundle browser code and CSS using the [Vite preset](../../examples/workbench/vite.config.mjs). Export `./host` as `./dist/host.js` and `./frontend/browser` under the `browser` condition as `./dist/browser/browser.js`. The Host validates `replaceComposer` and contributes its built module through `contributeFrontend`. Do not import Host code into the browser.
 
-Put sources in `src/`. Export `./host` as `./dist/plugin.js` and `./frontend/browser` with the `browser` condition targeting `./dist/browser/browser.js`. The Host activation contributes that emitted module using `contributeFrontend`. Install the package into the example Profile using the plugin CLI.
+## Verify removal
 
-```yaml
-- insert:
-    - id: example-panel
-      name: mini-harness-example-panel
-      config:
-        replaceComposer: false
-```
-
-The panel imports CSS in its browser source. Vite records its stylesheet in the manifest. See [Plugin composition and packaging](../plugins.md).
-
-## 3. Exercise the contributions
-
-Open **Example panel** in the sidebar and use **Preview** to open its dialog. Open **Settings → Browser panel** for its informational category. On an assistant turn, **Use message in draft** inserts the raw turn text through the existing composer model.
-
-Set `replaceComposer: true` to select the example's renderer for `conversation.composer-view`. Its chain selector elects the alternative presentation at a lower numeric priority while preserving the default editor as the overlay fallback. Type a draft, switch conversations, and remove the example: the standard renderer returns with controller/draft state intact. [UI Slots](../../packages/client/ui-slots/README.md) owns priority, conflict and disposal rules.
-
-## 4. Check layout and disposal
-
-Inspect the component at desktop and mobile widths. Verify keyboard labels/focus, scrolling, and that disabling/re-enabling the entry leaves one set of controls and listeners. Use [browser composition tests](../../test/browser/plugins.spec.ts) for replacement scenarios. Declare shared Remote contracts and inject the typed service directly for ordinary replaceable capabilities. Keep individual typed calls for Entry-specific operations and specialized transport protocols. See [remote capability authoring](../plugins.md).
+Open **Example panel → Preview**, then use an assistant message as a draft. Turn on `replaceComposer` and verify the lower priority number selects the alternative `conversation.composer-view`. Switch conversations, add a file, disable the entry and confirm the original editor resumes with the same draft and attachment. Check keyboard focus, scrolling and narrow layouts; re-enabling must not duplicate controls or listeners.

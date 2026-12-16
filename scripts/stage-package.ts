@@ -1,12 +1,13 @@
-import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, cpSync, existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, posix, resolve, sep } from 'node:path';
+import { marked } from 'marked';
 import { buildBrowser } from './build-browser.ts';
+import { writeReference } from './reference.ts';
 import {
   entryTarget,
   installedAddress,
   resolveImports,
   workspacePackages,
-  type WorkspaceEntry,
 } from '@mini-harness/build/assembly';
 
 const workspace = workspacePackages();
@@ -15,12 +16,24 @@ const { name, version, description, license, type, engines, dependencies, reposi
   readFileSync('package.json', 'utf8'),
 );
 resolveImports('dist', name, workspace);
-const browser = await buildBrowser(workspace, name);
-for (const { directory, exports } of workspace.values()) {
-  for (const entry of Object.values(exports ?? {})) {
-    for (const target of new Set(typeof entry === 'string' ? [entry] : Object.values(entry))) {
-      if (/\.tsx?$/.test(target)) continue;
-      const source = join(directory, target);
+const inputs: Record<string, string> = {};
+const entries = [];
+for (const { name: owner, directory, exports = {} } of workspace.values()) {
+  for (const [key, entry] of Object.entries(exports)) {
+    const specifier = installedAddress(owner, key);
+    const address = name + specifier.slice(1);
+    const frontend = key === './frontend/browser' || key.startsWith('./frontend/browser/');
+    const browserTarget = entryTarget(entry, 'browser');
+    const target = frontend ? browserTarget : (entryTarget(entry, 'node') ?? browserTarget);
+    if (!target) throw new Error('Missing workspace target: ' + address);
+    if (frontend || (typeof entry !== 'string' && entry.browser)) {
+      if (!browserTarget) throw new Error('Missing browser target: ' + address);
+      inputs[address] = resolve(directory, browserTarget);
+    }
+    entries.push({ specifier, address, directory, entry, target, frontend });
+    for (const resource of new Set(typeof entry === 'string' ? [entry] : Object.values(entry))) {
+      if (/\.tsx?$/.test(resource)) continue;
+      const source = join(directory, resource);
       cpSync(source, join('dist', source), { recursive: true });
     }
   }
@@ -32,20 +45,15 @@ for (const { directory, exports } of workspace.values()) {
     if (existsSync(source)) copyFileSync(source, join('dist', source));
   }
 }
+const browser = await buildBrowser(inputs, workspace.get('@mini-harness/ui-primitives')!.directory);
 const exports: Record<string, string | { types: string; browser?: string; node?: string; default?: string }> =
   {
     './package.json': './package.json',
     './profiles/*': './profiles/*',
   };
-function publish(specifier: string, directory: string, entry: WorkspaceEntry) {
+for (const { specifier, address, directory, entry, target, frontend } of entries) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
-  const address = name + specifier.slice(1);
-  const frontend = browser.frontendExports.get(address);
-  const target =
-    frontend === undefined
-      ? (entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'))
-      : entryTarget(entry, 'browser');
-  if (!target) throw new Error('Missing workspace target: ' + address);
+  const browserFile = () => browser.files.get(address)!;
   function staged(source: string) {
     const output = './' + directory + '/' + source.slice(2).replace(/\.tsx?$/, '.js');
     if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
@@ -53,25 +61,23 @@ function publish(specifier: string, directory: string, entry: WorkspaceEntry) {
   }
   if (!/\.tsx?$/.test(target)) {
     exports[specifier] = staged(target);
-    return;
+    continue;
   }
   const declaration = typeof entry === 'string' ? target : (entry.types ?? target);
   const types = './types/' + directory + '/' + declaration.slice(2).replace(/\.tsx?$/, '.d.ts');
-  if (frontend !== undefined) {
-    exports[specifier] = { types, browser: './' + frontend };
-    return;
+  if (frontend) {
+    exports[specifier] = { types, browser: './' + browserFile() };
+    continue;
   }
   if (typeof entry === 'string') {
     exports[specifier] = { types, default: staged(entry) };
-    return;
+    continue;
   }
   const published = { types } as { types: string; browser?: string; node?: string; default?: string };
   for (const [condition, source] of Object.entries(entry)) {
     if (condition === 'types') continue;
     if (condition === 'browser') {
-      const url = browser.imports.get(address);
-      if (!url) throw new Error('Missing browser library: ' + address);
-      published.browser = './' + url;
+      published.browser = './' + browserFile();
     } else if (condition === 'node' || condition === 'default') {
       published[condition] = staged(source);
     }
@@ -79,14 +85,40 @@ function publish(specifier: string, directory: string, entry: WorkspaceEntry) {
   exports[specifier] = published;
 }
 
-for (const { name: owner, directory, exports: entries = {} } of workspace.values()) {
-  for (const [key, entry] of Object.entries(entries)) {
-    publish(installedAddress(owner, key), directory, entry);
-  }
+for (const path of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'examples', 'profiles']) {
+  cpSync(path, join('dist', path), {
+    recursive: true,
+    filter: (file) => !file.endsWith('.i18n.yaml') && !/[/\\](?:node_modules|dist)$/.test(file),
+  });
 }
 
-for (const path of ['README.md', 'SECURITY.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs', 'profiles']) {
-  cpSync(path, join('dist', path), { recursive: true });
+// Keep package guides independent of the layout of executable modules. Project
+// links from the checkout into the published tree without rewriting code samples.
+const publish = (file: string) => (file.startsWith('packages/') ? 'docs/' + file : file);
+for (const source of globSync(
+  ['README*.md', 'SECURITY*.md', 'docs/**/*.md', 'packages/**/README*.md', 'examples/**/*.md'],
+  {
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      'docs/{AGENTS,conventions,development}*.md',
+      'docs/{code-style,core-guidelines}/**',
+    ],
+  },
+)) {
+  const file = source.split(sep).join('/');
+  const output = publish(file);
+  let body = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
+  marked.walkTokens(marked.lexer(body), (token) => {
+    if (token.type !== 'link' && token.type !== 'image') return;
+    const [path] = token.href.split('#');
+    if (!path || /^(?:\w+:|\/\/)/.test(path)) return;
+    const target = publish(posix.join(posix.dirname(file), path));
+    const href = posix.relative(posix.dirname(output), target);
+    if (href !== path) body = body.replaceAll(token.raw, token.raw.replace('](' + path, '](' + href));
+  });
+  mkdirSync(join('dist', posix.dirname(output)), { recursive: true });
+  writeFileSync(join('dist', output), body);
 }
 
 const manifest = {
@@ -98,7 +130,7 @@ const manifest = {
   bin: { 'mini-harness': './bin/mini-harness.js' },
   files: [
     'bin/',
-    browser.resources + '/',
+    browser.root + '/',
     'browser-licenses/',
     'packages/',
     'profiles/',
@@ -106,13 +138,18 @@ const manifest = {
     'types/vendor/',
     'types/packages/',
     'docs/',
+    'examples/',
     '!**/tests/**',
     '!packages/**/package.json',
     '!vendor/**/package.json',
     '!**/*.test.js',
     '!**/*.spec.js',
     '!docs/**/*.js',
+    '!examples/**/*.js',
+    'README.md',
+    'README.zh.md',
     'SECURITY.md',
+    'SECURITY.zh.md',
     'THIRD_PARTY_NOTICES.md',
   ],
   engines,
@@ -122,3 +159,4 @@ const manifest = {
   exports,
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
+writeReference('dist');

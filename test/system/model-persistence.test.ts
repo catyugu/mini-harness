@@ -46,7 +46,10 @@ test('recent main model survives child overrides and a restart through the nativ
   await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'Use the application model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   await runtime.configuration.update([
-    { id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+    {
+      id: 'subagents',
+      config: { allowModelSelection: true, allowedModels: [{ provider: 'local-mock', id: 'second-model' }] },
+    },
   ]);
   const spawn = expectPresent(
     runtime.ctx.harnessTools
@@ -55,10 +58,13 @@ test('recent main model survives child overrides and a restart through the nativ
     'spawn tool',
   );
   for (const [task, model, expected] of [
-    ['Use the configured child model', undefined, 'mock-model'],
-    ['Override the configured child model', 'second-model', 'second-model'],
+    ['Inherit the parent model', undefined, 'mock-model'],
+    ['Choose an authorized model', 'second-model', 'second-model'],
   ] as const) {
-    const child = await runTool(spawn, task, { task, ...(model && { provider: 'local-mock', model }) });
+    const child = await runTool(spawn, task, {
+      task,
+      ...(model && { model: { provider: 'local-mock', id: model } }),
+    });
     const sessionId = child.details?.sessionId;
     assert.ok(typeof sessionId === 'string');
     await runtime.ctx.harnessConversation.currentRun(sessionId)?.result;
@@ -68,6 +74,16 @@ test('recent main model survives child overrides and a restart through the nativ
     });
     assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   }
+  const task = 'Unauthorized override';
+  await assert.rejects(
+    runTool(spawn, task, { task, model: { provider: 'local-mock', id: 'mock-model' } }),
+    /Invalid arguments/,
+  );
+  await runtime.configuration.update([{ id: 'subagents', config: { allowModelSelection: false } }]);
+  await assert.rejects(
+    runTool(spawn, task, { task, model: { provider: 'local-mock', id: 'second-model' } }),
+    /authorized child model/,
+  );
   seedInbox(runtime.ctx.harnessSessions.log(other.id), {
     id: 'recovered',
     mode: 'queue',

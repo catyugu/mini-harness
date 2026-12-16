@@ -1,22 +1,18 @@
 # Agent instructions
 
-mini-harness is a minimal agent harness composed from Cordis plugins. The workspace packages are implementation boundaries, not independently published products.
+English | [中文](AGENTS.zh.md)
+
+mini-harness is one npm distribution composed from Cordis plugins. Private workspace packages mark ownership boundaries, not independent products.
 
 ## Before editing
 
-- Read [architecture](docs/architecture.md) for the system boundaries and [package index](docs/packages.md) to find the owner of the behavior.
-- Read each affected package README and the relevant cross-package reference. Check the actual public interfaces, schemas, implementations and tests before changing a contract.
-- Read and follow the mandatory [Core Guidelines](docs/core-guidelines/README.md) before writing or reviewing code. Cite rule IDs in reviews; mechanically checkable rules require an automated gate.
-- Follow [engineering conventions](docs/conventions.md), [code style](docs/code-style/README.md), and the [development workflow](docs/development.md).
-- Follow the mandatory [plugin composition contracts](docs/code-style/plugin-composition.md) for service, contribution, lifecycle and domain ownership changes.
-- Keep tests at their owning layer and use [module imports](docs/code-style/module-imports.md) and [test conventions](docs/code-style/testing.md) without exporting private implementations.
-- Follow [documentation rules](docs/AGENTS.md) when changing any documented behavior.
+- Read [architecture](docs/architecture.md) and the [package index](docs/packages.md). Check the owning README, subsystem reference, exported contracts, schemas, implementations and tests.
+- Read and follow the mandatory [Core Guidelines](docs/core-guidelines/README.md). Cite rule IDs in reviews. Mechanically checkable new rules require gates.
+- Follow [engineering conventions](docs/conventions.md), [code style](docs/code-style/README.md), [plugin composition](docs/code-style/plugin-composition.md), [module imports](docs/code-style/module-imports.md), [testing](docs/code-style/testing.md) and [development](docs/development.md).
+- Apply the [bilingual documentation rules](docs/AGENTS.md) to every first-party document, including these instructions.
 
 ## Changes
 
-- Branch from `main` and open a focused pull request against it.
-- Compose features using native Cordis services, effects and YAML Profiles. Keep lower layers business-independent and shared state singly owned.
-- Treat internal and external plugins consistently. Prefer removing redundant abstractions to adding new ones.
-- Remove superseded code, interfaces, tests and documentation rather than preserving parallel legacy paths.
-- Update owning documentation in the same change as API, configuration, lifecycle, ownership, or user-visible behavior.
-- Run focused checks locally and use existing CI for broader verification. Do not add unrelated CI jobs or matrices.
+- Branch from `main` and open a focused pull request against it. Use native services, effects and YAML Profiles. Keep lower layers domain-neutral and mutable state singly owned. Treat installed and built-in plugins alike.
+- Delete superseded paths, tests, contracts and documentation. Keep code and comments in English. Update both languages in the same change for any API, configuration, ownership, lifetime or visible behavior change.
+- Review each translation pair before updating its record. Run `pnpm run doc-sync` and `pnpm run check:i18n`, plus targeted behavior checks. Do not add unrelated CI jobs or matrices. Report only tests actually run.

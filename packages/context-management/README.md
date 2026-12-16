@@ -1,15 +1,23 @@
-# Context Management
+# Context management
 
-The optional base Profile plugin prepares final model requests, prunes tool output, offloads historical images, compacts history, and handles model input limit errors. The LLM request executor owns retry attempts. Context Management measures requests and derives statistics from durable request and attempt records in the Session Log. Its service supplies settings, statistics and manual compaction. The `context-management-web` adapter uses that service to provide HTTP routes, projection revisions and a browser contribution.
+English | [中文](README.zh.md)
 
-Context Management uses the adapter's input counter when available. Otherwise it estimates tokens from native content and calibrates the estimate against the most recent same-model attempt with known provider input usage and a recorded uncalibrated estimate. Input usage counts cache reads and writes once. Model context and output limits must be configured. Manual compaction commits its measurement with the replacement.
+The optional base plugin prepares model input, prunes tool output, replaces older images with references and handles input-limit recovery. The model executor owns retries. The `context-management-web` adapter exposes settings, statistics, projection revisions and manual compaction.
 
-Tool results use a fixed head/tail excerpt and source reference; original messages and tool results remain readable through `read_context`. Images are replaced independently with original entry references.
+## Measure the projected request
 
-Automatic, manual and overflow compaction select one contiguous prefix at a complete tool exchange boundary. The retention ratio is a preference: whole consumed exchanges are released until the fully projected suffix and checkpoint fit the input budget. Pending user inputs and their attachments remain unchanged. Already-consumed user messages participate in summarization normally. Larger summary inputs are segmented by token budget. A replacement is committed only when the new request shrinks and fits the model input budget; the target is a desired occupancy, not a hard limit. Manual compaction explicitly uses the last ordinary request's recorded model, prompt, tool schemas and output limit on the selected branch.
+Use the adapter counter when available. Otherwise estimate from native content and calibrate against the latest same-model attempt with known input usage and an uncalibrated estimate. Count cache reads and writes once. Set both the context and output limits. The selected branch’s statistics include summary calls and retries. Summaries contribute time and usage but not model steps. Model Audit is not required.
 
-Plugins → Context Management defines Profile defaults. Restore Default saves the plugin's original defaults. The composer settings control edits a complete conversation configuration, and its Restore Default removes the conversation override so it inherits Profile defaults. Before the first message, custom settings belong to the workspace draft and are written to the new session before its first Run. Use `/compact` for manual compaction. It runs as an independent Task in the conversation lane and is cancelled when the plugin unloads or the session is deleted. Committed summarizing replacements appear in the conversation as collapsed checkpoint rows; expanding a row reveals the actual model-visible summary. The summary output limit is bounded by both the summary model and the space remaining in the destination request. Each summary segment is measured against its own model input budget; the final projected request must fit before the checkpoint is committed. Automatic compaction can be disabled independently of pruning and manual compaction.
+Tool excerpts keep a head, tail and original reference. `read_context` retrieves original messages and results. Images are offloaded independently. These transformations do not erase history.
 
-Statistics follow the selected branch and aggregate persisted model attempts, including summary calls and retries. Summary calls contribute time and usage without increasing the model step count. Calibration, compaction and statistics work with Model Audit disabled.
+## Commit only a smaller request
 
-For rolling summaries, Meter first measures the summarizer's fixed prompt and checkpoint framing. The remaining window reserves room for previous checkpoint text, new transcript and the next output; a large configured output maximum cannot consume the input needed by the following segment. Retention and the destination output allowance use this usable summary limit. Every actual segment is measured again before execution, and the destination request is measured with all message projections before replacement commits.
+Automatic, manual and overflow compaction summarize a contiguous prefix ending at a complete tool exchange. Pending input and attachments stay intact. Retention ratio and target occupancy are preferences: release whole consumed exchanges until the projected suffix and checkpoint fit. Reject a replacement that does not shrink the request or still exceeds the budget.
+
+Rolling summaries reserve room for instructions, the preceding checkpoint, new text and the next output. Measure each segment and the final request with all projections applied. Bound summary output by both the summary model and the remaining destination space.
+
+## Manual operation
+
+`/compact` runs a cancellable task in the conversation lane using the branch’s last ordinary model, prompt, tool schemas and output limit. Unload or deletion cancels it. Expand the checkpoint to inspect the actual summary. Disabling automatic compaction does not disable pruning or manual compaction.
+
+The plugin page sets Profile defaults. Restoring there saves the original defaults. The composer edits a full conversation override; restoring there removes it and resumes inheritance. Before the first message the workspace draft holds the choice, then writes it to the new session before the first Run.

@@ -1,31 +1,16 @@
 # Maintainable implementation
 
-Prefer direct, explicit code with narrow contracts. Add abstraction and state only for actual requirements; remove superseded paths as part of the change.
+English | [中文](maintainability.zh.md)
+
+Use the narrowest contract that solves a real problem. Before adding a wrapper, cache, mode, fallback or dependency, identify the case the existing design cannot handle. Delete the obsolete implementation and its callers in the same change.
 
 ## Structure and dependencies
 
-| Rule                                                 | Avoid                                                                 | Prefer                                                 |
-| ---------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------ |
-| Use existing mechanisms first.                       | Parallel service registries, event buses, lifecycle managers          | Native Cordis services, effects, and scopes            |
-| Keep dependency direction explicit.                  | Infrastructure branching on feature names                             | Feature-owned contributions through a narrow interface |
-| Keep abstractions proportional to the problem.       | Factory/adapter layers with one forwarding implementation             | Direct implementation until a real variation exists    |
-| Group code by responsibility.                        | Fragmented one-function modules or generic `utils.ts` dumping grounds | Cohesive modules named for their purpose               |
-| Keep public surfaces small.                          | Exporting internals for convenient cross-package access               | Export only the contract consumers need                |
-| Remove superseded paths.                             | Legacy aliases, fallback providers, unused config flags               | Update callers and delete the old implementation       |
-| Extract shared semantics, not incidental similarity. | Universal helpers that encode unrelated feature policies              | A shared primitive for a stable common contract        |
+Use [Cordis](../cordis.md) services, scopes and effects rather than parallel registries or lifecycle managers. Infrastructure must not branch on feature names. Group cohesive logic by responsibility, not arbitrary length or file category. Avoid one-function fragments and a catch-all `utils.ts`. Extract shared semantics, not incidental similarity. Keep module evaluation declarative; initialize during activation, never with module-scope `await`.
 
-Use actual plugin injection and contribution contracts; see [Cordis](../cordis.md) and [engineering conventions](../conventions.md).
+## State ownership
 
-## Data and state ownership
-
-| Rule                                       | Avoid                                                         | Prefer                                                   |
-| ------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------- |
-| One authoritative owner per shared state.  | Mirrored mutable fields synchronized by listeners             | Owner state plus read-only projections or derived values |
-| Derive instead of storing redundant state. | Independent `items` and `itemCount` fields                    | `items.length`                                           |
-| Expose intent through types and names.     | `data: any`, generic dictionaries, overloaded flags           | Typed records, explicit variants, names with units       |
-| Centralize values and normalization.       | Repeated constants, schema defaults, or format conversions    | One authoritative schema or boundary conversion          |
-| Keep changes localized.                    | An unrelated service mutating another service's internals     | Owner operations with explicit inputs                    |
-| Respect semantic identity and lifetime.    | Global mutable caches of scoped services or selected sessions | Resolve from the correct scope and pass required values  |
+One mutable fact has one owner. Others read snapshots or derived values. Commands request changes; queries must not mutate their source. Define defaults, units, normalization and capabilities at the owning boundary. Distinguish a draft, its persisted definition and its accepted value when their meanings differ.
 
 ```ts
 // Avoid: two independently mutable representations.
@@ -40,24 +25,11 @@ function selectedCount(selectedIds: readonly string[]) {
 }
 ```
 
-- Define domain capabilities alongside their implementations. Consumers use the advertised contract rather than repeating capability tables.
-- Establish invariants at configuration and input boundaries. Keep drafts, persisted definitions and effective state distinct when their semantics differ.
-- State owners publish committed changes; HTTP handlers and renderers do not coordinate unrelated state or persistence. A query must not mutate the state it projects.
-- One value states one fact: task termination, execution phase, network connection, input restrictions and viewed result identity are separate dimensions. Derive UI labels and controls from them; do not synchronize another UI state machine.
-- A returned object does not imply asynchronous initialization has finished. Model loading, acceptance and delivery explicitly at the owning boundary. An awaited operation or committed event establishes ordering; a timeout or scheduled callback never establishes correctness.
-- Read Session Log-derived domain state through the Sessions projection driver. Plugins own deterministic reducers; the driver owns traversal, incremental cursors and branch reconstruction. Direct identity/index lookups remain storage operations. Do not keep a second per-plugin traversal cache or persist a projection without a demonstrated replay cost.
-- Derive view resources from state and release them with their actual lifetime. Build scoped views on one underlying provider rather than maintaining parallel I/O paths.
+Task termination, execution phase, connection, input restrictions and viewed-result identity are independent facts. Derive controls from them. Use the [Sessions projection driver](../../packages/session/sessions/README.md) for log traversal and branch reconstruction; each plugin supplies its deterministic reducer, not a second traversal cache. Acquiring an object does not prove it is ready. Await readiness, admission or delivery explicitly.
 
 ## Errors and asynchronous work
 
-| Rule                                        | Avoid                                                      | Prefer                                                            |
-| ------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| Handle errors only with a defined policy.   | `catch {}` or a catch-all fallback                         | Recover a known condition; propagate unexpected errors            |
-| Report failure once at its owning boundary. | Log and rethrow at every layer                             | Preserve the cause; let the responsible boundary report it        |
-| Keep cancellation distinct from success.    | Returning an empty success result on abort                 | Propagate cancellation through the operation contract             |
-| Give async work an owner.                   | Floating promises, independent timers, unmanaged listeners | Await work or register it with the owning lifetime                |
-| Use one lifecycle and cancellation path.    | Mirrored controllers and ad hoc teardown flags             | Pass the existing signal; use owner-managed cleanup               |
-| Use events for observable changes.          | Repeated polling of already observable state               | Subscribe through the existing owner and dispose the subscription |
+Recover only known conditions. Preserve the cause and report it once at the responsible boundary. Do not return a successful empty result for cancellation. Await work or bind it to its owner. Reuse cancellation signals. Subscribe to existing events instead of polling, and release the listener.
 
 ```ts
 // Avoid: failure becomes indistinguishable from a valid empty file.
@@ -82,25 +54,8 @@ void refresh();
 await ctx.fiber.run((signal) => refresh(signal));
 ```
 
-## Readability and verification
+## Readability and review
 
-| Rule                                    | Avoid                                                           | Prefer                                                       |
-| --------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------ |
-| Use ordinary language and control flow. | Invented jargon, nested ternaries, clever one-liners            | Domain names and straightforward branches                    |
-| Keep interfaces purpose-specific.       | Functions with several unrelated boolean mode flags             | Separate operations or an explicit domain variant            |
-| Use comments for non-obvious contracts. | Comments translating each statement into prose                  | Explain invariants, units, lifetime, or necessary trade-offs |
-| Keep UI concerns in their layers.       | Feature checks in shared UI primitives; duplicated theme values | Feature-owned behavior; common tokens and controls           |
-| Fix the source of defects.              | Special cases for failing tests or speculative compatibility    | Repair the contract and update affected regression tests     |
-| Do not optimize by arbitrary metrics.   | Splitting functions only for length; arbitrary test counts      | Cohesive logic and meaningful verification                   |
+Use domain names, units and ordinary branches rather than overloaded flags or clever expressions. Comments explain invariants, lifetime and trade-offs, not individual statements. Fix the owning contract rather than special-casing tests. Follow [test](testing.md) and [import](module-imports.md) boundaries.
 
-Module evaluation declares contracts and plugin entries; runtime initialization belongs to the activation lifetime, never module-scope `await`.
-
-Before adding a wrapper, fallback, cache, mode, or dependency, identify the concrete requirement it serves. Prefer deletion or a stronger existing contract when either solves the problem.
-
-See [Tests](testing.md) and [Module imports](module-imports.md) for verification and dependency boundaries.
-
-## Browser views
-
-- The container allocates space and the component owns its internal DOM, styles and interaction. Share tokens, documented CSS primitives and public component contracts. Keep selectors and DOM operations within the owning component. Scope feature selectors under their component root or use owner-specific class names; do not depend on stylesheet load order.
-- Use flex, grid and container queries for ordinary layout. Use one source for responsive modes that also drive input, focus or modality. Derive CSS variables and ARIA from owned state.
-- Keep reusable primitives independent of features. Put model selection, conversation controls and other feature-specific views in their owning plugins. Use stable IDs for object identity and treat titles as changeable display text.
+A container allocates space; each control owns its DOM and interaction. Use flex, grid and container queries. Derive ARIA and CSS from the same responsive state. Keep feature controls local and use stable identities, not labels. See [UI design](ui-design.md).

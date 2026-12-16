@@ -1,8 +1,8 @@
-# DSH 核心准则
-
-移植自 [DSH Core Guidelines](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/core-guidelines)，遵循 [MIT 许可证](LICENSE)。保留规则编号；G.3 要求修复存量违规，不记录豁免。DSH 专用示例用于说明原始设计，实际实现使用 mini-harness 对应契约。外部链接指向固定的上游参考，而非本地已实现机制。
+# mini-harness 核心准则
 
 [English](README.md) | 中文
+
+移植自 [DSH Core Guidelines](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/core-guidelines)，遵循 [MIT 许可证](LICENSE)。保留规则编号；G.3 要求修复存量违规，不记录豁免。DSH 专用示例用于说明原始设计，实际实现使用 mini-harness 对应契约。外部链接指向固定的上游参考，而非本地已实现机制。
 
 ## 概述
 
@@ -34,7 +34,7 @@
 
 一条规则若在代码实现其他功能时依然适用，就属于本准则。例如关于接口、类型、错误、资源所有权、并发、状态、组件结构和数据格式的规则。
 
-业务领域规则不属于本准则。规定某个功能、子系统或产品决策必须如何运作的规则，放在拥有这条规则的文档里：包 README、[子系统页面](../README.md#system-reference)或 [Agent Note](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/.agents/notes/README.zh.md)。针对某类产物已知缺陷的审查规则见[防御性模式](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/defensive-patterns/README.zh.md)。
+业务领域规则不属于本准则。规定某个功能、子系统或产品决策必须如何运作的规则，放在拥有这条规则的文档里：包 README、[子系统页面](../README.zh.md#系统参考)或 [Agent Note](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/.agents/notes/README.zh.md)。针对某类产物已知缺陷的审查规则见[防御性模式](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/defensive-patterns/README.zh.md)。
 
 ## 引言
 

@@ -1,21 +1,17 @@
 # Questions
 
-Questions lets the main Agent ask a batch of multiple-choice questions in the Web Profile. The built-in entry is enabled by default and can be disabled in Profile YAML. The tool stays available in Read-only mode.
+English | [中文](README.zh.md)
 
-The public question, answer, configuration and Endpoint contracts are available from `@catyugu/mini-harness/questions`.
+The default Web entry exposes `ask_user_question` to the main agent, including Read-only mode. Disable the entry through Profile YAML. Public data and endpoint contracts are in `@catyugu/mini-harness/questions`.
 
-## Tool and timing
+## Waiting is not approval
 
-`ask_user_question` takes a `questions` array. Each question contains text, a `single` or `multiple` selection mode, labeled options and recommended zero-based option indices. Single selection requires one recommended option. Multiple selection requires at least one. Users can choose a custom answer or skip a question.
+Each element of `questions` has text, labeled options, a `single` or `multiple` mode and zero-based recommended indices. Single choice recommends exactly one; multiple choice recommends at least one. Users can give a custom answer or skip.
 
-The tool call waits for up to `waitSeconds` (120 seconds by default). The ordinary composer and sending modes stay available. An answer or skip submitted during the wait becomes the tool result. When the deadline passes, the tool returns a pending message and the question remains answerable. Queue and Steer keep the question waiting and deliver at their usual boundaries. Interrupt and Stop cancel the current Run. The server sets the deadline when the tool starts. Browser focus, editing, collapse and disconnection leave it in place. If a submission reaches the server after the deadline, the answer is committed as an event.
+The server starts `waitSeconds` when execution begins, defaulting to 120 seconds. A timely answer becomes the tool result. At expiry the tool returns pending but the question stays answerable. Browser focus, editing and disconnection do not move the deadline. The ordinary composer stays available. Queue and Steer keep their delivery boundaries. Stop and Interrupt cancel the current Run.
 
-## Ownership and recovery
+## Branch ownership and recovery
 
-`conversation/waiting-for-user` reflects live and persistent pending batches on the selected branch. It does not restrict the ordinary composer.
+The original Run and call ID identify the batch. Commit `questions/answer` on the selected branch before resolving a live wait. Late replies and skips settle the branch immediately and reach the model as deduplicated timeline events at a safe boundary, not as Inbox messages. Answers survive compaction. `conversation/waiting-for-user` reflects outstanding batches without restricting the composer.
 
-Questions owns the live waits and the Web draft. The original Assistant tool call and tool result identify a batch by Run and call ID. Questions appends a branch-scoped `questions/answer` record before completing a live wait. The service projects batches from the selected branch's question calls, answer records, late answer events and tool execution states. A committed answer remains recorded even if its tool result is never delivered to the model. It stays independent of context compaction. Late replies and skipped batches become timeline events keyed by the original tool call. The batch settles immediately on the selected branch; the model receives the event at a safe boundary, without an Inbox entry.
-
-After the tool has returned pending, stopping a Run, disconnecting and restarting leave the question available on its branch. Forks copy visible history and settled answers. Pending questions require a Run belonging to the current conversation. Deleting the conversation removes all its questions. The server projects a recorded valid call with outcome unknown as pending when restart marks its Run interrupted. A hard crash can leave both an unstarted call and a started call without a durable result. The existing records cannot distinguish these two cases. A recorded cancellation, skip or failure closes an unanswered call.
-
-See the [user guide](../../docs/user/getting-started.md#answer-questions-and-review-approvals) for the Web interaction.
+After pending is returned, stopping or restarting leaves the batch available on its branch. Forks copy visible history and answers, but pending actions require a Run belonging to the current conversation. On restart an interrupted valid call with no durable outcome remains pending: a crash may hide whether execution began. Recorded cancellation, failure or skip closes the call. Deletion removes its questions.

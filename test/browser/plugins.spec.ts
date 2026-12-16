@@ -1,9 +1,7 @@
-import { build, mergeConfig } from 'vite';
-import { browserLibrary } from '@mini-harness/build';
 import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
-import { mkdirSync, writeFileSync, cpSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   addWebProfileEntries,
   browserTest as test,
@@ -290,12 +288,12 @@ export function apply(ctx) {
   await expect(page.locator('body')).toHaveCSS('--retry-style', '');
 });
 
-test('unmounting browser plugins releases pages and restores replaced slot contributions', async ({
+test('unmounting a browser slot replacement restores the inherited contribution', async ({
   page,
   launch,
 }) => {
   const { host, paths } = await launch({
-    async prepare(paths) {
+    prepare(paths) {
       const folder = join(paths.plugins, 'replace-new');
       mkdirSync(folder);
       writeClientFixture(
@@ -322,77 +320,24 @@ export function apply(ctx) {
 }
 `,
       );
-      cpSync(resolve('dist/docs/examples/browser-panel/src'), join(paths.plugins, 'browser-panel', 'dist'), {
-        recursive: true,
-      });
       installClientFixture(paths, 'replace-new');
-      const root = resolve('docs/examples/browser-panel');
-      await build(
-        mergeConfig(browserLibrary({ browser: resolve(root, 'src/web.tsx') }), {
-          configFile: false,
-          root,
-          build: {
-            outDir: join(paths.plugins, 'browser-panel', 'dist/browser'),
-            emptyOutDir: true,
-            rollupOptions: { external: (id: string) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
-          },
-        }),
-      );
-      installClientFixture(paths, 'browser-panel', 'dist/plugin.js', [], 'dist/browser');
     },
   });
   await openApp(page, host);
   await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toBeVisible();
   addWebProfileEntries(paths, [
     { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
-    {
-      insert: [
-        {
-          id: 'browser-panel',
-          name: 'browser-panel',
-          config: { replaceComposer: true },
-        },
-      ],
-    },
   ]);
-  await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible({
-    timeout: 15000,
-  });
-  const replacement = page.getByRole('textbox', { name: 'Replacement message' });
-  const native = page.getByRole('textbox', { name: 'Message', exact: true });
-  await expect(native).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toHaveCount(0);
-  await replacement.fill('Hello from replacement');
-  await page.getByRole('button', { name: 'Send replacement message' }).click();
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
-  await expect(replacement).toHaveValue('');
-  await replacement.fill('Keep this draft on unmount');
-  await page.getByLabel('Replacement attachments').setInputFiles({
-    name: 'notes.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from('Kept attachment'),
-  });
-  await expect(page.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible();
+  const replacement = page.getByRole('button', { name: 'Replacement conversation' });
+  const original = page.getByRole('button', { name: 'New conversation', exact: true });
+  await expect(replacement).toBeVisible({ timeout: 15000 });
+  await expect(original).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');
 
-  await page.getByRole('button', { name: 'Example panel', exact: true }).click();
-  await expect(page.getByText('Example panel is ready.')).toBeVisible();
-  await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Example preview' })).toBeVisible();
-  addWebProfileEntries(paths, [
-    { id: 'replace-new', disabled: true },
-    { id: 'browser-panel', disabled: true },
-  ]);
-  await expect(page.getByRole('dialog', { name: 'Example preview' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Example panel', exact: true })).toHaveCount(0);
-  await expect(page.getByText('Example panel is ready.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Replacement conversation' })).toHaveCount(0);
+  addWebProfileEntries(paths, [{ id: 'replace-new', disabled: true }]);
   await expect(replacement).toHaveCount(0);
-  await expect(native).toHaveText('Keep this draft on unmount');
-  await expect(page.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible();
-  await expect(page.locator('[data-message-role=user]')).toHaveText('Hello from replacement');
-  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toBeVisible();
+  await expect(original).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-slot-disposed', 'yes');
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');

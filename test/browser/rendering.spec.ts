@@ -201,6 +201,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   const thinkingDone = Promise.withResolvers<void>();
   const firstThought = 'Inspect the workspace first.';
   const nextThought = '\n' + 'Review the existing files. '.repeat(320) + 'Ready to list the directory.';
+  let settleListing!: () => void;
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
@@ -267,7 +268,9 @@ Below display math`,
       await finalReady.promise;
       return finalMarkdown;
     },
-    prepare(paths) {
+    prepare(paths, root) {
+      const release = join(root, 'settle-listing');
+      settleListing = () => writeFileSync(release, '');
       const cwd = join(paths.home, 'default-workspace');
       mkdirSync(cwd, { recursive: true });
       writeFileSync(join(cwd, longPath), 'Wide listing');
@@ -278,19 +281,22 @@ Below display math`,
         paths.plugins,
         'bad-renderer',
         `
+    import { existsSync } from 'node:fs';
+    import { setTimeout } from 'node:timers/promises';
     export const inject = ["harnessSessions"];
     import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
     export const apply = (ctx) => {
           contributeFrontend(ctx, 'browser', 'bad-renderer/frontend/browser');
           ctx.on("runs/tool-result", async (_content, { sessionId, tool }) => {
-            if (tool === 'ls') {
+            if (tool !== 'ls') return;
             const records = ctx.harnessSessions.records(sessionId, {
               pluginId: 'bad-renderer', instanceId: 'bad-renderer'
             });
             await records.append({}, { kind: 'progress', title: 'Tool progress record' });
             for (let index = 0; index < 24; index++)
               await records.append({}, { kind: 'progress', title: 'Progress entry ' + index });
-          }
+            while (!existsSync(${JSON.stringify(release)}))
+              await setTimeout(10, undefined, { signal: ctx.fiber.signal });
           });
         };
     `,
@@ -388,18 +394,23 @@ Below display math`,
     await expect(thinkingGroup.locator('[data-execution-parts]')).toHaveCount(0);
     await expect(execution).toHaveAttribute('data-open', 'true');
     await expect(execution.getByText('Progress entry 23', { exact: true })).toBeAttached();
-    await expect(listCard).toBeAttached();
     const scroller = execution.locator('[data-execution-parts]').locator('..');
-    await expect
-      .poll(() =>
-        scroller.evaluate(
-          (node) =>
-            node.clientHeight <= Math.min(400, innerHeight / 2) &&
-            node.scrollHeight > node.clientHeight &&
-            node.scrollHeight - node.clientHeight - node.scrollTop <= 24,
-        ),
-      )
-      .toBe(true);
+    const expectFollowing = () =>
+      expect
+        .poll(() =>
+          scroller.evaluate((node) => ({
+            capped: node.clientHeight <= Math.min(400, innerHeight / 2),
+            overflowing: node.scrollHeight > node.clientHeight,
+            following: node.scrollHeight - node.clientHeight - node.scrollTop <= 24,
+          })),
+        )
+        .toEqual({ capped: true, overflowing: true, following: true });
+    // Settle only after the pending card has scrolled off the top. It then moves to the tail.
+    await expect(listCard).toHaveAttribute('data-state', 'pending');
+    await expectFollowing();
+    settleListing();
+    await expect(listCard).toHaveAttribute('data-state', 'finished');
+    await expectFollowing();
     await expect(history.locator('[data-message-row=assistant] [role=group]')).toHaveCount(0);
     const intermediateLink = history.getByRole('link', { name: 'intermediate file' });
     await expect(executionHeader).toHaveText('Execution details');
@@ -423,10 +434,9 @@ Below display math`,
     await expect(scroller).toHaveJSProperty('scrollTop', 0);
     await scrollInner(true);
     await shell.click();
-    await expect
-      .poll(() => scroller.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop))
-      .toBeLessThanOrEqual(24);
+    await expectFollowing();
   } finally {
+    settleListing();
     continueTools();
     finalReady.resolve();
   }
