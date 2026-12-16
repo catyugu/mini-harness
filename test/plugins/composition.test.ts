@@ -1,5 +1,6 @@
 import { scopeComposition, scopeDeclarations, setWebRequirements } from '../support/profile.ts';
-import { toolRecords, conversationHistory, sendRun } from '../support/runs.ts';
+import { toolRecords, conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
+import type { ResolvedTool } from '@mini-harness/tools';
 import { runTool } from '@mini-harness/tools/execution';
 import { expectPresent } from '../support/required.ts';
 import { Context } from '@mini-harness/cordis';
@@ -194,7 +195,7 @@ export function apply(ctx) {
     'workspace-greeting',
     `
 export const provide = ["exampleGreeting"];
-export const inject = ["harnessSessions","harnessWorkspaces","harnessRoutes","harnessPluginData","harnessTools"];
+export const inject = ["harnessSessions","harnessWorkspaces","harnessRoutes","harnessPluginData","harnessProfileScopes"];
 import { scopeOf } from '@catyugu/mini-harness/scopes';
 import { appendFileSync } from 'node:fs';
 export const apply = (ctx, config) => {
@@ -208,7 +209,8 @@ export const apply = (ctx, config) => {
       ctx.harnessRoutes.raw('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', workspaceId }));
       ctx.harnessRoutes.raw('POST', prefix + '/tools', async ({ body }) => {
         const { input: id } = await body();
-        return ctx.harnessTools.list({ resourceId: id, scope: sessions.runScope(id) }).map(({ name }) => name);
+        const target = await ctx.harnessProfileScopes.resolve('session:' + id);
+        return target.get('harnessTools').list(id).map(({ name }) => name);
       });
       ctx.harnessRoutes.raw('POST', prefix + '/lookup', async ({ body }) => sessions.get((await body()).input));
       ctx.harnessRoutes.raw('POST', prefix + '/greet', async ({ body }) => {
@@ -271,11 +273,8 @@ export const apply = (ctx, config) => {
   assert.ok(existsSync(join(instance, 'seen.json')));
   for (const id of [parent.id, child.id, sibling.id, outside.id])
     await app.runtime.ctx.harnessProfileScopes.resolve(`session:${id}`);
-  const tools = app.runtime.ctx.harnessTools;
-  const names = (id: string) =>
-    tools
-      .list({ resourceId: id, scope: app.runtime.ctx.harnessSessions.runScope(id) })
-      .map(({ name }) => name);
+  const names = (id: string) => sessionTools(app.runtime.ctx, id).map(({ name }) => name);
+  assert.ok(!app.runtime.ctx.harnessTools.list(parent.id).some(({ name }) => name === 'scoped_greeting'));
   assert.ok(names(parent.id).includes('scoped_greeting'));
   assert.ok(
     (await request(operation(workspaceKey, 'tools'), 'POST', { input: parent.id })).body.includes(
@@ -292,9 +291,7 @@ export const apply = (ctx, config) => {
     assert.ok(names(id).includes('read'));
   }
   const tool = expectPresent(
-    tools
-      .list({ resourceId: child.id, scope: app.runtime.ctx.harnessSessions.runScope(child.id) })
-      .find(({ name }) => name === 'scoped_greeting'),
+    sessionTools(app.runtime.ctx, child.id).find(({ name }) => name === 'scoped_greeting'),
     'scoped greeting tool',
   );
   assert.match(JSON.stringify(await runTool(tool, 'scope', {})), new RegExp(parent.id));
@@ -358,12 +355,11 @@ export const apply = (ctx) => {
   const child = await registry.create({ ownerId: parent.id });
   ctx.harnessConversationPermissions.set(parent.id, 'readOnly');
   ctx.harnessApprovals.setMode(child.id, 'automatic');
-  const list = (id: string) => ctx.harnessTools.list({ resourceId: id, scope: registry.runScope(id) });
   const original = expectPresent(
-    list(child.id).find(({ name }) => name === 'read'),
+    sessionTools(ctx, child.id).find(({ name }) => name === 'read'),
     'inherited read tool',
   );
-  assert.ok(list(child.id).some(({ name }) => name === 'load_skill'));
+  assert.ok(sessionTools(ctx, child.id).some(({ name }) => name === 'load_skill'));
   assert.equal(
     (
       await request('/settings', 'PATCH', {
@@ -388,7 +384,7 @@ export const apply = (ctx) => {
   assert.equal(JSON.stringify(sent.tools).includes('"name":"load_skill"'), true);
   assert.doesNotMatch(JSON.stringify(sent.tools), /"name":"(?:shell|terminal_open|write)"/);
   const custom = expectPresent(
-    list(child.id).find(({ name }) => name === 'custom'),
+    sessionTools(ctx, child.id).find(({ name }) => name === 'custom'),
     'read-only registration',
   );
   assert.match(JSON.stringify(await runTool(custom, 'read', {})), /Authorized local read/);
@@ -427,10 +423,7 @@ export function apply(ctx) {
   });
   assert.equal(replacement.status, 200, JSON.stringify(replacement.body));
   assert.equal(await advertised(), '[]');
-  assert.deepEqual(
-    root.harnessTools.list({ resourceId: session.id, scope: root.harnessSessions.runScope(session.id) }),
-    [],
-  );
+  assert.deepEqual(sessionTools(root, session.id), []);
   assert.equal(
     (await request('/settings', 'PATCH', { patches: [{ id: 'deny-tools', disabled: true }] })).status,
     200,
@@ -788,38 +781,38 @@ export function apply(ctx) {
 });
 
 test('Agent setup contributes to the Run’s resolved Tools and Prompt services', async (t) => {
-  const { app, paths, mock, request } = await fixture(t);
-  writePlugin(
-    paths.plugins,
-    'run-capabilities',
-    `
-export function apply(ctx) {
-  ctx.on('runs/setup', (run, id) => {
-    const tools = run.get('harnessTools');
-    const prompt = run.get('harnessPrompt');
-    tools.register({
-      name: 'run_marker',
-      access: 'always',
-      description: 'A run-local tool',
-      parameters: { type: 'object', properties: {} },
-      async execute() { return { state: 'finished', content: [{ type: 'text', text: id }] }; }
-    }, ctx.fiber);
-    prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx.fiber);
+  const { app, mock, request } = await fixture(t, ({ messages }) => {
+    const last = messages.at(-1);
+    if (last?.role === 'tool') return last.content;
+    return { tool: 'run_marker', args: {} };
   });
-}
-`,
-  );
-  const configured = await request('/settings', 'PATCH', {
-    patches: [
-      {
-        insert: [
-          { id: 'run-capabilities', name: '../../plugins/run-capabilities/plugin.js', disabled: false },
-        ],
-      },
-    ],
-  });
-  assert.equal(configured.status, 200, JSON.stringify(configured.body));
   const root = app.runtime.ctx;
+  const markers: ResolvedTool[] = [];
+  await root.plugin((ctx) => {
+    ctx.on('runs/setup', (run, id) => {
+      const tools = expectPresent(run.get('harnessTools'), 'Run tools');
+      const prompt = expectPresent(run.get('harnessPrompt'), 'Run prompt');
+      tools.register(
+        {
+          name: 'run_marker',
+          access: 'always',
+          description: 'A run-local tool',
+          parameters: { type: 'object', properties: {} },
+          async execute() {
+            return { state: 'finished', content: [{ type: 'text', text: id }] };
+          },
+        },
+        ctx.fiber,
+      );
+      prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx.fiber);
+      markers.push(
+        expectPresent(
+          tools.list(id).find(({ name }) => name === 'run_marker'),
+          'Run marker',
+        ),
+      );
+    });
+  });
   const first = await root.harnessSessions.create();
   const second = await root.harnessSessions.create({ workspaceId: null });
   const workspace = expectPresent(first.workspaceId, 'startup workspace');
@@ -837,17 +830,22 @@ export function apply(ctx) {
     ],
   });
   assert.equal(replaced.status, 200, JSON.stringify(replaced.body));
-  await sendRun(root, first.id, 'First run');
-  assert.ok(
-    !root.harnessTools
-      .list({ resourceId: first.id, scope: root.harnessSessions.runScope(first.id) })
-      .some(({ name }) => name === 'run_marker'),
-  );
-  await sendRun(root, second.id, 'Second run');
-  assert.match(JSON.stringify(mock.requests[0]), new RegExp('Run marker ' + first.id));
-  assert.match(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + second.id));
-  assert.doesNotMatch(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + first.id));
-  assert.match(JSON.stringify(expectPresent(mock.requests[0], 'first model request').tools), /run_marker/);
+  const target = await root.harnessProfileScopes.resolve(`session:${first.id}`);
+  assert.ok(root.harnessTools.list(first.id).some(({ name }) => name === 'read'));
+  assert.deepEqual(target.get('harnessTools')?.list(first.id), []);
+  assert.match(await sendRun(root, first.id, 'First run'), new RegExp(first.id));
+  const firstRequest = expectPresent(mock.requests[0], 'first model request');
+  assert.match(JSON.stringify(firstRequest.messages), new RegExp('Run marker ' + first.id));
+  assert.match(JSON.stringify(firstRequest.tools), /run_marker/);
+  assert.doesNotMatch(JSON.stringify(firstRequest.tools), /"name":"read"/);
+  const marker = expectPresent(markers[0], 'first Run marker');
+  assert.equal(marker.binding.signal.aborted, true);
+  await assert.rejects(runTool(marker, 'expired', {}), /no longer available/);
+  assert.match(await sendRun(root, second.id, 'Second run'), new RegExp(second.id));
+  const secondRequest = expectPresent(mock.requests.at(-1), 'second model request');
+  assert.match(JSON.stringify(secondRequest.messages), new RegExp('Run marker ' + second.id));
+  assert.doesNotMatch(JSON.stringify(secondRequest.messages), new RegExp('Run marker ' + first.id));
+  assert.match(JSON.stringify(secondRequest.tools), /"name":"read"/);
 });
 
 test('existing sessions inherit workspace contributions after the workspace plugin is reactivated', async (t) => {
@@ -886,8 +884,7 @@ export function apply(ctx) {
     ],
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
-  const tools = () =>
-    ctx.harnessTools.list({ resourceId: child.id, scope: ctx.harnessSessions.runScope(child.id) });
+  const tools = () => sessionTools(ctx, child.id);
   assert.ok(tools().some(({ name }) => name === 'workspace_contribution'));
   const toggle = (disabled: boolean) =>
     request('/settings', 'PATCH', { patches: [{ id: 'workspace', disabled }] });

@@ -10,14 +10,20 @@
 
 `register` 返回的同步注销函数可以在工具自身内部调用。它移除定义，并请求取消正在执行的任务，包括后台调用。要先等待在途工作结束再释放资源，应销毁提供方 Fiber。需要独立释放的资源应由独立的提供方 Fiber 持有。
 
-绑定资源时，发现和调用两个阶段都会检查策略。独立选择不需要资源策略。`access: 'normal'` 要求普通模式，`access: 'always'` 在两种模式下均可用。异步准备结束后，在产生新的副作用前调用 `context.assertAllowed()` 复核权限。
+把 `list({ resourceId: id })` 改成 `list(id)`。会话调用始终传 ID。ID 只标识资源，不切换服务，也不授予权限。调用方的 Cordis `Context` 决定注册表、可见贡献、工厂依赖和 `harnessToolPolicy`。最近的工厂不可见时继续向上查找；选定后若策略拒绝，不再回退。发现和执行都要通过策略检查，缺少策略时拒绝访问。
+
+只有独立使用静态工具时才调用 `list()`，它不实例化工厂，也不检查资源策略。`access: 'normal'` 要求普通模式，`access: 'always'` 在两种模式下均可用。异步准备结束后，在产生新的副作用前调用 `context.assertAllowed()` 复核权限。
 
 ## 调用
 
-从 `@catyugu/mini-harness/tools/execution` 导入 `runTool`。它会验证参数，并在提供方 Fiber 上执行和结算。
+在 Run 中直接使用 `runs/setup` 提供的运行上下文。跨环境时，先注入 `harnessProfileScopes`，等目标会话组合就绪后再从该上下文取得工具服务。不要把作用域传给根环境的工具服务。从 `@catyugu/mini-harness/tools/execution` 导入 `runTool`。它会验证参数，并在提供方 Fiber 上执行和结算。
 
 ```ts
-const tool = ctx.harnessTools.list({ resourceId: sessionId }).find(({ name }) => name === 'documentation');
+const target = await ctx.harnessProfileScopes.resolve(`session:${id}`, signal);
+const tool = target
+  .get('harnessTools')
+  ?.list(id)
+  .find(({ name }) => name === 'documentation');
 if (tool) await runTool(tool, callId, { path: 'modules/tools' }, { signal });
 ```
 

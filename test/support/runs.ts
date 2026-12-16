@@ -35,6 +35,12 @@ export function conversationHistory(ctx: Pick<Context, 'harnessConversation'>, i
   return ctx.harnessConversation.history(id);
 }
 
+export function sessionTools(ctx: Context, id: string) {
+  const tools = ctx.harnessProfileScopes.context(`session:${id}`).get('harnessTools');
+  assert.ok(tools);
+  return tools.list(id);
+}
+
 export function toolRecords(entries: readonly RunHistoryEntry[]) {
   return entries.flatMap((entry) =>
     entry.type === 'record' && entry.plugin === toolRecordOwner

@@ -61,8 +61,9 @@ export class Background {
     const { harnessTasks: tasks, harnessSessions: sessions } = this.ctx;
     sessions.assertAvailable(sessionId);
     const scope = this.ctx.harnessProfileScopes.context(`session:${sessionId}`);
-    const tool = scope.harnessTools
-      .list({ resourceId: sessionId })
+    const tool = scope
+      .get('harnessTools')
+      ?.list(sessionId)
       .find((candidate) => candidate.name === name);
     if (!tool?.tags?.includes('background'))
       throw new Error('Tool does not support background execution: ' + name);

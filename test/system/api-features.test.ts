@@ -295,9 +295,11 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /workspace-free attachment/);
 
-  const { harnessSessions: sessions, harnessTools: tools } = app.runtime.ctx;
-  const write = tools
-    .list({ resourceId: session.id, scope: sessions.runScope(session.id) })
+  const { harnessSessions: sessions, harnessProfileScopes } = app.runtime.ctx;
+  const caller = await harnessProfileScopes.resolve(`session:${session.id}`);
+  const write = caller
+    .get('harnessTools')
+    ?.list(session.id)
     .find(({ name }) => name === 'write');
   assert.ok(write);
   await runTool(write, 'unbound-write', { path: 'created.txt', content: 'written' });

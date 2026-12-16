@@ -1,4 +1,4 @@
-import { conversationHistory, sendRun, seedInbox } from '../support/runs.ts';
+import { conversationHistory, sendRun, seedInbox, sessionTools } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tools/execution';
@@ -52,9 +52,7 @@ test('recent main model survives child overrides and a restart through the nativ
     },
   ]);
   const spawn = expectPresent(
-    runtime.ctx.harnessTools
-      .list({ resourceId: old.id, scope: runtime.ctx.harnessSessions.runScope(old.id) })
-      .find(({ name }) => name === 'spawn'),
+    sessionTools(runtime.ctx, old.id).find(({ name }) => name === 'spawn'),
     'spawn tool',
   );
   for (const [task, model, expected] of [

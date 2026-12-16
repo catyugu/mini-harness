@@ -1,6 +1,6 @@
 import { parse } from 'yaml';
 import { scopeComposition } from '../support/profile.ts';
-import { sendRun } from '../support/runs.ts';
+import { sendRun, sessionTools } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { request as httpRequest } from 'node:http';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
@@ -78,9 +78,7 @@ export const apply = (ctx) => {
   ]);
   const item = await runtime.ctx.harnessSessions.create();
   const tool = expectPresent(
-    runtime.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
-      .find(({ name }) => name === 'schema_value'),
+    sessionTools(runtime.ctx, item.id).find(({ name }) => name === 'schema_value'),
     'schema tool',
   );
   assert.match(JSON.stringify(await runTool(tool, 'test', {})), /3:true/);
@@ -108,9 +106,7 @@ export const apply = (ctx) => {
     await runTool(tool, 'test', {}),
     await runTool(
       expectPresent(
-        runtime.ctx.harnessTools
-          .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
-          .find(({ name }) => name === 'schema_value'),
+        sessionTools(runtime.ctx, item.id).find(({ name }) => name === 'schema_value'),
         'registered schema tool',
       ),
       'test',
@@ -164,12 +160,7 @@ export const apply = (ctx, config) => {
     /stop dependent\nstop base\nstart base\nstop base\nstart base\nstart dependent/,
   );
   const item = await runtime.ctx.harnessSessions.create();
-  assert.equal(
-    runtime.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
-      .filter(({ name }) => name === 'base_tool').length,
-    1,
-  );
+  assert.equal(sessionTools(runtime.ctx, item.id).filter(({ name }) => name === 'base_tool').length, 1);
   const configurationFile = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const saved = readFileSync(configurationFile, 'utf8');
   rmSync(configurationFile);
@@ -184,17 +175,11 @@ export const apply = (ctx, config) => {
     writeFileSync(configurationFile, saved);
   }
   const restored = expectPresent(
-    runtime.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
-      .find(({ name }) => name === 'base_tool'),
+    sessionTools(runtime.ctx, item.id).find(({ name }) => name === 'base_tool'),
     'restored tool',
   );
   assert.match(JSON.stringify(await runTool(restored, 'test', {})), /original/);
-  assert.ok(
-    runtime.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
-      .some(({ name }) => name === 'dependent_tool'),
-  );
+  assert.ok(sessionTools(runtime.ctx, item.id).some(({ name }) => name === 'dependent_tool'));
 });
 
 test('cyclic services stay waiting without activating either plugin', async (t) => {
@@ -279,14 +264,7 @@ test('disabled malformed plugins remain valid while actual activation failures r
   const conversation = await restored.ctx.harnessSessions.create();
   assert.equal(await sendRun(restored.ctx, conversation.id, 'Main agent still works'), 'Mock response');
   await restored.configuration.update([{ id: 'subagents', disabled: false, config: { maxDepth: 2 } }]);
-  assert.ok(
-    restored.ctx.harnessTools
-      .list({
-        resourceId: conversation.id,
-        scope: restored.ctx.harnessSessions.runScope(conversation.id),
-      })
-      .some(({ name }) => name === 'spawn'),
-  );
+  assert.ok(sessionTools(restored.ctx, conversation.id).some(({ name }) => name === 'spawn'));
   const accepted = readFileSync(file, 'utf8');
   await assert.rejects(
     restored.configuration.update([{ id: 'fails-to-start', disabled: false }]),
