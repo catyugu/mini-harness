@@ -666,6 +666,24 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
+    const manifestEntries = JSON.parse(await readFile(resolve('dist/package.json'), 'utf8')).exports;
+    const entryCounts: Record<string, number> = {};
+    for (const [key, entry] of Object.entries<string | Record<string, string>>(manifestEntries)) {
+      const kind = key.includes('*')
+        ? 'pattern'
+        : typeof entry === 'string'
+          ? 'resource'
+          : Object.keys(entry).join('/');
+      entryCounts[kind] = (entryCounts[kind] ?? 0) + 1;
+    }
+    console.log('Published exports:', JSON.stringify(entryCounts));
+    console.log(
+      'Published documentation:',
+      normalFiles
+        .filter(({ path }) => /\.md$/.test(path) && !path.startsWith('vendor/'))
+        .map(({ path }) => path)
+        .join(' '),
+    );
     const publicFiles = normalFiles.filter(({ path }) =>
       /^(?:browser|packages\/app\/web-app\/public)\//.test(path),
     );
