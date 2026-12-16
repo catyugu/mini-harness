@@ -13,6 +13,8 @@ import {
   type InputContribution,
 } from '@mini-harness/conversation';
 import type { ImagePart } from '@mini-harness/llm';
+import type { Sessions } from '@mini-harness/sessions';
+import type { WorkspacePort } from '@mini-harness/workspaces';
 import { contentKey, storedFiles, manifest, imageMimeType, type StoredFile, type Receipt } from '../index.ts';
 
 const identity = Type.String({ pattern: '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' });
@@ -89,8 +91,8 @@ function retiredKey(owner: string, draft: string, item?: string) {
 function setup(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/file-upload/frontend/browser');
   const routes = ctx.harnessRoutes;
-  const sessions = ctx.harnessSessions;
-  const workspaces = ctx.harnessWorkspaces;
+  const sessions: Sessions = ctx.harnessSessions;
+  const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   const storage = ctx.harnessAttachments;
   const drafts = new Map<string, Draft>();
   const retired = new Map<string, number>();
