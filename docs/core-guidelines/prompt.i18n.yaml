@@ -1,0 +1,21 @@
+/p-prompt:
+  en: e51f940d16628cf0
+  zh: a5c7724ac5f7a458
+/p-prompt/p-1-describe-a-tool-in-its-schema-description-not-in-a-system-prompt-section:
+  en: 3c4cdc8badf88fea
+  zh: 521751aad29b282b
+/p-prompt/p-1-describe-a-tool-in-its-schema-description-not-in-a-system-prompt-section/reason:
+  en: 174e4ebcbb68a192
+  zh: 54afc5d47c12e0bc
+/p-prompt/p-1-describe-a-tool-in-its-schema-description-not-in-a-system-prompt-section/example-bad:
+  en: fa9d124d15eb4a19
+  zh: 4619dd28746c16ce
+/p-prompt/p-1-describe-a-tool-in-its-schema-description-not-in-a-system-prompt-section/example:
+  en: b9b5449b4e5cc2bf
+  zh: fa9be57f4cf4a267
+/p-prompt/p-1-describe-a-tool-in-its-schema-description-not-in-a-system-prompt-section/exception:
+  en: ae1e9714ffbeadd5
+  zh: ab5bbaa326bcc474
+/p-prompt/p-1-describe-a-tool-in-its-schema-description-not-in-a-system-prompt-section/enforcement:
+  en: 3b2035e3ac824766
+  zh: 3db9c0727a1d4cff

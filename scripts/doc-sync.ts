@@ -61,10 +61,11 @@ function anchor(file: string, id: string) {
 }
 
 function link(file: string, href: string) {
-  if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(href)) return href;
+  if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(href)) return href.replace(/\.zh\.md(?=#|$)/, '.md');
   const [path, id] = decodeURIComponent(href).split('#');
   let to = path ? canonical(join(dirname(file), path)) : file;
-  if (to.startsWith('../') || !existsSync(to)) throw new Error('Missing target ' + to);
+  if (path?.startsWith('/') || to.startsWith('../') || !existsSync(to))
+    throw new Error('Missing target ' + to);
   if (statSync(to).isDirectory() && pairs.has(to + '/README.md')) to += '/README.md';
   if (!pairs.has(english(to))) return to + (id ? '#' + id : '');
   if (to.endsWith('.zh.md') !== file.endsWith('.zh.md')) throw new Error('Wrong language: ' + href);
@@ -84,15 +85,19 @@ function section(depth = 0, title = ''): Section {
 
 function sections(file: string, switcher: string) {
   const tokens = marked.lexer(read(file)).filter((token) => token.type !== 'space');
-  if (tokens[0]?.type !== 'heading' || tokens[0].depth !== 1 || tokens[1]?.raw.trim() !== switcher)
+  const first = tokens.findIndex(({ type }) => type === 'heading');
+  const heading = tokens[first];
+  if (heading?.type !== 'heading' || heading.depth !== 1 || tokens[first + 1]?.raw.trim() !== switcher)
     throw new Error(file + ': expected H1 followed by ' + switcher);
-  tokens.splice(1, 1);
+  tokens.splice(first + 1, 1);
   let current = section();
   const result = [current];
   let generated = '';
   for (const token of tokens) {
     if (token.type === 'html') {
       const marker = /^<!-- (BEGIN|END) GENERATED (\S+)(?: [^>]*)? -->$/.exec(token.raw.trim());
+      if (!marker && /^<!-- (?:BEGIN|END) GENERATED\b/.test(token.raw))
+        throw new Error(file + ': malformed generated block');
       if (marker) {
         if (marker[1] === 'BEGIN' ? !!generated : generated !== marker[2])
           throw new Error(file + ': invalid generated block ' + marker[2]);
@@ -106,6 +111,7 @@ function sections(file: string, switcher: string) {
       continue;
     }
     if (token.type === 'heading') {
+      if (token.depth === 1 && result.length > 1) throw new Error(file + ': duplicate H1');
       current = section(token.depth, token.text);
       result.push(current);
     }
@@ -179,7 +185,14 @@ function check(file: string) {
   const saved: Record<string, { en: string; zh: string }> = parse(read(sidecar), { schema: 'failsafe' });
   for (const path of new Set([...entries.keys(), ...Object.keys(saved)])) {
     const expected = entries.get(path);
-    if (!expected || expected.en !== saved[path]?.en || expected.zh !== saved[path]?.zh)
+    const value = saved[path];
+    if (
+      !expected ||
+      !value ||
+      Object.keys(value).length !== 2 ||
+      expected.en !== value.en ||
+      expected.zh !== value.zh
+    )
       throw new Error(path + ': review both texts, then use --write ' + file);
   }
 }

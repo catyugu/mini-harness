@@ -1,12 +1,12 @@
 # Engineering conventions
 
-These are design constraints for new changes, not claims that every existing implementation is ideal.
-[Plugin composition contracts](code-style/plugin-composition.md) define the mandatory architecture rules for all plugins.
+English | [中文](conventions.zh.md)
 
-- The application is a composition of native Cordis plugins and YAML Profiles.
-- Lower-level mechanisms do not interpret higher-level business concepts. For example, a task runtime schedules async functions, not conversations or tool calls.
-- Do not create abstractions, capability checks, or defensive restrictions without a real requirement. Preserve the trust and resource policies in [SECURITY.md](../SECURITY.md).
-- Prefer subtraction and direct composition. Refactoring removes old interfaces, dead implementations, obsolete tests, and stale documents. Do not introduce compatibility layers solely to preserve internal callers.
-- Separate UI theme, controls, layout, shared view state, and feature contributions. Preserve the common visual language and responsive behavior.
-- Publish one npm package; private workspace packages express source ownership. Use ordinary package exports for plugin contracts.
-- Document and test observable contracts, including non-obvious failure and cancellation behavior. See [documentation rules](AGENTS.md) and [development](development.md).
+These constraints guide new work. They are not a claim that every existing file already conforms. Follow the [native composition contracts](code-style/plugin-composition.md).
+
+- Compose native Cordis plugins with YAML Profiles. A scheduler runs work; it should not interpret conversation or tool semantics.
+- Keep state with one owner. Add abstractions, capability checks or restrictions only for a demonstrated requirement. Preserve the [security boundary](../SECURITY.md).
+- Prefer direct composition and subtraction. Remove obsolete interfaces, implementations, tests and documentation in the same change. Do not keep compatibility layers for internal callers.
+- Separate theme, controls, layout, shared view data and feature contributions. Verify the assembled responsive interface.
+- Publish one npm package. Private workspaces express ownership; ordinary package exports serve built-in and external consumers alike.
+- Test observable results, failure and cancellation. Follow the [documentation rules](AGENTS.md) and [development workflow](development.md).

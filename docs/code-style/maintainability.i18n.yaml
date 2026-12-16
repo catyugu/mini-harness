@@ -1,0 +1,15 @@
+/maintainable-implementation:
+  en: 716eed71631134b6
+  zh: bd31bf38925d7ae9
+/maintainable-implementation/structure-and-dependencies:
+  en: f8ad4c4d64f94d6c
+  zh: bd0b7c1982898356
+/maintainable-implementation/state-ownership:
+  en: 8ce4cdd09a302d8c
+  zh: e65207624b8d85d3
+/maintainable-implementation/errors-and-asynchronous-work:
+  en: 62b8e22ea8f56dc9
+  zh: 9b41abcb1309fe67
+/maintainable-implementation/readability-and-review:
+  en: 4630159eee7ebe2c
+  zh: 5fbeb90a2ba28d0d

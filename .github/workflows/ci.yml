@@ -23,6 +23,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run format:check
       - run: pnpm run check:i18n
+      - run: pnpm run doc-sync
 
   test:
     needs: format
