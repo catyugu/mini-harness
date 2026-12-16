@@ -138,6 +138,8 @@
   gap: 8px;
 }
 .execution-scroll {
+  /* ExecutionBody owns tail following when a settled tool moves past earlier records. */
+  overflow-anchor: none;
   isolation: isolate;
   max-height: min(400px, 50vh);
   overflow: auto;
