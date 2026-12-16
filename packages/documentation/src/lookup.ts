@@ -6,6 +6,7 @@ import type { ToolResult } from '@mini-harness/tools';
 
 interface Navigation {
   modules: Record<string, string[]>;
+  activations: string[];
   pages: Record<string, string>;
   documents: Record<string, { hash: string; links: string[] }>;
   definitions: Record<string, number[]>;
@@ -108,12 +109,30 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
       if (order.includes('browser') && !order.includes('default') && !order.includes('node'))
         parts.push(zh ? '仅浏览器，不可在 Node 中运行时导入' : 'Browser only, not a Node runtime import');
       else if (order.includes('default') || order.includes('node'))
-        parts.push(order.includes('browser') ? (zh ? 'Host 和浏览器' : 'Host and Browser') : 'Host');
-      if (own(definitions, 'modules/' + id + '/apply') || own(definitions, 'modules/' + id + '/default'))
-        parts.push(zh ? '插件激活入口' : 'Plugin activation entry');
+        parts.push(
+          order.includes('browser')
+            ? zh
+              ? 'Host 和浏览器均可解析'
+              : 'Resolves in Host and Browser'
+            : zh
+              ? 'Host 可解析'
+              : 'Resolves in Host',
+        );
+      if (index.activations.includes(id)) parts.push(zh ? '插件激活入口' : 'Plugin activation entry');
       return parts.join(' · ');
     }
-    if (conditions) output.push(describe(module));
+    if (conditions) {
+      output.push(describe(module));
+      // An augmentation-only entry can expose services or slots without
+      // exporting a named symbol of its own.
+      for (const [key, ids] of Object.entries(definitions)) {
+        if (!key.startsWith('modules/') && ids.some((id) => spans[id]!.entry === './' + module))
+          links.add(key);
+      }
+      if (conditions.includes('types') && !children.size && !links.size)
+        output.push(zh ? '无具名导出。' : 'No named exports.');
+    }
+    if (path.startsWith('slots/') && ids) output.push(zh ? '浏览器插槽' : 'Browser slot');
     if (file) {
       const source = zh ? file.replace(/\.md$/, '.zh.md') : file;
       if (

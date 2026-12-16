@@ -26,6 +26,7 @@ export function writeReference(directory: string) {
   const modules: Record<string, string[]> = Object.create(null);
   const definitions: Record<string, number[]> = Object.create(null);
   const spans: Span[] = [];
+  const activations: string[] = [];
   for (const [key, target] of Object.entries(exports)) {
     const id = key.slice(2);
     if (typeof target === 'string') {
@@ -112,7 +113,22 @@ export function writeReference(directory: string) {
     const source = program.getSourceFile(resolve(root, target.types));
     const module = source && checker.getSymbolAtLocation(source);
     if (!module) throw new Error(entry + ': missing declaration module');
-    for (const item of checker.getExportsOfModule(module)) {
+    const items = checker.getExportsOfModule(module);
+    // Match the loader's callable or { apply } contract, not a path suffix
+    // or an arbitrary default export. Do not evaluate the module.
+    const plugin =
+      items.find((item) => item.name === 'default') ?? items.find((item) => item.name === 'apply');
+    if (plugin) {
+      const type = checker.getTypeOfSymbolAtLocation(plugin, source);
+      const apply = plugin.name === 'default' && type.getProperty('apply');
+      if (
+        type.getCallSignatures().length ||
+        type.getConstructSignatures().length ||
+        (apply && checker.getTypeOfSymbolAtLocation(apply, source).getCallSignatures().length)
+      )
+        activations.push(entry.slice(2));
+    }
+    for (const item of items) {
       const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
       if (!symbol.declarations?.length) throw new Error(entry + ': unresolved ' + item.name);
       const local = symbol.declarations.filter((node) => inside(node.getSourceFile()));
@@ -201,6 +217,6 @@ export function writeReference(directory: string) {
   mkdirSync(output, { recursive: true });
   writeFileSync(
     join(output, 'index.json'),
-    JSON.stringify({ modules, definitions, spans, pages, documents }) + '\n',
+    JSON.stringify({ modules, activations, definitions, spans, pages, documents }) + '\n',
   );
 }

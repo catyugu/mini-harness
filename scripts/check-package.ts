@@ -631,6 +631,8 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       assert.ok((await lookup('en/slots')).includes('en/slots/sidebar.actions'));
       assert.ok((await lookup('en/slots/sidebar.actions')).includes('Browser only'));
       assert.ok((await lookup('en/slots/app.root')).includes('app.root'));
+      assert.ok((await lookup('en/modules/settings/client')).includes('en/slots/settings.plugin'));
+      assert.ok((await lookup('en/slots/settings.plugin')).includes('Browser slot'));
       assert.ok((await lookup('en/modules/ui-layout')).includes('Browser only'));
       assert.ok((await lookup('en/modules/profile/bootProfile')).includes('function bootProfile('));
       assert.ok((await lookup('en/modules/documentation')).includes('Plugin activation entry'));
