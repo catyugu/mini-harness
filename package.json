@@ -10,7 +10,7 @@
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "pnpm run clean && tsc -p tsconfig.json && node dist/scripts/stage-package.js && tsc -p tsconfig.examples.json",
+    "build": "pnpm run clean && tsc -p tsconfig.json && node dist/scripts/stage-package.js",
     "start": "pnpm run build && node dist/bin/mini-harness.js",
     "test": "pnpm run build && pnpm run test:node",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -18,9 +18,10 @@
     "pack:check": "pnpm run build && pnpm run pack:verify",
     "test:browser": "pnpm run build && pnpm run test:playwright",
     "check:deps": "pnpm run build && node --test dist/test/system/architecture.test.js",
-    "test:node": "node dist/scripts/run-node-tests.js",
+    "prepare:test-examples": "node dist/test/support/prepare-examples.js && tsc -p tsconfig.examples.json",
+    "test:node": "pnpm run prepare:test-examples && node dist/scripts/run-node-tests.js",
     "pack:verify": "node dist/scripts/check-package.js",
-    "test:playwright": "playwright test -c playwright.config.ts",
+    "test:playwright": "pnpm run prepare:test-examples && playwright test -c playwright.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
