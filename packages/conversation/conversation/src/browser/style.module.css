@@ -123,12 +123,22 @@
   min-width: 0;
   padding-block: 16px 12px;
 }
+.message-list [data-disclosure][data-open='true'] > [data-disclosure-header] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.message-list [data-disclosure][data-open='true'] > [data-disclosure-header] > button {
+  flex: 1;
+}
 .assistant-turn {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .execution-scroll {
+  isolation: isolate;
   max-height: min(400px, 50vh);
   overflow: auto;
 }

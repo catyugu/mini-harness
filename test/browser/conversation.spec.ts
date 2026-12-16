@@ -403,12 +403,16 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(defaultMode).toHaveValue('standard');
   await defaultMode.selectOption('automatic');
   await expect(defaultMode).toHaveValue('automatic');
-  const saved = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),
-  );
-  await page.getByRole('button', { name: 'Save approval settings', exact: true }).click();
-  expect((await saved).ok()).toBe(true);
+  const timeout = page.getByRole('spinbutton', { name: 'Command timeout (ms)' });
+  const inherited = await timeout.inputValue();
+  await timeout.fill('45678');
+  await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  await expect(timeout).toHaveValue('45678');
+  await expect(defaultMode).toHaveValue('automatic');
+  await page.getByRole('button', { name: 'Restore defaults', exact: true }).click();
+  await expect(timeout).toHaveValue(inherited);
+  await expect(defaultMode).toHaveValue('standard');
 });
 
 test('the optional continuation menu follows the active session', async ({ page, launch }) => {
