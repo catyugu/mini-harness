@@ -487,9 +487,7 @@ test(
     const windows = process.platform === 'win32';
     writeFileSync(join(root, 'terminal-cwd-test'), '');
     const shellPrompt = (output: string) =>
-      windows
-        ? output.toLowerCase().includes((terminal.cwd + '>').toLowerCase())
-        : /[$#] *$/.test(output);
+      windows ? output.toLowerCase().includes((terminal.cwd + '>').toLowerCase()) : /[$#] *$/.test(output);
     await read(shellPrompt);
     await call('terminal_send', { input: 'node -i\r', timeoutMs: 0 });
     await read((output) => output.includes('Welcome to Node.js') && /^> *$/m.test(output));
