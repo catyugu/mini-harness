@@ -135,6 +135,7 @@ test('Shell preserves workspace, environment and native interpreter output', asy
   }
   const dialects = await shellCatalog(request);
   const available = dialects.filter(({ executable }) => executable).map(({ id }) => id);
+  if (process.platform === 'darwin') assert.ok(available.includes('zsh'));
   for (const id of available) {
     let command = "printf '%s %s' 中文 'word'";
     if (id === 'cmd') command = 'node -e "process.stdout.write(process.argv[1])" "中文 word"';
@@ -671,12 +672,17 @@ test(
       bash: `export MH_PTY_TEST='中文'; printf 'SCOPE-%s\\n' "$MH_PTY_TEST"`,
       pwsh: "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)",
     };
-    const commands: Record<string, string> = { ...scripts, powershell: scripts.pwsh };
+    const commands: Record<string, string> = {
+      ...scripts,
+      zsh: scripts.bash,
+      powershell: scripts.pwsh,
+    };
     for (const { id: shell, executable } of await shellCatalog(request)) {
       const script = commands[shell];
       if (!executable || !script) continue;
       const { id } = await call('terminal_open', { shell });
-      if (shell !== 'bash') await read(id, (output) => /PS [^\r\n]*>/.test(output));
+      if (shell === 'pwsh' || shell === 'powershell')
+        await read(id, (output) => /PS [^\r\n]*>/.test(output));
       await call('terminal_send', { id, input: script + '\r', timeoutMs: 0 });
       await read(id, (output) => output.includes('SCOPE-中文'));
       await call('terminal_close', { id });

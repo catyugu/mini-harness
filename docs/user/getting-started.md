@@ -2,12 +2,14 @@
 
 ## Install and start
 
-Requires Node.js 22.19 or later, with npm available for plugin installation. Windows and Linux are covered by CI; macOS is not yet verified. The public alpha may introduce breaking changes to package exports, configuration and persisted data.
+Requires Node.js 22.19 or later, with npm available for plugin installation. CI builds and runs Node.js 22 and 24 tests on Windows, Linux and macOS. The public alpha may introduce breaking changes to package exports, configuration and persisted data.
 
 ```sh
 npm install -g @catyugu/mini-harness@alpha
 mini-harness web --detached
 ```
+
+On macOS, automatic shell selection uses `sh`. Choose Zsh in the Terminal plugin settings for Zsh syntax. Start mini-harness from a terminal where your tools are on `PATH`, including Homebrew tools. If macOS denies access to a workspace, check Files and Folders permissions for the launching terminal in System Settings → Privacy & Security.
 
 Use the same install command to update to the latest alpha. To uninstall, stop the instance and run `npm uninstall -g @catyugu/mini-harness`. Your application home is not removed by npm.
 

@@ -62,6 +62,7 @@ function definitions(): Record<ShellDialect, ShellDefinition> {
         ? bash.filter((file) => !normalize(file).toLowerCase().startsWith(wslDirectory))
         : bash,
     ),
+    zsh: posix('Zsh', windows ? [] : [...onPath('zsh'), '/bin/zsh']),
     pwsh: powershell('PowerShell 7', 'pwsh'),
     powershell: powershell('Windows PowerShell', 'powershell'),
     cmd: {

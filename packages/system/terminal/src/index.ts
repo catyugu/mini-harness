@@ -8,7 +8,7 @@ import {
 import { publicConfigSchema } from '@mini-harness/platform/config';
 import type { ApprovalRequest } from '@mini-harness/approval';
 
-export const shellIds = ['sh', 'bash', 'pwsh', 'powershell', 'cmd'] as const;
+export const shellIds = ['sh', 'bash', 'zsh', 'pwsh', 'powershell', 'cmd'] as const;
 export type ShellDialect = (typeof shellIds)[number];
 export const defaultShell = 'auto';
 export type ShellSetting = ShellDialect | typeof defaultShell;

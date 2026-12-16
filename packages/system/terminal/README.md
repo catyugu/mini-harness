@@ -8,7 +8,7 @@ The `terminal-web` adapter serves interpreter discovery and contributes tool car
 
 ## One-shot commands
 
-The platform default is CMD on Windows and `sh` on POSIX. Terminal discovers executable interpreters on the host, including Bash, PowerShell 7 (`pwsh`) and Windows PowerShell where installed. The tool lists what it found. Pass the optional `shell` argument to select an interpreter explicitly. An unavailable interpreter produces an error. Each interpreter's setting shows the detected executable; type a path there to use a different file for that interpreter. A configured path that does not resolve makes that interpreter unavailable instead of choosing another one.
+The platform default is CMD on Windows and `sh` on POSIX. Terminal discovers executable interpreters on the host, including Bash, Zsh on POSIX, PowerShell 7 (`pwsh`) and Windows PowerShell where installed. The tool lists what it found. Pass the optional `shell` argument to select an interpreter explicitly. An unavailable interpreter produces an error. Each interpreter's setting shows the detected executable; type a path there to use a different file for that interpreter. A configured path that does not resolve makes that interpreter unavailable instead of choosing another one.
 
 [`dialects.ts`](src/server/dialects.ts) holds one entry per interpreter: its title, the candidates it searches, and the arguments for a one-shot command or a terminal. Discovery, the tool schema, the Settings list and terminal support all derive from that table, so supporting another interpreter is one entry there, not a separate plugin. Registering interpreters at runtime is not supported: the Settings list and the configured default are resolved when the plugin loads.
 

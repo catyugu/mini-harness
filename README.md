@@ -4,7 +4,7 @@ A minimal local Web harness with a native Agent, shipped as one npm package. App
 
 ## Start
 
-Public alpha: public module contracts, configuration and stored data formats may change incompatibly before 1.0. Windows and Linux are covered by CI; macOS is not yet verified.
+Public alpha: public module contracts, configuration and stored data formats may change incompatibly before 1.0. CI builds and runs Node.js 22 and 24 tests on Windows, Linux and macOS.
 
 Requires Node.js 22.19 or later.
 
