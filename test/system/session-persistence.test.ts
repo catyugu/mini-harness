@@ -18,7 +18,7 @@ import test from 'node:test';
 import { fixture } from '../support/api-fixture.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
-  const { app, paths, request, finish, mock, base, headers } = await fixture(t, undefined, (paths) => {
+  const { app, paths, request, finish, base, headers } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     copyFileSync(
       new URL('../support/session-persistence.js', import.meta.url),
@@ -67,11 +67,9 @@ test('the web Profile runs end to end with a replacement session backend', async
     ['retained'],
   );
 
-  const directory = join(paths.home, 'attachments');
-  assert.equal(existsSync(directory), false);
-  assert.equal(sessions.localAttachmentDirectory(id), undefined);
-  assert.doesNotMatch(JSON.stringify(mock.requests[0]), /Original uploads are stored in/);
-  assert.deepEqual(sessions.readAttachment(id, attachment), bytes);
+  const [path] = ctx.harnessAttachments.paths(id);
+  assert.ok(path);
+  assert.deepEqual(ctx.harnessAttachments.read(id, attachment), bytes);
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });
   assert.equal(exported.body.version, 4);
@@ -99,7 +97,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   });
   assert.deepEqual(sessions.list(), []);
   assert.equal(existsSync(join(paths.home, 'sessions.json')), false);
-  assert.equal(existsSync(directory), false);
+  assert.equal(existsSync(path), false);
 });
 
 test('corrupt history stays isolated and export rejects a replaced healthy log', async (t) => {
@@ -233,14 +231,28 @@ test(
     // Kill the deleting peer after atomic unpublish, before scope and file cleanup.
     const file = join(paths.home, 'sessions', 'unbound', added + '.jsonl');
     const digest = createHash('sha256').update('durable').digest('hex');
-    const original = join(paths.home, 'attachments', added, digest);
+    const [original] = runtime.ctx.harnessAttachments.paths(added);
+    assert.ok(original && original.includes(digest));
+    const orphan = join(
+      paths.home,
+      'attachments',
+      createHash('sha256').update('interrupted draft').digest('hex'),
+    );
+    assert.ok(existsSync(orphan));
+    const survivor = await sessions.fork({
+      sessionId: added,
+      entryId: sessions.historyPosition(added)!.leafId,
+    });
     assert.equal(await ask('delete'), 'hidden');
     assert.ok(existsSync(file));
     assert.equal(readFileSync(original, 'utf8'), 'durable');
-    assert.deepEqual(new Set(sessions.list().map(({ id }) => id)), new Set([local.id, owner, child]));
+    assert.deepEqual(
+      new Set(sessions.list().map(({ id }) => id)),
+      new Set([local.id, owner, child, survivor.id]),
+    );
     assert.equal(storage.stat(id), undefined);
     assert.equal(storage.stat(added), undefined);
-    const input = { record: previous.record, owner: undefined, entries: [], attachments: [] };
+    const input = { record: previous.record, owner: undefined, entries: [] };
     assert.throws(() => storage.create(input), { code: 'conflict' });
     await storage.recover(async () => assert.fail('Peer still owns cleanup'));
     sessions.rename(owner, 'Still writable');
@@ -278,6 +290,9 @@ test(
     await runtime.start();
     const records = runtime.ctx.harnessSessions;
     assert.equal(existsSync(file), false, 'startup must reclaim the crashed deletion');
+    assert.equal(existsSync(orphan), false);
+    assert.equal(runtime.ctx.harnessAttachments.read(survivor.id, digest)?.toString(), 'durable');
+    await records.delete([survivor.id]);
     assert.equal(existsSync(original), false);
     assert.equal(records.list().length, 3);
     assert.equal(records.get(owner)?.title, 'Still writable');

@@ -220,7 +220,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     mimeType: 'image/png',
     bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
   };
-  const part = await stagedInput(ctx.harnessState.paths.home, [attachment]);
+  const part = await stagedInput(ctx, [attachment]);
   await sendRun(ctx, session.id, fresh, undefined, { compose: () => [part] });
   assert.equal(checkpoints, 1);
   const log = ctx.harnessSessions.log(session.id);
@@ -476,7 +476,7 @@ test('request recovery offloads historical images and preserves pending input an
     mimeType: 'image/png',
     bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
   };
-  const part = await stagedInput(ctx.harnessState.paths.home, [attachment]);
+  const part = await stagedInput(ctx, [attachment]);
   const images = (messages: ReturnType<typeof modelMessages>) =>
     messages.flatMap((message) => message.content.filter((part) => part.type === 'image'));
   for (const overflow of ['image', 'context']) {
@@ -591,20 +591,20 @@ test('manual compaction preserves message identities and reports usage without m
   assert.deepEqual(small, { status: 200, body: { outcome: 'unchanged' } });
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  const part = await stagedInput(app.runtime.ctx.harnessState.paths.home, [
+  const part = await stagedInput(app.runtime.ctx, [
     { name: 'picture.png', mimeType: image.mimeType, bytes: Buffer.from(image.data, 'base64') },
   ]);
   const { original } = prepareInput('', [part]);
-  app.runtime.ctx.harnessSessions.storeAttachments(session.id, part.originals!);
-  log.append(
-    historicalMessage({
+  log.append({
+    ...historicalMessage({
       runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: original,
       origin: { source: 'user' },
-      resources: part.resources!,
+      resources: part.resources.map((ref) => ref.id),
     }),
-  );
+    resources: part.resources,
+  });
   for (let turn = 0; turn < 6; turn++)
     await sendRun(app.runtime.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
   const before = conversationHistory(app.runtime.ctx, session.id).timeline.filter(isViewMessage);

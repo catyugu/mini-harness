@@ -1,5 +1,6 @@
+import { draftSizes } from '../support/uploads.ts';
 import { expect, type Request } from '@playwright/test';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
@@ -235,10 +236,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   const slowPayload = Buffer.alloc(1024 * 1024, 0x6b);
   const firstChunk = slowPayload.subarray(0, 128 * 1024);
   const heldNames = new Set(['cancel.bin', 'remove.bin']);
-  const stagedSizes = () =>
-    readdirSync(join(paths.home, '.uploads'), { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => statSync(join(entry.parentPath, entry.name), { throwIfNoEntry: false })?.size);
+  const stagedSizes = () => draftSizes(paths.home);
   const upstream = new Set<ReturnType<typeof httpRequest>>();
   const uploads = '**/api/uploads/**';
   await page.context().route(uploads, async (route) => {

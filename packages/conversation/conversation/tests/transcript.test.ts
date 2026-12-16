@@ -1,5 +1,4 @@
-import { stageFile } from '../../../../test/support/session-persistence.ts';
-import { uploadClient } from '../../../../test/support/uploads.ts';
+import { stageFile, uploadClient } from '../../../../test/support/uploads.ts';
 import {
   deliveredMessage,
   messageRecord,
@@ -258,7 +257,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
 });
 
 test('fork inherits complete context, accepted tool results and original uploads independently', async (t) => {
-  const { app, request, finish, paths, base, headers } = await fixture(t);
+  const { app, request, finish, base, headers } = await fixture(t);
   const {
     harnessSessions: sessions,
     harnessConversation: execution,
@@ -354,13 +353,14 @@ test('fork inherits complete context, accepted tool results and original uploads
   });
   const unused = Buffer.from('only on another branch');
   const unusedId = createHash('sha256').update(unused).digest('hex');
-  sessions.storeAttachments(source.id, [await stageFile(paths.home, unused)]);
+  using otherUpload = await stageFile(app.runtime.ctx, unused);
   const other = log.appendAt(
     {
       type: 'plugin-record',
       namespace: 'plugin:notes',
       data: 'other branch',
       attachments: [unusedId],
+      resources: [otherUpload],
     },
     expectPresent(log.branch()[0], 'branch root').id,
     leaf.id,

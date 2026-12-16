@@ -99,9 +99,7 @@ function readFile(handle: number, file: string, session: SessionRecord, descript
 }
 
 /** A read pins one physical prefix. Writers can append while it is being inspected. */
-export class HistoryReader
-  implements Pick<SessionReader, 'revision' | 'read' | 'entry' | typeof Symbol.dispose>
-{
+export class HistoryReader implements SessionReader {
   readonly revision: string;
   private readonly descriptor?: Stats;
   private handle: number | undefined;
@@ -132,7 +130,7 @@ export class HistoryReader
     }
   }
 
-  assertOpen() {
+  private assertOpen() {
     if (this.closed) throw new Error('Session reader is closed');
   }
 

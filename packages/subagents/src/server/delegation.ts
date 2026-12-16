@@ -125,7 +125,6 @@ function apply(ctx: Context) {
           },
           ...prepared.records,
         ],
-        attachments: prepared.attachments,
       }),
     };
     const { id: sessionId } = origin

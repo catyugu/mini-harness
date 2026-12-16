@@ -1,10 +1,11 @@
 import {
   recordIn,
-  type LogRecord,
   type PluginEntry,
   type SessionCommit,
   type SessionLogPort,
   type SessionLogReader,
+  type SessionWrite,
+  type SessionResource,
 } from './log-api.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordOwner } from './shared/display-record.ts';
@@ -29,11 +30,9 @@ import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import { exportHistory } from './jsonl.ts';
-import { sha256, type ContentFile } from '@mini-harness/platform/content-address';
 import {
   SessionCommitError,
   validateOwnership,
-  type AttachmentSource,
   type SessionPersistence,
   type SessionReader,
   type SessionSnapshot,
@@ -46,7 +45,7 @@ interface SessionView {
   error?: string;
 }
 
-const emptyInitialization: SessionInitialization = { prepare: () => ({ records: [], attachments: [] }) };
+const emptyInitialization: SessionInitialization = { prepare: () => ({ records: [] }) };
 
 export class SessionRegistry implements Sessions {
   private readonly views = new Map<string, SessionView>();
@@ -335,7 +334,7 @@ export class SessionRegistry implements Sessions {
           }
         });
       }
-      const records: LogRecord[] = [];
+      const records: SessionWrite[] = [];
       if (origin === null) {
         const options = new Map(Object.entries(input.options ?? {}));
         this.ctx.emit('session/initialize', session, records, options);
@@ -345,18 +344,13 @@ export class SessionRegistry implements Sessions {
             'Unknown session options: ' + [...options.keys()].join(', '),
           );
       }
-      for (const event of [...records, ...contents.records]) {
+      records.push(...contents.records);
+      const claims = records.flatMap(({ resources }) => resources ?? []);
+      for (const { resources: _, ...event } of records) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
       }
-      const uploads = new Map<string, AttachmentSource>(contents.attachments.map((file) => [file.id, file]));
-      for (const id of history.index.attachments) {
-        if (uploads.has(id)) continue;
-        if (!source) throw new Error('Missing original: ' + id);
-        uploads.set(id, { id, from: source });
-      }
-
       let saved: SessionSnapshot | undefined;
       try {
         using _workspace = session.workspaceId
@@ -366,9 +360,11 @@ export class SessionRegistry implements Sessions {
           record: session,
           owner,
           entries: history.entries(),
-          attachments: [...uploads.values()],
+          ...(source ? { source } : {}),
+          prepare: () => this.retain(session.id, history.index.attachments, claims, source?.record.id),
         });
       } catch (cause) {
+        if (!(cause instanceof SessionCommitError)) await this.recover();
         if (cause instanceof DomainError) this.rejectMutation(cause);
         throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
       }
@@ -397,45 +393,16 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  storeAttachments(id: string, files: readonly ContentFile[]) {
-    this.assertAvailable(id);
-    if (files.length) this.writer(id).storeAttachments(files);
-  }
-
-  private inspectAttachment<T>(id: string, contentId: string, read: (reader: SessionReader) => T) {
-    const session = this.available(id);
-    if (!this.indexed(id, (index) => index.attachments.has(contentId))) return;
-    using reader = this.persistence.open(session);
-    return read(reader);
-  }
-
-  attachmentSize(id: string, contentId: string) {
-    return this.inspectAttachment(id, contentId, (reader) => reader.attachmentSize(contentId));
-  }
-
-  openAttachment(id: string, contentId: string) {
-    return this.inspectAttachment(id, contentId, (reader) => reader.openAttachment(contentId));
-  }
-
-  private attachmentBytes(session: SessionSnapshot, id: string) {
-    using reader = this.persistence.open(session);
-    return this.verifyAttachment(id, reader.readAttachment(id));
-  }
-
-  private verifyAttachment(id: string, bytes: Buffer | undefined) {
-    if (bytes && sha256(bytes) !== id)
-      throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
-    return bytes;
-  }
-
-  localAttachmentDirectory(id: string) {
-    using reader = this.persistence.open(this.available(id));
-    return reader.localAttachmentDirectory;
-  }
-
-  readAttachment(id: string, contentId: string) {
-    const bytes = this.inspectAttachment(id, contentId, (reader) => reader.readAttachment(contentId));
-    return this.verifyAttachment(contentId, bytes);
+  private retain(
+    id: string,
+    keys: Iterable<string>,
+    grants: readonly SessionResource[] = [],
+    source?: string,
+  ) {
+    const claims = new Map(grants.map((ref) => [ref.id, ref]));
+    const refs = Array.from(keys, (key) => claims.get(key) ?? { id: key });
+    if (refs.length && !this.ctx.bail('session/retain', id, refs, source))
+      throw new DomainError('unavailable', 'Missing session resource provider');
   }
 
   logError(id: string) {
@@ -577,6 +544,7 @@ export class SessionRegistry implements Sessions {
           (commit) => this.notify(id, commit),
           (error) => this.fault(id, error),
           (record) => this.ctx.bail('session/display-group', id, record),
+          (keys, refs) => this.retain(id, keys, refs),
         ),
     );
     this.recent.delete(id);
@@ -698,13 +666,10 @@ export class SessionRegistry implements Sessions {
         history.loadEntries(reader.read());
         return history;
       });
-      const attachments: Record<string, string> = {};
-      for (const contentId of history.index.attachments) {
-        const bytes = this.attachmentBytes(session, contentId);
-        if (!bytes) throw new Error('Missing uploaded attachment: ' + contentId);
-        attachments[contentId] = bytes.toString('base64');
-      }
-      return { ...record, log: exportHistory(record, history.entries()), attachments };
+      const attachments = this.ctx.bail('session/export', id, history.index.attachments);
+      if (!attachments && history.index.attachments.size)
+        throw new DomainError('unavailable', 'Missing session resource provider');
+      return { ...record, log: exportHistory(record, history.entries()), attachments: attachments || {} };
     });
   }
 
@@ -735,7 +700,7 @@ export class SessionRegistry implements Sessions {
     try {
       Object.freeze(ids);
       const settled = await Promise.allSettled(
-        [...this.resources].map(async (participant) => participant.drain(ids)),
+        [...this.resources].map(async (participant) => participant.drain?.(ids)),
       );
       const errors = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
       if (errors.length) throw new AggregateError(errors, 'Session resources could not be drained');
@@ -774,6 +739,7 @@ export class SessionRegistry implements Sessions {
 
   private async forget(ids: readonly string[]) {
     await this.forgetScopes?.(ids.map<ScopeAddress>((id) => `session:${id}`));
+    for (const participant of this.resources) participant.release?.(ids);
   }
 
   private async recover() {

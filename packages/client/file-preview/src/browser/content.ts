@@ -1,3 +1,4 @@
+import { attachmentUrl } from '@mini-harness/attachments/shared';
 import type { Remote } from '@mini-harness/transport/endpoint';
 import { api, RemoteError } from '@mini-harness/transport/client';
 import {
@@ -31,10 +32,7 @@ export function blobUrl(data: string | Blob, mimeType: string, signal: AbortSign
 }
 
 function originalResponse(resource: Extract<PreviewResource, { kind: 'attachment' }>, signal: AbortSignal) {
-  return api(
-    '/sessions/' + encodeURIComponent(resource.sessionId) + '/attachments/' + encodeURIComponent(resource.id),
-    { signal },
-  );
+  return api(attachmentUrl(resource.sessionId, resource.id), { signal });
 }
 
 async function textPrefix(resource: Extract<PreviewResource, { kind: 'attachment' }>, signal: AbortSignal) {

@@ -1,9 +1,9 @@
-import type { OpenAttachment } from './persistence.ts';
 import type { ScopeKey } from '@mini-harness/scopes';
-import type { ContentFile } from '@mini-harness/platform/content-address';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
   LogRecord,
+  SessionResource,
+  SessionWrite,
   PluginEntry,
   SessionCommit,
   SessionEntry,
@@ -11,7 +11,14 @@ import type {
   SessionLogReader,
   StoredData,
 } from './log-api.ts';
-export type { SessionLogPort, SessionEntry, LogRecord, SessionCommit, PluginRecord } from './log-api.ts';
+export type {
+  SessionResource,
+  SessionLogPort,
+  SessionEntry,
+  LogRecord,
+  SessionCommit,
+  PluginRecord,
+} from './log-api.ts';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 
@@ -43,9 +50,7 @@ export interface SessionInitialization {
 
 export interface SessionContents {
   /** Initial records to append after inherited data, in order. */
-  records: readonly LogRecord[];
-  /** Original uploads supplied with the initialization records. */
-  attachments: readonly ContentFile[];
+  records: readonly SessionWrite[];
 }
 
 export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
@@ -57,13 +62,16 @@ export interface SessionHistoryPosition {
   readonly sequence: number;
   readonly leafId: string | null;
   ancestors(): Iterable<string>;
+  resources(): ReadonlySet<string>;
   hasRecords(namespace: string): boolean;
 }
 
 /** Resources that must settle before a session log or its storage can be removed. */
 export interface SessionResources {
   busy?(id: string): boolean;
-  drain(ids: readonly string[]): void | Promise<void>;
+  drain?(ids: readonly string[]): void | Promise<void>;
+  /** After unpublication, under the reserved identities. Idempotent across recovery. */
+  release?(ids: readonly string[]): void;
 }
 
 /** The application conversation service. */
@@ -89,7 +97,7 @@ export interface Sessions {
   diagnostics(): { id: string; message: string }[];
   /** Create a fresh session with plugin-provided initial state. */
   create(input?: SessionCreation): Promise<SessionRecord>;
-  /** Create a fresh session with additional records and uploads. */
+  /** Create a fresh session with additional records and their resources. */
   createInitialized(input: SessionCreation, initial: SessionInitialization): Promise<SessionRecord>;
   /** Inherit the source history and state, then append any supplied initial records. */
   fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
@@ -102,17 +110,14 @@ export interface Sessions {
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
-  storeAttachments(id: string, files: readonly ContentFile[]): void;
-  attachmentSize(id: string, contentId: string): number | undefined;
-  openAttachment(id: string, contentId: string): OpenAttachment | undefined;
-  /** Local access, when supported by the persistence provider. */
-  localAttachmentDirectory(id: string): string | undefined;
-  /** Reads original bytes referenced by a committed record in this conversation. */
-  readAttachment(id: string, attachmentId: string): Buffer | undefined;
 }
 
 declare module '@mini-harness/cordis' {
   interface Events {
+    /** Synchronous resource owner, called under the writer or creation reservation. */
+    'session/retain'(id: string, refs: readonly SessionResource[], source?: string): true | void;
+    'session/resource-available'(id: string, key: string): boolean | void;
+    'session/export'(id: string, keys: ReadonlySet<string>): Record<string, string> | void;
     /** Session metadata or committed history changed. */
     'session/changed'(change: SessionChange): void;
     'session/membership-changed'(id: string): void;

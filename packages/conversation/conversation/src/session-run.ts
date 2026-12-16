@@ -47,14 +47,6 @@ declare module '@mini-harness/cordis' {
   }
 }
 
-function attachmentLocation(directory: string) {
-  return (
-    'Original uploads are stored in ' +
-    JSON.stringify(directory) +
-    '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.'
-  );
-}
-
 function selectInput(
   ctx: Context,
   item: ModelOptions,
@@ -180,8 +172,7 @@ async function runAgent(
       ...(metadata === undefined ? {} : { metadata }),
     }));
     const prompt = await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal });
-    const directory = sessions.localAttachmentDirectory(id);
-    const systemPrompt = [prompt, directory && attachmentLocation(directory)].filter(Boolean).join('\n\n');
+    const systemPrompt = prompt ?? '';
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));

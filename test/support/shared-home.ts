@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { seedRunningRun } from './runs.ts';
 import { once } from 'node:events';
 import { bootProfile } from '@mini-harness/profile';
-import { stageFile } from './session-persistence.ts';
+import { stageFile } from './uploads.ts';
 import { getPaths } from '@mini-harness/platform/paths';
 
 const paths = getPaths();
@@ -36,7 +36,6 @@ const seed = (data: string) =>
       key: 'same-initialization',
       prepare: () => ({
         records: [{ type: 'plugin-record', category: 'state', namespace: 'generation', key: 'value', data }],
-        attachments: [],
       }),
     },
   );
@@ -45,11 +44,16 @@ await report(id);
 await sessions.delete([id]);
 await report((await seed('new')).id);
 const added = await sessions.create({ ownerId: id });
-const original = await stageFile(paths.home, Buffer.from('durable'));
-sessions.storeAttachments(added.id, [original]);
-sessions
-  .log(added.id)
-  .append({ type: 'plugin-record', namespace: 'cleanup', data: null, attachments: [original.id] });
+const original = await stageFile(ctx, Buffer.from('durable'));
+sessions.log(added.id).append({
+  type: 'plugin-record',
+  namespace: 'cleanup',
+  data: null,
+  attachments: [original.id],
+  resources: [original],
+});
+original[Symbol.dispose]();
+await stageFile(ctx, Buffer.from('interrupted draft'));
 await report(added.id);
 ctx.on('profile/scopes-forgotten', () => report('hidden').then(() => {}));
 await sessions.delete([id]);

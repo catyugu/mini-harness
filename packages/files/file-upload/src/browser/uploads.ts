@@ -1,4 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
+import type { PreviewResource } from '@mini-harness/file-preview';
 import type { ComposerDraft } from '@mini-harness/conversation/client';
 import { api, authorizedHeaders } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
@@ -11,13 +12,15 @@ type Phase =
   | { state: 'ready'; receipt: Receipt }
   | { state: 'failed' | 'removeFailed'; error: unknown };
 
+export type UploadResource = { size: number } & (
+  | Extract<PreviewResource, { kind: 'attachment' }>
+  | (Extract<PreviewResource, { kind: 'memory' }> & { blob: File })
+);
+
 export interface DraftItem {
-  readonly name: string;
-  readonly mimeType: string;
-  readonly size: number;
+  readonly file: UploadResource;
   readonly key: string;
   readonly order: number;
-  readonly source?: File;
   readonly lifetime: AbortController;
   itemId: string;
   phase: Phase;
@@ -61,18 +64,12 @@ export function createUploads(ctx: Context) {
     changes.notify();
     if (availability && composer.getSnapshot().draftId === draftId) composer.refresh();
   }
-  function start(draftId: string, draft: UploadDraft, item: DraftItem, source: File) {
+  function start(draftId: string, draft: UploadDraft, item: DraftItem, file: File) {
+    const { name, type: mimeType, size } = file;
+    const metadata = { ...draft.target, name, mimeType, size, order: item.order };
     const headers = authorizedHeaders({
       'Content-Type': 'application/octet-stream',
-      'X-Mini-Harness-Upload': encodeURIComponent(
-        JSON.stringify({
-          ...draft.target,
-          name: source.name,
-          mimeType: source.type,
-          size: source.size,
-          order: item.order,
-        }),
-      ),
+      'X-Mini-Harness-Upload': encodeURIComponent(JSON.stringify(metadata)),
     });
     const worker = new Worker(import.meta.resolve('@catyugu/mini-harness/file-upload/worker'), {
       type: 'module',
@@ -107,7 +104,7 @@ export function createUploads(ctx: Context) {
     worker.postMessage({
       url: '/api' + route(draftId, item.itemId),
       headers: [...headers],
-      file: source,
+      file,
     } satisfies TransferRequest);
     publish(draftId);
   }
@@ -122,9 +119,9 @@ export function createUploads(ctx: Context) {
     for (const [id, draft] of drafts) {
       for (const item of draft.items.values()) {
         if (workers.size === taskLimit) return;
-        if (item.phase.state !== 'queued' || !item.source) continue;
+        if (item.phase.state !== 'queued' || item.file.kind !== 'memory') continue;
         try {
-          start(id, draft, item, item.source);
+          start(id, draft, item, item.file.blob);
         } catch (error) {
           stop(item);
           item.phase = { state: 'failed', error };
@@ -153,17 +150,23 @@ export function createUploads(ctx: Context) {
     const id = current.draftId;
     const draft = drafts.get(id) ?? { target: target(current), items: new Map(), nextOrder: 0 };
     drafts.set(id, draft);
-    for (const source of files) {
+    for (const file of files) {
+      const lifetime = new AbortController();
       const key = crypto.randomUUID();
       draft.items.set(key, {
         key,
         itemId: key,
         order: draft.nextOrder++,
-        source,
-        name: source.name,
-        mimeType: source.type,
-        size: source.size,
-        lifetime: new AbortController(),
+        file: {
+          kind: 'memory',
+          key,
+          name: file.name,
+          mimeType: file.type,
+          size: file.size,
+          blob: file,
+          signal: lifetime.signal,
+        },
+        lifetime,
         phase: { state: 'queued' },
       });
     }
@@ -174,7 +177,13 @@ export function createUploads(ctx: Context) {
     if (composer.getSnapshot().awaitingAcceptance || signal.aborted) return;
     const draft = drafts.get(draftId);
     const item = draft?.items.get(key);
-    if (!draft || !item || item.phase.state === 'removing' || (action === 'retry' && !item.source)) return;
+    if (
+      !draft ||
+      !item ||
+      item.phase.state === 'removing' ||
+      (action === 'retry' && item.file.kind !== 'memory')
+    )
+      return;
     const state = item.phase.state;
     const skip = state === 'queued' || state === 'cancelled';
     stop(item);
@@ -199,7 +208,7 @@ export function createUploads(ctx: Context) {
     schedule();
   }
 
-  async function hydrate(draftId: string, target: DraftTarget, lifetime: AbortSignal) {
+  async function hydrate(draftId: string, target: Required<DraftTarget>, lifetime: AbortSignal) {
     const draft: UploadDraft = { target, nextOrder: 0, items: new Map() };
     drafts.set(draftId, draft);
     try {
@@ -212,7 +221,7 @@ export function createUploads(ctx: Context) {
       lifetime.throwIfAborted();
       for (const receipt of receipts)
         draft.items.set(receipt.itemId, {
-          ...receipt.file,
+          file: { ...receipt.file, kind: 'attachment', sessionId: target.sessionId },
           key: receipt.itemId,
           itemId: receipt.itemId,
           order: draft.nextOrder++,

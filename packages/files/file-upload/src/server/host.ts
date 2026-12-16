@@ -1,10 +1,9 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
 import { addAbortSignal } from 'node:stream';
+import type { DraftAttachment } from '@mini-harness/attachments';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import { sha256, type ContentFile } from '@mini-harness/platform/content-address';
-import { detectImageMimeType } from '@mini-harness/platform/media';
+import { sha256 } from '@mini-harness/platform/content-address';
 import { HttpError, type RouteRequest } from '@mini-harness/transport';
 import { Check, Type } from '@mini-harness/transport/endpoint';
 import {
@@ -14,10 +13,7 @@ import {
   type InputContribution,
 } from '@mini-harness/conversation';
 import type { ImagePart } from '@mini-harness/llm';
-import type { Sessions } from '@mini-harness/sessions';
-import type { WorkspacePort } from '@mini-harness/workspaces';
 import { contentKey, storedFiles, manifest, imageMimeType, type StoredFile, type Receipt } from '../index.ts';
-import { openStorage } from './storage.ts';
 
 const identity = Type.String({ pattern: '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' });
 const entryId = Type.String({ pattern: '^[a-f0-9]{32}$' });
@@ -41,15 +37,13 @@ const editSchema = Type.Object(
   { additionalProperties: false },
 );
 type Target = Pick<InputTarget, 'workspaceId' | 'sessionId' | 'sourceEntryId'>;
-type StagedFile = { file: ContentFile; refs: number };
 type UploadItem =
   | { kind: 'receiving'; abort: AbortController; done: Promise<Receipt> }
-  | { kind: 'ready'; order: number; receipt: Receipt; staged?: StagedFile };
+  | { kind: 'ready'; order: number; receipt: Receipt; staged?: DraftAttachment };
 interface Draft {
   target: Target;
   owner: string;
   items: Map<string, UploadItem>;
-  files: Map<string, StagedFile>;
   phase: { kind: 'open' | 'committing' } | { kind: 'closing'; done: Promise<void> };
   touched: number;
 }
@@ -95,9 +89,9 @@ function retiredKey(owner: string, draft: string, item?: string) {
 function setup(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/file-upload/frontend/browser');
   const routes = ctx.harnessRoutes;
-  const sessions: Sessions = ctx.harnessSessions;
-  const workspaces: WorkspacePort = ctx.harnessWorkspaces;
-  const storage = openStorage(ctx.harnessState.paths.home);
+  const sessions = ctx.harnessSessions;
+  const workspaces = ctx.harnessWorkspaces;
+  const storage = ctx.harnessAttachments;
   const drafts = new Map<string, Draft>();
   const retired = new Map<string, number>();
 
@@ -127,19 +121,7 @@ function setup(ctx: Context) {
       if (!sameTarget(previous.target, target)) throw new HttpError('forbidden', 'Draft target changed');
       return previous;
     }
-    const { workspaceId, sessionId, sourceEntryId } = target;
-    const draft: Draft = {
-      target: {
-        workspaceId,
-        ...(sessionId ? { sessionId } : {}),
-        ...(sourceEntryId ? { sourceEntryId } : {}),
-      },
-      owner,
-      items: new Map(),
-      files: new Map(),
-      phase: { kind: 'open' },
-      touched: Date.now(),
-    };
+    const draft: Draft = { target, owner, items: new Map(), phase: { kind: 'open' }, touched: Date.now() };
     drafts.set(id, draft);
     return draft;
   }
@@ -154,14 +136,7 @@ function setup(ctx: Context) {
       await Promise.allSettled([item.done]);
       return;
     }
-    const staged = item.staged;
-    if (staged) {
-      if (staged.refs === 1) {
-        rmSync(staged.file.path, { force: true });
-        draft.files.delete(staged.file.id);
-      }
-      staged.refs--;
-    }
+    item.staged?.[Symbol.dispose]();
     draft.items.delete(itemId);
   }
   function discard(id: string, draft: Draft) {
@@ -186,12 +161,19 @@ function setup(ctx: Context) {
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const [key, at] of retired) if (now - at > 600000) retired.delete(key);
+    let present: Set<string> | undefined;
+    try {
+      if (drafts.size) present = new Set(sessions.list().map((session) => session.id));
+    } catch (error) {
+      ctx.logger.warn('Could not check draft targets', error);
+    }
     for (const [id, draft] of drafts) {
       if (draft.phase.kind !== 'open') continue;
       const expired =
         now - draft.touched > 86400000 &&
         ![...draft.items.values()].some((item) => item.kind === 'receiving');
-      if (expired) void removeDraft(id, draft);
+      const { sessionId } = draft.target;
+      if (expired || (sessionId && present && !present.has(sessionId))) void removeDraft(id, draft);
     }
   }, 60000);
   sweep.unref();
@@ -205,11 +187,7 @@ function setup(ctx: Context) {
   });
   ctx.effect(() => async () => {
     clearInterval(sweep);
-    try {
-      await Promise.all([...drafts].map(([id, draft]) => removeDraft(id, draft)));
-    } finally {
-      storage.close();
-    }
+    await Promise.all([...drafts].map(([id, draft]) => removeDraft(id, draft)));
   });
   ctx.effect(() =>
     sessions.registerResources({
@@ -235,12 +213,12 @@ function setup(ctx: Context) {
     const abort = new AbortController();
     const signal = AbortSignal.any([request.signal, abort.signal, ctx.fiber.signal]);
     async function receive() {
-      let file: ContentFile | undefined;
+      let file: DraftAttachment | undefined;
       try {
-        file = await storage.write(addAbortSignal(signal, request.request), meta.size, signal);
+        file = await storage.stage(addAbortSignal(signal, request.request), meta.size, signal);
         signal.throwIfAborted();
         checkTarget(draft.target);
-        const image = detectImageMimeType(file.prefix);
+        const image = file.imageType;
         if (!image && imageMimeType.test(meta.mimeType))
           throw new HttpError('invalid_input', 'Invalid image content: ' + meta.name);
         const result = receipt(itemId, {
@@ -249,18 +227,11 @@ function setup(ctx: Context) {
           id: file.id,
           size: file.size,
         });
-        let staged = draft.files.get(file.id);
-        if (staged) rmSync(file.path);
-        else {
-          staged = { file, refs: 0 };
-          draft.files.set(file.id, staged);
-        }
-        staged.refs++;
-        draft.items.set(itemId, { kind: 'ready', order: meta.order, receipt: result, staged });
+        draft.items.set(itemId, { kind: 'ready', order: meta.order, receipt: result, staged: file });
         draft.touched = Date.now();
         return result;
       } catch (error) {
-        if (file) rmSync(file.path, { force: true });
+        file?.[Symbol.dispose]();
         draft.items.delete(itemId);
         throw error;
       }
@@ -329,7 +300,7 @@ function setup(ctx: Context) {
       .map((item) => {
         if (item.kind !== 'ready') throw new HttpError('conflict', 'Unfinished draft');
         const { id, size, name } = item.receipt.file;
-        if (!item.staged && (!target.sessionId || sessions.attachmentSize(target.sessionId, id) !== size))
+        if (!item.staged && (!target.sessionId || storage.size(target.sessionId, id) !== size))
           throw new HttpError('invalid_input', 'Original file unavailable: ' + name);
         return item;
       })
@@ -347,8 +318,7 @@ function setup(ctx: Context) {
       data: files,
       ...(files.length ? { label: files[0]!.name, text: 'Attachments (upload order):\n' + names } : {}),
       imageCount: files.filter(({ mimeType }) => imageMimeType.test(mimeType)).length,
-      originals: [...draft.files.values()].map(({ file }) => file),
-      resources: [...new Set(files.map(({ id }) => id))],
+      resources: items.map((item) => item.staged ?? item.receipt.file),
       settle(accepted) {
         if (accepted) void removeDraft(target.draftId, draft);
         else draft.phase = { kind: 'open' };
@@ -359,12 +329,11 @@ function setup(ctx: Context) {
     key === contentKey ? claim(reference, target) : undefined,
   );
   ctx.on('runs/prepare-request', (request, { sessionId }) => {
-    const directory = sessions.localAttachmentDirectory(sessionId);
-    if (!directory) return;
+    const paths = storage.paths(sessionId);
+    if (!paths.length) return;
     const location =
-      'Original uploads are stored in ' +
-      JSON.stringify(directory) +
-      '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.';
+      'Read-only original uploads (indexed by content ID). Copy into the workspace before editing:\n' +
+      paths.map((path) => JSON.stringify(path)).join('\n');
     return { ...request, systemPrompt: [request.systemPrompt, location].filter(Boolean).join('\n\n') };
   });
   ctx.on('runs/prepare-input', (content, { sessionId, original, signal }) => {
@@ -372,7 +341,7 @@ function setup(ctx: Context) {
     for (const file of storedFiles(original)) {
       if (!imageMimeType.test(file.mimeType)) continue;
       signal.throwIfAborted();
-      const bytes = sessions.readAttachment(sessionId, file.id);
+      const bytes = storage.read(sessionId, file.id);
       if (!bytes) throw new HttpError('invalid_input', 'Missing image: ' + file.name);
       images.push({ type: 'image', mimeType: file.mimeType, data: bytes.toString('base64') });
     }
@@ -381,6 +350,6 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['harnessRoutes', 'harnessSessions', 'harnessWorkspaces', 'harnessState'],
+  inject: ['harnessRoutes', 'harnessSessions', 'harnessWorkspaces', 'harnessAttachments'],
   apply: setup,
 } satisfies Plugin.Object;

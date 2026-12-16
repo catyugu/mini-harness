@@ -59,6 +59,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [workspaces](../packages/workspaces/README.md): Registered roots and scope
 - [file-access](../packages/files/file-access/README.md): Filesystem operations
 - [files](../packages/files/files/README.md): Agent file tools and browser tree
+- [attachments](../packages/files/attachments/README.md): Shared originals and ownership
 - [file-upload](../packages/files/file-upload/README.md): Independent streaming uploads and attachment presentation
 - [file-preview](../packages/files/file-preview/README.md): Previews and downloads
 - [git-diff](../packages/git-diff/README.md): Read-only change inspection

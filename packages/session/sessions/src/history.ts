@@ -39,6 +39,7 @@ export class HistoryIndex {
         return index.leafId;
       },
       ancestors: () => index.ancestors(),
+      resources: () => new Set(index.attachments),
       hasRecords: (namespace: string) => index.records.has(namespace),
     });
   })();

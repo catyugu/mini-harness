@@ -1,72 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import type { PreviewResource } from '@mini-harness/file-preview';
+import type { FilePreviewPort } from '@mini-harness/file-preview';
 import type { PropsLocale } from '@mini-harness/ui-slots';
-import { api } from '@mini-harness/transport/client';
 import { Button } from '@mini-harness/ui-primitives';
-import { imageMimeType, storedFiles } from '../index.ts';
+import { storedFiles } from '../index.ts';
 import { createUploads, type DraftItem } from './uploads.ts';
 import { FileAttachment } from './card.tsx';
 import { en, zh } from './locale.ts';
 import css from './style.module.css';
-
-function useThumbnail(blob: Blob | undefined) {
-  const [value, set] = useState<{ file: Blob; url: string }>();
-  useEffect(() => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    set({ file: blob, url });
-    return () => URL.revokeObjectURL(url);
-  }, [blob]);
-  return value?.file === blob ? value?.url : undefined;
-}
-
-function StoredCard({
-  resource,
-  workspace,
-  signal,
-  target,
-  open,
-  t,
-}: Pick<PropsLocale<'file-upload'>, 't'> & {
-  resource: Extract<PreviewResource, { kind: 'attachment' }> & { size: number };
-  workspace: string | undefined;
-  signal: AbortSignal;
-  target(resource: PreviewResource, workspace?: string): string | undefined;
-  open(resource: PreviewResource, workspace?: string): void;
-}) {
-  const { sessionId, id, mimeType } = resource;
-  const [image, setImage] = useState<{ key: string; blob?: Blob; error?: string }>();
-  const key = sessionId + ':' + id;
-  useEffect(() => {
-    if (!imageMimeType.test(mimeType)) return;
-    const controller = new AbortController();
-    const active = AbortSignal.any([controller.signal, signal]);
-    void api('/sessions/' + encodeURIComponent(sessionId) + '/attachments/' + id, { signal: active })
-      .then((response) => response.blob())
-      .then(
-        (blob) => {
-          if (!active.aborted) setImage({ key, blob: blob.slice(0, blob.size, mimeType) });
-        },
-        (error: unknown) => {
-          if (!active.aborted) setImage({ key, error: String(error) });
-        },
-      );
-    return () => controller.abort();
-  }, [id, key, mimeType, sessionId, signal]);
-  const data = useThumbnail(image?.key === key ? image.blob : undefined);
-  const kind = target(resource, workspace);
-  return (
-    <FileAttachment
-      file={resource}
-      data={data}
-      error={image?.key === key ? image.error : undefined}
-      popup={kind && kind !== 'tab' ? 'dialog' : undefined}
-      open={kind ? () => open(resource, workspace) : undefined}
-      t={t}
-    />
-  );
-}
 
 function setup(ctx: Context) {
   const composer = ctx.miniComposer;
@@ -84,10 +25,6 @@ function setup(ctx: Context) {
     description: { en: en.attachFiles, zh: zh.attachFiles },
     run: choose,
   });
-  const target = (resource: PreviewResource, workspace?: string) =>
-    ctx.get('miniFilePreview')?.target(resource, workspace).kind;
-  const open = (resource: PreviewResource, workspace?: string) =>
-    ctx.get('miniFilePreview')?.open(resource, workspace);
   const preview = {
     getSnapshot: () => ctx.get('miniFilePreview'),
     subscribe: (listener: () => void) =>
@@ -95,7 +32,6 @@ function setup(ctx: Context) {
         if (name === 'miniFilePreview') listener();
       }),
   };
-  const effects = { target, open };
   slots.inject('conversation.composer', () =>
     slots.register(
       {
@@ -126,22 +62,10 @@ function setup(ctx: Context) {
           inputRef: (node: HTMLInputElement | null) => {
             picker = node;
           },
-          ...effects,
         }),
       },
-      function DraftFiles({
-        t,
-        useDraft,
-        useUploads,
-        usePreview,
-        add,
-        transition,
-        inputRef,
-        target,
-        open,
-        signal,
-      }) {
-        usePreview((value) => Boolean(value));
+      function DraftFiles({ t, useDraft, useUploads, usePreview, add, transition, inputRef, signal }) {
+        const preview = usePreview((value) => value);
         const draft = useDraft((value) => value);
         const items = useUploads((value) => value.get(draft.draftId));
         const input = useRef<HTMLInputElement>(null);
@@ -227,8 +151,7 @@ function setup(ctx: Context) {
                     change={(action) => {
                       void transition(draft.draftId, item.key, action);
                     }}
-                    target={target}
-                    open={open}
+                    preview={preview}
                     t={t}
                   />
                 ))}
@@ -246,25 +169,23 @@ function setup(ctx: Context) {
         id: 'file-upload',
         locale: 'file-upload',
         inject: () => ({
-          ...effects,
           hooks: { preview },
           workspaceFor: (id: string) => ctx.miniSessions.find(id)?.workspaceId ?? undefined,
         }),
       },
-      ({ parts, scopeId: sessionId, signal, target, open, workspaceFor, t, usePreview }) => {
-        usePreview((value) => Boolean(value));
+      ({ parts, scopeId: sessionId, signal, workspaceFor, t, usePreview }) => {
+        const preview = usePreview((value) => value);
         const files = storedFiles(parts);
         if (!files.length) return null;
         const workspaceId = workspaceFor(sessionId);
         return (
           <div className={css['message-attachments']!} role="group" aria-label={t('files')}>
             {files.map((file, index) => (
-              <StoredCard
+              <FileAttachment
                 key={file.id + ':' + index}
-                resource={{ ...file, kind: 'attachment', sessionId }}
+                file={{ ...file, kind: 'attachment', sessionId }}
                 workspace={workspaceId}
-                target={target}
-                open={open}
+                preview={preview}
                 signal={signal}
                 t={t}
               />
@@ -280,59 +201,33 @@ function DraftCard({
   item,
   draft,
   change,
-  target,
-  open,
+  preview,
   t,
 }: Pick<PropsLocale<'file-upload'>, 't'> & {
   item: DraftItem;
   draft: ReturnType<Context['miniComposer']['getSnapshot']>;
   change(action: 'cancel' | 'remove' | 'retry'): void;
-  target(resource: PreviewResource, workspace?: string): string | undefined;
-  open(resource: PreviewResource, workspace?: string): void;
+  preview: FilePreviewPort | undefined;
 }) {
-  const { phase, source } = item;
-  const thumbnail = useThumbnail(source && imageMimeType.test(source.type) ? source : undefined);
-  let resource: (Exclude<PreviewResource, { kind: 'workspace' }> & { size: number }) | undefined;
-  if (source)
-    resource = {
-      kind: 'memory',
-      key: item.key,
-      name: source.name,
-      mimeType: source.type,
-      size: source.size,
-      blob: source,
-      signal: item.lifetime.signal,
-    };
-  else if (phase.state === 'ready' && draft.sessionId)
-    resource = { kind: 'attachment', sessionId: draft.sessionId, ...phase.receipt.file };
-  const file = resource ?? { name: item.name, mimeType: item.mimeType, size: item.size };
-  const preview = resource && target(resource, draft.workspaceId ?? undefined);
-  const waiting = phase.state === 'queued' || phase.state === 'sending';
-  const retry = source && (phase.state === 'failed' || phase.state === 'cancelled');
+  const { phase, file } = item;
+  function nextAction() {
+    if (phase.state === 'queued' || phase.state === 'sending') return 'cancel';
+    if (file.kind === 'memory' && (phase.state === 'failed' || phase.state === 'cancelled')) return 'retry';
+  }
+  const action = nextAction();
   const details =
     phase.state === 'failed' || phase.state === 'removeFailed' ? String(phase.error) : undefined;
   const disabled = draft.awaitingAcceptance || phase.state === 'removing';
   return (
     <div className={css.entry!}>
       <div className={css['draft-file']!}>
-        {resource?.kind === 'attachment' ? (
-          <StoredCard
-            resource={resource}
-            workspace={draft.workspaceId ?? undefined}
-            signal={item.lifetime.signal}
-            target={target}
-            open={open}
-            t={t}
-          />
-        ) : (
-          <FileAttachment
-            file={file}
-            data={thumbnail}
-            popup={preview && preview !== 'tab' ? 'dialog' : undefined}
-            open={resource && preview ? () => open(resource, draft.workspaceId ?? undefined) : undefined}
-            t={t}
-          />
-        )}
+        <FileAttachment
+          file={file}
+          workspace={draft.workspaceId ?? undefined}
+          preview={preview}
+          signal={item.lifetime.signal}
+          t={t}
+        />
         <Button
           className={css['remove-file']!}
           size="sm"
@@ -354,24 +249,14 @@ function DraftCard({
           <span role="status" title={details}>
             {t(phase.state)}
           </span>
-          {waiting && (
+          {action && (
             <Button
               size="sm"
               disabled={disabled}
-              aria-label={t('cancelFile', { name: file.name })}
-              onClick={() => change('cancel')}
+              aria-label={t(action === 'retry' ? 'retryFile' : 'cancelFile', { name: file.name })}
+              onClick={() => change(action)}
             >
-              {t('cancel')}
-            </Button>
-          )}
-          {retry && (
-            <Button
-              size="sm"
-              disabled={disabled}
-              aria-label={t('retryFile', { name: file.name })}
-              onClick={() => change('retry')}
-            >
-              {t('retry')}
+              {t(action)}
             </Button>
           )}
         </div>

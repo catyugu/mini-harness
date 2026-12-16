@@ -12,4 +12,4 @@ The browser shares one model per retained session. It owns replay, history, live
 
 ## Editing and removal
 
-[Session Helper](../../packages/client/session-helper/README.md) submits edits against an expected leaf. Independent forks copy the selected history, latest keyed state and referenced uploads, not execution records. Deleting the source does not invalidate the fork. Deleting an owner drains its descendants. The storage provider hides the entire tree in one commit before reclaiming its resources.
+[Session Helper](../../packages/client/session-helper/README.md) submits edits against an expected leaf. Independent forks copy the selected history and latest keyed state, not execution records. [Attachments](../../packages/files/attachments/README.md) retains originals by reference. Deleting the source does not invalidate the fork. Deleting an owner drains its descendants. The storage provider hides the entire tree in one commit before reclaiming its resources.

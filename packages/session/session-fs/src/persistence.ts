@@ -1,13 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  closeSync,
-  constants,
-  createReadStream,
-  openSync,
-  readFileSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tryLease } from '@mini-harness/platform/lease';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -15,10 +7,8 @@ import { syncDirectory } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import {
-  SessionCommitError,
   sessionIdPattern,
   validateSession,
-  type AttachmentSource,
   type SessionPersistence,
   type SessionReader,
   type SessionRecord,
@@ -29,7 +19,6 @@ import {
 import { HistoryFile, HistoryReader, fileIndex, type FileIndex } from './history.ts';
 import { SessionDirectory, current, type Identity, type State } from './catalog.ts';
 import { nativeFile } from './storage.ts';
-import { attachmentDirectory, deleteAttachments, attachmentFile, storeAttachments } from './attachments.ts';
 
 type Forget = Parameters<SessionPersistence['recover']>[0];
 
@@ -67,13 +56,14 @@ export class SessionFS implements SessionPersistence {
     }
   }
 
-  create({ record, owner, entries, attachments }: SessionSnapshotInput): SessionSnapshot | undefined {
+  create({ record, owner, entries, source, prepare }: SessionSnapshotInput): SessionSnapshot | undefined {
     validateSession(record);
     const { id, workspaceId } = record;
     using lease = this.hold([id]);
     if (!lease) throw new DomainError('conflict', 'Conversation is in use');
     const snapshot = { record, generation: randomUUID() };
     const publish = (state: State) => {
+      if (source) current(state, source);
       if (
         record.ownerId !== (owner?.record.id ?? null) ||
         (owner && current(state, owner).record.workspaceId !== workspaceId)
@@ -83,30 +73,21 @@ export class SessionFS implements SessionPersistence {
       state.published.set(id, snapshot);
       return snapshot;
     };
-    const staged = entries.length || attachments.length;
+    const staged = entries.length;
     const created = this.directory.update((state) => {
       if (state.published.has(id)) return;
-      if (
-        state.unpublished.has(id) ||
-        nativeFile(this.paths.home, record) ||
-        attachmentDirectory(this.paths.home, id)
-      )
+      if (state.unpublished.has(id) || nativeFile(this.paths.home, record))
         throw new DomainError('conflict', 'Conversation storage already exists');
       if (!staged) return publish(state);
       state.unpublished.set(id, { id, workspaceId });
       return snapshot;
     });
     if (!staged || !created) return created;
-    try {
-      const file = nativeFile(this.paths.home, record, true)!;
-      writeFileSync(file, exportHistory(record, entries), { flag: 'wx', mode: 0o600, flush: true });
-      syncDirectory(dirname(file));
-      if (attachments.length) this.store(id, attachments);
-      return this.directory.update(publish);
-    } catch (cause) {
-      if (!(cause instanceof SessionCommitError)) this.reclaim([record]);
-      throw cause;
-    }
+    const file = nativeFile(this.paths.home, record, true)!;
+    writeFileSync(file, exportHistory(record, entries), { flag: 'wx', mode: 0o600, flush: true });
+    syncDirectory(dirname(file));
+    prepare?.();
+    return this.directory.update(publish);
   }
 
   rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot {
@@ -122,58 +103,11 @@ export class SessionFS implements SessionPersistence {
     });
   }
 
-  private store(id: string, files: readonly AttachmentSource[]) {
-    storeAttachments(this.paths.home, id, files, (source) => {
-      this.directory.read((state) => current(state, source));
-    });
-  }
-
   open(session: SessionSnapshot): SessionReader {
-    const { home } = this.paths;
-    const data = this.directory;
-    const reader = data.read((state) => {
+    return this.directory.read((state) => {
       const stored = current(state, session);
-      return new HistoryReader(nativeFile(home, stored.record), stored, this.histories);
+      return new HistoryReader(nativeFile(this.paths.home, stored.record), stored, this.histories);
     });
-    const access = <T>(read: (record: SessionRecord) => T) =>
-      data.read((state) => {
-        reader.assertOpen();
-        return read(current(state, session).record);
-      });
-    const attachment = <T>(id: string, read: (file: { path: string; size: number }) => T) =>
-      access((record) => {
-        const file = attachmentFile(home, record.id, id);
-        if (file) return read(file);
-      });
-    const openFile = (id: string) =>
-      attachment(id, ({ path, size }) => ({
-        path,
-        size,
-        fd: openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)),
-      }));
-    return {
-      revision: reader.revision,
-      read: () => reader.read(),
-      entry: (seq) => reader.entry(seq),
-      get localAttachmentDirectory() {
-        return access(({ id }) => attachmentDirectory(home, id));
-      },
-      attachmentSize: (id) => attachment(id, ({ size }) => size),
-      openAttachment(id) {
-        const file = openFile(id);
-        if (file) return { size: file.size, body: createReadStream(file.path, { fd: file.fd }) };
-      },
-      readAttachment(id) {
-        const file = openFile(id);
-        if (!file) return;
-        try {
-          return readFileSync(file.fd);
-        } finally {
-          closeSync(file.fd);
-        }
-      },
-      [Symbol.dispose]: () => reader[Symbol.dispose](),
-    };
   }
 
   openWriter(
@@ -191,17 +125,10 @@ export class SessionFS implements SessionPersistence {
       const log = new HistoryFile(file, stored, validate, previous);
       this.histories.set(record.id, log.index);
       let closed = false;
-      const check = () => {
-        if (closed) throw new Error('Session writer is closed');
-      };
       return {
         append(entry) {
-          check();
+          if (closed) throw new Error('Session writer is closed');
           log.append(entry);
-        },
-        storeAttachments: (files) => {
-          check();
-          this.store(record.id, files);
         },
         [Symbol.dispose]() {
           if (closed) return;
@@ -228,7 +155,6 @@ export class SessionFS implements SessionPersistence {
         syncDirectory(dirname(file));
       }
       this.histories.delete(record.id);
-      deleteAttachments(this.paths.home, record.id);
     }
     this.directory.update(({ unpublished }) => {
       for (const { id } of records)
@@ -249,7 +175,6 @@ export class SessionFS implements SessionPersistence {
       return sessions.map((session) => {
         const { record } = current(state, session);
         nativeFile(this.paths.home, record);
-        attachmentDirectory(this.paths.home, record.id);
         const identity = { id: record.id, workspaceId: record.workspaceId };
         state.published.delete(record.id);
         state.unpublished.set(record.id, identity);

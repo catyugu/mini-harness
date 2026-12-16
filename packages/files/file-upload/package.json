@@ -28,6 +28,7 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/llm": "workspace:*"
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/attachments": "workspace:*"
   }
 }

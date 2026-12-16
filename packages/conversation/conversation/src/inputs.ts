@@ -35,15 +35,17 @@ export function prepareInboxSubmission(
   const prepared = {
     ...prepareInput(input.message, parts),
     ...options,
-    ...(resources.length ? { resources } : {}),
+    ...(resources.length ? { resources: resources.map(({ id }) => id) } : {}),
   };
   return {
     messageId,
-    record: inboxRecord({
-      type: 'enqueue',
-      item: { ...prepared, id: messageId, mode, origin, ...(revision ? { revision } : {}) },
-    }),
-    attachments: parts.flatMap((part) => part.originals ?? []),
+    record: {
+      resources,
+      ...inboxRecord({
+        type: 'enqueue',
+        item: { ...prepared, id: messageId, mode, origin, ...(revision ? { revision } : {}) },
+      }),
+    },
   };
 }
 

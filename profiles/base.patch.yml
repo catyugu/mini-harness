@@ -17,6 +17,8 @@
       name: '@catyugu/mini-harness/session-fs'
     - id: sessions
       name: '@catyugu/mini-harness/sessions/host'
+    - id: attachments
+      name: '@catyugu/mini-harness/attachments/host'
     - id: core:tasks
       name: '@catyugu/mini-harness/tasks/host'
     - id: agent

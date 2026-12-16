@@ -2,7 +2,7 @@
 
 English | [中文](session-log.zh.md)
 
-[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, projections and writer lifetime. [Session FS](../packages/session/session-fs/README.md) owns the default physical layout and file indexes. A model adapter receives a projection, not a writable history.
+[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, projections and writer lifetime. [Session FS](../packages/session/session-fs/README.md) owns the catalog and log files. [Attachments](../packages/files/attachments/README.md) owns originals. A model adapter receives a projection, not a writable history.
 
 ## Files under Harness Home
 
@@ -10,7 +10,7 @@ English | [中文](session-log.zh.md)
 | ------------------------------ | -------------------------------------------------------------------------------------- |
 | `sessions.json`                | Version 3 catalog: published conversations and pending cleanup                         |
 | `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
-| `attachments/<id>/<sha256>`    | Original uploads deduplicated within one conversation                                  |
+| `attachments/<sha256>/<nonce>` | One read-only original per Home, shared by drafts and conversations                    |
 | `storages/workspace.json`      | Workspace registry, separate from session metadata                                     |
 
 The version 3 catalog needs no migration. Its rows retain their order. An existing row without a generation keeps a stable identity until deletion; recreating the same ID gives it a new generation. The generation is private to Session FS, not part of exported conversation records.
@@ -21,7 +21,7 @@ Do not edit live logs. Replacing a Profile does not isolate session storage.
 
 ## Append and recovery
 
-The `session` header precedes newline-terminated events. Each has an increasing `seq`, a 32-digit hexadecimal `id`, `parentId`, timestamp and SHA-256 checksum. A parent references an earlier history node or is null. Uploads are validated and flushed before acceptance. Appends call `fsync` before publishing changes. A write fault closes the writer.
+The `session` header precedes newline-terminated events. Each has an increasing `seq`, a 32-digit hexadecimal `id`, `parentId`, timestamp and SHA-256 checksum. A parent references an earlier history node or is null. Resource owners retain references before acceptance. Appends call `fsync` before publishing changes. A write fault closes the writer.
 
 The reader checks framing, checksums, order, identity and ancestry. A final line without a newline is unacknowledged. After verifying the complete prefix, read-only inspection ignores the tail and writable recovery can truncate it. A corrupt complete line stops loading; there is no repair by silently dropping history.
 
@@ -36,7 +36,7 @@ A selected leaf can be an intermediate node or null. `heads()` lists terminal no
 | `category: 'execution'`                         | None          | Exclude                            |
 | `branch-selection`                              | Select parent | Exclude                            |
 
-`ownerId` controls inherited scope and recursive deletion. `origin` records where a fork came from and can outlive the source. A fork retains entry IDs, timestamps and referenced uploads but gets a new sequence, checksums, Inbox and execution lane. Workspace files remain shared. A missing result in a partial tool batch becomes a cancelled result in the model projection, not a retry or a new log entry.
+`ownerId` controls inherited scope and recursive deletion. `origin` records where a fork came from and can outlive the source. A fork retains entry IDs, timestamps and references to originals but gets a new sequence, checksums, Inbox and execution lane. Workspace files remain shared. A missing result in a partial tool batch becomes a cancelled result in the model projection, not a retry or a new log entry.
 
 ## Messages, tools and display
 

@@ -1,0 +1,23 @@
+{
+  "name": "@mini-harness/attachments",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./host": "./src/host.ts",
+    "./web": "./src/web.ts",
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
+  }
+}

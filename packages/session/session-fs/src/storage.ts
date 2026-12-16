@@ -5,14 +5,9 @@ import { sessionIdPattern } from '@mini-harness/sessions/persistence';
 import type { Identity } from './catalog.ts';
 
 /** Validate each component before descending or creating anything below it. */
-export function storageDirectory(
-  home: string,
-  group: 'sessions' | 'attachments',
-  key: string,
-  create: boolean,
-) {
+function storageDirectory(home: string, key: string, create: boolean) {
   let parent = home;
-  for (const name of [group, key]) {
+  for (const name of ['sessions', key]) {
     const path = join(parent, name);
     if (create && mkdirSync(path, { recursive: true, mode: 0o700 })) syncDirectory(parent);
     const info = lstatSync(path, { throwIfNoEntry: false });
@@ -24,7 +19,7 @@ export function storageDirectory(
   return parent;
 }
 
-export function storedFile(directory: string, name: string) {
+function storedFile(directory: string, name: string) {
   const file = join(directory, name);
   const info = lstatSync(file, { throwIfNoEntry: false });
   if (!info) return;
@@ -37,7 +32,7 @@ export function nativeFile(home: string, { id, workspaceId }: Identity, create =
   if (!sessionIdPattern.test(id)) throw new Error('Invalid conversation ID');
   if (workspaceId !== null && !/^[a-f0-9]{32}$/.test(workspaceId))
     throw new Error('Invalid workspace identity');
-  const directory = storageDirectory(home, 'sessions', workspaceId?.slice(0, 16) ?? 'unbound', create);
+  const directory = storageDirectory(home, workspaceId?.slice(0, 16) ?? 'unbound', create);
   if (!directory) return;
   const name = id + '.jsonl';
   return storedFile(directory, name) ?? (create ? join(directory, name) : undefined);

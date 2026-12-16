@@ -1,4 +1,3 @@
-import type { ContentFile } from '@mini-harness/platform/content-address';
 import type { RouteRequest } from '@mini-harness/transport';
 import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
@@ -15,7 +14,7 @@ export type {
   RunExecution,
 } from './execution-api.ts';
 export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
-import type { SessionCreation, SessionContents } from '@mini-harness/sessions';
+import type { SessionCreation, SessionContents, SessionResource } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { InputPart, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
@@ -36,8 +35,7 @@ export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
 
 export interface InputContribution extends InputPart {
   /** Immutable Session resources referenced by the presentation. */
-  resources?: readonly string[];
-  originals?: readonly ContentFile[];
+  resources?: readonly SessionResource[];
   settle?(accepted: boolean): void;
 }
 export interface InputTarget {

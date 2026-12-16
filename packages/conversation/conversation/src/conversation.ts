@@ -402,7 +402,7 @@ class Conversation implements ConversationPort {
             ? this.ctx.harnessProfileScopes.context(`workspace:${session.workspaceId}`)
             : this.ctx;
           if (origin.source === 'user') this.validateInput(scope, prepared.record.data.item);
-          return { records: [prepared.record], attachments: prepared.attachments };
+          return { records: [prepared.record] };
         },
       },
     );
@@ -425,8 +425,8 @@ class Conversation implements ConversationPort {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
-    const { record, attachments } = prepareInboxSubmission(input, input.mode, identity);
-    return { records: [record], attachments };
+    const { record } = prepareInboxSubmission(input, input.mode, identity);
+    return { records: [record] };
   }
 
   inputRestriction(id: string) {
@@ -489,7 +489,6 @@ class Conversation implements ConversationPort {
         item,
         transcriptSelection(log, item.revision ? item.revision.parentId : log.leafId),
       );
-    this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
     this.wake(id);
     return prepared.messageId;
@@ -675,7 +674,7 @@ class Conversation implements ConversationPort {
         { ...input, ...options },
         transcriptSelection(log, input.revision ? input.revision.parentId : log.leafId),
       );
-      if (input.resources?.some((key) => this.registry.attachmentSize(id, key) === undefined))
+      if (input.resources?.some((key) => !this.ctx.bail('session/resource-available', id, key)))
         throw new DomainError('invalid_input', 'Original input resources are unavailable');
       new Inbox(log).retry(input.id, options);
       this.wake(id);

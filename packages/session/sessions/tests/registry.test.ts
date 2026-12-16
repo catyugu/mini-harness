@@ -1,21 +1,10 @@
-import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import assert from 'node:assert/strict';
-import {
-  MemorySessionPersistence,
-  sessionPaths,
-  stageFile,
-} from '../../../../test/support/session-persistence.ts';
+import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionChange } from '../src/index.ts';
-import {
-  SessionCommitError,
-  type SessionEntry,
-  type SessionSnapshot,
-  type SessionSnapshotInput,
-} from '../src/persistence.ts';
+import { SessionCommitError, type SessionEntry, type SessionSnapshotInput } from '../src/persistence.ts';
 
 const paths = { cwd: process.cwd() };
 function fixture(
@@ -112,82 +101,67 @@ test('a lost metadata acknowledgement blocks mutations until the provider is reo
   assert.equal(restored.rename(id, 'After reload').title, 'After reload');
 });
 
-test('initialization publishes committed records and verifies original upload identities', async (t) => {
-  const fixturePaths = sessionPaths(t);
-  const { ctx, sessions, persistence } = fixture(t, undefined, async () =>
-    assert.fail('No scope was removed'),
-  );
+test('initialization retains resources before publication and never serializes live grants', async (t) => {
+  const { ctx, sessions, persistence } = fixture(t);
   const owner = await sessions.create();
-  const bytes = Buffer.from('initial upload');
-  const id = createHash('sha256').update(bytes).digest('hex');
-  const namespace = 'fixture';
-  const wrong = Buffer.from('incorrect upload');
-  const corrupted = await stageFile(fixturePaths.home, bytes);
-  writeFileSync(corrupted.path, wrong);
-  assert.throws(
-    () => sessions.storeAttachments(owner.id, [corrupted]),
-    /Invalid attachment content identity/,
-  );
-  assert.equal(sessions.readAttachment(owner.id, id), undefined);
-  sessions.storeAttachments(owner.id, [await stageFile(fixturePaths.home, bytes)]);
-  assert.equal(sessions.readAttachment(owner.id, id), undefined);
   const ownerLog = sessions.log(owner.id);
+  const id = 'ab'.repeat(32);
+  const namespace = 'fixture';
+  const grant = { id };
   for (const invalid of [id.slice(0, 32), id.toUpperCase()])
     assert.throws(
       () => ownerLog.append({ type: 'plugin-record', namespace, data: 'upload', attachments: [invalid] }),
       /Invalid record attachment references/,
     );
-  const publications: { id: string; data: unknown; bytes: Buffer | undefined }[] = [];
-  ctx.on('session/membership-changed', (sessionId) => {
-    publications.push({
-      id: sessionId,
-      data: sessions.pluginRecords(sessionId, namespace, { key: 'initial' })[0]?.data,
-      bytes: sessions.readAttachment(sessionId, id),
-    });
+  const publications: string[] = [];
+  const retained = new Set<string>();
+  ctx.on('session/retain', (session, [ref], source) => {
+    if (ref !== grant && source !== owner.id) throw new Error('Missing grant');
+    assert.equal(ref?.id, id);
+    retained.add(session);
+    return true;
   });
-  const create = async (file: Awaited<ReturnType<typeof stageFile>>) =>
+  ctx.on('session/membership-changed', (session) => {
+    assert.ok(retained.has(session));
+    publications.push(session);
+  });
+  const record = {
+    type: 'plugin-record',
+    category: 'execution',
+    key: 'initial',
+    namespace,
+    data: 'initial',
+    attachments: [id],
+  } as const;
+  const create = (ref: { id: string }) =>
     sessions.createInitialized(
-      { ownerId: owner.id, title: 'Child' },
+      { ownerId: owner.id },
       {
-        prepare: () => ({
-          records: [
-            {
-              type: 'plugin-record',
-              category: 'execution',
-              key: 'initial',
-              namespace,
-              data: 'initial',
-              attachments: [id],
-            },
-          ],
-          attachments: [file],
-        }),
+        prepare: () => ({ records: [{ ...record, resources: [ref] }] }),
       },
     );
-  await assert.rejects(create(corrupted), /Invalid attachment content identity/);
+  await assert.rejects(create({ id }), /persist/);
   assert.deepEqual(sessions.list(), [owner]);
   assert.deepEqual(publications, []);
-
-  const child = await create(await stageFile(fixturePaths.home, bytes));
-  assert.equal(child.origin, null);
+  const child = await create(grant);
   assert.equal(child.ownerId, owner.id);
-  assert.deepEqual(publications, [{ id: child.id, data: 'initial', bytes }]);
-  assert.deepEqual(sessions.list(), [owner, child]);
+  assert.deepEqual(publications, [child.id]);
+  const [saved] = sessions.pluginRecords(child.id, namespace, { key: 'initial' });
+  assert.equal(saved?.data, 'initial');
+  assert.ok(saved && !('resources' in saved));
   assert.deepEqual(
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
   );
-  const open = persistence.open.bind(persistence);
-  const corrupt = t.mock.method(persistence, 'open', (session: SessionSnapshot) => ({
-    ...open(session),
-    readAttachment: () => wrong,
-  }));
-  assert.throws(() => sessions.readAttachment(child.id, id), /does not match its identity/);
-  assert.throws(() => sessions.export([child.id]), /does not match its identity/);
-  corrupt.mock.restore();
 
   // A lost publication acknowledgement must not emit a second membership event or lose the fork.
-  const leaf = ownerLog.append({ type: 'plugin-record', namespace, data: 'history', attachments: [id] });
+  const leaf = ownerLog.append({
+    type: 'plugin-record',
+    namespace,
+    data: 'history',
+    attachments: [id],
+    resources: [grant],
+  });
   const origin = { sessionId: owner.id, entryId: leaf.id };
   const publish = persistence.create.bind(persistence);
   t.mock.method(
@@ -207,7 +181,8 @@ test('initialization publishes committed records and verifies original upload id
   await restored.recoverCleanup();
   const fork = restored.list().find((record) => record.origin)!;
   assert.deepEqual(fork.origin, origin);
-  assert.deepEqual(restored.readAttachment(fork.id, id), bytes);
+  assert.ok(retained.has(fork.id));
+  assert.ok(restored.historyPosition(fork.id)?.resources().has(id));
   assert.equal(
     restored.inspectLog(fork.id, (log) => log.leafId),
     leaf.id,

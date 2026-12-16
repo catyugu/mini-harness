@@ -60,10 +60,18 @@ export interface SessionLogReader {
   latest(namespace: string, key: string): PluginEntry<unknown> | undefined;
 }
 
+/** A provider-issued reference. A bare ID can only refer to already owned content. */
+export interface SessionResource {
+  readonly id: string;
+}
+
+/** Resources authorize the write. Only the record and its content IDs enter history. */
+export type SessionWrite = LogRecord & { readonly resources?: readonly SessionResource[] };
+
 export interface SessionLogPort extends SessionLogReader {
   /** Returns the immutable entry after flushing it to durable storage. */
-  append(event: LogRecord, expectedLeafId?: string | null): SessionEntry;
+  append(event: SessionWrite, expectedLeafId?: string | null): SessionEntry;
   /** Appends a history node at the given parent and selects it in one commit. */
-  appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
+  appendAt(event: SessionWrite, parentId: string | null, expectedLeafId: string | null): SessionEntry;
   select(leafId: string | null, expectedLeafId: string | null): void;
 }

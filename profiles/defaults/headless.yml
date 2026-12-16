@@ -5,6 +5,7 @@ requires:
   services:
     - harnessWorkspaces
     - harnessSessions
+    - harnessAttachments
     - harnessConversation
     - harnessRunExecution
     - harnessModels

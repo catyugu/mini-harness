@@ -1,15 +1,8 @@
-import { Readable } from 'node:stream';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { TestContext } from 'node:test';
-import { ContentFile, sha256 } from '@mini-harness/platform/content-address';
 import type { Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
 import type {
-  AttachmentSource,
   SessionPersistence,
   SessionRecord,
   SessionSnapshot,
@@ -22,7 +15,6 @@ import type {
 interface Stored {
   snapshot: SessionSnapshot;
   entries: SessionEntry[];
-  uploads: Map<string, Buffer>;
 }
 
 type Forget = Parameters<SessionPersistence['recover']>[0];
@@ -49,13 +41,7 @@ export class MemorySessionPersistence implements SessionPersistence {
     return stored;
   }
 
-  private uploadBytes(file: AttachmentSource) {
-    const bytes = 'from' in file ? this.require(file.from).uploads.get(file.id) : readFileSync(file.path);
-    if (!bytes || sha256(bytes) !== file.id) throw new Error('Invalid attachment content identity');
-    return Buffer.from(bytes);
-  }
-
-  create({ record, entries, attachments, owner }: SessionSnapshotInput) {
+  create({ record, entries, owner, source, prepare }: SessionSnapshotInput) {
     if (this.pending.has(record.id)) conflict();
     if (this.stat(record.id)) return;
     if (
@@ -63,12 +49,13 @@ export class MemorySessionPersistence implements SessionPersistence {
       (owner && this.require(owner).snapshot.record.workspaceId !== record.workspaceId)
     )
       conflict();
+    if (source) this.require(source);
+    prepare?.();
     const snapshot = { record: structuredClone(record), generation: randomUUID() };
     freezeJson(snapshot);
     this.sessions.set(record.id, {
       snapshot,
       entries: structuredClone([...entries]),
-      uploads: new Map(attachments.map((file) => [file.id, this.uploadBytes(file)])),
     });
     return snapshot;
   }
@@ -98,15 +85,6 @@ export class MemorySessionPersistence implements SessionPersistence {
         const entry = current().entries[seq - 1];
         if (!entry || seq > count) throw new Error('Missing stored entry');
         return structuredClone(entry);
-      },
-      attachmentSize: (id) => current().uploads.get(id)?.length,
-      openAttachment(id) {
-        const bytes = current().uploads.get(id);
-        if (bytes) return { size: bytes.length, body: Readable.from([Buffer.from(bytes)]) };
-      },
-      readAttachment(id) {
-        const value = current().uploads.get(id);
-        return value && Buffer.from(value);
       },
       [Symbol.dispose]() {
         open = false;
@@ -139,10 +117,6 @@ export class MemorySessionPersistence implements SessionPersistence {
     }
     return {
       append: (entry) => current().entries.push(structuredClone(entry)),
-      storeAttachments: (files) => {
-        const uploads = current().uploads;
-        for (const file of files) uploads.set(file.id, this.uploadBytes(file));
-      },
       [Symbol.dispose]: release,
     };
   }
@@ -172,16 +146,6 @@ export class MemorySessionPersistence implements SessionPersistence {
       for (const id of ids) this.held.delete(id);
     }
   }
-}
-
-export function stageFile(home: string, bytes: Buffer) {
-  return ContentFile.write(join(home, randomUUID()), Readable.from([bytes]), new AbortController().signal);
-}
-
-export function sessionPaths(t: TestContext) {
-  const root = mkdtempSync(join(tmpdir(), 'mini-harness-test-uploads-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  return { home: root, cwd: root };
 }
 
 const plugin: Plugin.Object = {

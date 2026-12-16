@@ -180,7 +180,7 @@ test(
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',
     );
     const { harnessConversation: runs } = app.runtime.ctx;
-    const part = await stagedInput(paths.home, [
+    const part = await stagedInput(app.runtime.ctx, [
       {
         name: 'instruction.txt',
         mimeType: 'text/plain',

@@ -1,0 +1,42 @@
+import { createHash } from 'node:crypto';
+import { open } from 'node:fs/promises';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { DomainError } from '@mini-harness/platform/errors';
+import { detectImageMimeType } from '@mini-harness/platform/media';
+
+export async function receive(
+  path: string,
+  input: AsyncIterable<Uint8Array>,
+  expected: number,
+  signal: AbortSignal,
+) {
+  const digest = createHash('sha256');
+  const prefix = Buffer.alloc(12);
+  const handle = await open(path, 'wx', 0o600);
+  const output = handle.createWriteStream({ autoClose: false });
+  let size = 0;
+  try {
+    const measure = new Transform({
+      transform(chunk: Buffer, _encoding, next) {
+        if (size < prefix.length) chunk.copy(prefix, size, 0, prefix.length - size);
+        size += chunk.length;
+        if (size > expected)
+          return next(new DomainError('invalid_input', 'File exceeded its declared length'));
+        digest.update(chunk);
+        next(null, chunk);
+      },
+    });
+    await pipeline(input, measure, output, { signal });
+    signal.throwIfAborted();
+    await handle.chmod(0o400);
+    await handle.sync();
+    const stat = await handle.stat({ bigint: true });
+    if (size !== expected || stat.size !== BigInt(expected))
+      throw new DomainError('invalid_input', 'Upload did not match its declared length');
+    return { id: digest.digest('hex'), size, imageType: detectImageMimeType(prefix.subarray(0, size)), stat };
+  } finally {
+    output.destroy();
+    await handle.close();
+  }
+}

@@ -1026,7 +1026,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     mimeType: 'text/plain',
     bytes: Buffer.from('private text'),
   };
-  const part = await stagedInput(app.runtime.ctx.harnessState.paths.home, [attachment]);
+  const part = await stagedInput(app.runtime.ctx, [attachment]);
   const accepted = execution.send(session.id, {
     message: 'fail this user input',
     compose: () => [part],

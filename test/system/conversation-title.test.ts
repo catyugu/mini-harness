@@ -110,7 +110,7 @@ test(
       mimeType: 'text/plain',
       bytes: Buffer.from('Uploaded contents'),
     };
-    const part = await stagedInput(ctx.harnessState.paths.home, [attachment]);
+    const part = await stagedInput(ctx, [attachment]);
     assert.equal(
       await sendRun(ctx, session.id, '', undefined, { model, compose: () => [part] }),
       'Main reply',
