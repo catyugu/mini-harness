@@ -18,10 +18,9 @@
     "pack:check": "pnpm run build && pnpm run pack:verify",
     "test:browser": "pnpm run build && pnpm run test:playwright",
     "check:deps": "pnpm run build && node --test dist/test/system/architecture.test.js",
-    "prepare:test-examples": "node dist/test/support/prepare-examples.js && tsc -p tsconfig.examples.json",
-    "test:node": "pnpm run prepare:test-examples && node dist/scripts/run-node-tests.js",
+    "test:node": "node dist/scripts/run-node-tests.js",
     "pack:verify": "node dist/scripts/check-package.js",
-    "test:playwright": "pnpm run prepare:test-examples && playwright test -c playwright.config.ts",
+    "test:playwright": "playwright test -c playwright.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

@@ -800,8 +800,29 @@ async function checkPackage() {
             ),
           )
           .toBe(true);
+        await replacement.fill('Keep this draft on unmount');
+        await page.getByLabel('Replacement attachments').setInputFiles({
+          name: 'notes.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('Kept attachment'),
+        });
+        const attachment = page.getByRole('button', { name: 'Remove notes.txt' });
+        await expect(attachment).toBeVisible();
+        const panelButton = page.getByRole('button', { name: 'Example panel', exact: true });
+        await panelButton.click();
+        await expect(page.getByText('Example panel is ready.')).toBeVisible();
+        await page.getByRole('button', { name: 'Preview', exact: true }).click();
+        const preview = page.getByRole('dialog', { name: 'Example preview' });
+        await expect(preview).toBeVisible();
         await configure([{ id: 'browser-panel', disabled: true }]);
+        await expect(preview).toHaveCount(0);
+        await expect(panelButton).toHaveCount(0);
         await expect(replacement).toHaveCount(0);
+        const nativeComposer = page.getByRole('textbox', { name: 'Message', exact: true });
+        await expect(nativeComposer).toHaveText('Keep this draft on unmount');
+        await expect(attachment).toBeVisible();
+        await attachment.click();
+        await nativeComposer.fill('');
         await expect(panelStyle).toHaveCount(0);
         assert.equal((await get(panel.browser)).status, 404);
         await configure([{ id: 'browser-panel', disabled: false }]);

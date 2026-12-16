@@ -5,7 +5,7 @@ import { expectPresent } from '../support/required.ts';
 import { Context } from '@mini-harness/cordis';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writePlugin } from '../support/plugin-fixture.ts';
 import { join } from 'node:path';
@@ -14,10 +14,6 @@ import { readProviderConfiguration } from '../support/mock-provider.ts';
 
 const providerFixture = new URL('../support/scoped-providers.js', import.meta.url).href;
 
-function copyGreeting(directory: string) {
-  const source = new URL('../examples/greeting-service/', import.meta.url);
-  cpSync(source, join(directory, 'greeting'), { recursive: true });
-}
 test('configured scopes share application resource owners', async (t) => {
   const { app } = await fixture(t);
   const root = app.runtime.ctx;
@@ -54,14 +50,42 @@ test('configured scopes share application resource owners', async (t) => {
 
 test('external services and their declared consumers compose through Cordis service ownership', async (t) => {
   const { paths, request } = await fixture(t);
-  copyGreeting(paths.plugins);
+  writePlugin(
+    paths.plugins,
+    'greeting-service',
+    `
+export const provide = ['exampleGreeting'];
+export function apply(ctx) {
+  ctx.provide('exampleGreeting', { greet: (name) => 'Hello, ' + name });
+}
+`,
+  );
+  writePlugin(
+    paths.plugins,
+    'greeting-route',
+    `
+import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+export const inject = ['exampleGreeting', 'harnessRoutes'];
+const hello = endpoint({
+  method: 'GET',
+  path: '/api/greeting/hello/:name',
+  input: Type.Object({ name: Type.String() }),
+  output: Type.Object({ greeting: Type.String() }),
+});
+export function apply(ctx) {
+  ctx.harnessRoutes.register(hello, ({ name }) => ({
+    greeting: ctx.exampleGreeting.greet(name) + (ctx.get('exampleSuffix') ?? ''),
+  }));
+}
+`,
+  );
   const patch = (data: unknown) => request('/settings', 'PATCH', { patches: data });
   const endpoint = '/greeting/hello/Harness';
   assert.equal(
     (
       await patch([
         {
-          insert: [{ id: 'greeting-route', name: '../../plugins/greeting/route.js', disabled: false }],
+          insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/plugin.js', disabled: false }],
         },
       ])
     ).status,
@@ -73,7 +97,9 @@ test('external services and their declared consumers compose through Cordis serv
       await patch([
         { id: 'greeting-route', disabled: false },
         {
-          insert: [{ id: 'greeting-service', name: '../../plugins/greeting/index.js', disabled: false }],
+          insert: [
+            { id: 'greeting-service', name: '../../plugins/greeting-service/plugin.js', disabled: false },
+          ],
         },
       ])
     ).status,
@@ -139,7 +165,29 @@ test('scoped plugins inherit services and contributions and release their own re
   const { app, paths, root, request, mock } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Finished greeting' : { tool: 'scoped_greeting', args: {} },
   );
-  copyGreeting(paths.plugins);
+  writePlugin(
+    paths.plugins,
+    'scoped-greeting',
+    `
+import { scopeOf } from '@catyugu/mini-harness/scopes';
+export const inject = ['exampleGreeting', 'harnessSessions', 'harnessTools'];
+export function apply(ctx) {
+  const sessions = ctx.harnessSessions;
+  const session = sessions.list().find(({ id }) => sessions.scope(id) === scopeOf(ctx));
+  if (!session) throw new Error('Mount the greeting tool in a session scope.');
+  ctx.harnessTools.register({
+    name: 'scoped_greeting', access: 'always', description: 'Return a greeting',
+    parameters: { type: 'object' },
+    async execute() {
+      return { state: 'finished', content: [{ type: 'text', text: ctx.exampleGreeting.greet(session.id) }] };
+    },
+  });
+  ctx.on('tool-presentation/content', ({ tool, content }) =>
+    tool === 'scoped_greeting' ? [{ type: 'text', text: 'Greeting returned.' }] : content,
+  );
+}
+`,
+  );
   const cleaned = join(root, 'released');
   writePlugin(
     paths.plugins,
@@ -188,7 +236,7 @@ export const apply = (ctx, config) => {
       ],
     },
     [sessionKey]: {
-      config: [{ id: 'scoped-tool', name: '../../plugins/greeting/tool.js', disabled: false }],
+      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-greeting/plugin.js', disabled: false }],
     },
   };
   const enabled = await request('/settings', 'PATCH', { patches: [scopeComposition(scopes)] });

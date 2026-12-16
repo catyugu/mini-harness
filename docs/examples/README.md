@@ -29,4 +29,4 @@ Run the project's `plugin add` command, append its YAML to `~/.mini-harness/prof
 
 ## Repository checks
 
-The test scripts prepare the Greeting service and Workbench fixtures against public declarations. The product build only ships the example projects. [Composition tests](../../test/plugins/composition.test.ts) exercise service ownership and scope inheritance; [browser tests](../../test/browser/plugins.spec.ts) exercise panel teardown and draft preservation. [Package verification](../../scripts/check-package.ts) builds and packs all four projects from the installed distribution and exercises them through the CLI and Web Profile. See [development](../development.md) for commands.
+The product build ships the example projects as source. [Package verification](../../scripts/check-package.ts) builds and packs all four from the installed distribution, installs them through the Profile CLI, and exercises them in the Web Profile. Its `--browser` check covers Workbench panel teardown and draft preservation. See [development](../development.md) for commands.
