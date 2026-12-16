@@ -200,7 +200,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   const thinkingNext = Promise.withResolvers<void>();
   const thinkingDone = Promise.withResolvers<void>();
   const firstThought = 'Inspect the workspace first.';
-  const nextThought = '\n' + 'Review the existing files.\n'.repeat(45) + 'Ready to list the directory.';
+  const nextThought = '\n' + 'Review the existing files. '.repeat(320) + 'Ready to list the directory.';
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
