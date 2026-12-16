@@ -352,7 +352,10 @@ async function checkExamples(installation: InstalledPackage) {
       const { ctx } = app;
       const { id } = await ctx.harnessSessions.create();
       const caller = await ctx.harnessProfileScopes.resolve(`session:${id}`);
-      const tool = caller.harnessTools.list({ resourceId: id }).find((t) => t.name === 'inspect');
+      const tool = caller
+        .get('harnessTools')
+        ?.list(id)
+        .find((t) => t.name === 'inspect');
       assert.ok(tool);
       const read = async (path: string, expected = 'finished') => {
         const {

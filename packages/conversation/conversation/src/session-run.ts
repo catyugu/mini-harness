@@ -169,7 +169,7 @@ async function runAgent(
       });
       return prepareModelMessages(capabilities, projected);
     };
-    const tools = ctx.get('harnessTools')?.list({ resourceId: id }) ?? [];
+    const tools = ctx.get('harnessTools')?.list(id) ?? [];
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
       name,
       description,

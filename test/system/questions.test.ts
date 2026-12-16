@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { historicalMessage, sendRun, toolRecords } from '../support/runs.ts';
+import { historicalMessage, sendRun, toolRecords, sessionTools } from '../support/runs.ts';
 import { deliveredMessage, isUserRecord, transcriptMessage } from '@mini-harness/conversation';
 
 const tool = 'ask_user_question';
@@ -30,7 +30,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const child = await ctx.harnessSessions.create({ ownerId: id });
   const execution = ctx.harnessConversation;
   ctx.harnessConversationPermissions.set(id, 'readOnly');
-  assert.ok(!ctx.harnessTools.list({ resourceId: child.id }).some(({ name }) => name === tool));
+  assert.ok(!sessionTools(ctx, child.id).some(({ name }) => name === tool));
   const path = '/sessions/' + id + '/questions';
   execution.send(id, { message: 'Ask', origin: { source: 'user' } });
   const run = expectPresent(execution.currentRun(id), 'question Run');

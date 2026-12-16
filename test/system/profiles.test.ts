@@ -29,7 +29,10 @@ import { waitUntil } from '../support/api-fixture.ts';
 const launch = { interactive: false as const, shutdown() {} };
 
 function inspector(ctx: Context, resourceId: string) {
-  const tool = ctx.harnessTools.list({ resourceId }).find(({ name }) => name === 'inspect');
+  const tool = ctx
+    .get('harnessTools')
+    ?.list(resourceId)
+    .find(({ name }) => name === 'inspect');
   assert.ok(tool);
   return async (path: string, expected = 'finished') => {
     const {
@@ -116,7 +119,9 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const { ctx } = app;
     const parent = await ctx.harnessSessions.create();
     const child = await ctx.harnessSessions.create({ ownerId: parent.id });
-    const inspect = inspector(ctx, parent.id);
+    const inspectSession = () =>
+      inspector(ctx.harnessProfileScopes.context(`session:${parent.id}`), parent.id);
+    const inspect = inspectSession();
     assert.match(await inspect('plugins/ui-files'), /browser · unobserved/);
     assert.match(await inspect('plugins/plugins'), /disabled/);
     assert.match(await inspect('plugins/core%3Atasks'), /active/);
@@ -166,7 +171,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal((await lookup('en/profiles#' + (page + 1))).state, 'error');
     await profile.update([{ id: 'documentation', disabled: true }]);
     assert.equal(docs().length, 0);
-    assert.match(await inspector(ctx, parent.id)('plugins/documentation'), /disabled/);
+    assert.match(await inspectSession()('plugins/documentation'), /disabled/);
     assert.equal(tool.binding.available(), false);
     await profile.update([{ id: 'documentation', disabled: false }]);
     assert.equal(docs().length, 1);
@@ -198,7 +203,7 @@ test('Inspect checks direct installations and source grants without import or ac
   t.after(() => app.close());
   const { ctx } = app;
   ctx.provide('harnessToolPolicy', () => true);
-  const cancellable = ctx.harnessTools.list({ resourceId: 'test' }).find((t) => t.name === 'inspect');
+  const cancellable = ctx.harnessTools.list('test').find((t) => t.name === 'inspect');
   assert.ok(cancellable);
   await assert.rejects(runTool(cancellable, 'cancel', { path: 'packages' }, { signal: AbortSignal.abort() }));
   const read = inspector(ctx, 'test');

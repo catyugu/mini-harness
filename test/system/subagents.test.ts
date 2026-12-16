@@ -11,15 +11,18 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { Context } from '@mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { historicalMessage, activeRunCount, seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
+import {
+  historicalMessage,
+  activeRunCount,
+  seedInboxPause,
+  sendRun,
+  toolRecords,
+  sessionTools,
+} from '../support/runs.ts';
 
 function gate() {
   const { promise, resolve } = Promise.withResolvers<void>();
   return { promise, release: () => resolve() };
-}
-
-function sessionTools(ctx: Context, resourceId: string) {
-  return ctx.harnessTools.list({ resourceId, scope: ctx.harnessSessions.runScope(resourceId) });
 }
 
 function agentTool(ctx: Context, resourceId: string, name: string) {

@@ -10,14 +10,20 @@ A registration belongs to the caller’s service, scope and Fiber. Passing a pro
 
 The synchronous disposer returned by `register` may run inside the tool itself. It removes the definition and requests cancellation, including background calls. Dispose the provider Fiber to wait for outstanding work before releasing resources. Give independently disposable resources their own provider Fiber.
 
-Resource-bound discovery and invocation both check policy. A standalone selection needs no resource policy. `access: 'normal'` requires Normal mode; `access: 'always'` permits both modes. Recheck `context.assertAllowed()` after asynchronous preparation and before a new side effect.
+Replace `list({ resourceId: id })` with `list(id)`. Always pass the ID for session calls. The ID identifies a resource; it neither switches services nor grants access. The caller’s Cordis `Context` determines the registry, visible contributions, factory dependencies and `harnessToolPolicy`. An invisible factory yields to the next layer. A policy denial never does. Discovery and execution both require a policy that admits the tool.
+
+Use `list()` only for standalone static tools. It neither instantiates factories nor checks resource policy. `access: 'normal'` requires Normal mode; `access: 'always'` permits both modes. Recheck `context.assertAllowed()` after asynchronous preparation and before a new side effect.
 
 ## Invocation
 
-Import `runTool` from `@catyugu/mini-harness/tools/execution`. It validates the arguments and settles on the provider Fiber.
+During a Run, use the Run context supplied by `runs/setup`. To cross environments, inject `harnessProfileScopes`, wait for the target session to be ready and read the service there. Do not pass a scope to the root tool service. Import `runTool` from `@catyugu/mini-harness/tools/execution`. It validates the arguments and settles on the provider Fiber.
 
 ```ts
-const tool = ctx.harnessTools.list({ resourceId: sessionId }).find(({ name }) => name === 'documentation');
+const target = await ctx.harnessProfileScopes.resolve(`session:${id}`, signal);
+const tool = target
+  .get('harnessTools')
+  ?.list(id)
+  .find(({ name }) => name === 'documentation');
 if (tool) await runTool(tool, callId, { path: 'modules/tools' }, { signal });
 ```
 

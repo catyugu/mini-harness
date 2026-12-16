@@ -1,7 +1,7 @@
 import { scopeComposition } from '../support/profile.ts';
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
-import { seedInboxPause, sendRun, toolJson, toolRecords } from '../support/runs.ts';
+import { seedInboxPause, sendRun, toolJson, toolRecords, sessionTools } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import { pendingApproval, decideApproval } from '../support/approval.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
@@ -15,13 +15,6 @@ import type { StreamEvent } from '@mini-harness/conversation/stream';
 import { realpath } from 'node:fs/promises';
 
 type Request = Awaited<ReturnType<typeof fixture>>['request'];
-
-function sessionTools(ctx: Context, id: string) {
-  return ctx.harnessProfileScopes
-    .context(`session:${id}`)
-    .get('harnessTools')!
-    .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) });
-}
 
 function tool(ctx: Context, id: string, name: string) {
   return expectPresent(
