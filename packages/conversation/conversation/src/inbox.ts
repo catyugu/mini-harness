@@ -12,7 +12,7 @@ import { defaultMessageMode, messageModes, type MessageMode, type InboxEntry } f
 
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { MessageOrigin } from '@mini-harness/input';
+import { presentationParts, type MessageOrigin } from '@mini-harness/input';
 import type { PreparedInput } from './execution-api.ts';
 
 export interface InboxItem extends PreparedInput {
@@ -39,7 +39,7 @@ export function inboxRecord<Event extends InboxEvent>(event: Event): PluginRecor
   };
   if (event.type === 'enqueue') {
     record.key = 'input:' + event.item.id;
-    record.attachments = event.item.original.attachments.map(({ id }) => id);
+    if (event.item.resources?.length) record.attachments = [...event.item.resources];
   }
   return record;
 }
@@ -65,9 +65,9 @@ class InboxProjection {
           !item.id ||
           !messageModes.includes(item.mode) ||
           typeof item.text !== 'string' ||
-          !Array.isArray(item.images) ||
+          (item.imageCount !== undefined &&
+            (!Number.isSafeInteger(item.imageCount) || item.imageCount < 0)) ||
           typeof item.original?.userText !== 'string' ||
-          !Array.isArray(item.original.attachments) ||
           !item.origin ||
           this.accepted.has(item.id)
         )
@@ -121,7 +121,7 @@ class InboxProjection {
       origin: item.origin,
       timestamp: this.accepted.get(item.id)!,
       text: item.original.userText,
-      attachments: [...item.original.attachments],
+      parts: presentationParts(item.original),
     });
     const entries: InboxEntry[] = [];
     for (const item of this.pending.values()) entries.push({ ...view(item), state: 'pending' });

@@ -12,8 +12,9 @@ export function apply(ctx: Context) {
       let text = '';
       const received = await input.advance({
         prepare: async (item) => {
+          if (item.imageCount) return 'This example Run accepts text only';
           text = item.text;
-          return { content: [{ type: 'text', text }, ...item.images] };
+          return { content: [{ type: 'text', text }] };
         },
       });
       if (!received) return;

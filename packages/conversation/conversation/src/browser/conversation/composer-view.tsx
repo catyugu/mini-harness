@@ -17,10 +17,6 @@ import type {
 } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
-import { decodedSize } from '@mini-harness/input';
-import type { PreviewResource } from '@mini-harness/file-preview';
-import type { DraftAttachment } from '../client.ts';
-import { FileAttachment } from './attachment-view.tsx';
 import { hasPluginTask } from './composer-model.ts';
 
 function SuggestionList({
@@ -103,27 +99,9 @@ function SuggestionList({
 export function registerComposer(ctx: Context) {
   const { miniComposer: model, miniSelection: selection } = ctx;
   const current = ctx.miniSessions.current;
-  const previewChanged = (listener: () => void) =>
-    ctx.on('internal/service', (name) => {
-      if (name === 'miniFilePreview') listener();
-    });
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   const slots = ctx.miniSlots;
-  const input = { current: null as HTMLInputElement | null };
-  const openAttachments = () => input.current?.click();
-  slots.inject('conversation.composer', () =>
-    slots.register(
-      {
-        name: 'conversation.composer',
-        id: 'attachments',
-        order: -10,
-        inject: () => ({ openAttachments }),
-        locale: 'conversation',
-      },
-      ({ openAttachments, t }) => <Button icon="attach" label={t('attachFiles')} onClick={openAttachments} />,
-    ),
-  );
   slots.inject('conversation.composer-submit', () =>
     slots.register(
       { name: 'conversation.composer-submit', key: 'send' },
@@ -135,45 +113,18 @@ export function registerComposer(ctx: Context) {
     ),
   );
 
-  model.command({
-    name: 'file',
-    aliases: ['attach', 'upload'],
-    group: { en: 'Add', zh: '添加' },
-    description: { en: 'Upload files from your device', zh: '从设备上传文件' },
-    run: openAttachments,
-  });
-  const resource = (file: DraftAttachment, signal: AbortSignal): PreviewResource => ({
-    ...file,
-    kind: 'memory',
-    key: file.key,
-    size: decodedSize(file.data),
-    signal,
-  });
   return {
     hooks: {
       draft: model,
       session: current,
       selection,
-      preview: {
-        getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
-        subscribe: previewChanged,
-      },
     },
-    attachmentTarget: (file: DraftAttachment, signal: AbortSignal) =>
-      ctx.get('miniFilePreview')?.target(resource(file, signal), selection.selectedWorkspace).kind,
-    openAttachment: (file: DraftAttachment, signal: AbortSignal) => {
-      if (!signal.aborted)
-        ctx.get('miniFilePreview')?.open(resource(file, signal), selection.selectedWorkspace);
-    },
-    removeAttachment: (index: number) => model.removeAttachment(index),
-    input,
     mountEditor: (
       nodes: Parameters<typeof createComposer>[1],
       update: Parameters<typeof createComposer>[2],
       signal: AbortSignal,
     ) => createComposer(ctx, nodes, update, signal),
     send: () => model.send(),
-    addFiles: (files: File[]) => model.addFiles(files),
     cancelEdit: () => model.cancelEdit(),
     cancelTask: (taskId: string, signal: AbortSignal) => {
       const visit = current.signal;
@@ -184,8 +135,6 @@ export function registerComposer(ctx: Context) {
           if (!signal.aborted && !visit.aborted) report(error);
         });
     },
-    report,
-    visit: () => ctx.miniSessions.current.signal,
   };
 }
 
@@ -193,6 +142,8 @@ type ComposerProps = SlotViewProps &
   InjectFace<ReturnType<typeof registerComposer>> &
   PropsLocale<'conversation'> &
   PropsRenderSlots<
+    | 'conversation.editor'
+    | 'conversation.composer-body'
     | 'conversation.composer-policy'
     | 'conversation.composer'
     | 'conversation.composer-primary'
@@ -204,33 +155,25 @@ export function Composer({
   useDraft,
   useSession,
   useSelection,
-  usePreview,
-  attachmentTarget,
-  openAttachment,
-  removeAttachment,
   renderSlot,
-  input,
+  renderSlotChain,
   mountEditor,
   send,
-  addFiles,
   cancelEdit,
   cancelTask,
-  report,
-  visit,
   t,
   text,
   formatError,
 }: ComposerProps) {
-  usePreview((value) => value);
   const draft = useDraft((value) => value);
-  const { attachments, revision } = draft;
+  const { revision } = draft;
   useSelection((value) => value);
   const run = useSession((value) => value);
   const task = run?.data?.summary.task;
   const showStop = Boolean(task && (hasPluginTask(run?.data) || !draft.hasInput));
   const disabled =
     !draft.hasInput ||
-    draft.loading ||
+    draft.blocked ||
     draft.awaitingAcceptance ||
     Boolean(run && !run.data) ||
     Boolean(run?.operation) ||
@@ -240,7 +183,6 @@ export function Composer({
   const [suggestionState, setSuggestions] = useState(emptySuggestions);
   const editorHost = useRef<HTMLDivElement>(null);
   const controller = useRef<ReturnType<typeof createComposer>>(null);
-  const [dragging, setDragging] = useState(false);
 
   useLayoutEffect(() => {
     const lifetime = new AbortController();
@@ -267,22 +209,12 @@ export function Composer({
   return (
     <form
       id="composer"
-      className={dragging ? `${css.composer!} ${css.dragging!}` : css.composer!}
+      className={css.composer!}
       ref={form}
       onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
       onSubmit={(event) => {
         event.preventDefault();
         if (!signal.aborted) void send();
-      }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(event) => {
-        event.preventDefault();
-        setDragging(false);
-        if (!signal.aborted) void addFiles([...event.dataTransfer.files]);
       }}
     >
       <div id="draftMode" className={css['draft-mode']!} hidden={!revision}>
@@ -297,48 +229,31 @@ export function Composer({
           {t('cancel')}
         </button>
       </div>
-      <input
-        ref={input}
-        type="file"
-        name="attachments"
-        multiple
-        hidden
-        onInput={({ currentTarget }) => {
-          void addFiles([...(currentTarget.files ?? [])]).catch(report);
-          currentTarget.value = '';
-        }}
-      />
-      <div id="attachments" className={css.attachments!} hidden={!attachments.length}>
-        {attachments.map((file, index) => (
-          <div className={css.attachment!} key={file.key}>
-            <FileAttachment
-              file={{ ...file, size: decodedSize(file.data) }}
-              data={file.data}
-              open={attachmentTarget(file, visit()) ? () => openAttachment(file, visit()) : undefined}
-              popup={attachmentTarget(file, visit()) === 'tab' ? undefined : 'dialog'}
-              t={t}
-            />
-            <Button
-              icon="close"
-              label={t('removeFile', { name: file.name })}
-              onClick={() => removeAttachment(index)}
-            />
-          </div>
-        ))}
-      </div>
-      <SuggestionList
-        t={t}
-        text={text}
-        formatError={formatError}
-        state={suggestionState}
-        host={suggestions}
-        highlight={(selected) =>
-          setSuggestions((previous) =>
-            previous.selected === selected ? previous : { ...previous, selected },
-          )
-        }
-      />
-      <div id="promptEditor" ref={editorHost} />
+      {renderSlot('conversation.composer-body', {})}
+      {renderSlotChain(
+        'conversation.editor',
+        { running: Boolean(task), hasInput: draft.hasInput },
+        {
+          overlay: true,
+          fallback: (
+            <>
+              <SuggestionList
+                t={t}
+                text={text}
+                formatError={formatError}
+                state={suggestionState}
+                host={suggestions}
+                highlight={(selected) =>
+                  setSuggestions((previous) =>
+                    previous.selected === selected ? previous : { ...previous, selected },
+                  )
+                }
+              />
+              <div id="promptEditor" ref={editorHost} />
+            </>
+          ),
+        },
+      )}
       <div className={css['composer-footer']!}>
         <div className={css['composer-controls']!}>
           <div id="composerPolicy" className={css.composerPolicy!}>

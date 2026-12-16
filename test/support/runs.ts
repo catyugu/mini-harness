@@ -61,7 +61,7 @@ export function activeRunCount(ctx: Pick<Context, 'harnessConversation' | 'harne
 
 /** Historical log fixture: seed an already persisted message without starting an execution. */
 export function historicalMessage(
-  data: { runId: string } & (
+  data: { runId: string; resources?: readonly string[] } & (
     | { message: NativeAssistantMessage; presentation?: never; origin?: never }
     | { message: NativeUserMessage; presentation: PreparedMessage; origin: MessageOrigin }
   ),
@@ -69,8 +69,12 @@ export function historicalMessage(
   return {
     type: 'plugin-record',
     namespace: 'conversation/message',
-    data,
-    ...(data.presentation ? { attachments: data.presentation.attachments.map(({ id }) => id) } : {}),
+    data: {
+      runId: data.runId,
+      message: data.message,
+      ...(data.presentation ? { presentation: data.presentation, origin: data.origin } : {}),
+    },
+    ...(data.resources?.length ? { attachments: [...data.resources] } : {}),
   };
 }
 
@@ -90,7 +94,6 @@ export function seedInbox(
     id: string;
     mode: NonNullable<RunSubmission['mode']>;
     text: string;
-    images: [];
   },
 ) {
   log.append({
@@ -102,7 +105,8 @@ export function seedInbox(
       item: {
         ...item,
         origin: item.origin ?? { source: 'user' },
-        original: { userText: item.text, attachments: [] },
+        original: { userText: item.text },
+        imageCount: 0,
       },
     },
   });

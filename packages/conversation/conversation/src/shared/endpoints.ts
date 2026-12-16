@@ -57,7 +57,6 @@ export const executionEndpoints = {
     ),
     output: Type.Object({ messageId: Type.String() }),
     status: 202,
-    maxBody: 20 * 1024 * 1024,
   }),
   discardQueue: endpoint({
     method: 'DELETE',
@@ -98,7 +97,6 @@ export const executionEndpoints = {
     ),
     output: Type.Object({ messageId: Type.String() }),
     status: 202,
-    maxBody: 20 * 1024 * 1024,
   }),
 };
 
@@ -118,7 +116,6 @@ export const conversationEndpoints = {
     ),
     output: Type.Object({ session: SessionSummarySchema, messageId: Type.String() }),
     status: 201,
-    maxBody: 20 * 1024 * 1024,
   }),
   search: endpoint({
     method: 'GET',

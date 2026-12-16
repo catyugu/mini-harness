@@ -53,17 +53,19 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
           'workspace.welcome': { kind: 'single', scope: 'root' },
           'conversation.history': { kind: 'single', scope: 'resource' },
           'conversation.composer-header': { kind: 'list', scope: 'optional-resource' },
-          'conversation.composer-view': { kind: 'chain', scope: 'optional-resource' },
+          'conversation.editor': { kind: 'chain', scope: 'optional-resource' },
           'conversation.hero.frame': { kind: 'hoc', scope: 'optional-resource' },
           'conversation.composer-policy': { kind: 'single', scope: 'optional-resource' },
           'conversation.composer-primary': { kind: 'single', scope: 'optional-resource' },
           'conversation.composer-submit': { kind: 'single', scope: 'optional-resource' },
+          'conversation.composer-body': { kind: 'list', scope: 'optional-resource' },
           'conversation.composer': { kind: 'list', scope: 'optional-resource' },
           'conversation.composer-footer': { kind: 'list', scope: 'optional-resource' },
         },
         inject: () => ({
           ...composerFace,
           hooks: { ...composerFace.hooks, session: current, composer, feedback: feedbackSource },
+          summarize: (parts: Readonly<Record<string, unknown>>) => ctx.bail('conversation/summary', parts),
           cancelQueue(signal: AbortSignal, id?: string) {
             const visit = current.signal;
             void current
@@ -85,8 +87,8 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
           useComposer,
           useFeedback,
           renderSlot,
-          renderSlotChain,
           cancelQueue,
+          summarize,
           t,
           text,
           formatError,
@@ -140,6 +142,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                   {renderSlot('conversation.composer-header', {})}
                 </div>
                 <QueueView
+                  summarize={summarize}
                   queue={state?.data?.inputs.filter((item) => item.mode !== 'steer') ?? []}
                   cancel={(id) => cancelQueue(signal, id)}
                   t={t}
@@ -161,18 +164,11 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                 >
                   {feedback}
                 </div>
-                <div id="attachmentError" className={`${css.status!} ${css.error!}`} role="status">
-                  {draft.attachmentError === undefined ? '' : formatError(draft.attachmentError)}
-                </div>
                 <div id="submissionError" className={`${css.status!} ${css.error!}`} role="status">
                   {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
                 </div>
                 <div id="composerOutlet">
-                  {renderSlotChain(
-                    'conversation.composer-view',
-                    { running: Boolean(session?.task), hasInput: draft.hasInput },
-                    { fallback: <Composer {...props} />, overlay: true },
-                  )}
+                  <Composer {...props} />
                 </div>
                 <div id="composerFooter">{renderSlot('conversation.composer-footer', {})}</div>
               </div>

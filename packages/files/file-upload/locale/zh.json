@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/file-upload/host": {
+      "title": "文件上传",
+      "description": "将设备上的文件随消息一起发送。"
+    }
+  }
+}

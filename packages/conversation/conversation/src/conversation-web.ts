@@ -1,3 +1,6 @@
+import type { RouteRequest } from '@mini-harness/transport';
+import type { InputContribution, InputTarget } from './index.ts';
+import { DomainError } from '@mini-harness/platform/errors';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { conversationEndpoints, executionEndpoints as endpoints } from './shared/endpoints.ts';
@@ -14,6 +17,39 @@ function setupRoutes(ctx: Context) {
     harnessSessions: sessions,
     harnessConversation: execution,
   } = ctx;
+  // Resolve a contribution only after the durable message key is known to be new.
+  async function submit<T extends { draftId?: string; references?: Record<string, string> }, R>(
+    request: RouteRequest,
+    input: T,
+    context: Omit<InputTarget, 'request' | 'draftId'>,
+    accept: (
+      data: Omit<T, 'draftId' | 'references'> & { compose: () => InputContribution[] },
+    ) => R | Promise<R>,
+  ) {
+    const { draftId, references, ...fields } = input;
+    const parts: InputContribution[] = [];
+    let committed = false;
+    const compose = () => {
+      for (const [key, reference] of Object.entries(references ?? {})) {
+        if (!draftId) throw new DomainError('invalid_input', 'Missing draft identity');
+        const part = ctx.bail('conversation/compose', key, reference, { ...context, draftId, request });
+        if (!part || part.key !== key)
+          throw new DomainError('invalid_input', 'Message content provider unavailable');
+        parts.push(part);
+      }
+      return parts;
+    };
+    try {
+      const result = await accept({ ...fields, compose });
+      committed = true;
+      return result;
+    } finally {
+      for (const part of parts) part.settle?.(committed);
+    }
+  }
+  function target(sessionId: string) {
+    return { sessionId, workspaceId: sessions.assertAvailable(sessionId).workspaceId };
+  }
   changes.register('sessions');
   ctx.on('conversation/waiting-for-user-changed', (id) => changes.invalidate('sessions', id));
   ctx.on('session/changed', ({ id }) => changes.invalidate('sessions', id));
@@ -25,7 +61,9 @@ function setupRoutes(ctx: Context) {
     const records = id?.length ? [...new Set(id)].flatMap((key) => sessions.get(key) ?? []) : sessions.list();
     return records.map(({ id }) => execution.summary(id));
   });
-  routes.register(conversationEndpoints.create, (input) => execution.create(input));
+  routes.register(conversationEndpoints.create, (input, request) =>
+    submit(request, input, { workspaceId: input.workspaceId ?? null }, (data) => execution.create(data)),
+  );
   routes.register(conversationEndpoints.snapshot, ({ id }) => execution.snapshot(id));
   routes.register(conversationEndpoints.history, ({ id, leafId }) => execution.history(id, leafId || null));
   routes.register(conversationEndpoints.events, ({ id, epoch, after = 0 }, { stream, response }) => {
@@ -46,7 +84,11 @@ function setupRoutes(ctx: Context) {
   routes.register(endpoints.fork, ({ id, sourceEntryId, ...input }) =>
     sessions.fork({ sessionId: id, entryId: sourceEntryId }, input),
   );
-  routes.register(endpoints.revise, ({ id, ...input }) => ({ messageId: execution.revise(id, input) }));
+  routes.register(endpoints.revise, ({ id, ...input }, request) =>
+    submit(request, input, { ...target(id), sourceEntryId: input.sourceEntryId }, (data) => ({
+      messageId: execution.revise(id, data),
+    })),
+  );
   routes.register(endpoints.discardQueue, ({ id }, { signal }) =>
     execution.cancelQueue(id, undefined, signal),
   );
@@ -66,7 +108,9 @@ function setupRoutes(ctx: Context) {
     });
     return { ok: true as const };
   });
-  routes.register(endpoints.submit, ({ id, ...input }) => ({
-    messageId: execution.send(id, { ...input, origin: { source: 'user' } }),
-  }));
+  routes.register(endpoints.submit, ({ id, ...input }, request) =>
+    submit(request, input, target(id), (data) => ({
+      messageId: execution.send(id, { ...data, origin: { source: 'user' } }),
+    })),
+  );
 }

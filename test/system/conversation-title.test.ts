@@ -1,3 +1,4 @@
+import { stagedInput } from '../support/uploads.ts';
 import { transcriptMessage } from '@mini-harness/conversation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -107,10 +108,11 @@ test(
     const attachment = {
       name: 'report.txt',
       mimeType: 'text/plain',
-      data: Buffer.from('Uploaded contents').toString('base64'),
+      bytes: Buffer.from('Uploaded contents'),
     };
+    const part = await stagedInput(ctx.harnessState.paths.home, [attachment]);
     assert.equal(
-      await sendRun(ctx, session.id, '', undefined, { model, attachments: [attachment] }),
+      await sendRun(ctx, session.id, '', undefined, { model, compose: () => [part] }),
       'Main reply',
     );
     assert.equal(titleOf(session.id), 'report.txt');

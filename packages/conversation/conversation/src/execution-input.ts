@@ -14,9 +14,8 @@ import type { MessageMode } from './shared/stream.ts';
 import type { SessionReplay } from './events.ts';
 import { acceptToolResult, recordToolExecution } from './tool-journal.ts';
 
-const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
-  content: [{ type: 'text', text }, ...images],
-});
+const prepareUnchanged: PrepareDelivery = async ({ text, imageCount }) =>
+  imageCount ? 'This execution strategy cannot prepare images' : { content: [{ type: 'text', text }] };
 
 /** Bind submissions to the strategy call, including its cancellation cleanup. */
 export async function withExecutionInput(
@@ -51,20 +50,23 @@ export async function withExecutionInput(
   }
 
   function commit(
-    { origin, original, model: requestedModel }: PreparedInput,
+    { origin, original, resources, model: requestedModel }: PreparedInput,
     { content, selection }: PreparedDelivery,
     messageId: string,
     edit?: InboxItem['revision'],
   ) {
     const message = { role: 'user', content, timestamp: Date.now() } as const;
-    const event = messageRecord({
-      message,
-      runId: task.id,
-      presentation: original,
-      ...(selection ? { selection } : {}),
-      messageId,
-      origin,
-    });
+    const event = messageRecord(
+      {
+        message,
+        runId: task.id,
+        presentation: original,
+        ...(selection ? { selection } : {}),
+        messageId,
+        origin,
+      },
+      resources,
+    );
     if (edit && !(edit.expectedLeafId === null || branchEntry(log, edit.expectedLeafId)))
       throw new Error('Conversation branch changed before revision was committed');
     const entry = edit ? log.appendAt(event, edit.parentId, log.leafId) : log.append(event);

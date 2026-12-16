@@ -2,7 +2,7 @@ import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
-import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
+import type { SessionCreation, SessionContents } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
@@ -389,26 +389,26 @@ class Conversation implements ConversationPort {
     const mode = message.mode ?? this.ctx.bail(scope, 'runs/default-message-mode') ?? 'interrupt';
     this.assertOpen();
     const submission = { ...message, origin, mode };
-    const prepared = prepareInboxSubmission(submission, mode, submissionIdentity(submission));
+    const identity = submissionIdentity(submission);
     const session = await this.registry.createInitialized(
       {
         ...(workspaceId === undefined ? {} : { workspaceId }),
         ...(options === undefined ? {} : { options }),
       },
       {
-        key: 'conversation:' + prepared.messageId,
-        validate: (session) => {
+        key: 'conversation:' + identity.messageId,
+        prepare: (session) => {
+          const prepared = prepareInboxSubmission(submission, mode, identity);
           const scope = session.workspaceId
             ? this.ctx.harnessProfileScopes.context(`workspace:${session.workspaceId}`)
             : this.ctx;
           if (origin.source === 'user') this.validateInput(scope, prepared.record.data.item);
+          return { records: [prepared.record], attachments: prepared.attachments };
         },
-        records: [prepared.record],
-        attachments: prepared.attachments,
       },
     );
     this.wake(session.id);
-    return { session: this.summary(session.id), messageId: prepared.messageId };
+    return { session: this.summary(session.id), messageId: identity.messageId };
   }
 
   private validateInput(
@@ -422,7 +422,7 @@ class Conversation implements ConversationPort {
 
   prepare(
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
-  ): Pick<SessionInitialization, 'records' | 'attachments'> {
+  ): SessionContents {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
@@ -674,14 +674,8 @@ class Conversation implements ConversationPort {
         { ...input, ...options },
         transcriptSelection(log, input.revision ? input.revision.parentId : log.leafId),
       );
-      const missing = input.original.attachments.filter(
-        ({ id: contentId }) => !this.registry.readAttachment(id, contentId),
-      );
-      if (missing.length)
-        throw new DomainError(
-          'invalid_input',
-          'Original uploads are unavailable: ' + missing.map(({ name }) => name).join(', '),
-        );
+      if (input.resources?.some((key) => this.registry.attachmentSize(id, key) === undefined))
+        throw new DomainError('invalid_input', 'Original input resources are unavailable');
       new Inbox(log).retry(input.id, options);
       this.wake(id);
       return;

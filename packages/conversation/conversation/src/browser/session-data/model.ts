@@ -8,7 +8,8 @@ import {
 import { remoteCall, stream, RemoteError, wait } from '@mini-harness/transport/client';
 import { executionEndpoints as execution } from '../../shared/endpoints.ts';
 import { conversationEndpoints as conversation } from '../../shared/endpoints.ts';
-import type { RevisionTarget, RunSubmission } from '../../index.ts';
+import type { RevisionTarget } from '../../index.ts';
+import type { DraftSubmission } from '../client.ts';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { ClientSession, SessionState } from '../client.ts';
 import { createNotifier } from '@mini-harness/ui-runtime';
@@ -130,7 +131,7 @@ export function createSession(
     }
   }
 
-  async function admit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget) {
+  async function admit(input: DraftSubmission, revision?: RevisionTarget) {
     return mutate(revision ? 'revise' : 'submit', async () => {
       if (!state.data) await ready;
       signal.throwIfAborted();

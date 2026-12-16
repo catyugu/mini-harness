@@ -4,7 +4,6 @@ import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
 import { type LiveRecord, type RunTermination, type InboxEntry } from '../../shared/stream.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
-import type { PreviewResource } from '@mini-harness/file-preview';
 import {
   DisclosureRow,
   FileTypeIcon,
@@ -16,12 +15,8 @@ import {
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
 import type { SessionState } from '../client.ts';
-import type { ResourceSnapshot } from '@mini-harness/ui-runtime';
-import type { StoredAttachment } from '@mini-harness/input';
 import type { MessageFooterTarget } from '../client.ts';
-import type { RenderSlot, SnapshotSelector, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
-import { imageMimeType } from '@mini-harness/input';
-import { FileAttachment } from './attachment-view.tsx';
+import type { RenderSlot, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
@@ -277,55 +272,9 @@ function LiveMarkdown({
   );
 }
 
-function StoredFile({
-  file,
-  visit,
-  useImage,
-  target,
-  open,
-  t,
-  formatError,
-}: PropsLocale<'conversation'> & {
-  file: StoredAttachment;
-  visit: Visit;
-  useImage<S>(
-    descriptor: { sessionId: string; attachmentId: string } | undefined,
-    select: (value: ResourceSnapshot<string>) => S,
-  ): S;
-  target(resource: PreviewResource, workspaceId: string | undefined): 'tab' | 'dialog' | 'media' | undefined;
-  open(resource: PreviewResource, visit: Visit): void;
-}) {
-  const resource: PreviewResource = {
-    kind: 'attachment',
-    sessionId: visit.sessionId,
-    id: file.id,
-    name: file.name,
-    mimeType: file.mimeType,
-  };
-  const image = useImage(
-    imageMimeType.test(file.mimeType) ? { sessionId: visit.sessionId, attachmentId: file.id } : undefined,
-    (value) => value,
-  );
-  const kind = target(resource, visit.workspaceId);
-  return (
-    <FileAttachment
-      file={file}
-      data={image.data}
-      error={image.error === undefined ? undefined : formatError(image.error)}
-      popup={kind && kind !== 'tab' ? 'dialog' : undefined}
-      open={kind ? () => open(resource, visit) : undefined}
-      t={t}
-    />
-  );
-}
-
 export function registerHistory(ctx: Context) {
   const { miniComposer: composer, miniSessions: sessions, miniSlots: slots } = ctx;
   const recordOutlet = slots.outlet('conversation.record');
-  const previewChanged = (listener: () => void) =>
-    ctx.on('internal/service', (name) => {
-      if (name === 'miniFilePreview') listener();
-    });
   const t = ctx.locale.bind('conversation');
   const report = (message: unknown) => ctx.emit('conversation/feedback', message);
   slots.inject('conversation.history', () =>
@@ -334,6 +283,7 @@ export function registerHistory(ctx: Context) {
         name: 'conversation.history',
         key: 'history',
         children: {
+          'conversation.user-content': { kind: 'list', scope: 'resource' },
           'conversation.record': { kind: 'keyed', scope: 'resource' },
           'conversation.message-footer': { kind: 'list', scope: 'resource' },
         },
@@ -344,15 +294,8 @@ export function registerHistory(ctx: Context) {
             hooks: {
               session: source,
               rows: createTimeline(source, recordOutlet, ctx.fiber.signal),
-              preview: { getSnapshot: () => Boolean(ctx.get('miniFilePreview')), subscribe: previewChanged },
               composer,
               sessions,
-            },
-            keyedHooks: { image: sessions.attachmentSource },
-            attachmentTarget: (resource: PreviewResource, workspaceId: string | undefined) =>
-              ctx.get('miniFilePreview')?.target(resource, workspaceId).kind,
-            openAttachment: (resource: PreviewResource, visit: Visit) => {
-              if (!visit.signal.aborted) ctx.get('miniFilePreview')?.open(resource, visit.workspaceId);
             },
             openPath(path: string) {
               if (path.startsWith('/')) return report(t('relativeLink'));
@@ -380,10 +323,6 @@ export function registerHistory(ctx: Context) {
         signal,
         useSession,
         useRows,
-        usePreview,
-        useImage,
-        attachmentTarget,
-        openAttachment,
         scopeId: sessionId,
         useComposer,
         useSessions,
@@ -393,8 +332,6 @@ export function registerHistory(ctx: Context) {
         markViewed,
         retry,
         t,
-        text: translateText,
-        formatError,
       }) {
         const labels = useMemo(
           () => ({
@@ -409,7 +346,6 @@ export function registerHistory(ctx: Context) {
         const run = useSession((value) => value?.data?.run);
         const leafId = useSession((value) => value?.data?.leafId);
         const rows = useRows((value) => value);
-        usePreview((value) => value);
         const workspaceId = useSession((value) => value?.data?.summary.workspaceId ?? undefined);
         const visitSignal = signal;
         const sending = useComposer((value) => value.awaitingAcceptance);
@@ -516,26 +452,9 @@ export function registerHistory(ctx: Context) {
         function userMessage(message: UserMessage | (InboxEntry & { type: 'input' }), visit: Visit) {
           const text = message.text;
           const notification = notificationLabel(message.origin, t);
-          const attachments = message.attachments;
           const content = (
             <>
-              {attachments.length > 0 && (
-                <div className={css['message-attachments']!} role="group" aria-label={t('attachments')}>
-                  {attachments.map((file, index) => (
-                    <StoredFile
-                      key={file.id + ':' + index}
-                      file={file}
-                      visit={visit}
-                      useImage={useImage}
-                      target={attachmentTarget}
-                      open={openAttachment}
-                      t={t}
-                      text={translateText}
-                      formatError={formatError}
-                    />
-                  ))}
-                </div>
-              )}
+              {renderSlot('conversation.user-content', { parts: message.parts }, { signal: visit.signal })}
               {text &&
                 (notification ? (
                   <MarkdownText text={text} labels={labels} />

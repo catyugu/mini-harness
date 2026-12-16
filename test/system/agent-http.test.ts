@@ -1,3 +1,4 @@
+import { stagedInput } from '../support/uploads.ts';
 import { sendRun, readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -179,15 +180,14 @@ test(
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',
     );
     const { harnessConversation: runs } = app.runtime.ctx;
-    await sendRun(app.runtime.ctx, session.id, '', undefined, {
-      attachments: [
-        {
-          name: 'instruction.txt',
-          mimeType: 'text/plain',
-          data: Buffer.from('/skill:unavailable').toString('base64'),
-        },
-      ],
-    });
+    const part = await stagedInput(paths.home, [
+      {
+        name: 'instruction.txt',
+        mimeType: 'text/plain',
+        bytes: Buffer.from('/skill:unavailable'),
+      },
+    ]);
+    await sendRun(app.runtime.ctx, session.id, '', undefined, { compose: () => [part] });
     const sentAfterChange = JSON.stringify(mock.requests.at(-1));
     assert.match(sentAfterChange, /Mention the verification skill/);
     assert.match(sentAfterChange, /instruction\.txt/);

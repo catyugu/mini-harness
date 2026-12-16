@@ -113,7 +113,7 @@ export function apply(ctx) {
   }));
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
-    const restore = ctx.miniSlots.register({ name: 'conversation.composer-view', select: ({ running }) => running ? true : null, priority: -1 }, function Composer() {
+    const restore = ctx.miniSlots.register({ name: 'conversation.editor', select: ({ running }) => running ? true : null, priority: -1 }, function Composer() {
       return jsx('div', { children: 'Replacement composer' });
     });
     window.addEventListener('restore-composer', restore, { once: true, signal: ctx.fiber.signal });
@@ -344,11 +344,17 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(discard).toBeHidden();
     await expect(send).toBeEnabled();
     await page.unroute(queueRoute);
+    await page.locator('#composer input[type=file]').setInputFiles({
+      name: 'follow-up.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Queue-owned bytes'),
+    });
     await send.click();
-    await expect(page.getByText('Queue · Continue', { exact: true })).toBeVisible();
+    await expect(page.getByText('Queue · Continue · follow-up.txt', { exact: true })).toBeVisible();
     const activeSubscription = subscriptions;
     finish();
     await expect(answers).toHaveText(['First reply', 'Queue delivered']);
+    await expect(page.getByRole('button', { name: 'Preview follow-up.txt' })).toBeVisible();
     expect(subscriptions).toBe(activeSubscription);
     await expect(page.getByRole('button', { name: /^Message sending mode:/ })).toHaveCount(0);
     await prompt.fill('Wait for Stop');

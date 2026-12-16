@@ -50,7 +50,7 @@ export type PreviewResource =
       kind: 'memory';
       /** Stable unique identity assigned by the content owner. */
       key: string;
-      data: string;
+      blob: Blob;
       signal: AbortSignal;
     } & FileLabel);
 

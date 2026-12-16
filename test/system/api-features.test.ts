@@ -1,18 +1,19 @@
+import { uploadClient, uploadSelection } from '../support/uploads.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
-import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
+import { createHash, randomUUID } from 'node:crypto';
 import { runTool } from '@mini-harness/tools/execution';
 import type { AddressInfo } from 'node:net';
 
-import { fixture, editConfiguration } from '../support/api-fixture.ts';
+import { fixture, editConfiguration, waitUntil } from '../support/api-fixture.ts';
 import { fixtureProfileFile } from '../support/mock-provider.ts';
 import { parse } from 'yaml';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
-  const { app, paths, request, mock, finish } = await fixture(t);
+  const { app, paths, request, mock, finish, base, headers } = await fixture(t);
   const workspaces = app.runtime.ctx.harnessWorkspaces;
   const defaultId = workspaces.defaultId!;
   const scope = '/workspaces/' + defaultId;
@@ -114,21 +115,35 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   const { body: session } = await request('/sessions', 'POST', {});
   const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
+  const uploads = uploadClient({ base, headers });
+  const payloads = [
+    { name: 'one.png', mimeType: 'image/png', bytes: Buffer.from(png, 'base64') },
+    { name: 'note.md', mimeType: 'text/plain', bytes: Buffer.from('ATTACHED CONTENT') },
+    ...Array.from({ length: 7 }, (_, index) => ({
+      name: 'parts-' + index + '.txt',
+      mimeType: 'text/plain',
+      bytes: Buffer.from(String(index)),
+    })),
+    { name: 'large.bin', mimeType: 'application/octet-stream', bytes: Buffer.alloc(21 * 1024 * 1024, 0x3a) },
+  ];
+  const { draftId, references } = await uploads.attach(
+    { workspaceId: session.workspaceId, sessionId: session.id },
+    payloads,
+  );
   assert.equal(
     (
-      await request('/sessions/' + session.id + '/runs', 'POST', {
-        target: { leafId: null },
-        message: 'Read the image and text',
-        model,
-        attachments: [
-          { name: 'one.png', mimeType: 'image/png', data: png },
-          {
-            name: 'note.md',
-            mimeType: 'text/plain',
-            data: Buffer.from('ATTACHED CONTENT').toString('base64'),
-          },
-        ],
-      })
+      await request(
+        '/sessions/' + session.id + '/runs',
+        'POST',
+        {
+          target: { leafId: null },
+          message: 'Read the image and text',
+          model,
+          draftId,
+          references,
+        },
+        uploads.credential,
+      )
     ).status,
     202,
   );
@@ -140,21 +155,29 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   const history = (await request('/sessions/' + session.id + '/history')).body;
   const user = history.timeline.find((message: { role: string }) => message.role === 'user');
   assert.doesNotMatch(JSON.stringify(user), new RegExp(png.slice(0, 32)));
+  const files = user.parts.attachments;
   assert.deepEqual(
-    user.attachments.map(({ name, mimeType }: { name: string; mimeType: string }) => ({ name, mimeType })),
-    [
-      { name: 'one.png', mimeType: 'image/png' },
-      { name: 'note.md', mimeType: 'text/plain' },
-    ],
+    files.map(({ name, mimeType }: { name: string; mimeType: string }) => ({ name, mimeType })),
+    payloads.map(({ name, mimeType }) => ({ name, mimeType })),
   );
-  for (const [index, file] of user.attachments.entries()) {
-    const data = index === 0 ? png : Buffer.from('ATTACHED CONTENT').toString('base64');
-    assert.equal(file.size, Buffer.from(data, 'base64').length);
-    assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + file.id)).body, { data });
+  for (const [index, file] of files.entries()) {
+    const { bytes } = payloads[index]!;
+    assert.equal(file.size, bytes.length);
+    const response = await uploads.request('/sessions/' + session.id + '/attachments/' + file.id);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-length'), String(bytes.length));
+    const digest = createHash('sha256');
+    const reader = response.body!.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      digest.update(value);
+    }
+    assert.equal(digest.digest('hex'), createHash('sha256').update(bytes).digest('hex'));
   }
   const { body: sibling } = await request('/sessions', 'POST', {});
   assert.equal(
-    (await request('/sessions/' + sibling.id + '/attachments/' + user.attachments[0].id)).status,
+    (await uploads.request('/sessions/' + sibling.id + '/attachments/' + files[0].id)).status,
     404,
   );
   assert.equal(user.text, 'Read the image and text');
@@ -218,10 +241,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(afterHistory.status, 200);
   assert.deepEqual(afterHistory.body.timeline, history.timeline);
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
-  assert.equal(
-    (await request('/sessions/' + session.id + '/attachments/' + user.attachments[0].id)).status,
-    404,
-  );
+  assert.equal((await request('/sessions/' + session.id + '/attachments/' + files[0].id)).status, 404);
 });
 
 test('a trusted gateway can forward plugin routes without an additional host allowlist', async (t) => {
@@ -267,10 +287,9 @@ test('a trusted gateway can forward plugin routes without an additional host all
 
 test('unbound conversations use the startup directory and read committed uploads', async (t) => {
   const bytes = Buffer.from('workspace-free attachment');
-  const data = bytes.toString('base64');
   const attachmentId = createHash('sha256').update(bytes).digest('hex');
   let path = '';
-  const { request, finish, mock, app, paths } = await fixture(t, ({ messages }) => {
+  const { request, finish, mock, app, paths, base, headers } = await fixture(t, ({ messages }) => {
     if (messages.at(-1)?.role === 'tool') return 'Read complete';
     const prompt = messages.find(({ role }) => role === 'system')?.content ?? '';
     const match = /Original uploads are stored in ("(?:[^"\\]|\\.)*")/.exec(prompt);
@@ -282,13 +301,88 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(status, 201);
   assert.equal(session.workspaceId, null);
   writeFileSync(join(paths.cwd, 'AGENTS.md'), 'Startup directory instructions');
-  const started = await request('/sessions/' + session.id + '/runs', 'POST', {
-    target: { leafId: null },
-    message: 'Read attachment',
-    attachments: [{ name: 'note.txt', mimeType: 'text/plain', data }],
-  });
+  const uploads = uploadClient({ base, headers });
+  const target = { workspaceId: null, sessionId: session.id };
+  const staged = () =>
+    readdirSync(join(paths.home, '.uploads'), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => statSync(join(entry.parentPath, entry.name), { throwIfNoEntry: false })?.size);
+  const draftId = randomUUID();
+  const note = await uploads.put(draftId, target, { name: 'note.txt', mimeType: 'text/plain', bytes }, 0);
+  const same = await uploads.put(draftId, target, { name: 'copy.txt', mimeType: 'text/plain', bytes }, 1);
+  assert.deepEqual(staged(), [bytes.length], 'same-content staged files share one original');
+  const selector = uploadSelection(draftId, [note]);
+  const pathname = '/sessions/' + session.id + '/runs';
+  const submit = (credential = uploads.credential, input = selector, route = pathname) =>
+    request(
+      route,
+      'POST',
+      {
+        target: { leafId: null },
+        message: 'Read attachment',
+        messageId: 'streaming-fixture',
+        ...input,
+      },
+      credential,
+    );
+  const another = uploadClient({ base, headers });
+  assert.equal((await another.request(uploads.path(draftId, same.itemId), { method: 'DELETE' })).status, 403);
+  assert.equal((await submit(another.credential)).status, 403);
+  assert.equal((await submit(uploads.credential, { ...selector, draftId: randomUUID() })).status, 403);
+  const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
+  assert.equal((await submit(uploads.credential, selector, '/sessions/' + sibling.id + '/runs')).status, 403);
+  assert.equal((await uploads.request(uploads.path(draftId, same.itemId), { method: 'DELETE' })).status, 200);
+  assert.equal((await uploads.request(uploads.path(draftId, same.itemId), { method: 'DELETE' })).status, 200);
+
+  for (const action of ['remove', 'disconnect']) {
+    const id = randomUUID();
+    const path = uploads.path(draftId, id);
+    const size = 4 * 1024 * 1024;
+    const partial = Buffer.alloc(128 * 1024, 0x6a);
+    const req = httpRequest(base + '/api' + path, {
+      method: 'PUT',
+      headers: uploads.fileHeaders(
+        { name: action + '.bin', mimeType: 'application/octet-stream', size },
+        target,
+        2,
+      ),
+    });
+    const closed = new Promise<void>((resolve) => req.once('close', resolve));
+    req.on('error', () => {}); // The selected request is deliberately disconnected.
+    req.on('response', (response) => response.resume());
+    try {
+      req.write(partial);
+      await waitUntil(staged, (sizes) => sizes.includes(partial.length));
+      assert.equal((await submit()).status, 409, 'cannot accept input while one file is incomplete');
+      if (action === 'remove') assert.equal((await uploads.request(path, { method: 'DELETE' })).status, 200);
+      else req.destroy();
+      await closed;
+      assert.deepEqual(await waitUntil(staged, (sizes) => sizes.length === 1), [bytes.length]);
+      assert.equal((await uploads.request(path, { method: 'DELETE' })).status, 200);
+    } finally {
+      req.destroy();
+    }
+  }
+  assert.equal(mock.requests.length, 0, 'uploading did not send a model request');
+  const { references } = selector;
+  const started = await request(
+    '/sessions/' + session.id + '/runs',
+    'POST',
+    {
+      target: { leafId: null },
+      message: 'Read attachment',
+      messageId: 'streaming-fixture',
+      draftId,
+      references,
+    },
+    uploads.credential,
+  );
   assert.equal(started.status, 202, JSON.stringify(started.body));
   assert.equal((await finish(session.id)).body.run.state, 'completed');
+  const repeated = await submit();
+  assert.equal(repeated.status, 202);
+  assert.equal(repeated.body.messageId, started.body.messageId);
+  assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
   const { body: history } = await request('/sessions/' + session.id + '/history');
   assert.match(JSON.stringify(mock.requests[0]), /Startup directory instructions/);
   assert.match(JSON.stringify(mock.requests[0]), new RegExp(attachmentId));

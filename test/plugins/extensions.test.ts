@@ -145,8 +145,8 @@ export const apply = (ctx) => {
   const registry = ctx.harnessSessions;
   const session = await registry.create();
   const log = registry.log(session.id);
-  seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
-  seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
+  seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked' });
+  seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered' });
   await sendRun(ctx, session.id, 'Manual', undefined, { mode: 'queue' });
   await ctx.harnessConversation.currentRun(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [

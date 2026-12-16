@@ -1,3 +1,5 @@
+import type { ContentFile } from '@mini-harness/platform/content-address';
+import type { RouteRequest } from '@mini-harness/transport';
 import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
 import type { SessionEvent } from './session-events.ts';
@@ -13,9 +15,9 @@ export type {
   RunExecution,
 } from './execution-api.ts';
 export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
-import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
+import type { SessionCreation, SessionContents } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { Attachment, MessageOrigin } from '@mini-harness/input';
+import type { InputPart, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
@@ -32,9 +34,23 @@ import type {
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
 export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
 
+export interface InputContribution extends InputPart {
+  /** Immutable Session resources referenced by the presentation. */
+  resources?: readonly string[];
+  originals?: readonly ContentFile[];
+  settle?(accepted: boolean): void;
+}
+export interface InputTarget {
+  readonly draftId: string;
+  readonly workspaceId: string | null;
+  readonly sessionId?: string;
+  readonly sourceEntryId?: string;
+  readonly request: RouteRequest;
+}
 export interface RunSubmission extends ModelOptions {
   message: string;
-  attachments?: Attachment[];
+  /** Admitted exactly once, after the idempotency check. */
+  compose?: () => readonly InputContribution[];
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
@@ -47,7 +63,7 @@ export interface RevisionTarget {
   expectedLeafId: string | null;
 }
 
-export type RevisionInput = Pick<RunSubmission, 'message' | 'attachments' | 'messageId'> &
+export type RevisionInput = Pick<RunSubmission, 'message' | 'compose' | 'messageId'> &
   ModelOptions &
   RevisionTarget;
 
@@ -74,10 +90,8 @@ export interface ConversationPort {
   /** Publish an asynchronous, idempotent plugin event independently of the Inbox. */
   postEvent(id: string, event: SessionEvent): void;
   hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>): boolean;
-  /** Prepare records and uploads for atomic session initialization. */
-  prepare(
-    input: Omit<RunSubmission, 'target'> & { mode: MessageMode },
-  ): Pick<SessionInitialization, 'records' | 'attachments'>;
+  /** Prepare records and private resources for atomic session initialization. */
+  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): SessionContents;
   /** Dispatch pending input when unrestricted and return the live Run. */
   wake(id: string): TaskHandle<void> | undefined;
   /** Cancel only the matching live session task; pause the Inbox for an Agent Run. */
@@ -116,6 +130,12 @@ declare module '@mini-harness/cordis' {
     harnessConversation: ConversationPort;
   }
   interface Events {
+    /** Resolve a named, bounded reference in the authenticated submission, not on replay. */
+    'conversation/compose'(
+      key: string,
+      reference: string,
+      target: InputTarget,
+    ): InputContribution | undefined;
     'conversation/execution-changed'(id: string): void;
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;

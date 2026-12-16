@@ -100,7 +100,7 @@ async function runAgent(
   signal.throwIfAborted();
   const log = sessions.log(id);
   const prepare: PrepareDelivery = async (item, { leafId }) => {
-    const selected = selectInput(ctx, item, transcriptSelection(log, leafId), item.images.length);
+    const selected = selectInput(ctx, item, transcriptSelection(log, leafId), item.imageCount);
     if (typeof selected === 'string') return selected;
     const {
       binding: { model, capabilities },
@@ -119,10 +119,12 @@ async function runAgent(
     const taskRef = origin.taskId ? ' (task ' + origin.taskId + ')' : '';
     const text =
       origin.source === 'user' ? item.text : '[' + origin.source + sender + taskRef + '] ' + item.text;
-    const initial: NativeUserMessage['content'] = [{ type: 'text', text }, ...item.images];
+    const initial: NativeUserMessage['content'] = [{ type: 'text', text }];
     const hooks = ctx.events.listeners('runs/prepare-input', scopeTarget(ctx));
     const content = await applyTransforms(hooks, initial, context);
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
+    if (item.imageCount > content.filter((part) => part.type === 'image').length)
+      return 'Input media provider is unavailable';
     if (hooks.length) {
       const reason = imageInputError(capabilities, content.filter((part) => part.type === 'image').length);
       if (reason !== undefined) return reason;
@@ -283,7 +285,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       validateInput(scope, input, previous) {
-        const selected = selectInput(scope, input, previous, 'images' in input ? input.images.length : 0);
+        const selected = selectInput(scope, input, previous, 'imageCount' in input ? input.imageCount : 0);
         return typeof selected === 'string' ? selected : undefined;
       },
       execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),

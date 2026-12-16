@@ -39,12 +39,6 @@ export const sessionEndpoints = {
     output: SessionRecordSchema,
     status: 201,
   }),
-  attachment: endpoint({
-    method: 'GET',
-    path: '/api/sessions/:id/attachments/:attachment',
-    input: Type.Object({ ...id, attachment: Type.String() }),
-    output: Type.Object({ data: Type.String() }),
-  }),
   rename: endpoint({
     method: 'PATCH',
     path: '/api/sessions/:id',

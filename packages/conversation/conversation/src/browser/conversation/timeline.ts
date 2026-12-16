@@ -6,7 +6,7 @@ import type { MessageFooterTarget, RecordPlacement, SessionState } from '../clie
 export function hasContent(entry: RunHistoryEntry) {
   if (entry.type === 'continuation') return false;
   if (entry.type !== 'message') return true;
-  if (entry.role === 'user') return Boolean(entry.text || entry.attachments.length);
+  if (entry.role === 'user') return Boolean(entry.text || Object.keys(entry.parts).length);
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 

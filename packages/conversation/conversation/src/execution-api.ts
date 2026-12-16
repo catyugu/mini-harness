@@ -1,6 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
-import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
+import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { SessionEvent } from './session-events.ts';
@@ -9,7 +9,8 @@ import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } fro
 
 export interface PreparedInput extends ModelOptions {
   text: string;
-  images: readonly ImagePart[];
+  imageCount: number;
+  resources?: readonly string[];
   original: PreparedMessage;
   origin: MessageOrigin;
 }

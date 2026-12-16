@@ -1,10 +1,13 @@
+import { Readable } from 'node:stream';
+import { randomUUID } from 'node:crypto';
 import type { Plugin } from '@mini-harness/cordis';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import type { HashedBytes } from '@mini-harness/platform/content-address';
+import { ContentFile, sha256 } from '@mini-harness/platform/content-address';
 import type {
+  AttachmentSource,
   SessionCatalog,
   SessionIdentity,
   SessionPersistence,
@@ -49,10 +52,22 @@ export class MemorySessionPersistence implements SessionPersistence {
     };
   }
 
-  storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]) {
+  attachmentSize(session: SessionIdentity, id: string) {
+    return this.attachments.get(session.id)?.get(id)?.length;
+  }
+
+  openAttachment(session: SessionIdentity, id: string) {
+    const bytes = this.readAttachment(session, id);
+    if (bytes) return { size: bytes.length, body: Readable.from([bytes]) };
+  }
+
+  storeAttachments(session: SessionIdentity, files: readonly AttachmentSource[]) {
     const uploads = this.attachments.get(session.id) ?? new Map<string, Buffer>();
     this.attachments.set(session.id, uploads);
-    for (const { id, bytes } of files) {
+    for (const file of files) {
+      const { id } = file;
+      const bytes = 'from' in file ? this.readAttachment(file.from, id) : readFileSync(file.path);
+      if (!bytes || sha256(bytes) !== id) throw new Error('Invalid attachment content identity');
       const existing = uploads.get(id);
       if (existing && !existing.equals(bytes)) throw new Error('Conflicting stored attachment');
       uploads.set(id, Buffer.from(bytes));
@@ -70,6 +85,10 @@ export class MemorySessionPersistence implements SessionPersistence {
     this.histories.delete(id);
     this.attachments.delete(id);
   }
+}
+
+export function stageFile(home: string, bytes: Buffer) {
+  return ContentFile.write(join(home, randomUUID()), Readable.from([bytes]), new AbortController().signal);
 }
 
 export function sessionPaths(t: TestContext) {

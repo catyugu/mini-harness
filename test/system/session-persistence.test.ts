@@ -1,3 +1,4 @@
+import { uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import test from 'node:test';
 import { fixture } from '../support/api-fixture.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
-  const { app, paths, request, finish, mock } = await fixture(t, undefined, (paths) => {
+  const { app, paths, request, finish, mock, base, headers } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     copyFileSync(
       new URL('../support/session-persistence.js', import.meta.url),
@@ -26,13 +27,22 @@ test('the web Profile runs end to end with a replacement session backend', async
   const child = await sessions.create({ ownerId: id });
   const bytes = Buffer.from([0, 1, 2, 3]);
   const attachment = createHash('sha256').update(bytes).digest('hex');
-  const delivery = await request('/sessions/' + id + '/runs', 'POST', {
-    target: { leafId: null },
-    message: 'Read the original upload',
-    attachments: [
-      { name: 'bytes.bin', mimeType: 'application/octet-stream', data: bytes.toString('base64') },
-    ],
-  });
+  const uploads = uploadClient({ base, headers });
+  const { draftId, references } = await uploads.attach(
+    { sessionId: id, workspaceId: sessions.get(id)!.workspaceId },
+    [{ name: 'bytes.bin', mimeType: 'application/octet-stream', bytes }],
+  );
+  const delivery = await request(
+    '/sessions/' + id + '/runs',
+    'POST',
+    {
+      target: { leafId: null },
+      message: 'Read the original upload',
+      draftId,
+      references,
+    },
+    uploads.credential,
+  );
   assert.equal(delivery.status, 202);
   assert.equal((await finish(id)).body.run.state, 'completed');
   const log = sessions.log(id);

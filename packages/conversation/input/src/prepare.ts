@@ -1,53 +1,30 @@
-import type { ImagePart } from '@mini-harness/llm';
-import { sha256, type HashedBytes } from '@mini-harness/platform/content-address';
 import { DomainError } from '@mini-harness/platform/errors';
-import { detectImageMimeType } from '@mini-harness/platform/media';
-import type { Attachment, StoredAttachment } from './index.ts';
+import type { InputPart, PreparedMessage } from './index.ts';
 
-import { attachmentLimits, imageMimeType } from './shared/attachment.ts';
-
-export function prepareInput(text: unknown, attachments: Attachment[] = []) {
-  if (typeof text !== 'string' || text.length > 200000 || (!text.trim() && !attachments?.length))
+export function prepareInput(text: unknown, parts: readonly InputPart[] = []) {
+  if (typeof text !== 'string' || text.length > 200000)
     throw new DomainError('invalid_input', 'Invalid message');
-  if (!Array.isArray(attachments) || attachments.length > attachmentLimits.count)
-    throw new DomainError('invalid_input', 'Attach at most eight files');
   const userText = text.trim();
-  const images: ImagePart[] = [];
-  const files: HashedBytes[] = [];
-  const metadata: StoredAttachment[] = [];
-  let total = 0;
-  for (const file of attachments) {
+  const content = [userText];
+  const data = new Map<string, unknown>();
+  let imageCount = 0;
+  let label: string | undefined;
+  for (const part of parts) {
+    if (part.imageCount !== undefined && (!Number.isSafeInteger(part.imageCount) || part.imageCount < 0))
+      throw new DomainError('invalid_input', 'Invalid input image count');
     if (
-      !file ||
-      typeof file.name !== 'string' ||
-      typeof file.mimeType !== 'string' ||
-      file.mimeType.length > 200 ||
-      file.name.length > 200 ||
-      /[\x00-\x1f]/.test(file.name) ||
-      typeof file.data !== 'string' ||
-      file.data.length > (attachmentLimits.fileBytes / 3) * 4 ||
-      /[^A-Za-z0-9+/=]/.test(file.data)
+      !/^[a-z][a-z0-9.-]*$/.test(part.key) ||
+      ['label', 'userText'].includes(part.key) ||
+      data.has(part.key)
     )
-      throw new DomainError('invalid_input', 'Invalid attachment');
-    const bytes = Buffer.from(file.data, 'base64');
-    if (bytes.toString('base64') !== file.data)
-      throw new DomainError('invalid_input', 'Invalid attachment encoding');
-    total += bytes.length;
-    if (total > attachmentLimits.totalBytes || bytes.length > attachmentLimits.fileBytes)
-      throw new DomainError('invalid_input', 'Attachments exceed 6 MiB per file or 12 MiB per message');
-    const image = detectImageMimeType(bytes);
-    if (!image && imageMimeType.test(file.mimeType))
-      throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
-    const id = sha256(bytes);
-    files.push({ id, bytes });
-    metadata.push({ name: file.name, mimeType: image ?? file.mimeType, id, size: bytes.length });
-    if (image) images.push({ type: 'image', mimeType: image, data: file.data });
+      throw new DomainError('invalid_input', 'Invalid message contribution');
+    data.set(part.key, part.data);
+    if (part.text) content.push(part.text);
+    imageCount += part.imageCount ?? 0;
+    label ??= part.label;
   }
-  const index = metadata.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
-  return {
-    text: [userText, index && 'Attachments (upload order):\n' + index].filter(Boolean).join('\n\n'),
-    images,
-    original: { userText, attachments: metadata },
-    files,
-  };
+  const prompt = content.filter(Boolean).join('\n\n');
+  if (!prompt && !imageCount) throw new DomainError('invalid_input', 'Invalid message');
+  const original: PreparedMessage = { userText, ...(label ? { label } : {}), ...Object.fromEntries(data) };
+  return { text: prompt, imageCount, original };
 }

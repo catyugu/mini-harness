@@ -59,6 +59,7 @@
 - [workspaces](../packages/workspaces/README.zh.md): 已注册的根目录和作用域
 - [file-access](../packages/files/file-access/README.zh.md): 文件系统操作
 - [files](../packages/files/files/README.zh.md): 智能体文件工具和浏览器目录树
+- [file-upload](../packages/files/file-upload/README.zh.md)：独立流式上传与附件展示
 - [file-preview](../packages/files/file-preview/README.zh.md): 预览和下载
 - [git-diff](../packages/git-diff/README.zh.md): 只读更改检查
 - [skills](../packages/skills/README.zh.md): 指令发现和加载

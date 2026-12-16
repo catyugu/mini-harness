@@ -1,8 +1,8 @@
-import css from '../style.module.css';
+import css from './style.module.css';
 import type { ReactNode } from 'react';
-import type { StoredAttachment } from '@mini-harness/input';
+import type { StoredFile } from '../index.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import { imageMimeType } from '@mini-harness/input';
+import { imageMimeType } from '../index.ts';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
@@ -12,14 +12,14 @@ function sizeLabel(size: number) {
   return Number(value.toFixed(value < 10 ? 1 : 0)) + ' ' + unit;
 }
 
-function attachmentCardLabel({ name, mimeType, size }: Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>) {
+function attachmentCardLabel({ name, mimeType, size }: Pick<StoredFile, 'name' | 'mimeType' | 'size'>) {
   const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
   const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
   const detail = (pdf ? 'PDF' : (extension ?? 'FILE')) + ' · ' + sizeLabel(size);
   return detail;
 }
 
-type AttachmentLabel = Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>;
+type AttachmentLabel = Pick<StoredFile, 'name' | 'mimeType' | 'size'>;
 
 export function FileAttachment({
   file,
@@ -34,7 +34,7 @@ export function FileAttachment({
   popup: 'dialog' | undefined;
   data?: string | undefined;
   error?: string | undefined;
-  t: TranslateNS<'conversation'>;
+  t: TranslateNS<'file-upload'>;
 }) {
   const label = t('previewFile', { name: file.name });
   if (imageMimeType.test(file.mimeType)) {
@@ -43,7 +43,7 @@ export function FileAttachment({
       image = (
         <ImagePreview
           className={css['message-image']!}
-          src={'data:' + file.mimeType + ';base64,' + data}
+          src={data}
           alt={file.name}
           loadingLabel={t('loading')}
           failedLabel={t('loadFileFailed', { name: file.name })}

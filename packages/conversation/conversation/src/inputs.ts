@@ -30,9 +30,12 @@ export function prepareInboxSubmission(
   revision?: InboxItem['revision'],
 ) {
   const options = prepareModelOptions(input);
-  const { files, ...prepared } = {
-    ...prepareInput(input.message, input.attachments),
+  const parts = input.compose?.() ?? [];
+  const resources = parts.flatMap((part) => part.resources ?? []);
+  const prepared = {
+    ...prepareInput(input.message, parts),
     ...options,
+    ...(resources.length ? { resources } : {}),
   };
   return {
     messageId,
@@ -40,7 +43,7 @@ export function prepareInboxSubmission(
       type: 'enqueue',
       item: { ...prepared, id: messageId, mode, origin, ...(revision ? { revision } : {}) },
     }),
-    attachments: files,
+    attachments: parts.flatMap((part) => part.originals ?? []),
   };
 }
 

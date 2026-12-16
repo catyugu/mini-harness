@@ -1,3 +1,5 @@
+import { stageFile } from '../../../../test/support/session-persistence.ts';
+import { uploadClient } from '../../../../test/support/uploads.ts';
 import {
   deliveredMessage,
   messageRecord,
@@ -26,16 +28,14 @@ test('transcript rejects invalid presentation and shares each immutable committe
   const { app } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
   const log = sessions.log((await sessions.create()).id);
-  for (const field of ['id', 'size']) {
-    const upload = { id: 'a'.repeat(64), size: 0, name: 'note.txt', mimeType: 'text/plain' };
-    Reflect.deleteProperty(upload, field);
+  for (const presentation of [{ userText: 42 }, { userText: 'note', label: false }]) {
     assert.throws(
       () =>
         log.append(
           messageRecord({
             runId: 'historical-run',
-            message: user('upload'),
-            presentation: { userText: 'upload', attachments: [upload] },
+            message: user('Invalid input'),
+            presentation: presentation as never,
             origin: { source: 'user' },
           }),
         ),
@@ -51,7 +51,7 @@ test('transcript rejects invalid presentation and shares each immutable committe
         messageRecord({
           runId: 'historical-run',
           message: user('invalid selection'),
-          presentation: { userText: 'invalid selection', attachments: [] },
+          presentation: { userText: 'invalid selection' },
           origin: { source: 'user' },
           selection: { model },
         }),
@@ -99,7 +99,7 @@ test('compaction and context edits change model context without deleting convers
     messageRecord({
       runId: 'historical-run',
       message: user('old context'),
-      presentation: { userText: 'old context', attachments: [] },
+      presentation: { userText: 'old context' },
       origin: { source: 'user' },
     }),
   );
@@ -109,7 +109,7 @@ test('compaction and context edits change model context without deleting convers
       runId: 'historical-run',
       message: user('recent context'),
       selection,
-      presentation: { userText: 'recent context', attachments: [] },
+      presentation: { userText: 'recent context' },
       origin: { source: 'user' },
     }),
   );
@@ -133,7 +133,7 @@ test('compaction and context edits change model context without deleting convers
       runId: 'historical-run',
       message: user('new question'),
       selection: nextSelection,
-      presentation: { userText: 'new question', attachments: [] },
+      presentation: { userText: 'new question' },
       origin: { source: 'user' },
     }),
   );
@@ -156,7 +156,7 @@ test('compaction and context edits change model context without deleting convers
     messageRecord({
       runId: 'historical-run',
       message: user('new branch'),
-      presentation: { userText: 'new branch', attachments: [] },
+      presentation: { userText: 'new branch' },
       origin: { source: 'user' },
     }),
     keep.id,
@@ -258,7 +258,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
 });
 
 test('fork inherits complete context, accepted tool results and original uploads independently', async (t) => {
-  const { app, request, finish } = await fixture(t);
+  const { app, request, finish, paths, base, headers } = await fixture(t);
   const {
     harnessSessions: sessions,
     harnessConversation: execution,
@@ -274,15 +274,25 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal((await request(route + '/permissions')).body, 'inheritedReadOnly');
   assert.equal((await request(route + '/permissions', 'PATCH', { mode: 'normal' })).status, 409);
   const bytes = Buffer.from('original upload');
-  const attachment = { name: 'upload.txt', mimeType: 'text/plain', data: bytes.toString('base64') };
+  const uploads = uploadClient({ base, headers });
+  const { draftId, references } = await uploads.attach(
+    { workspaceId: source.workspaceId, sessionId: source.id },
+    [{ name: 'upload.txt', mimeType: 'text/plain', bytes }],
+  );
   const contentId = createHash('sha256').update(bytes).digest('hex');
   assert.equal(
     (
-      await request(route + '/runs', 'POST', {
-        message: 'Keep this',
-        attachments: [attachment],
-        target: { leafId: null },
-      })
+      await request(
+        route + '/runs',
+        'POST',
+        {
+          message: 'Keep this',
+          draftId,
+          references,
+          target: { leafId: null },
+        },
+        uploads.credential,
+      )
     ).status,
     202,
   );
@@ -344,7 +354,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   });
   const unused = Buffer.from('only on another branch');
   const unusedId = createHash('sha256').update(unused).digest('hex');
-  sessions.storeAttachments(source.id, [{ id: unusedId, bytes: unused }]);
+  sessions.storeAttachments(source.id, [await stageFile(paths.home, unused)]);
   const other = log.appendAt(
     {
       type: 'plugin-record',
@@ -435,7 +445,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const [exported] = live.harnessSessions.export([fork.id]);
   assert.ok(exported);
   assert.deepEqual(exported.origin, fork.origin);
-  assert.deepEqual(exported.attachments, { [contentId]: attachment.data });
+  assert.deepEqual(exported.attachments, { [contentId]: bytes.toString('base64') });
   assert.deepEqual(
     live.harnessSessions.inspectLog(fork.id, (log) => modelContext(log)),
     expected,

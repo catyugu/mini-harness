@@ -1,3 +1,4 @@
+import { presentationParts } from '@mini-harness/input';
 import type { NativeMessage } from '@mini-harness/llm';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import type { ViewMessage } from './shared/message.ts';
@@ -18,13 +19,13 @@ export function displayMessage(
     case 'user': {
       const data = transcriptMessage(entry);
       if (!isUserRecord(data)) throw new Error('Missing user input metadata');
-      const { userText, attachments } = data.presentation;
+      const { userText } = data.presentation;
       return {
         ...fields,
         role: 'user',
         runId,
         text: userText,
-        attachments,
+        parts: presentationParts(data.presentation),
         ...(data.messageId === undefined ? {} : { messageId: data.messageId }),
         origin: data.origin,
       };

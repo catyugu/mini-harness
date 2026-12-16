@@ -1,3 +1,4 @@
+import { uploadClient } from '../support/uploads.ts';
 import { readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,22 +35,33 @@ test('conversation edits branch the native session instead of appending and enfo
   assert.ok(before.leafId, 'API must expose current branch leaf');
   const { harnessConversation: execution } = app.runtime.ctx;
   const beforeProjection = execution.history(session.id)!;
+  const uploads = uploadClient({ base, headers });
+  const { draftId, references } = await uploads.attach(
+    { workspaceId: session.workspaceId, sessionId: session.id, sourceEntryId: first.id },
+    [{ name: 'picture.png', mimeType: 'image/png', bytes: Buffer.from(png, 'base64') }],
+  );
   const invalid = [
     { message: 'Invalid model', model: { provider: 'unknown-provider', id: 'unknown-model' } },
     {
       message: 'Image on a text model',
-      attachments: [{ name: 'picture.png', mimeType: 'image/png', data: png }],
+      draftId,
+      references,
     },
     { message: '/skill:missing-skill' },
     { message: 'Unsupported reasoning', thinkingLevel: 'high' },
   ];
   let acceptedFailures = 0;
   for (const input of invalid) {
-    const result = await request('/sessions/' + session.id + '/revise', 'POST', {
-      sourceEntryId: first.id,
-      expectedLeafId: beforeProjection.leafId,
-      ...input,
-    });
+    const result = await request(
+      '/sessions/' + session.id + '/revise',
+      'POST',
+      {
+        sourceEntryId: first.id,
+        expectedLeafId: beforeProjection.leafId,
+        ...input,
+      },
+      uploads.credential,
+    );
     assert.equal(result.status, input.message.startsWith('/skill:') ? 202 : 400, JSON.stringify(result.body));
     if (result.status === 202) {
       acceptedFailures++;

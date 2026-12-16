@@ -31,7 +31,7 @@ const user = (id: string): ViewMessage => ({
   parentId: null,
   timestamp: 1,
   text: id,
-  attachments: [],
+  parts: {},
   origin: { source: 'user' },
 });
 const snapshot = (timeline: SessionSnapshot['timeline'], inputs: InboxEntry[] = []): SessionSnapshot => ({
@@ -125,7 +125,7 @@ test('timeline streaming, placement and branch updates retain committed group id
     id: 'accepted',
     timestamp: 2,
     text: 'Steer',
-    attachments: [],
+    parts: {},
     origin: { source: 'user' },
     state: 'failed',
     reason: 'Delivery failed',

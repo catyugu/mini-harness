@@ -5,7 +5,7 @@ import {
   ModelOptionsProperties,
   ResolvedModelOptionsSchema,
 } from '@mini-harness/llm';
-import { AttachmentSchema, StoredAttachmentSchema, MessageOriginSchema } from '@mini-harness/input';
+import { MessageOriginSchema } from '@mini-harness/input';
 import { messageModes } from './stream.ts';
 import { SessionRecordSchema } from '@mini-harness/sessions/identity';
 export const HistoryPositionSchema = Type.Union([Type.String(), Type.Null()]);
@@ -68,7 +68,7 @@ export const HistoryEntrySchema = Type.Union([
     role: Type.Literal('user'),
     runId: Type.String(),
     text: Type.String(),
-    attachments: Type.Array(StoredAttachmentSchema),
+    parts: Type.Record(Type.String(), Type.Unknown()),
     messageId: Type.Optional(Type.String()),
     origin: MessageOriginSchema,
   }),
@@ -88,7 +88,7 @@ const inboxEntry = {
   origin: MessageOriginSchema,
   timestamp: Type.Number(),
   text: Type.String(),
-  attachments: Type.Array(StoredAttachmentSchema),
+  parts: Type.Record(Type.String(), Type.Unknown()),
 };
 export const InboxEntrySchema = Type.Union([
   Type.Object({ ...inboxEntry, state: Type.Literal('pending') }),
@@ -161,7 +161,8 @@ export const SessionEventSchema = Type.Union([
 ]);
 export const MessageInputProperties = {
   message: Type.String(),
-  attachments: Type.Optional(Type.Array(AttachmentSchema)),
+  draftId: Type.Optional(Type.String({ pattern: '^[0-9a-f-]{36}$' })),
+  references: Type.Optional(Type.Record(Type.String(), Type.String({ maxLength: 256 }))),
   ...ModelOptionsProperties,
 };
 export const BranchesSchema = Type.Object({

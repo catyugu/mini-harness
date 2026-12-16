@@ -1,3 +1,5 @@
+import { stageFile } from '../../../../test/support/session-persistence.ts';
+import { writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
@@ -67,7 +69,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   const id = createHash('sha256').update(bytes).digest('hex');
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, persistence, paths);
-  sessions.storeAttachments(child.id, [{ id, bytes }]);
+  sessions.storeAttachments(child.id, [await stageFile(paths.home, bytes)]);
   await assert.rejects(sessions.delete([parent.id]), /Interrupted cleanup/);
   sessions.dispose();
   assert.deepEqual(persistence.readAttachment(child, id), bytes);
@@ -178,13 +180,11 @@ test('initialization publishes committed records and verifies original upload id
   const bytes = Buffer.from('initial upload');
   const id = createHash('sha256').update(bytes).digest('hex');
   const namespace = 'fixture';
-  const wrong = Buffer.from('incorrect upload');
-  assert.throws(
-    () => sessions.storeAttachments(owner.id, [{ id, bytes: wrong }]),
-    /Invalid attachment content identity/,
-  );
+  const changed = await stageFile(paths.home, bytes);
+  writeFileSync(changed.path, Buffer.from('incorrect upload'));
+  assert.throws(() => sessions.storeAttachments(owner.id, [changed]), /Invalid attachment content identity/);
   assert.equal(persistence.readAttachment(owner, id), undefined);
-  sessions.storeAttachments(owner.id, [{ id, bytes }]);
+  sessions.storeAttachments(owner.id, [await stageFile(paths.home, bytes)]);
   assert.equal(sessions.readAttachment(owner.id, id), undefined);
   const ownerLog = sessions.log(owner.id);
   for (const invalid of [id.slice(0, 32), id.toUpperCase()])
@@ -200,25 +200,32 @@ test('initialization publishes committed records and verifies original upload id
       bytes: sessions.readAttachment(sessionId, id),
     });
   });
-  const create = (attachmentBytes: Buffer) =>
-    sessions.createInitialized(
+  const create = async (attachmentBytes: Buffer) => {
+    const file = await stageFile(paths.home, attachmentBytes);
+    return sessions.createInitialized(
       { ownerId: owner.id, title: 'Child' },
       {
-        records: [
-          {
-            type: 'plugin-record',
-            category: 'execution',
-            key: 'initial',
-            namespace,
-            data: 'initial',
-            attachments: [id],
-          },
-        ],
-        attachments: [{ id, bytes: attachmentBytes }],
+        prepare: () => ({
+          records: [
+            {
+              type: 'plugin-record',
+              category: 'execution',
+              key: 'initial',
+              namespace,
+              data: 'initial',
+              attachments: [id],
+            },
+          ],
+          attachments: [file],
+        }),
       },
     );
+  };
 
-  await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
+  await assert.rejects(
+    create(Buffer.from('incorrect upload')),
+    /Could not persist the conversation snapshot/,
+  );
   assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [owner] });
   assert.deepEqual(publications, []);
 
@@ -299,7 +306,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   const source = await sessions.create();
   const bytes = Buffer.from('original upload');
   const id = createHash('sha256').update(bytes).digest('hex');
-  sessions.storeAttachments(source.id, [{ id, bytes }]);
+  sessions.storeAttachments(source.id, [await stageFile(paths.home, bytes)]);
   const leaf = sessions.log(source.id).append({
     type: 'plugin-record',
     namespace: 'notes',

@@ -1,15 +1,13 @@
 import { Service, type Context } from '@mini-harness/cordis';
-import { attachmentLimits, decodedSize } from '@mini-harness/input';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { Attachment } from '@mini-harness/input';
-import type { RunSubmission, RevisionTarget } from '../../index.ts';
+import type { RevisionTarget } from '../../index.ts';
 import { en, zh } from '../locale.ts';
 import type {
   Completer,
   ComposerCommand,
   ComposerDraft,
   ComposerModel,
-  DraftAttachment,
+  DraftSubmission,
   SessionState,
 } from '../client.ts';
 
@@ -20,16 +18,15 @@ export function hasPluginTask(data: SessionState['data']) {
 
 interface DraftContent {
   text: string;
-  attachments: readonly DraftAttachment[];
   options: Readonly<ModelOptions>;
   revision?: Readonly<RevisionTarget>;
-  loading: number;
 }
 
 interface Draft {
   content: Readonly<DraftContent>;
   cursor?: { start: number; end: number };
-  attachmentError?: unknown;
+  readonly draftId: string;
+  required?: string[];
   submissionError?: unknown;
 }
 
@@ -52,13 +49,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const selected = sessions.current;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
-  const identify = (file: Attachment) => Object.freeze({ ...file, key: crypto.randomUUID() });
   const blank = (content: Partial<DraftContent> = {}): Draft => ({
+    draftId: crypto.randomUUID(),
     content: {
       options: Object.freeze({}),
       text: '',
-      attachments: Object.freeze([]),
-      loading: 0,
       ...content,
     },
   });
@@ -81,13 +76,18 @@ export function createComposerModel(ctx: Context): ComposerModel {
   let pendingEdit: AbortController | undefined;
   function readDraft(): ComposerDraft {
     const current = draft();
-    const loading = current.content.loading > 0;
+    const { draftId } = current;
+    const sessionId = selection.activeConversation;
+    const workspaceId =
+      (sessionId ? sessions.find(sessionId)?.workspaceId : selection.selectedWorkspace) ?? null;
     return Object.freeze({
       ...current.content,
-      loading,
-      hasInput: Boolean(current.content.text.trim() || current.content.attachments.length || loading),
+      draftId,
+      workspaceId,
+      ...(sessionId ? { sessionId } : {}),
+      blocked: Boolean(ctx.bail('composer/blocked', draftId)),
+      hasInput: Boolean(current.content.text.trim() || ctx.bail('composer/has-input', draftId)),
       awaitingAcceptance: Boolean(entry().submitting),
-      ...(current.attachmentError === undefined ? {} : { attachmentError: current.attachmentError }),
       ...(current.submissionError === undefined ? {} : { submissionError: current.submissionError }),
     });
   }
@@ -102,26 +102,45 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (current === draft()) change(focus);
   }
   ctx.on('selection/changed', () => change());
-  ctx.effect(() =>
-    sessions.subscribe(() => {
-      for (const id of drafts.keys()) {
-        if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
-      }
-    }),
-  );
-  function clearAccepted(owner: Drafts, current: Draft, submitted: Readonly<DraftContent>) {
-    if (current.content === submitted) {
-      if (owner.edit === current) delete owner.edit;
-      else if (owner.input === current) owner.input = blank();
+  function finish(current: Draft, accepted = false) {
+    ctx.emit('composer/closed', current.draftId, accepted);
+  }
+  function prune() {
+    for (const [id, owner] of drafts) {
+      if (id.startsWith('workspace:') ? ctx.miniWorkspaces.find(id.slice(10)) : sessions.find(id)) continue;
+      if (owner.submitting) continue;
+      finish(owner.input);
+      if (owner.edit) finish(owner.edit);
+      drafts.delete(id);
     }
+  }
+  ctx.effect(() => sessions.subscribe(prune));
+  ctx.effect(() => ctx.miniWorkspaces.subscribe(prune));
+  function discard() {
+    if (entry().submitting) return;
+    pendingEdit?.abort();
+    const owner = entry();
+    finish(owner.edit ?? owner.input);
+    if (owner.edit) delete owner.edit;
+    else owner.input = blank();
+    change(true);
+  }
+  commands.set('discard', {
+    name: 'discard',
+    description: { en: 'Discard this draft', zh: '丢弃当前草稿' },
+    run: discard,
+  });
+  function clearAccepted(owner: Drafts, current: Draft, submitted: Readonly<DraftContent>) {
+    finish(current, true);
+    if (owner.edit === current) delete owner.edit;
+    else if (owner.input === current)
+      owner.input = blank(current.content === submitted ? {} : current.content);
     if (entry() === owner) change();
   }
-  async function submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget) {
-    const id = selection.activeConversation;
+  async function submit(input: DraftSubmission, source: ComposerDraft, visit: AbortSignal) {
+    const { sessionId: id, workspaceId: workspace, revision } = source;
     if (id) return sessions.submit(id, input, revision);
-    const workspace = selection.selectedWorkspace;
     if (!workspace) throw inputError('workspaceRequired');
-    const visit = sessions.current.signal;
     const origin = 'workspace:' + workspace;
     const owner = entryFor(origin);
     const created = await sessions.create(workspace, input);
@@ -200,14 +219,25 @@ export function createComposerModel(ctx: Context): ComposerModel {
       return execute(command.run);
     }
     const submitted = current.content;
-    if (busy() || submitted.loading) return;
+    const source = readDraft();
+    if (busy() || source.blocked || !source.hasInput) return;
     pendingEdit?.abort();
-    const { revision, text } = submitted;
-    const attachments = submitted.attachments.map(({ name, mimeType, data }) => ({ name, mimeType, data }));
-    if (!text.trim() && !attachments.length) return;
-    const input = { message: text, attachments, ...submitted.options };
+    const visit = sessions.current.signal;
+    const { draftId, text } = source;
     await withSubmission(owner, current, async () => {
-      await submit(input, revision);
+      const references = new Map<string, string>();
+      await ctx.parallel('composer/submit', draftId, references);
+      if (current.required?.some((key) => !references.has(key))) throw inputError('unavailablePart');
+      await submit(
+        {
+          message: text,
+          draftId,
+          ...submitted.options,
+          ...(references.size ? { references: Object.fromEntries(references) } : {}),
+        },
+        source,
+        visit,
+      );
       clearAccepted(owner, current, submitted);
     });
   }
@@ -237,63 +267,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const current = draft();
       return current.cursor?.start ?? current.content.text.length;
     },
-    async addFiles(incoming) {
-      if (!incoming.length) return;
-      const current = draft();
-      if (
-        current.content.attachments.length + current.content.loading + incoming.length >
-        attachmentLimits.count
-      ) {
-        current.attachmentError = inputError('attachmentCount');
-        change();
-        return;
-      }
-      delete current.attachmentError;
-      edit(current, { loading: current.content.loading + incoming.length });
-      try {
-        const added = await Promise.all(
-          incoming.map(async (file) => {
-            if (file.size > attachmentLimits.fileBytes) throw inputError('fileSize');
-            const data = await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => {
-                const result = reader.result;
-                if (typeof result !== 'string') reject(inputError('fileReadFailed', { name: file.name }));
-                else resolve(result.slice(result.indexOf(',') + 1));
-              };
-              reader.onerror = () => reject(inputError('fileReadFailed', { name: file.name }));
-              reader.readAsDataURL(file);
-            });
-            signal.throwIfAborted();
-            return identify({ name: file.name, mimeType: file.type || 'application/octet-stream', data });
-          }),
-        );
-        const attachments = [...current.content.attachments, ...added];
-        if (
-          attachments.reduce((total, file) => total + decodedSize(file.data), 0) > attachmentLimits.totalBytes
-        )
-          throw inputError('attachmentSize');
-        current.content = { ...current.content, attachments: Object.freeze(attachments) };
-        delete current.submissionError;
-      } catch (error) {
-        current.attachmentError = error;
-      } finally {
-        current.content = { ...current.content, loading: current.content.loading - incoming.length };
-        if (!signal.aborted && current === draft()) change();
-      }
-    },
-    removeAttachment(index) {
-      const current = draft();
-      const { attachments } = current.content;
-      if (Number.isInteger(index) && index >= 0 && index < attachments.length) {
-        delete current.attachmentError;
-        edit(current, { attachments: Object.freeze(attachments.filter((_, i) => i !== index)) });
-      }
-    },
+    refresh: () => change(),
+    discard,
     cancelEdit() {
       pendingEdit?.abort();
-      delete entry().edit;
-      change(true);
+      if (entry().edit) discard();
     },
     async beginEdit({ sessionId, message, expectedLeafId }, caller) {
       if (selection.activeConversation !== sessionId) return;
@@ -307,23 +285,32 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const controller = new AbortController();
       pendingEdit = controller;
       const request = AbortSignal.any([signal, caller, ctx.miniSessions.current.signal, controller.signal]);
+      const next = blank({
+        text: message.text,
+        revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId }),
+      });
       try {
-        const attachments = await Promise.all(
-          message.attachments.map(async ({ id, name, mimeType }) => ({
-            name,
-            mimeType,
-            data: await sessions.attachment(sessionId, id, request).read(),
-          })),
+        const required = Object.keys(message.parts).filter(
+          (key) => !Array.isArray(message.parts[key]) || message.parts[key].length,
         );
-        if (request.aborted) return;
+        next.required = required;
+        const pending = new Set(required);
+        await ctx.parallel(
+          'composer/edit',
+          next.draftId,
+          { sessionId, message, expectedLeafId },
+          pending,
+          request,
+        );
+        request.throwIfAborted();
+        if (pending.size) throw inputError('unavailablePart');
         assertEditable();
-        entry().edit = blank({
-          text: message.text,
-          attachments: Object.freeze(attachments.map(identify)),
-          revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId }),
-        });
+        const owner = entry();
+        if (owner.edit) finish(owner.edit);
+        owner.edit = next;
         change(true);
       } catch (error) {
+        finish(next);
         if (!request.aborted) throw error;
       } finally {
         if (pendingEdit === controller) pendingEdit = undefined;

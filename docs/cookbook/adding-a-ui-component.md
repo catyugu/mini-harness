@@ -14,4 +14,4 @@ Compile the Host with TypeScript. Bundle browser code and CSS using the [Vite pr
 
 ## Verify removal
 
-Open **Example panel → Preview**, then use an assistant message as a draft. Turn on `replaceComposer` and verify the lower priority number selects the alternative `conversation.composer-view`. Switch conversations, add a file, disable the entry and confirm the original editor resumes with the same draft and attachment. Check keyboard focus, scrolling and narrow layouts; re-enabling must not duplicate controls or listeners.
+Open **Example panel → Preview**, then use an assistant message as a draft. Turn on `replaceComposer` and verify the lower priority number selects the alternative `conversation.editor`. The editor replaces the text surface, not the shared form or its controls. Switch conversations, add a file, disable the entry and confirm the original editor resumes with the same draft and attachment. Check keyboard focus, scrolling and narrow layouts; re-enabling must not duplicate controls or listeners.

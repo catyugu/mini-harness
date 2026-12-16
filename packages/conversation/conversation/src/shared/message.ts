@@ -1,5 +1,5 @@
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
-import type { MessageOrigin, StoredAttachment } from '@mini-harness/input';
+import type { MessageOrigin } from '@mini-harness/input';
 import type { NativeAssistantMessage, NativeContent } from '@mini-harness/llm';
 
 export type MessageContent = readonly NativeContent[];
@@ -15,7 +15,7 @@ interface UserViewMessage extends MessageFields {
   role: 'user';
   runId: string;
   text: string;
-  attachments: readonly StoredAttachment[];
+  parts: Readonly<Record<string, unknown>>;
   messageId?: string;
   origin: MessageOrigin;
 }

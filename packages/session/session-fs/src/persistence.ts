@@ -1,10 +1,10 @@
-import { constants, unlinkSync } from 'node:fs';
+import { constants, createReadStream, openSync, readFileSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readJson, writeJson, syncDirectory } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
-import type { HashedBytes } from '@mini-harness/platform/content-address';
 import {
   sessionCatalogVersion,
+  type AttachmentSource,
   type SessionCatalog,
   type SessionIdentity,
   type SessionPersistence,
@@ -12,12 +12,7 @@ import {
 } from '@mini-harness/sessions/persistence';
 import { HistoryFile, readRecordAt, readHistory, type FileIndex } from './history.ts';
 import { missing, nativeFile } from './storage.ts';
-import {
-  attachmentDirectory,
-  deleteAttachments,
-  readAttachmentFile,
-  storeAttachments,
-} from './attachments.ts';
+import { attachmentDirectory, deleteAttachments, attachmentFile, storeAttachments } from './attachments.ts';
 
 export class SessionFS implements SessionPersistence {
   private readonly histories = new Map<string, FileIndex>();
@@ -73,7 +68,7 @@ export class SessionFS implements SessionPersistence {
     return log;
   }
 
-  storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]) {
+  storeAttachments(session: SessionIdentity, files: readonly AttachmentSource[]) {
     storeAttachments(this.paths.home, session.id, files);
   }
 
@@ -81,9 +76,21 @@ export class SessionFS implements SessionPersistence {
     return attachmentDirectory(this.paths.home, session.id);
   }
 
+  attachmentSize(session: SessionIdentity, contentId: string) {
+    return attachmentFile(this.paths.home, session.id, contentId)?.size;
+  }
+
+  openAttachment(session: SessionIdentity, contentId: string) {
+    const file = attachmentFile(this.paths.home, session.id, contentId);
+    if (file) {
+      const fd = openSync(file.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      return { size: file.size, body: createReadStream(file.path, { fd }) };
+    }
+  }
+
   readAttachment(session: SessionIdentity, contentId: string) {
-    const directory = this.localAttachmentDirectory(session);
-    return directory ? readAttachmentFile(directory, contentId) : undefined;
+    const file = attachmentFile(this.paths.home, session.id, contentId);
+    if (file) return readFileSync(file.path);
   }
 
   checkRemoval(session: SessionIdentity) {

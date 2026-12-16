@@ -255,95 +255,6 @@
     flex: auto;
   }
 }
-.message-image-trigger {
-  display: grid;
-  place-items: center;
-  min-width: 42px;
-  min-height: 42px;
-  max-width: min(100%, 220px);
-  padding: 0;
-  border: 0.5px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface);
-  cursor: zoom-in;
-}
-.message-image {
-  width: auto;
-  height: auto;
-  max-width: min(100%, 220px);
-  max-height: 128px;
-  border-radius: inherit;
-}
-@media (hover: hover) {
-  .message-image-trigger:hover {
-    box-shadow: 0 0 0 1px var(--focus);
-  }
-}
-
-.message-attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 100%;
-  margin: 0 0 5px;
-  padding: 0;
-}
-.message-attachments:last-child {
-  margin-bottom: 0;
-}
-.message-attachments > img {
-  max-width: min(100%, 220px);
-  max-height: 128px;
-}
-.file-card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  width: 180px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 52px;
-  padding: 6px 9px;
-  background: var(--surface);
-  color: var(--ink);
-  border: 0.5px solid var(--border);
-  border-radius: 10px;
-}
-@media (hover: hover) {
-  button.file-card:hover {
-    background: var(--hover);
-  }
-}
-.file-card > img {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  border-radius: 5px;
-  object-fit: cover;
-}
-.file-card-meta {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-.file-card-meta strong,
-.file-card-meta small {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.file-card-meta strong {
-  font-size: var(--font-meta);
-  font-weight: 600;
-}
-.file-card-meta small {
-  font-size: var(--font-caption);
-  color: var(--muted);
-}
-
 .conversation {
   display: flex;
   flex-direction: column;
@@ -424,27 +335,8 @@
     --message-action-size: var(--control);
   }
 }
-.attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 150px;
-  overflow: auto;
-  padding-bottom: 7px;
-}
-.attachment {
-  width: 198px;
-  gap: 6px;
-  padding-right: 4px;
-}
-.attachment > button {
-  flex-shrink: 0;
-}
 .composer {
   position: relative;
-}
-.composer.dragging {
-  border: 2px dashed var(--focus);
 }
 .suggestions {
   --menu-surface-fill: var(--surface);
@@ -631,14 +523,6 @@
     text-underline-offset: 3px;
   }
 }
-.attachment {
-  display: inline-flex;
-  align-items: center;
-}
-.attachment .file-card {
-  min-width: 0;
-}
-
 .composerPolicy:empty {
   display: none;
 }

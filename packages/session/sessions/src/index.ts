@@ -1,5 +1,6 @@
+import type { OpenAttachment } from './persistence.ts';
 import type { ScopeKey } from '@mini-harness/scopes';
-import type { HashedBytes } from '@mini-harness/platform/content-address';
+import type { ContentFile } from '@mini-harness/platform/content-address';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
   LogRecord,
@@ -36,12 +37,15 @@ export interface SessionCreation {
 export interface SessionInitialization {
   /** Repeatable initialization identity; publication with the same key returns the existing Session. */
   key?: string;
-  /** Check a new identity before persistence; an existing initialization key skips this check. */
-  validate?(session: SessionRecord): void;
+  /** Prepare only a new identity, after checking the initialization key. */
+  prepare(session: SessionRecord): SessionContents;
+}
+
+export interface SessionContents {
   /** Initial records to append after inherited data, in order. */
   records: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */
-  attachments: readonly HashedBytes[];
+  attachments: readonly ContentFile[];
 }
 
 export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
@@ -98,7 +102,9 @@ export interface Sessions {
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
-  storeAttachments(id: string, files: readonly HashedBytes[]): void;
+  storeAttachments(id: string, files: readonly ContentFile[]): void;
+  attachmentSize(id: string, contentId: string): number | undefined;
+  openAttachment(id: string, contentId: string): OpenAttachment | undefined;
   /** Local access, when supported by the persistence provider. */
   localAttachmentDirectory(id: string): string | undefined;
   /** Reads original bytes referenced by a committed record in this conversation. */

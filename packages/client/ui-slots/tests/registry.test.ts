@@ -158,10 +158,10 @@ test('Factory definitions have one owner and release their children on disposal'
 test('chain ties retain registration order and HOC cells shadow independently', async () => {
   const ctx = setup();
   const slots = ctx.miniSlots as SlotRegistry;
-  const chain = slots.declare('conversation.composer-view', 'chain', 'optional-resource');
-  slots.register({ name: 'conversation.composer-view', select: () => null }, ViewA);
-  slots.register({ name: 'conversation.composer-view', select: () => true }, ViewB);
-  slots.register({ name: 'conversation.composer-view', select: () => true, priority: -1 }, ViewC);
+  const chain = slots.declare('conversation.editor', 'chain', 'optional-resource');
+  slots.register({ name: 'conversation.editor', select: () => null }, ViewA);
+  slots.register({ name: 'conversation.editor', select: () => true }, ViewB);
+  slots.register({ name: 'conversation.editor', select: () => true, priority: -1 }, ViewC);
   assert.deepEqual(
     chain.getSnapshot().map(({ View }) => View),
     [ViewC, ViewA, ViewB],

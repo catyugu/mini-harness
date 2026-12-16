@@ -11,8 +11,8 @@ import type { Context } from '@mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
 import type { FileTreePort } from '@mini-harness/files';
-import { imageMime, mediaType, previewRemote, type PreviewContent } from '@mini-harness/file-preview';
-import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
+import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview';
+import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 
 type PreviewProps = PropsLocale<'preview'> &
@@ -32,10 +32,8 @@ function previewInjection(
     hooks: { filesAvailable },
     keyedHooks: { content: (resource: PreviewResource | undefined) => sources.source(resource) },
     refresh: (resource: PreviewResource) => sources.refresh(resource),
-    download: (resource: PreviewResource, signal: AbortSignal) =>
-      downloadFile(ctx.miniSessions, workspace(), resource, signal),
-    copyFile: (resource: PreviewResource, signal: AbortSignal) =>
-      copyFileText(ctx.miniSessions, workspace(), resource, signal),
+    download: (resource: PreviewResource, signal: AbortSignal) => downloadFile(workspace(), resource, signal),
+    copyFile: (resource: PreviewResource, signal: AbortSignal) => copyFileText(workspace(), resource, signal),
     browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind !== 'workspace' || signal.aborted) return;
       const files: FileTreePort | undefined = ctx.get('miniFileTree');
@@ -352,8 +350,7 @@ export function setup(ctx: Context) {
   const sources = createResourceProvider(
     {
       key: identity,
-      load: (resource: PreviewResource, signal: AbortSignal) =>
-        fetchContent(ctx.miniSessions, workspace, resource, signal),
+      load: (resource: PreviewResource, signal: AbortSignal) => fetchContent(workspace, resource, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),

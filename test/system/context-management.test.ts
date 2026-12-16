@@ -1,3 +1,4 @@
+import { stagedInput } from '../support/uploads.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
@@ -214,8 +215,13 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   );
   await sendRun(ctx, session.id, 'Earlier analysis. '.repeat(1800));
   assert.equal(checkpoints, 0, 'The first user message must reach the model before being compressed');
-  const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  await sendRun(ctx, session.id, fresh, undefined, { attachments: [attachment] });
+  const attachment = {
+    name: 'sample.png',
+    mimeType: 'image/png',
+    bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
+  };
+  const part = await stagedInput(ctx.harnessState.paths.home, [attachment]);
+  await sendRun(ctx, session.id, fresh, undefined, { compose: () => [part] });
   assert.equal(checkpoints, 1);
   const log = ctx.harnessSessions.log(session.id);
   const submitted = log
@@ -438,7 +444,7 @@ test('request recovery offloads historical images and preserves pending input an
     t,
     ({ messages }) => {
       assert.ok(!summary(messages.at(-1)?.content), 'Automatic compaction is disabled');
-      const text = messages.at(-1)?.content?.split('\n\nAttachments (upload order):\n')[0];
+      const text = messages.at(-1)?.content?.split('\n', 1)[0];
       if (text === 'Always overflow') return { overflow: 'context' };
       if ((text === 'image' || text === 'context') && !rejectedInputs.has(text)) {
         rejectedInputs.add(text);
@@ -465,7 +471,12 @@ test('request recovery offloads historical images and preserves pending input an
       { prepend: true },
     ),
   );
-  const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
+  const attachment = {
+    name: 'sample.png',
+    mimeType: 'image/png',
+    bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
+  };
+  const part = await stagedInput(ctx.harnessState.paths.home, [attachment]);
   const images = (messages: ReturnType<typeof modelMessages>) =>
     messages.flatMap((message) => message.content.filter((part) => part.type === 'image'));
   for (const overflow of ['image', 'context']) {
@@ -476,7 +487,7 @@ test('request recovery offloads historical images and preserves pending input an
       200,
     );
     for (const text of ['First image', 'Second image', overflow])
-      await sendRun(ctx, session.id, text, undefined, { attachments: [attachment] });
+      await sendRun(ctx, session.id, text, undefined, { compose: () => [part] });
     const log = ctx.harnessSessions.log(session.id);
     const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
     assert.equal(requests.length, 4, overflow);
@@ -580,16 +591,18 @@ test('manual compaction preserves message identities and reports usage without m
   assert.deepEqual(small, { status: 200, body: { outcome: 'unchanged' } });
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  const { files, original } = prepareInput('', [
-    { name: 'picture.png', mimeType: image.mimeType, data: image.data },
+  const part = await stagedInput(app.runtime.ctx.harnessState.paths.home, [
+    { name: 'picture.png', mimeType: image.mimeType, bytes: Buffer.from(image.data, 'base64') },
   ]);
-  app.runtime.ctx.harnessSessions.storeAttachments(session.id, files);
+  const { original } = prepareInput('', [part]);
+  app.runtime.ctx.harnessSessions.storeAttachments(session.id, part.originals!);
   log.append(
     historicalMessage({
       runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: original,
       origin: { source: 'user' },
+      resources: part.resources!,
     }),
   );
   for (let turn = 0; turn < 6; turn++)

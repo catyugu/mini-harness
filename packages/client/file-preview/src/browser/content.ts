@@ -1,15 +1,17 @@
 import type { Remote } from '@mini-harness/transport/endpoint';
-import { RemoteError } from '@mini-harness/transport/client';
-import type { ClientSessions } from '@mini-harness/conversation/client';
+import { api, RemoteError } from '@mini-harness/transport/client';
 import {
   decodeText,
   mediaType,
   textLimit,
   type previewRemote,
-  type PreviewContent,
+  type PreviewContent as RemoteContent,
 } from '@mini-harness/file-preview';
 import type { PreviewResource } from '@mini-harness/file-preview';
 
+export type PreviewContent =
+  | Exclude<RemoteContent, { kind: 'bytes' }>
+  | { kind: 'bytes'; data: string | Blob; mimeType: string };
 type PreviewRemote = Remote.Client<typeof previewRemote>;
 
 export const nameOf = (resource: PreviewResource) =>
@@ -21,29 +23,57 @@ function bytes(data: string) {
   return Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
 }
 
-export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
+export function blobUrl(data: string | Blob, mimeType: string, signal: AbortSignal) {
   signal.throwIfAborted();
-  const url = URL.createObjectURL(new Blob([bytes(data)], { type: mimeType }));
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([bytes(data)], { type: mimeType }));
   signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true });
   return url;
 }
 
+function originalResponse(resource: Extract<PreviewResource, { kind: 'attachment' }>, signal: AbortSignal) {
+  return api(
+    '/sessions/' + encodeURIComponent(resource.sessionId) + '/attachments/' + encodeURIComponent(resource.id),
+    { signal },
+  );
+}
+
+async function textPrefix(resource: Extract<PreviewResource, { kind: 'attachment' }>, signal: AbortSignal) {
+  const response = await originalResponse(resource, signal);
+  if (!response.body) throw new Error('Original file response has no body');
+  const reader = response.body.getReader();
+  const prefix = new Uint8Array(textLimit + 1);
+  let size = 0;
+  try {
+    while (size < prefix.length) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const copy = value.subarray(0, prefix.length - size);
+      prefix.set(copy, size);
+      size += copy.length;
+    }
+  } finally {
+    if (!signal.aborted) await reader.cancel();
+    reader.releaseLock();
+  }
+  return { bytes: prefix.subarray(0, Math.min(size, textLimit)), truncated: size > textLimit };
+}
+
 async function readOriginal(
-  sessions: ClientSessions,
   workspace: PreviewRemote | undefined,
   resource: PreviewResource,
   signal: AbortSignal,
 ) {
-  if (resource.kind === 'memory') return resource.data;
+  if (resource.kind === 'memory') return resource.blob;
   if (resource.kind === 'workspace') {
     if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
-    return (await workspace.download({ id: resource.workspaceId, path: resource.path }, signal)).data;
+    return new Blob([
+      bytes((await workspace.download({ id: resource.workspaceId, path: resource.path }, signal)).data),
+    ]);
   }
-  return sessions.attachment(resource.sessionId, resource.id, signal).read();
+  return (await originalResponse(resource, signal)).blob();
 }
 
 export async function fetchContent(
-  sessions: ClientSessions,
   workspace: PreviewRemote | undefined,
   resource: PreviewResource,
   signal: AbortSignal,
@@ -52,17 +82,23 @@ export async function fetchContent(
     if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
     return workspace.preview({ id: resource.workspaceId, path: resource.path }, signal);
   }
-  const data = await readOriginal(sessions, workspace, resource, signal);
   const mimeType = mediaType(resource.name, resource.mimeType);
-  if (mimeType) return { kind: 'bytes', data, mimeType };
-  const raw = bytes(data);
-  const truncated = raw.length > textLimit;
-  const text = decodeText(raw.subarray(0, textLimit), truncated);
+  if (mimeType) {
+    const blob = await readOriginal(workspace, resource, signal);
+    return { kind: 'bytes', data: blob.slice(0, blob.size, mimeType), mimeType };
+  }
+  const { bytes, truncated } =
+    resource.kind === 'attachment'
+      ? await textPrefix(resource, signal)
+      : {
+          bytes: new Uint8Array(await resource.blob.slice(0, textLimit).arrayBuffer()),
+          truncated: resource.blob.size > textLimit,
+        };
+  const text = decodeText(bytes, truncated);
   return text === undefined ? { kind: 'binary' } : { kind: 'text', text, truncated };
 }
 
 export async function copyFileText(
-  sessions: ClientSessions,
   workspace: PreviewRemote | undefined,
   resource: PreviewResource,
   signal: AbortSignal,
@@ -71,9 +107,9 @@ export async function copyFileText(
   if (!clipboard?.write || typeof ClipboardItem === 'undefined')
     throw Object.assign(new Error('Clipboard is unavailable.'), { code: 'clipboard_unavailable' });
   // Start the write in the click handler while the browser still has user activation.
-  const payload = readOriginal(sessions, workspace, resource, signal).then((data) => {
+  const payload = readOriginal(workspace, resource, signal).then(async (data) => {
     signal.throwIfAborted();
-    const text = decodeText(bytes(data));
+    const text = decodeText(new Uint8Array(await data.arrayBuffer()));
     if (text === undefined)
       throw Object.assign(new Error('File is not UTF-8 text.'), { code: 'invalid_utf8' });
     return new Blob([text], { type: 'text/plain' });
@@ -82,14 +118,13 @@ export async function copyFileText(
 }
 
 export async function downloadFile(
-  sessions: ClientSessions,
   workspace: PreviewRemote | undefined,
   resource: PreviewResource,
   signal: AbortSignal,
 ) {
-  const data = await readOriginal(sessions, workspace, resource, signal);
+  const data = await readOriginal(workspace, resource, signal);
   signal.throwIfAborted();
-  const url = URL.createObjectURL(new Blob([bytes(data)], { type: 'application/octet-stream' }));
+  const url = URL.createObjectURL(data);
   const link = document.createElement('a');
   link.href = url;
   link.download = nameOf(resource);

@@ -88,7 +88,7 @@ export function registerModelControls(ctx: Context) {
               think={think}
               thinking={thinking !== undefined && levels.includes(thinking) ? thinking : null}
               levels={levels}
-              locked={Boolean(sessionId && !state?.data) || draft.loading || draft.awaitingAcceptance}
+              locked={Boolean(sessionId && !state?.data) || draft.awaitingAcceptance}
               signal={signal}
               ref={picker}
               renderSlot={renderSlot}

@@ -114,17 +114,19 @@ function apply(ctx: Context) {
     assertAllowed();
     const input = { ownerId, title: childTitle(request.task) };
     const initial: SessionInitialization = {
-      records: [
-        {
-          type: 'plugin-record',
-          namespace: managedNamespace,
-          category: 'execution',
-          key: managedKey,
-          data: true,
-        },
-        ...prepared.records,
-      ],
-      attachments: prepared.attachments,
+      prepare: () => ({
+        records: [
+          {
+            type: 'plugin-record',
+            namespace: managedNamespace,
+            category: 'execution',
+            key: managedKey,
+            data: true,
+          },
+          ...prepared.records,
+        ],
+        attachments: prepared.attachments,
+      }),
     };
     const { id: sessionId } = origin
       ? await sessions.fork(origin, { ...input, initial })
