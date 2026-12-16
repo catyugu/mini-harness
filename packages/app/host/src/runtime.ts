@@ -6,7 +6,7 @@ import { register } from './process.ts';
 export async function serve(
   paths: Paths,
   selection: { profile: string; patches: readonly string[]; template?: string; detachedId?: string },
-  validate: () => Promise<CliValues | undefined>,
+  validate: (requireOffline: () => void) => Promise<CliValues | undefined>,
 ) {
   const { profile, patches, template, detachedId } = selection;
   const id = detachedId ?? randomUUID();
@@ -35,7 +35,7 @@ export async function serve(
       shutdown,
     },
     async (requireOffline) => {
-      const values = await validate();
+      const values = await validate(requireOffline);
       if (!values) return;
       if (template === undefined) ensureProfile(profile, paths);
       else {

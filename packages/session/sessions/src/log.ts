@@ -1,20 +1,20 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { SessionHistory, isHistoryNode } from './history.ts';
 import type { LogRecord, SessionCommit, SessionLogPort } from './log-api.ts';
-import type { SessionPersistence, SessionRecord, SessionWriter } from './persistence.ts';
+import type { SessionPersistence, SessionSnapshot, SessionWriter } from './persistence.ts';
 
 export class SessionLog extends SessionHistory implements SessionLogPort {
   private readonly writer: SessionWriter;
   private closed = false;
 
   constructor(
-    session: SessionRecord,
+    session: SessionSnapshot,
     persistence: SessionPersistence,
     private readonly changed: (commit: SessionCommit) => void,
     private readonly writeFailed: (error: unknown) => void,
     private readonly displayGroup: (record: LogRecord) => string | undefined,
   ) {
-    super(session.id);
+    super(session.record.id);
     this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
   }
 
@@ -62,9 +62,13 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     return entry;
   }
 
+  storeAttachments(files: Parameters<SessionWriter['storeAttachments']>[0]) {
+    this.writer.storeAttachments(files);
+  }
+
   close() {
     if (this.closed) return;
     this.closed = true;
-    this.writer.close();
+    this.writer[Symbol.dispose]();
   }
 }

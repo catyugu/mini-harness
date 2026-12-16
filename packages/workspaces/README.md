@@ -17,7 +17,7 @@ export function registerProject(ctx: Context, absolutePath: string) {
 
 The `workspace` Entry persists labels, order and roots in `storages/workspace.json` under Harness Home, not in Profile settings. An empty catalog starts with `default-workspace`. The first saved workspace is the default. Supply each ID exactly once to `reorder`. Committed edits emit `workspaces/changed`. The `workspace-web` adapter supplies routes and the `miniWorkspaces` browser projection.
 
-Before starting work, use `assertAvailable` to check removal and `resolveRoot` to verify physical identity. The `workspace:<id>` scope selects providers. `harnessWorkspaces.files` verifies session membership and resolves [File Access](../files/file-access/README.md). Browser paths use slash-separated relative components and `.` for the root. Lexical normalization does not establish physical containment.
+Use `retain(id)` to keep a workspace registered through synchronous publication and dispose the handle immediately afterwards. Use `resolveRoot` to verify physical identity. The `workspace:<id>` scope selects providers. `harnessWorkspaces.files` verifies session membership and resolves [File Access](../files/file-access/README.md). Browser paths use slash-separated relative components and `.` for the root. Lexical normalization does not establish physical containment.
 
 ## Removal
 

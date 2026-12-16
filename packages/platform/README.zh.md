@@ -14,4 +14,4 @@
 
 `MINI_HARNESS_HOME` 可覆盖 `~/.mini-harness`。[工作区](../workspaces/README.zh.md)负责规范化身份，[会话](../session/sessions/README.zh.md)负责恢复，[文件访问](../files/file-access/README.zh.md)提供有根目录约束的视图。子进程由[进程服务](../system/process/README.zh.md)管理。
 
-`platform/lease` 复用已有的 Koffi，在 Unix 上以 `flock`、在 Windows 上以 `LockFileEx` 锁定持久的私有旁文件。`tryLease` 不等待，释放句柄或进程退出时内核会解锁。`withLease` 适用于短时同步修改，争用时等待有上限。不能替换或删除旁文件，不能持锁等待网络，更不能根据文件是否存在判断持有者是否存活。
+`platform/lease` 复用已有的 Koffi，在 Unix 上以 `flock`、在 Windows 上以 `LockFileEx` 锁定持久的私有旁文件。`tryLease` 不等待，释放句柄或进程退出时内核会解锁。`acquireLease` 异步等待，有时限且可以取消。`withLease` 仅用于短时同步修改，争用超过 40 毫秒即停止重试。不能替换使用中的旁文件，不能持有整份文档的租约等待网络，也不能根据文件是否存在判断所有权。

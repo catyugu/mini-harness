@@ -6,7 +6,7 @@ import { watch, readFileSync, lstatSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import { DomainError } from '@mini-harness/platform/errors';
-import { tryLease, withLease } from '@mini-harness/platform/lease';
+import { tryLease, acquireLease } from '@mini-harness/platform/lease';
 import { sha256 } from '@mini-harness/platform/content-address';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { writableNode } from '@mini-harness/platform/yaml';
@@ -190,7 +190,14 @@ export class CredentialDocument implements CredentialPort {
       const before = this.read(key);
       const next = await update(structuredClone(before));
       signal?.throwIfAborted();
-      this.publish(this.write(key, before, next));
+      let saved;
+      {
+        using lease = await acquireLease(this.filename + '.lock', 2000, signal);
+        if (!lease) throw new DomainError('conflict', 'Credential storage is busy; retry the change');
+        signal?.throwIfAborted();
+        saved = this.write(key, before, next);
+      }
+      this.publish(saved);
       return structuredClone(this.snapshot.records.get(key));
     });
     const release = () => {
@@ -206,27 +213,25 @@ export class CredentialDocument implements CredentialPort {
   }
 
   private write(key: string, before: CredentialRecord | undefined, record: CredentialRecord | undefined) {
-    return withLease(this.filename + '.lock', () => {
-      const { document, data } = this.load();
-      const current = data.records.get(key);
-      if (isDeepStrictEqual(current, record)) return data;
-      if (!isDeepStrictEqual(current, before))
-        throw new DomainError('conflict', 'Credential changed during refresh; reload before saving');
-      if (!document.has('version')) document.set('version', version);
-      const path = ['records', key];
-      writableNode(document, path);
-      if (record === undefined) {
-        const map = document.get('records', true);
-        if (isMap(map) && isScalar(map.items[0]?.key) && map.items[0].key.value === key)
-          map.commentBefore = null;
-        document.deleteIn(path);
-      } else {
-        if (document.get('records') == null) document.set('records', document.createNode({}));
-        document.setIn(path, document.createNode(parseRecord(record), { aliasDuplicateObjects: false }));
-      }
-      const next = decode(document);
-      writeAtomic(this.filename, document.toString());
-      return next;
-    });
+    const { document, data } = this.load();
+    const current = data.records.get(key);
+    if (isDeepStrictEqual(current, record)) return data;
+    if (!isDeepStrictEqual(current, before))
+      throw new DomainError('conflict', 'Credential changed during refresh; reload before saving');
+    if (!document.has('version')) document.set('version', version);
+    const path = ['records', key];
+    writableNode(document, path);
+    if (record === undefined) {
+      const map = document.get('records', true);
+      if (isMap(map) && isScalar(map.items[0]?.key) && map.items[0].key.value === key)
+        map.commentBefore = null;
+      document.deleteIn(path);
+    } else {
+      if (document.get('records') == null) document.set('records', document.createNode({}));
+      document.setIn(path, document.createNode(parseRecord(record), { aliasDuplicateObjects: false }));
+    }
+    const next = decode(document);
+    writeAtomic(this.filename, document.toString());
+    return next;
   }
 }

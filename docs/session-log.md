@@ -2,18 +2,21 @@
 
 English | [中文](session-log.zh.md)
 
-[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, indexes and writer lifetime. [Session FS](../packages/session/session-fs/README.md) provides the default physical layout. A model adapter receives a projection, not a writable history.
+[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, projections and writer lifetime. [Session FS](../packages/session/session-fs/README.md) owns the default physical layout and file indexes. A model adapter receives a projection, not a writable history.
 
 ## Files under Harness Home
 
-| Path                           | Contents                                                                                             |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `sessions.json`                | Version 3 catalog: identity, workspace, owner, fork origin, title, creation time and pending cleanup |
-| `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound`               |
-| `attachments/<id>/<sha256>`    | Original uploads deduplicated within one conversation                                                |
-| `storages/workspace.json`      | Workspace registry, separate from the conversation catalog                                           |
+| Path                           | Contents                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `sessions/records/<id>.json`   | Identity, generation, workspace, owner, fork origin, title, creation time and order    |
+| `sessions/records/.cleanup`    | Only the IDs and workspace bindings awaiting reclamation                               |
+| `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
+| `attachments/<id>/<sha256>`    | Original uploads deduplicated within one conversation                                  |
+| `storages/workspace.json`      | Workspace registry, separate from session metadata                                     |
 
-Do not edit a live log. Unsupported catalog or log versions are rejected without conversion. For older data, preserve the entire Home, inspect or export with the corresponding release and use a separate Home for a new format. Replacing a Profile does not isolate session storage.
+Before upgrading, stop all instances and back up the entire Home. The first CLI launch with Session FS imports a version 3 `sessions.json` offline, including outstanding cleanup. It installs the complete set of headers before renaming the original to `sessions.json.v3.bak`. It does not rewrite logs or uploads. If interrupted, restart the same version with all instances stopped. A conflicting backup or an unsupported version stops import; do not merge directories by hand. Never run old and new releases against the same Home.
+
+Do not edit live logs. Replacing a Profile does not isolate session storage.
 
 ## Append and recovery
 
@@ -48,4 +51,4 @@ Context splices replace effective messages without changing full history. Displa
 
 ## Export and deletion
 
-Export requires idle conversations and includes owned descendants. The version 4 export contains metadata, full JSONL in `log` and base64 originals in `attachments`. Treat it as sensitive. Deletion seals the tree, drains participants, commits catalog removal with `pendingCleanup` and then removes scoped configuration and storage. Startup finishes committed cleanup. There is no archive. Workspace removal does not delete project files.
+Export requires idle conversations and includes owned descendants. The version 4 export contains metadata, full JSONL in `log` and base64 originals in `attachments`. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. There is no archive. Workspace removal does not delete project files.

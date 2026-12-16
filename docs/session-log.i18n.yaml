@@ -1,9 +1,9 @@
 /native-session-storage:
-  en: cf230264a4861b5e
-  zh: b750b8a735e6cd4b
+  en: c2b62d240c77d71f
+  zh: b524e8e9e66dae2a
 /native-session-storage/files-under-harness-home:
-  en: cf26cebc24f347b0
-  zh: e55ee3ca4e49b9dd
+  en: 151e42638db1b320
+  zh: 41624e05be571810
 /native-session-storage/append-and-recovery:
   en: 5d38feed780ea91b
   zh: 36def34d8914caaa
@@ -17,5 +17,5 @@
   en: bc4b321323e517cb
   zh: 277908608079c744
 /native-session-storage/export-and-deletion:
-  en: bdc300a0db0eedbd
-  zh: bf2329841422deba
+  en: 6a69336d682f3c46
+  zh: 993caf27b7c8cb79

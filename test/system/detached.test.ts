@@ -36,22 +36,27 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
       appendFileSync(${JSON.stringify(marker)}, process.pid + '\\n'); }`,
   );
   writeFileSync(overlay, JSON.stringify([{ insert: [{ id: 'observe', name: './observe.mjs' }] }]));
-  const args = ['--cwd', cwd, '--patch', overlay, '--detached', '--port', '0'];
-  const { stdout } = await withStartupDiagnostics(home, () => command('web', ...args));
-  const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
-  assert.ok(pid);
-  const firstId = /Instance ([a-f0-9-]{36})/.exec(stdout)?.[1];
-  assert.ok(firstId);
-  ids.add(firstId);
+  const launch = async (...args: string[]) => {
+    const { stdout } = await withStartupDiagnostics(home, () =>
+      command(...args, '--cwd', cwd, '--detached', '--port', '0'),
+    );
+    const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
+    const id = /Instance ([a-f0-9-]{36})/.exec(stdout)?.[1];
+    const url = /http:\/\/127\.0\.0\.1:\d+\S*/.exec(stdout)?.[0];
+    const token = /#token=([a-f0-9]{64})/.exec(stdout)?.[1];
+    assert.ok(id && pid && url && token);
+    ids.add(id);
+    const base = new URL(url).origin;
+    assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
+    assert.ok(!readFileSync(join(home, 'server.log'), 'utf8').includes(token));
+    return { id, pid, url, base, token };
+  };
+  const bootstrap = (base: string, token: string) =>
+    fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + token } });
+  const patch = ['--patch', overlay];
+  const { id: firstId, pid, token, url: announced, base } = await launch('web', ...patch);
   assert.equal(readFileSync(marker, 'utf8').trim(), pid);
-  const token = /#token=([a-f0-9]{64})/.exec(stdout)?.[1];
-  assert.ok(token);
   assert.equal(existsSync(join(home, 'server.json')), false);
-  assert.ok(!readFileSync(join(home, 'server.log'), 'utf8').includes(token));
-  const announced = /http:\/\/\S+/.exec(stdout)?.[0];
-  assert.ok(announced);
-  const base = new URL(announced).origin;
-  assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
   const reported = (await command('status')).stdout;
   assert.ok(reported.includes(' at ' + announced), reported);
   assert.match(reported, new RegExp('PID ' + pid));
@@ -59,22 +64,11 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   assert.equal(shell.status, 200);
   assert.match(await shell.text(), /<div id="viewRoot">/);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
-  const response = await fetch(base + '/api/bootstrap', {
-    headers: { Authorization: 'Bearer ' + token },
-  });
+  const response = await bootstrap(base, token);
   assert.equal(response.status, 200);
-  const data = await response.json();
-  assert.ok(Array.isArray(data.ui));
-  assert.match((await command('status')).stdout, new RegExp(String(pid)));
-  const second = await withStartupDiagnostics(home, () =>
-    command('web', '--cwd', cwd, '--detached', '--port', '0'),
-  );
-  const secondId = /Instance ([a-f0-9-]{36})/.exec(second.stdout)?.[1];
-  assert.ok(secondId);
-  ids.add(secondId);
-  const secondAddress = /http:\/\/\S+/.exec(second.stdout)?.[0];
-  assert.ok(secondAddress);
-  assert.notEqual(new URL(secondAddress).origin, base);
+  assert.ok(Array.isArray((await response.json()).ui));
+  const { id: secondId, url: secondAddress, base: other } = await launch('web');
+  assert.notEqual(other, base);
   assert.notEqual(secondId, firstId);
   const list = (await command('status')).stdout;
   assert.ok(list.includes(firstId) && list.includes(secondId));
@@ -112,32 +106,12 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   mkdirSync(rescue, { recursive: true });
   writeFileSync(join(rescue, 'package.json'), '{"old":true}');
   writeFileSync(join(rescue, 'cordis.patch.yml'), 'old invalid patch');
-  const restarted = await withStartupDiagnostics(home, () =>
-    command('rescue', '--from-default-profile', 'web', ...args),
-  );
-  const newPid = /started independently \(PID (\d+)\)/.exec(restarted.stdout)?.[1];
-  assert.ok(newPid);
+  const next = await launch('rescue', '--from-default-profile', 'web', ...patch);
   assert.match((await command('stop', firstId)).stdout, /not running/);
   assert.match((await command('status')).stdout, /Profile rescue/);
-  assert.deepEqual(readFileSync(marker, 'utf8').trim().split('\n'), [pid, newPid]);
+  assert.deepEqual(readFileSync(marker, 'utf8').trim().split('\n'), [pid, next.pid]);
   assert.equal(readFileSync(join(rescue, 'cordis.patch.yml'), 'utf8'), '[]\n');
-  const replacement = /#token=([a-f0-9]{64})/.exec(restarted.stdout)?.[1];
-  assert.ok(replacement);
-  assert.notEqual(replacement, token);
-  const restartedAddress = /http:\/\/\S+/.exec(restarted.stdout)?.[0];
-  assert.ok(restartedAddress);
-  const restartedBase = new URL(restartedAddress).origin;
-  assert.equal(
-    (await fetch(restartedBase + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + replacement } }))
-      .status,
-    200,
-  );
-  assert.equal(
-    (
-      await fetch(restartedBase + '/api/bootstrap', {
-        headers: { Authorization: 'Bearer ' + token },
-      })
-    ).status,
-    401,
-  );
+  assert.notEqual(next.token, token);
+  assert.equal((await bootstrap(next.base, next.token)).status, 200);
+  assert.equal((await bootstrap(next.base, token)).status, 401);
 });

@@ -141,7 +141,8 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
     if (
       !record(cli) ||
       !record(cli.options) ||
-      (cli.validate !== undefined && typeof cli.validate !== 'function')
+      (cli.validate !== undefined && typeof cli.validate !== 'function') ||
+      (cli.offlineUpgrade !== undefined && typeof cli.offlineUpgrade !== 'function')
     )
       throw invalid();
     for (const [name, option] of Object.entries(cli.options)) {
@@ -198,7 +199,7 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
     const error = declaration.validate?.(own);
     if (error !== undefined) throw new Error(error);
   }
-  return { values };
+  return { values, declarations };
 }
 
 /** npm comes with regular Node installations; no package manager is shipped with mini-harness. */
@@ -291,7 +292,7 @@ async function main() {
       ...(detachedId === undefined ? {} : { detachedId }),
       ...(template === undefined ? {} : { template }),
     },
-    async () => {
+    async (requireOffline) => {
       const result = await preflight(invocation, paths);
       if ('help' in result) {
         console.log(result.help);
@@ -300,7 +301,14 @@ async function main() {
       if (detachedId !== undefined && !result.values.detached)
         throw new Error('Profile CLI changed during startup');
       detach = !!result.values.detached && detachedId === undefined;
-      if (!detach) return result.values;
+      if (detach) return;
+      for (const declaration of result.declarations) {
+        const upgrade = declaration.offlineUpgrade?.(paths.home);
+        if (!upgrade) continue;
+        requireOffline();
+        await upgrade();
+      }
+      return result.values;
     },
   );
   if (detach)

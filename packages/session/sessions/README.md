@@ -29,11 +29,11 @@ Use `defineProjection` from `@catyugu/mini-harness/sessions/projection`. Select 
 
 ## Lifetime
 
-Register resources with `harnessSessions.registerResources({ busy, drain })`. Keep registration alive until the resources settle. Export requires an idle tree. Deletion seals the tree, waits for participants and commits catalog removal with a cleanup journal. Participant failure preserves the catalog. A log diagnostic emits `session/log-fault` for the affected session; `session/changed` reports committed changes.
+Register resources with `harnessSessions.registerResources({ busy, drain })`. Keep registration alive until the resources settle. Export requires an idle tree. Deletion seals the tree and waits for every participant. A drain failure leaves the tree visible. Once removal commits, failed cleanup can be retried without restoring the tree. A log diagnostic emits `session/log-fault` for the affected session; `session/changed` reports committed changes.
 
 ## Providing persistence
 
-Import `SessionPersistence` and `SessionWriter` from `@catyugu/mini-harness/sessions/persistence`. Provide `harnessSessionPersistence` synchronously with one application-wide provider. Install the replacement in the Profile, stop the application and patch both entries together before restart. This example assumes the package implements the contract and can read the intended data. There is no storage migration.
+Import `SessionPersistence`, `SessionReader` and `SessionWriter` from `@catyugu/mini-harness/sessions/persistence`. Provide `harnessSessionPersistence` synchronously with one application-wide provider. Install the replacement in the Profile, stop the application and patch both entries together before restart. This example assumes the package implements the contract and can read the intended data. Switching providers does not migrate data.
 
 ```yaml
 - id: session-fs
@@ -43,6 +43,8 @@ Import `SessionPersistence` and `SessionWriter` from `@catyugu/mini-harness/sess
       name: my-session-backend
 ```
 
-Catalog replacement must include the cleanup journal. A failed commit blocks new work and catalog edits until restart reloads storage. Existing work can still settle through its writer. [Session FS](../session-fs/README.md) is the default.
+Use `list()` for a consistent membership snapshot and `stat(id)` for one conversation. The provider assigns an opaque generation on `create`; even a reused ID with an identical creation time denotes a new generation. Publish history and originals together, verifying the owner and workspace. Recheck manual titles when committing `rename`.
 
-Implement `withCatalog` as a synchronous transaction over the latest catalog, including the cleanup journal. Only commit inside that transaction. `reserve(ids)` returns a `SessionReservation` only if it immediately obtains the full set. The reservation alone can `createHistory`, `checkRemoval` or `remove` for those IDs. It stays live through publication or cleanup, not just through the catalog edit. It rejects other IDs and all operations after disposal. `openWriter(session, validate)` acquires the sole writer lease, checks the published creation timestamp and validates the history before repair. Closing releases the lease. `readHistory` indexes the complete prefix without changing files; `historyChanged` invalidates old read indexes. Scope cleanup must settle before removing a pending journal entry. A busy writer is a conflict, not a corrupt log.
+Acquire handles with `using`. Each `open` reads a fixed history prefix. Equal `revision` values allow projection reuse only within the same generation. `openWriter(session, validate)` verifies the generation, acquires exclusive access and validates the full prefix before making repairs. Contention is a conflict, not corruption.
+
+Sessions chooses and drains the tree. The provider rechecks generations and descendants at `remove`, hides the whole set atomically and keeps the IDs unavailable until scope cleanup and reclamation finish. `recover` resumes interrupted cleanup. If the commit outcome is unknown, throw `SessionCommitError`: existing writers may settle, but new work must wait for restart. See [Session FS](../session-fs/README.md) for the default implementation.

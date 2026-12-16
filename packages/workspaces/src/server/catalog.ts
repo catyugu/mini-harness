@@ -215,12 +215,14 @@ export class WorkspaceCatalog {
     return lease;
   }
 
-  assertAvailable(id: string) {
+  retain(id: string) {
     const lease = this.reserve(id, 'shared');
     try {
       this.get(id);
-    } finally {
+      return lease;
+    } catch (error) {
       lease[Symbol.dispose]();
+      throw error;
     }
   }
 

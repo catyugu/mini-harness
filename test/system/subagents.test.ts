@@ -1,9 +1,10 @@
-import { loseCatalogAcknowledgement } from '../support/session-persistence.ts';
+import { syncBuiltinESMExports } from 'node:module';
+import { SessionCommitError } from '@mini-harness/sessions/persistence';
 import type { MiniHarnessRuntime } from '../support/profile.ts';
 import { sessionEvent } from '@mini-harness/conversation';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import fs, { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import test from 'node:test';
 import { isViewMessage } from '@mini-harness/conversation/message';
 import { modelMessages } from '@mini-harness/conversation/model-context';
@@ -230,7 +231,7 @@ test(
   },
 );
 
-test('child initialization distinguishes uncommitted input from uncertain catalog publication', async (t) => {
+test('child initialization distinguishes uncommitted input from uncertain publication', async (t) => {
   const { app, mock, paths } = await fixture(t);
   const { runtime } = app;
   const ctx = runtime.ctx;
@@ -245,48 +246,48 @@ test('child initialization distinguishes uncommitted input from uncertain catalo
   await assert.rejects(spawn(ctx, parent.id, '   '), /Invalid message/);
 
   let failedId: string | undefined;
-  const reserve = storage.reserve.bind(storage);
-  const fault = t.mock.method(storage, 'reserve', (...args: Parameters<typeof reserve>) => {
-    const reservation = reserve(...args);
-    if (!reservation) return;
-    const create = reservation.createHistory.bind(reservation);
-    t.mock.method(reservation, 'createHistory', (...[session, entries]: Parameters<typeof create>) => {
-      create(session, entries);
-      if (
-        session.ownerId === parent.id &&
-        entries.some((entry) => entry.type === 'plugin-record' && entry.namespace === 'runs/inbox')
-      ) {
-        failedId = session.id;
-        throw new Error('Could not persist the initial input');
-      }
-    });
-    return reservation;
+  const write = fs.writeFileSync;
+  const fault = t.mock.method(fs, 'writeFileSync', (...args: Parameters<typeof write>) => {
+    write(...args);
+    if (typeof args[0] === 'string' && args[0].endsWith('.jsonl')) {
+      failedId = basename(args[0], '.jsonl');
+      throw new Error('Could not persist the initial input');
+    }
   });
+  syncBuiltinESMExports();
   try {
     await assert.rejects(spawn(ctx, parent.id, 'Write fails'), /Could not persist the conversation snapshot/);
   } finally {
     fault.mock.restore();
+    syncBuiltinESMExports();
   }
   const unpublishedId = expectPresent(failedId, 'unpublished session ID');
   assert.deepEqual(published, []);
   assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
-  assert.equal(storage.loadCatalog().pendingCleanup, undefined);
+  await storage.recover(async () => assert.fail('Failed initialization left pending scopes'));
   const folder = join(paths.home, 'sessions');
   if (existsSync(folder))
-    assert.ok(!readdirSync(folder, { recursive: true }).some((file) => String(file).includes(unpublishedId)));
+    assert.ok(
+      !readdirSync(folder, { recursive: true }).some(
+        (file) => String(file).includes(unpublishedId) && !String(file).endsWith('.lock'),
+      ),
+    );
   assert.equal(mock.requests.length, 0);
 
-  const loseAcknowledgement = loseCatalogAcknowledgement(t, storage, (catalog) =>
-    catalog.sessions.some(({ ownerId }) => ownerId === parent.id),
+  const create = storage.create.bind(storage);
+  t.mock.method(
+    storage,
+    'create',
+    (input: Parameters<typeof create>[0]) => {
+      assert.ok(create(input));
+      throw new SessionCommitError('Lost publication acknowledgement');
+    },
+    { times: 1 },
   );
-  try {
-    await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
-  } finally {
-    loseAcknowledgement.mock.restore();
-  }
+  await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
   assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
   const child = expectPresent(
-    storage.loadCatalog().sessions.find(({ ownerId }) => ownerId === parent.id),
+    storage.list().find(({ record }) => record.ownerId === parent.id)?.record,
     'published child',
   );
   for (let restart = 0; restart < 2; restart++) {
@@ -332,9 +333,9 @@ test('reopening a log after a failed settlement does not replay accepted input',
   const open = storage.openWriter.bind(storage);
   const fault = t.mock.method(storage, 'openWriter', (...[session, validate]: Parameters<typeof open>) => {
     const writer = open(session, validate);
-    if (session.ownerId !== parent.id) return writer;
+    if (session.record.ownerId !== parent.id) return writer;
     return {
-      close: () => writer.close(),
+      ...writer,
       append(entry: Parameters<typeof writer.append>[0]) {
         if (
           entry.type === 'plugin-record' &&

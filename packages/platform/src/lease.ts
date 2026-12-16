@@ -1,5 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import koffi from 'koffi';
 import { DomainError } from './errors.ts';
 
@@ -66,15 +67,26 @@ export function tryLease(file: string, mode: Mode = 'exclusive'): Disposable | u
   }
 }
 
+/** Wait without blocking the event loop. Timeout leaves no lease behind. */
+export async function acquireLease(file: string, timeoutMs: number, signal?: AbortSignal) {
+  const deadline = performance.now() + timeoutMs;
+  do {
+    signal?.throwIfAborted();
+    const lease = tryLease(file);
+    if (lease) return lease;
+    await sleep(10, undefined, { signal });
+  } while (performance.now() < deadline);
+}
+
 const delay = new Int32Array(new SharedArrayBuffer(4));
 
 /** Only for short synchronous transactions. Never await, run user code or acquire another waiting lease. */
-export function withLease<T>(file: string, change: () => T): T {
-  const until = performance.now() + 2000;
+export function withLease<T>(file: string, change: () => T, mode: Mode = 'exclusive'): T {
+  const until = performance.now() + 40;
   do {
-    using lease = tryLease(file);
+    using lease = tryLease(file, mode);
     if (lease) return change();
-    Atomics.wait(delay, 0, 0, 4);
+    Atomics.wait(delay, 0, 0, 2);
   } while (performance.now() < until);
   throw new DomainError('conflict', 'Storage is busy; retry the change');
 }

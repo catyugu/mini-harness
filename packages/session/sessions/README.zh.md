@@ -29,11 +29,11 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 生命周期
 
-通过 `harnessSessions.registerResources({ busy, drain })` 注册资源，待资源收尾后才撤销注册。导出要求整棵树空闲。删除时先封闭这棵树，等待参与者完成，再将目录移除和清理日志一并提交。参与者失败时保留目录。日志故障会为相应会话发出 `session/log-fault`，提交的变化通过 `session/changed` 报告。
+通过 `harnessSessions.registerResources({ busy, drain })` 注册资源，待资源收尾后才撤销注册。导出要求整棵树空闲。删除时先封闭这棵树，等待所有参与者收尾。收尾失败时整棵树仍然可见。撤销发布一经提交，后续清理即使失败也只需重试，不会恢复这棵树。日志故障会为相应会话发出 `session/log-fault`，提交的变化通过 `session/changed` 报告。
 
 ## 提供持久化
 
-从 `@catyugu/mini-harness/sessions/persistence` 导入 `SessionPersistence` 和 `SessionWriter`。应用内由唯一提供者实现同步的 `harnessSessionPersistence` 契约。把替代包安装到 Profile，停止应用，在重启前一起修改两个条目。此例假定该包实现了契约并能读取目标数据，不会自动迁移存储。
+从 `@catyugu/mini-harness/sessions/persistence` 导入 `SessionPersistence`、`SessionReader` 和 `SessionWriter`。在应用内同步注册唯一的 `harnessSessionPersistence` 提供者。把替代包安装到 Profile，停止应用，在重启前一起修改两个条目。此例假定该包实现了契约并能读取目标数据，不会自动迁移存储。
 
 ```yaml
 - id: session-fs
@@ -43,6 +43,8 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
       name: my-session-backend
 ```
 
-替换目录表时必须包含清理日志。提交失败会阻止新工作和目录修改，直到重启并重新加载存储。已有工作仍能通过已打开的写入器收尾。默认提供者是[会话文件存储](../session-fs/README.zh.md)。
+用 `list()` 读取成员一致的快照，用 `stat(id)` 查询单个对话。提供者在 `create` 时分配不透明的代次标识；即便 ID 和创建时间完全相同，重建后也属于新一代。发布时复核所有者和工作区，让历史与原件一起生效。提交 `rename` 时再次检查，不能覆盖手动标题。
 
-用 `withCatalog` 在最新目录表及清理日志上执行同步事务，只能在事务内提交。`reserve(ids)` 只有立即预留齐全部 ID 才返回 `SessionReservation`。仅该句柄可对这些 ID 调用 `createHistory`、`checkRemoval` 和 `remove`，覆盖发布或清理全过程，而不只是修改目录表。未预留的 ID 和释放后的操作都会被拒绝。`openWriter(session, validate)` 取得独占写租约、复核已发布会话的创建时间并校验历史后，才能修复尾部。关闭时释放租约。`readHistory` 只为完整前缀建立索引，不修改文件；`historyChanged` 用于使旧的读取索引失效。作用域清理全部成功后，才能移除对应的待清理记录。写入器忙属于冲突，不是日志损坏。
+用 `using` 管理句柄。每次 `open` 读取固定的历史前缀。只有在同一代内，`revision` 相等才可以复用投影。`openWriter(session, validate)` 核验代次并取得独占权，验证完整前缀后才能修复。争用属于冲突，不是日志损坏。
+
+会话服务选定对话树并等待资源收尾。提供者在 `remove` 提交时复核代次和后代范围，让整组对话同时不可见，直到作用域清理和存储回收都完成才允许复用 ID。`recover` 继续被打断的清理。提交结果不确定时抛出 `SessionCommitError`：已有写入器可以收尾，新工作须等重启。默认实现见[会话文件存储](../session-fs/README.zh.md)。

@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
-import { tmpdir } from 'node:os';
 import { once } from 'node:events';
-import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { bootProfile, ensureProfile } from '@mini-harness/profile';
 import {
   appendFileSync,
-  mkdtempSync,
-  rmSync,
   symlinkSync,
   statSync,
   copyFileSync,
@@ -143,17 +138,16 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
 });
 
 test(
-  'two processes share catalog updates, not writers, through a Home alias',
+  'two processes share session generations, not writers, through a Home alias',
   { timeout: 30000 },
   async (t) => {
-    const root = mkdtempSync(join(tmpdir(), 'mini-shared-'));
-    const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
-    ensurePaths(paths);
-    ensureProfile('headless', paths);
+    const {
+      app: { runtime },
+      root,
+      paths,
+    } = await fixture(t);
     const alias = join(root, 'alias');
     symlinkSync(paths.home, alias, 'junction');
-    const launch = { interactive: false, shutdown() {} } as const;
-    const app = await bootProfile('headless', paths, launch);
     const peer = fork(new URL('../support/shared-home.js', import.meta.url), {
       env: { ...process.env, MINI_HARNESS_HOME: alias },
     });
@@ -161,13 +155,21 @@ test(
     t.after(async () => {
       if (!peer.killed) peer.kill('SIGKILL');
       await exited;
-      await app.close();
-      rmSync(root, { recursive: true, force: true });
     });
-    const { harnessSessions: sessions, harnessCredentials: credentials, harnessProfile: profile } = app.ctx;
+    const {
+      harnessSessions: sessions,
+      harnessCredentials: credentials,
+      harnessProfile: profile,
+      harnessSessionPersistence: storage,
+    } = runtime.ctx;
     const { version } = profile.configuration('locale', 'home');
     assert.equal((await once(peer, 'message'))[0], 0);
     assert.equal(sessions.list().length, 0);
+    const ask = async (message: string) => {
+      const reply = once(peer, 'message');
+      peer.send(message);
+      return (await reply)[0];
+    };
     const other = once(peer, 'message');
     const pending = credentials.modify('probe/same', async () => {
       peer.send('go');
@@ -177,134 +179,102 @@ test(
     const local = await sessions.create({ title: 'Local' });
     sessions.log(local.id).append({ type: 'plugin-record', namespace: 'probe', data: 'local' });
     await credentials.modify('probe/local', () => ({ kind: 'grant', payload: 'local' }));
-    const [{ owner, child, rotated, refused }] = await other;
+    const [{ owner, child }] = await other;
     await pending;
-    assert.equal(rotated, false, 'a competing refresh must not enter the callback');
-    assert.equal(refused, true);
     assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
     assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'rotated' });
     await assert.rejects(
       profile.editConfig('locale', () => ({ preference: 'en' }), undefined, { target: 'home', version }),
       { code: 'conflict' },
     );
-    const observed = once(peer, 'message');
-    peer.send('check');
-    assert.equal((await observed)[0], 3);
+    const position = () => sessions.historyPosition(child)?.sequence;
+    assert.equal(position(), 1);
+    assert.equal(await ask('append'), 3);
     assert.equal(sessions.list().length, 3);
-    const storage = app.ctx.harnessSessionPersistence;
-    const read = t.mock.method(storage, 'readHistory');
-    assert.equal(
-      sessions.inspectLog(child, (log) => log.entries().length),
-      2,
-    );
-    assert.equal(read.mock.callCount(), 1);
-    read.mock.restore();
+    assert.equal(position(), 2);
     assert.throws(() => sessions.log(child), { code: 'conflict' });
     assert.equal(sessions.logError(child), undefined);
     await assert.rejects(sessions.delete([owner]), { code: 'conflict' });
     assert.deepEqual(sessions.descendants([owner]), [owner, child]);
     if (process.platform !== 'win32')
-      assert.equal(statSync(join(paths.home, '.session-locks', child)).mode & 0o777, 0o600);
-    // The peer deletes and recreates the same initialization key while our delete drains.
-    const seeded = once(peer, 'message');
-    peer.send('seed');
-    const [id] = await seeded;
-    const original = sessions.assertAvailable(id);
+      assert.equal(statSync(join(paths.home, 'sessions', child + '.lock')).mode & 0o777, 0o600);
+    const id = await ask('seed');
+    const previous = storage.stat(id)!;
     const value = () => sessions.pluginRecords<string>(id, 'generation')[0]?.data;
     assert.equal(value(), 'old');
-    const release = sessions.registerResources({
-      async drain() {
-        const replaced = once(peer, 'message');
-        peer.send('replace');
-        assert.equal((await replaced)[0], id);
-      },
-    });
-    await assert.rejects(sessions.delete([id]), { code: 'conflict' });
-    release();
+    // Mutate the tree from a peer precisely between selection and commit.
+    const duringDrain = async (action: string) => {
+      let reply: string | undefined;
+      const off = sessions.registerResources({
+        async drain() {
+          reply = await ask(action);
+        },
+      });
+      await assert.rejects(sessions.delete([id]), { code: 'conflict' });
+      off();
+      assert.ok(reply);
+      return reply;
+    };
+    assert.equal(await duringDrain('replace'), id);
     assert.equal(value(), 'new');
-    assert.throws(() => storage.openWriter(original, () => {}), { code: 'conflict' });
-    const cleanupEntered = Promise.withResolvers<void>();
-    const permitCleanup = Promise.withResolvers<void>();
-    const forget = app.ctx.on('profile/scopes-forgotten', async () => {
-      cleanupEntered.resolve();
-      await permitCleanup.promise;
-    });
-    const removing = sessions.delete([id]);
-    try {
-      await Promise.race([
-        cleanupEntered.promise,
-        removing.then(() => {
-          throw new Error('Cleanup did not wait for the participant');
-        }),
-      ]);
-      assert.equal(storage.reserve([id]), undefined);
-      assert.ok(storage.loadCatalog().pendingCleanup?.some((item) => item.id === id));
-      // The reservation survives the async cleanup, but the catalog remains writable.
-      const renamed = once(peer, 'message');
-      peer.send('rename');
-      assert.equal((await renamed)[0], 'Remote during cleanup');
-      assert.equal(sessions.get(owner)?.title, 'Remote during cleanup');
-    } finally {
-      permitCleanup.resolve();
-      forget();
-      await removing;
-    }
-    assert.equal(storage.loadCatalog().pendingCleanup, undefined);
-
+    assert.throws(() => storage.openWriter(previous, () => {}), { code: 'conflict' });
+    const added = await duringDrain('child');
+    assert.deepEqual(sessions.descendants([id]), [id, added]);
+    // Kill the deleting peer after atomic unpublish, before scope and file cleanup.
+    const file = join(paths.home, 'sessions', 'unbound', added + '.jsonl');
+    const digest = createHash('sha256').update('durable').digest('hex');
+    const original = join(paths.home, 'attachments', added, digest);
+    assert.equal(await ask('delete'), 'hidden');
+    assert.ok(existsSync(file));
+    assert.equal(readFileSync(original, 'utf8'), 'durable');
+    assert.deepEqual(new Set(sessions.list().map(({ id }) => id)), new Set([local.id, owner, child]));
+    assert.equal(storage.stat(id), undefined);
+    assert.equal(storage.stat(added), undefined);
+    const input = { record: previous.record, owner: undefined, entries: [], attachments: [] };
+    assert.throws(() => storage.create(input), { code: 'conflict' });
+    await storage.recover(async () => assert.fail('Peer still owns cleanup'));
+    sessions.rename(owner, 'Still writable');
     peer.kill('SIGKILL');
     await exited;
     // Settle between the startup index scan and the writer acquisition.
     const [candidate] = sessions.pluginRecords<{ state: string }>(child, 'runs/history');
     assert.ok(candidate);
     const open = storage.openWriter.bind(storage);
-    const intercept = t.mock.method(
+    t.mock.method(
       storage,
       'openWriter',
       (...args: Parameters<typeof open>) => {
-        if (args[0].id === child) {
-          const writer = open(args[0], () => {});
+        assert.equal(args[0].record.id, child);
+        {
+          using writer = open(args[0], () => {});
           writer.append({
             ...candidate,
             seq: candidate.seq + 1,
             id: 'aaaaaaaa',
             data: { ...candidate.data, state: 'completed' },
           });
-          writer.close();
         }
         return open(...args);
       },
       { times: 1 },
     );
-    await app.ctx.parallel('harness/start');
-    assert.equal(intercept.mock.callCount(), 1);
+    await runtime.ctx.parallel('harness/start');
     assert.equal(
       sessions.pluginRecords<{ state: string }>(child, 'runs/history')[0]?.data.state,
       'completed',
     );
     sessions.log(child).append({ type: 'plugin-record', namespace: 'probe', data: 'after crash' });
-    await app.close();
-    const restored = await bootProfile('headless', paths, launch);
-    try {
-      const records = restored.ctx.harnessSessions;
-      assert.equal(records.list().length, 3);
-      assert.equal(records.historyPosition(child)?.sequence, 4);
-      assert.equal(records.historyPosition(local.id)?.sequence, 1);
-      assert.deepEqual(await records.delete([owner]), [owner, child]);
-      assert.deepEqual(records.list(), [local]);
-      const off = restored.ctx.on('profile/scopes-forgotten', async () => {
-        throw new Error('Could not purge private plugin data');
-      });
-      await assert.rejects(records.delete([local.id]), /profile\/scopes-forgotten/);
-      off();
-      const remaining = restored.ctx.harnessSessionPersistence;
-      assert.deepEqual(
-        remaining.loadCatalog().pendingCleanup?.map(({ id }) => id),
-        [local.id],
-      );
-      await records.create();
-      assert.equal(remaining.loadCatalog().pendingCleanup, undefined);
-    } finally {
-      await restored.close();
-    }
+    await runtime.stop();
+    await runtime.start();
+    const records = runtime.ctx.harnessSessions;
+    assert.equal(existsSync(file), false, 'startup must reclaim the crashed deletion');
+    assert.equal(existsSync(original), false);
+    assert.equal(records.list().length, 3);
+    assert.equal(records.get(owner)?.title, 'Still writable');
+    assert.equal(records.historyPosition(child)?.sequence, 4);
+    assert.equal(records.historyPosition(local.id)?.sequence, 1);
+    assert.deepEqual(await records.delete([owner]), [owner, child]);
+    assert.deepEqual(records.list(), [local]);
+    assert.ok(runtime.ctx.harnessSessionPersistence.create(input));
   },
 );
