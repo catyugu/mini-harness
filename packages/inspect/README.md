@@ -28,7 +28,7 @@ This grants all Inspect callers in the current Profile access to those public co
 
 ## Check the running instance
 
-- `runtime` returns the running version and Profile.
+- `runtime` returns the running version, Profile and current instance ID from `harnessLaunch`. The ID matches the CLI status line for this launch. It lists no peers, control credentials or private addresses.
 - `plugins` lists declarations. Copy an address such as `plugins/agent`, then follow `plugins/agent/config` to read public field types, choices and editability, never values. A declared browser module does not prove that a tab mounted it.
 
 The model request already includes the available tools and their parameter schemas. Inspect does not list them again or change permissions.

@@ -6,7 +6,7 @@ The Host owns the process. The Profile selects a composition. Web and Headless a
 
 | Package                        | Responsibility                                                                         |
 | ------------------------------ | -------------------------------------------------------------------------------------- |
-| [host](host/README.md)         | Holds the Home lease and coordinates status, stop and shutdown.                        |
+| [host](host/README.md)         | Registers each instance and coordinates maintenance, status and shutdown.              |
 | [profile](profile/README.md)   | Prepares the npm project, resolves declarations and starts or closes the Cordis graph. |
 | [web-app](web-app/README.md)   | Starts the listener, serves browser resources and publishes active companions.         |
 | [headless](headless/README.md) | Runs a single prompt in the foreground without a browser.                              |

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Context } from '@mini-harness/cordis';
 import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
 import { resolve } from 'node:path';
@@ -39,7 +40,12 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     })());
   try {
     ctx.provide('harnessState', { paths });
-    const invocation = Object.freeze({ ...runtime, profile: name, patches });
+    const invocation = Object.freeze({
+      ...runtime,
+      instanceId: runtime.interactive ? runtime.instanceId : randomUUID(),
+      profile: name,
+      patches,
+    });
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
     const errors = await loader.update([

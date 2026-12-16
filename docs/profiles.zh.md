@@ -16,7 +16,7 @@ Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 下的私有 npm 工程。默�
 | `mini-harness rescue --from-default-profile web --dump-config` | 用 Web 模板**替换**指定 Profile 并输出结果 |
 | `mini-harness rescue --patch ./extra.yml --no-open`            | 仅此次启动增加一个临时层                   |
 
-**试验请使用未占用的名称。** 即使同时要求输出配置，`--from-default-profile` 也会替换所选目录，包括补丁和已安装的依赖。目录外的共享凭据及领域数据不变。启动、替换和包操作需要独占 Home。切换前使用 `mini-harness stop`。
+**试验请使用未占用的名称。** 即使同时要求输出配置，`--from-default-profile` 也会替换所选目录，包括补丁和已安装的依赖。目录外的共享凭据及领域数据不变。多个实例可以共用 Profile 和 Home。替换模板或管理插件包前，先停止该 Home 下的所有实例。只读检查不要求停机。
 
 ## 必需项和开关
 

@@ -84,7 +84,16 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
   const release = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')));
   const runtime = await manifest(release, signal);
   if (!runtime) return 'Runtime manifest unavailable.';
-  if (path === 'runtime') return runtime.name + '@' + runtime.version + '\nProfile: ' + profile;
+  if (path === 'runtime')
+    return (
+      runtime.name +
+      '@' +
+      runtime.version +
+      '\nProfile: ' +
+      profile +
+      '\nInstance: ' +
+      ctx.harnessLaunch.instanceId
+    );
   if (path && path !== 'packages' && !path.startsWith('packages/')) return;
 
   const paths = { ...ctx.harnessState.paths, home: await realpath(ctx.harnessState.paths.home) };
@@ -119,7 +128,7 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
       'Sources: release, ' +
         [...sources.keys()].map((name) => 'profile:' + name).join(', ') +
         ', local declarations',
-      'runtime — installed version and running Profile',
+      'runtime — installed version, Profile and current instance ID',
       'plugins — declared instances; follow plugins/<id>/config for active public schemas',
     ].join('\n');
 

@@ -9,7 +9,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 ## Profiles and platform
 
 - [profile](../packages/app/profile/README.md): Profile boot and resolution
-- [host](../packages/app/host/README.md): Home lease and process control
+- [host](../packages/app/host/README.md): Instance identity, admission and process control
 - [headless](../packages/app/headless/README.md): One-prompt CLI
 - [web-app](../packages/app/web-app/README.md): Listener, browser bootstrap and publication
 - [plugins](../packages/plugins/plugins/README.md): Plugin catalog and controls

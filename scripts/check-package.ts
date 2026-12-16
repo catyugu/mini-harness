@@ -93,7 +93,7 @@ async function checkWeb({ cli, paths }: InstalledPackage, verify?: (web: Install
     assert.match((await cli('headless', '--help')).stdout, /--prompt <text>/);
     assert.match((await cli('web', '--dump-config')).stdout, /core:web-server/);
     assert.equal((await cli('status')).stdout, runningStatus);
-    await assert.rejects(cli('web', 'plugin', 'list'), /already running/);
+    await assert.rejects(cli('web', 'plugin', 'list'), /Offline maintenance/);
     const origin = 'http://127.0.0.1:' + port;
     const token = /#token=([a-f0-9]{64})/.exec(launch.stdout)?.[1];
     assert.ok(token);
@@ -379,7 +379,10 @@ async function checkExamples(installation: InstalledPackage) {
         assert.equal(state, expected, path + ': ' + part.text);
         return part.text;
       };
-      assert.equal(await read('runtime'), name + '@' + version + '\nProfile: ' + profile);
+      assert.equal(
+        await read('runtime'),
+        name + '@' + version + '\nProfile: ' + profile + '\nInstance: ' + ctx.harnessLaunch.instanceId,
+      );
       assert.ok(!(await read('plugins')).includes(workbenchPack.name));
       assert.equal((await read('packages')).includes(address), !removed);
       if (removed) {

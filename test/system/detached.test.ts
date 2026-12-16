@@ -17,7 +17,9 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   const cli = resolve('dist/bin/mini-harness.js');
   const env = { ...process.env, MINI_HARNESS_HOME: home };
   const command = (...args: string[]) => execute(process.execPath, [cli, ...args], { env, timeout: 35000 });
+  const ids = new Set<string>();
   t.after(async () => {
+    for (const id of ids) await command('stop', id);
     await command('stop');
     rmSync(root, { recursive: true, force: true });
   });
@@ -35,6 +37,9 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   const { stdout } = await withStartupDiagnostics(home, () => command('web', ...args));
   const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
   assert.ok(pid);
+  const firstId = /Instance ([a-f0-9-]{36})/.exec(stdout)?.[1];
+  assert.ok(firstId);
+  ids.add(firstId);
   assert.equal(readFileSync(marker, 'utf8').trim(), pid);
   const token = /#token=([a-f0-9]{64})/.exec(stdout)?.[1];
   assert.ok(token);
@@ -58,7 +63,40 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   const data = await response.json();
   assert.ok(Array.isArray(data.ui));
   assert.match((await command('status')).stdout, new RegExp(String(pid)));
-  await assert.rejects(command('web', '--cwd', cwd, '--port', '0'), /already running/);
+  const second = await withStartupDiagnostics(home, () =>
+    command('web', '--cwd', cwd, '--detached', '--port', '0'),
+  );
+  const secondId = /Instance ([a-f0-9-]{36})/.exec(second.stdout)?.[1];
+  assert.ok(secondId);
+  ids.add(secondId);
+  const secondAddress = /http:\/\/\S+/.exec(second.stdout)?.[0];
+  assert.ok(secondAddress);
+  assert.notEqual(new URL(secondAddress).origin, base);
+  assert.notEqual(secondId, firstId);
+  const list = (await command('status')).stdout;
+  assert.ok(list.includes(firstId) && list.includes(secondId));
+  assert.ok(!(await command('status', firstId)).stdout.includes(secondId));
+  await assert.rejects(command('stop'), (err: Error) => {
+    assert.ok(
+      err.message.includes(firstId) && err.message.includes(secondId) && !err.message.includes('#token'),
+    );
+    return true;
+  });
+  // An unverifiable owner is not a reason to assume the other one is alone.
+  const file = join(home, 'instances', secondId + '.json');
+  const control = readFileSync(file);
+  try {
+    writeFileSync(file, '""');
+    await assert.rejects(command('stop'), /Cannot verify instance/);
+    await assert.rejects(command('web', 'plugin', 'list'), /Cannot verify instance/);
+    assert.equal((await command('status', firstId)).stdout, reported);
+  } finally {
+    writeFileSync(file, control);
+  }
+  assert.equal((await fetch(secondAddress)).status, 200);
+  assert.match((await command('stop', secondId)).stdout, /stopped/);
+  assert.equal((await command('status')).stdout, reported);
+  assert.equal((await fetch(announced)).status, 200);
   assert.equal((await fetch(base + '/api/shutdown', { method: 'POST' })).status, 401);
   assert.match((await command('stop')).stdout, /stopped/);
   assert.equal(existsSync(join(home, 'server.json')), false);
@@ -72,6 +110,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   );
   const newPid = /started independently \(PID (\d+)\)/.exec(restarted.stdout)?.[1];
   assert.ok(newPid);
+  assert.match((await command('stop', firstId)).stdout, /not running/);
   assert.match((await command('status')).stdout, /Profile rescue/);
   assert.deepEqual(readFileSync(marker, 'utf8').trim().split('\n'), [pid, newPid]);
   assert.equal(readFileSync(join(rescue, 'cordis.patch.yml'), 'utf8'), '[]\n');

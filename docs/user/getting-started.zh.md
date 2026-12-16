@@ -13,16 +13,18 @@ mini-harness web --detached
 
 打开输出的网址。网址含私人凭据，请勿分享。重新启动后旧链接失效。每个 `~/.mini-harness` 或 `MINI_HARNESS_HOME` 指定的目录只能由一个实例占用。请在 `PATH` 已包含所需工具的环境执行以下命令：
 
-| 命令                                          | 效果                                               |
-| --------------------------------------------- | -------------------------------------------------- |
-| `mini-harness web`                            | 在前台运行并打开浏览器                             |
-| `mini-harness web --no-open --port 3838`      | 在指定端口监听，不打开标签页                       |
-| `mini-harness web --cwd ./project --detached` | 独立运行；指定未绑定对话的工作目录，不注册新工作区 |
-| `mini-harness status`                         | 找回正在运行的实例地址                             |
-| `mini-harness stop`                           | 关闭这个 Home 的实例                               |
-| `mini-harness headless --help`                | 查看无需浏览器的单次提示用法                       |
+| 命令                                          | 效果                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `mini-harness web`                            | 在前台运行并打开浏览器                                                         |
+| `mini-harness web --no-open --port 3838`      | 在指定端口监听，不打开标签页                                                   |
+| `mini-harness web --cwd ./project --detached` | 独立运行；指定未绑定对话的工作目录，不注册新工作区                             |
+| `mini-harness status [instance-id]`           | 列出当前 Home 的实例 ID、Profile、PID、阶段和私人网址，也可只查一个实例        |
+| `mini-harness stop [instance-id]`             | 停止指定实例。省略 ID 时，有一个就停止，没有则不操作，有多个则列出候选而不停止 |
+| `mini-harness headless --help`                | 查看无需浏览器的单次提示用法                                                   |
 
-关闭终端不会停止独立运行的实例。更新或卸载前请先停止实例。更新时重复安装命令，卸载用 `npm uninstall -g @catyugu/mini-harness`。npm 不会移除 Home。**查看 Profile 时不要使用 `--from-default-profile`，它会替换指定目录**，包括补丁和依赖。只想检查时用 `mini-harness web --dump-config`。
+运行两次 `mini-harness web --port 0`，两个实例会各选一个空闲端口。它们可以使用同一个 Profile，也能与 Headless 同时运行。指定的固定端口已占用时，只有新监听失败。同一会话只能有一个写入方；在别处继续前先关闭原写入方。控制实例时请使用相同的 `MINI_HARNESS_HOME`。核验失败时，检查 Home 所有权，等待启动或关停结束后重试，切勿删除活动实例的控制文件或租约。
+
+关闭终端不会停止独立运行的实例。**升级前先用原版本命令停止所有实例**，新版无法控制旧进程。管理插件包、替换模板或卸载前，也请停止该 Home 的全部实例。更新时重复安装命令，卸载用 `npm uninstall -g @catyugu/mini-harness`。npm 不会移除 Home。**查看 Profile 时不要使用 `--from-default-profile`，它会替换指定目录**，包括补丁和依赖。只想检查时用 `mini-harness web --dump-config`。
 
 ## 第一次对话
 

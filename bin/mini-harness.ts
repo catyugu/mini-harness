@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-import { controlInstance, detachProfile, lockInstance, serve } from '@mini-harness/host';
+import { controlInstance, detachProfile, maintain, serve } from '@mini-harness/host';
 import {
   cliModules,
   ensureProfile,
   hostPlacement,
   inspectProfile,
   recreateProfile,
-  runPackageManager,
   type CliDeclaration,
   type CliValues,
 } from '@mini-harness/profile';
 import { checkRequiredDeclarations, exportProfile, profileSchema } from '@mini-harness/cordis-include';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { accessSync, constants, readFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { getPaths, ensurePaths, profileDirectory } from '@mini-harness/platform/paths';
 
@@ -23,7 +23,8 @@ const launcherHelp = `mini-harness — minimal native agent harness
 Usage:
   mini-harness <profile> [launcher-options] [plugin-options]
   mini-harness <profile> plugin <npm-args...>
-  mini-harness status | stop
+  mini-harness status [instance-id]
+  mini-harness stop [instance-id]       Omit the ID only when at most one instance is running
   mini-harness --help | --version | --dump-config-schema
 
 Launcher options:
@@ -41,7 +42,7 @@ Profiles: ~/.mini-harness/profiles/<name> (or MINI_HARNESS_HOME)
 type Selection = { profile: string; cwd: string; patches: string[]; template?: string };
 type Invocation =
   | { kind: 'global'; action: 'help' | 'version' | 'schema' }
-  | { kind: 'control'; operation: 'status' | 'stop' }
+  | { kind: 'control'; operation: 'status' | 'stop'; id?: string }
   | { kind: 'npm'; profile: string; args: string[] }
   | (Selection & ({ kind: 'dump'; defaults: boolean } | { kind: 'launch'; args: string[] }));
 
@@ -70,9 +71,13 @@ function parse(argv: string[]): Invocation {
   if (profile === undefined) return { kind: 'global', action: 'help' };
   const action = globals.get(profile);
   if (action || profile === 'status' || profile === 'stop') {
-    if (rest.length) usage('Unexpected arguments after ' + profile);
+    if (rest.length > (action ? 0 : 1)) usage('Unexpected arguments after ' + profile);
     if (action) return { kind: 'global', action };
-    return { kind: 'control', operation: profile as 'status' | 'stop' };
+    return {
+      kind: 'control',
+      operation: profile as 'status' | 'stop',
+      ...(rest[0] === undefined ? {} : { id: rest[0] }),
+    };
   }
   if (profile.startsWith('-') || profile === 'plugin') usage('An explicit Profile is required');
   profileDirectory(profile, getPaths());
@@ -196,6 +201,38 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
   return { values };
 }
 
+/** npm comes with regular Node installations; no package manager is shipped with mini-harness. */
+function npmCli(env: NodeJS.ProcessEnv = process.env) {
+  const cli =
+    env.MINI_HARNESS_NPM_CLI ??
+    resolve(
+      dirname(process.execPath),
+      process.platform === 'win32'
+        ? 'node_modules/npm/bin/npm-cli.js'
+        : '../lib/node_modules/npm/bin/npm-cli.js',
+    );
+  try {
+    accessSync(cli, constants.R_OK);
+  } catch {
+    throw new Error(
+      'npm CLI was not found alongside Node. Install Node with npm or set MINI_HARNESS_NPM_CLI.',
+    );
+  }
+  return cli;
+}
+
+// Let the npm writer itself own admission. Killing a wrapper must not leave a writer running.
+async function runPackageManager(directory: string, args: readonly string[]) {
+  const cli = resolve(npmCli());
+  process.chdir(directory);
+  process.argv = [process.execPath, cli, ...args];
+  process.env.npm_config_install_links = 'false';
+  process.env.npm_config_ignore_scripts ??= 'true';
+  await import(pathToFileURL(cli).href);
+  // npm's CommonJS entry schedules its work without returning a promise.
+  await once(process, 'beforeExit');
+}
+
 async function main() {
   const invocation = parse(process.argv.slice(2));
   if (invocation.kind === 'global') {
@@ -209,18 +246,15 @@ async function main() {
     return;
   }
   if (invocation.kind === 'control') {
-    process.exitCode = await controlInstance(getPaths().home, invocation.operation);
+    process.exitCode = await controlInstance(getPaths().home, invocation.operation, invocation.id);
     return;
   }
   if (invocation.kind === 'npm') {
     const paths = getPaths();
     ensurePaths(paths);
-    const unlock = await lockInstance(paths.home);
-    try {
-      await runPackageManager(ensureProfile(invocation.profile, paths), invocation.args);
-    } finally {
-      await unlock();
-    }
+    await maintain(paths.home, () =>
+      runPackageManager(ensureProfile(invocation.profile, paths), invocation.args),
+    );
     return;
   }
   const { profile, cwd, patches, template } = invocation;
@@ -232,14 +266,11 @@ async function main() {
     else {
       dump();
       ensurePaths(paths);
-      const unlock = await lockInstance(paths.home);
-      try {
+      await maintain(paths.home, () => {
         const output = dump();
         recreateProfile(profile, template, paths);
         process.stdout.write(output);
-      } finally {
-        await unlock();
-      }
+      });
     }
     return;
   }
@@ -248,10 +279,10 @@ async function main() {
     console.log(checked.help);
     return;
   }
-  const background = process.env.MINI_HARNESS_DETACHED_CHILD === '1';
-  delete process.env.MINI_HARNESS_DETACHED_CHILD;
+  const detachedId = process.env.MINI_HARNESS_DETACHED_INSTANCE;
+  delete process.env.MINI_HARNESS_DETACHED_INSTANCE;
   ensurePaths(paths);
-  if (checked.values.detached && !background) {
+  if (checked.values.detached && detachedId === undefined) {
     await detachProfile(
       [
         executable,
@@ -269,7 +300,12 @@ async function main() {
   }
   await serve(
     paths,
-    { profile, patches, background, ...(template === undefined ? {} : { template }) },
+    {
+      profile,
+      patches,
+      ...(detachedId === undefined ? {} : { detachedId }),
+      ...(template === undefined ? {} : { template }),
+    },
     async () => {
       const current = await preflight(invocation, paths);
       if ('help' in current) throw new Error('Unexpected help during launch');
