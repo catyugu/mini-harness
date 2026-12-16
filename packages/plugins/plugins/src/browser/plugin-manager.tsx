@@ -246,7 +246,8 @@ export const setup = async (ctx: Context) => {
           },
           { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
         ];
-        const entry = groups.flatMap(({ items }) => items).find(({ id }) => id === detail);
+        // A settings view can briefly unregister while its plugin reloads.
+        const entry = snapshot.find(({ id }) => id === detail);
         if (detail !== undefined && !entry) setDetail(undefined);
         const entryError = entry && (failures.get(entry.id) ?? entry.error);
         const root = useRef<HTMLElement>(null);
