@@ -4,21 +4,13 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent npm project. Install the compatible mini-harness peer and dev dependencies, then run `npm run build`. TypeScript checks the Node and browser sources using the published configuration. Vite uses the published preset and writes the browser ESM, styles, and manifest to `dist/browser/`. The Node entry selects the exported `mini-harness-task-notes/frontend/browser` module. The preset derives external dependencies from the package's peers. The output directory and generated resource information are private to the example.
+Build and pack this directory with the [example setup](../README.md#build-and-install). The Host selects the exported `mini-harness-task-notes/frontend/browser` module. Install the tarball in the initialized Web Profile:
 
 ```sh
-npm install
-npm run build
-mini-harness docs-task-notes --from-default-profile web --dump-config
+mini-harness docs-example plugin add ./mini-harness-task-notes-1.0.0.tgz
 ```
 
-Use a fresh Profile name because `--from-default-profile` replaces the selected directory. Install the compiled package into that Profile:
-
-```sh
-mini-harness docs-task-notes plugin add /absolute/path/to/task-notes
-```
-
-Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.yml`:
+Add this insert patch to `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
 
 ```yaml
 - insert:
@@ -26,7 +18,7 @@ Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.
       name: mini-harness-task-notes/host
 ```
 
-Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `mini-harness docs-task-notes`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
+Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `mini-harness docs-example`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
 
 ## Try the server capabilities
 

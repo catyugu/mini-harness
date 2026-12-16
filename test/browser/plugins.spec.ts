@@ -322,13 +322,13 @@ export function apply(ctx) {
 }
 `,
       );
-      cpSync(resolve('dist/docs/examples/browser-panel/src'), join(paths.plugins, 'browser-panel', 'dist'), {
+      cpSync(resolve('dist/docs/examples/workbench/src'), join(paths.plugins, 'browser-panel', 'dist'), {
         recursive: true,
       });
       installClientFixture(paths, 'replace-new');
-      const root = resolve('docs/examples/browser-panel');
+      const root = resolve('docs/examples/workbench');
       await build(
-        mergeConfig(browserLibrary({ browser: resolve(root, 'src/web.tsx') }), {
+        mergeConfig(browserLibrary({ browser: resolve(root, 'src/panel.tsx') }), {
           configFile: false,
           root,
           build: {
@@ -338,7 +338,7 @@ export function apply(ctx) {
           },
         }),
       );
-      installClientFixture(paths, 'browser-panel', 'dist/plugin.js', [], 'dist/browser');
+      installClientFixture(paths, 'browser-panel', 'dist/host.js', [], 'dist/browser');
     },
   });
   await openApp(page, host);

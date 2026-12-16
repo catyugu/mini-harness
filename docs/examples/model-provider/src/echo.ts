@@ -1,9 +1,4 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
-import type { LlmAdapter } from '@catyugu/mini-harness/llm';
-import type { ModelChoice, ProviderModel } from '@catyugu/mini-harness/llm';
-import type { ModelSource } from '@catyugu/mini-harness/llm';
-
-export const inject = ['harnessModels'];
+import type { LlmAdapter, ModelChoice, ModelSource, ProviderModel } from '@catyugu/mini-harness/llm';
 
 const choice: ModelChoice = { provider: 'example', id: 'echo' };
 const model: ProviderModel = {
@@ -14,16 +9,16 @@ const model: ProviderModel = {
   maxTokens: 1024,
   thinkingLevels: [],
 };
-const accepts = (candidate: Readonly<ModelChoice>) =>
+export const accepts = (candidate: Readonly<ModelChoice>) =>
   candidate.provider === choice.provider && candidate.id === choice.id;
 
-const source: ModelSource = {
+export const source: ModelSource = {
   list: () => [{ ...choice, name: model.name, configured: true, thinkingLevels: [], input: ['text'] }],
   resolve: (candidate) => (accepts(candidate) ? { model: choice, capabilities: model } : undefined),
 };
 
 // A deterministic local adapter makes the complete registration example runnable without credentials.
-const adapter: LlmAdapter = {
+export const adapter: LlmAdapter = {
   async *stream(request) {
     request.signal.throwIfAborted();
     const input = [...request.messages].reverse().find((message) => message.role === 'user')?.content;
@@ -44,7 +39,3 @@ const adapter: LlmAdapter = {
     };
   },
 };
-
-export function apply(ctx: Context) {
-  ctx.harnessModels.register(source, adapter);
-}

@@ -15,9 +15,9 @@ import { readProviderConfiguration } from '../support/mock-provider.ts';
 
 const providerFixture = new URL('../support/scoped-providers.js', import.meta.url).href;
 
-const examples = fileURLToPath(new URL('../../docs/examples/', import.meta.url));
-function copyExample(directory: string, id: string) {
-  cpSync(join(examples, id), join(directory, id), { recursive: true });
+function copyGreeting(directory: string) {
+  const source = fileURLToPath(new URL('../../docs/examples/greeting-service/src/', import.meta.url));
+  cpSync(source, join(directory, 'greeting'), { recursive: true });
 }
 test('configured scopes share application resource owners', async (t) => {
   const { app } = await fixture(t);
@@ -55,17 +55,14 @@ test('configured scopes share application resource owners', async (t) => {
 
 test('external services and their declared consumers compose through Cordis service ownership', async (t) => {
   const { paths, request } = await fixture(t);
-  copyExample(paths.plugins, 'greeting-route');
-  copyExample(paths.plugins, 'greeting-service');
+  copyGreeting(paths.plugins);
   const patch = (data: unknown) => request('/settings', 'PATCH', { patches: data });
   const endpoint = '/greeting/hello/Harness';
   assert.equal(
     (
       await patch([
         {
-          insert: [
-            { id: 'greeting-route', name: '../../plugins/greeting-route/src/plugin.js', disabled: false },
-          ],
+          insert: [{ id: 'greeting-route', name: '../../plugins/greeting/route.js', disabled: false }],
         },
       ])
     ).status,
@@ -77,9 +74,7 @@ test('external services and their declared consumers compose through Cordis serv
       await patch([
         { id: 'greeting-route', disabled: false },
         {
-          insert: [
-            { id: 'greeting-service', name: '../../plugins/greeting-service/src/plugin.js', disabled: false },
-          ],
+          insert: [{ id: 'greeting-service', name: '../../plugins/greeting/index.js', disabled: false }],
         },
       ])
     ).status,
@@ -145,7 +140,7 @@ test('scoped plugins inherit services and contributions and release their own re
   const { app, paths, root, request, mock } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Finished greeting' : { tool: 'scoped_greeting', args: {} },
   );
-  copyExample(paths.plugins, 'scoped-tool');
+  copyGreeting(paths.plugins);
   const cleaned = join(root, 'released');
   writePlugin(
     paths.plugins,
@@ -194,7 +189,7 @@ export const apply = (ctx, config) => {
       ],
     },
     [sessionKey]: {
-      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-tool/src/plugin.js', disabled: false }],
+      config: [{ id: 'scoped-tool', name: '../../plugins/greeting/tool.js', disabled: false }],
     },
   };
   const enabled = await request('/settings', 'PATCH', { patches: [scopeComposition(scopes)] });

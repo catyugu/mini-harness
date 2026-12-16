@@ -9,7 +9,7 @@ import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';
 import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/ui-runtime';
 import { remoteCall } from '@catyugu/mini-harness/transport/client';
-import { statusEndpoint } from './web/shared.ts';
+import { statusEndpoint } from './shared.ts';
 
 declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
@@ -64,7 +64,7 @@ export async function apply(ctx: Context) {
   const id = browserPluginId(ctx);
   const status = await remoteCall(ctx, statusEndpoint(id), {});
   if (status.replaceComposer) {
-    const { replaceComposer } = await import('./web/composer.tsx');
+    const { replaceComposer } = await import('./composer.tsx');
     replaceComposer(ctx);
   }
   const page = id + ':example';
