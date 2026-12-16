@@ -22,3 +22,5 @@ export function registerProject(ctx: Context, absolutePath: string) {
 ## 移除
 
 `remove` 先锁定工作区，再调用 `harnessWorkspaceSessionRemoval`。缺少该提供者时移除失败，目录表不变。[会话](../session/sessions/README.zh.md)会等待任务收尾并永久删除对话树。工作区的作用域和目录项被移除，**项目文件仍留在磁盘上**。不要在 Profile 生命周期回调里发起移除。客户端断开只结束等待，已经受理的操作仍继续，关机时会等待它完成。
+
+注册、重命名和排序在短期租约内重读最新目录表，其他进程在下次查询时可见。删除会话期间工作区仍处于预留状态，但不占目录表租约。不能向正在移除的工作区发布新会话。

@@ -582,6 +582,7 @@ class Conversation implements ConversationPort {
         )
           this.wake(id);
       } catch (error) {
+        if (error instanceof DomainError && error.code === 'conflict') continue;
         this.ctx.logger.error('Could not recover conversation ' + id, error);
       }
     }

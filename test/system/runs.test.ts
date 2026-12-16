@@ -1,3 +1,4 @@
+import { loseCatalogAcknowledgement } from '../support/session-persistence.ts';
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import { sessionEvent } from '@mini-harness/conversation';
 import {
@@ -767,12 +768,11 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   const run = expectPresent(execution.currentRun(survivor.id), 'existing run');
   await entered.promise;
 
-  const commit = storage.commitCatalog.bind(storage);
-  t.mock.method(storage, 'commitCatalog', (catalog: Parameters<typeof commit>[0]) => {
-    commit(catalog);
-    if (catalog.pendingCleanup?.some(({ id }) => id === deleted.id))
-      throw new Error('Lost catalog deletion acknowledgement');
-  });
+  loseCatalogAcknowledgement(
+    t,
+    storage,
+    (catalog) => !!catalog.pendingCleanup?.some(({ id }) => id === deleted.id),
+  );
   assert.equal((await request('/sessions/delete', 'POST', { ids: [deleted.id] })).status, 503);
   assert.deepEqual(storage.loadCatalog().pendingCleanup, [
     { id: deleted.id, workspaceId: deleted.workspaceId },

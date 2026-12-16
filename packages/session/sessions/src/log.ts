@@ -15,7 +15,7 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     private readonly displayGroup: (record: LogRecord) => string | undefined,
   ) {
     super(session.id);
-    this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
+    this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries), 'append');
   }
 
   append(event: LogRecord, expectedLeafId?: string | null) {

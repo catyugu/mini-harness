@@ -1,9 +1,12 @@
 // Document format and YAML AST editing adapted from deepseek-harness
 // da0d9842537f4ce472691d53ad9467eaa5a0b0a8, packages/credentials/credentials-local/src/index.ts.
 // See THIRD_PARTY_NOTICES.md.
-import { readFileSync, lstatSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
+import { watch, readFileSync, lstatSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
+import { DomainError } from '@mini-harness/platform/errors';
+import { withLease } from '@mini-harness/platform/lease';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { writableNode } from '@mini-harness/platform/yaml';
 
@@ -100,6 +103,7 @@ function decode(document: Document) {
 export class CredentialDocument implements CredentialPort {
   private writes: Promise<void> = Promise.resolve();
   private snapshot: ReturnType<typeof decode>;
+  private revision = '';
   private readonly listeners = new Set<(key: string) => void>();
 
   constructor(private readonly filename: string) {
@@ -119,21 +123,54 @@ export class CredentialDocument implements CredentialPort {
     return { document, data: decode(document) };
   }
 
+  private refresh() {
+    const stat = lstatSync(this.filename, { bigint: true, throwIfNoEntry: false });
+    const revision = stat ? [stat.ino, stat.ctimeNs, stat.size].join(':') : 'absent';
+    if (revision !== this.revision) {
+      const next = this.load().data;
+      this.revision = revision;
+      this.publish(next);
+    }
+    return this.snapshot;
+  }
+
+  watch(report: (error: unknown) => void) {
+    const watcher = watch(dirname(this.filename), { persistent: false }, (_, name) => {
+      if (name && name !== basename(this.filename)) return;
+      try {
+        this.refresh();
+      } catch (error) {
+        report(error);
+      }
+    });
+    watcher.on('error', report);
+    return () => watcher.close();
+  }
+
+  private publish(next: typeof this.snapshot) {
+    const previous = this.snapshot;
+    this.snapshot = next;
+    for (const key of new Set([...previous.records.keys(), ...next.records.keys()])) {
+      if (!isDeepStrictEqual(previous.records.get(key), next.records.get(key)))
+        for (const listener of this.listeners) listener(key);
+    }
+  }
+
   resolve(ref: string) {
-    return this.snapshot.refs.get(ref) ?? process.env[ref];
+    return this.refresh().refs.get(ref) ?? process.env[ref];
   }
 
   records(scope: string): ReadonlyMap<string, CredentialRecord> {
     const prefix = scope + '/';
     return new Map(
-      [...this.snapshot.records].flatMap(([key, record]) =>
+      [...this.refresh().records].flatMap(([key, record]) =>
         key.startsWith(prefix) ? [[key.slice(prefix.length), structuredClone(record)] as const] : [],
       ),
     );
   }
 
   read(key: string): CredentialRecord | undefined {
-    return structuredClone(this.snapshot.records.get(recordKey(key)));
+    return structuredClone(this.refresh().records.get(recordKey(key)));
   }
 
   subscribe(listener: (key: string) => void) {
@@ -146,10 +183,11 @@ export class CredentialDocument implements CredentialPort {
   modify(key: string, update: Parameters<CredentialPort['modify']>[1], signal?: AbortSignal) {
     const pending = this.writes.then(async () => {
       signal?.throwIfAborted();
-      const next = await update(this.read(key));
+      const before = this.read(key);
+      const next = await update(structuredClone(before));
       signal?.throwIfAborted();
-      this.write(key, next);
-      return this.read(key);
+      this.publish(this.write(key, before, next));
+      return structuredClone(this.snapshot.records.get(key));
     });
     this.writes = pending.then(
       () => {},
@@ -162,28 +200,28 @@ export class CredentialDocument implements CredentialPort {
     return this.writes;
   }
 
-  private write(key: string, record: CredentialRecord | undefined) {
-    recordKey(key);
-    const { document, data } = this.load();
-    if (isDeepStrictEqual(data.records.get(key), record)) {
-      this.snapshot = data;
-      return;
-    }
-    if (!document.has('version')) document.set('version', version);
-    const path = ['records', key];
-    writableNode(document, path);
-    if (record === undefined) {
-      const map = document.get('records', true);
-      if (isMap(map) && isScalar(map.items[0]?.key) && map.items[0].key.value === key)
-        map.commentBefore = null;
-      document.deleteIn(path);
-    } else {
-      if (document.get('records') == null) document.set('records', document.createNode({}));
-      document.setIn(path, document.createNode(parseRecord(record), { aliasDuplicateObjects: false }));
-    }
-    const next = decode(document);
-    writeAtomic(this.filename, document.toString());
-    this.snapshot = next;
-    for (const listener of this.listeners) listener(key);
+  private write(key: string, before: CredentialRecord | undefined, record: CredentialRecord | undefined) {
+    return withLease(this.filename + '.lock', () => {
+      const { document, data } = this.load();
+      const current = data.records.get(key);
+      if (isDeepStrictEqual(current, record)) return data;
+      if (!isDeepStrictEqual(current, before))
+        throw new DomainError('conflict', 'Credential changed during refresh; reload before saving');
+      if (!document.has('version')) document.set('version', version);
+      const path = ['records', key];
+      writableNode(document, path);
+      if (record === undefined) {
+        const map = document.get('records', true);
+        if (isMap(map) && isScalar(map.items[0]?.key) && map.items[0].key.value === key)
+          map.commentBefore = null;
+        document.deleteIn(path);
+      } else {
+        if (document.get('records') == null) document.set('records', document.createNode({}));
+        document.setIn(path, document.createNode(parseRecord(record), { aliasDuplicateObjects: false }));
+      }
+      const next = decode(document);
+      writeAtomic(this.filename, document.toString());
+      return next;
+    });
   }
 }

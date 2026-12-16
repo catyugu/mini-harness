@@ -17,8 +17,20 @@ export class MemorySessionPersistence implements SessionPersistence {
   private readonly histories = new Map<string, SessionEntry[]>();
   private readonly attachments = new Map<string, Map<string, Buffer>>();
 
+  withCatalog<T>(change: (catalog: SessionCatalog, commit: (next: SessionCatalog) => void) => T): T {
+    return change(this.catalog, (next) => this.commitCatalog(next));
+  }
+
+  reserve() {
+    return { [Symbol.dispose]() {} };
+  }
+
+  historyChanged() {
+    return false;
+  }
+
   loadCatalog() {
-    return structuredClone(this.catalog);
+    return this.catalog;
   }
 
   commitCatalog(catalog: SessionCatalog) {
@@ -86,3 +98,19 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
+
+export function loseCatalogAcknowledgement(
+  t: TestContext,
+  storage: SessionPersistence,
+  matches: (catalog: SessionCatalog) => boolean,
+) {
+  const transact = storage.withCatalog.bind(storage);
+  return t.mock.method(storage, 'withCatalog', (change: Parameters<typeof transact>[0]) =>
+    transact((current, commit) =>
+      change(current, (next) => {
+        commit(next);
+        if (matches(next)) throw new Error('Lost catalog acknowledgement');
+      }),
+    ),
+  );
+}

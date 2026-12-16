@@ -37,7 +37,8 @@ function fixture(t: test.TestContext) {
   };
   const file = join(paths.home, 'sessions', 'unbound', session.id + '.jsonl');
   const persistence = new SessionFS(paths);
-  const open = () => persistence.openWriter(session, () => {});
+  persistence.withCatalog((catalog, commit) => commit({ ...catalog, sessions: [session] }));
+  const open = () => persistence.openWriter(session, () => {}, 'append');
   return { paths, file, session, persistence, open };
 }
 
@@ -77,7 +78,7 @@ test('recovery repairs only an unacknowledged tail and rejects damage to the com
   const second = { ...first, seq: 2, id: '22222222', parentId: first.id };
   const checksum = createHash('sha256').update(JSON.stringify(second)).digest('hex');
   appendFileSync(file, JSON.stringify({ ...second, checksum }) + '\n' + '{"seq":3');
-  persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second])).close();
+  persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second]), 'append').close();
   assert.deepEqual(persistence.readHistory(session), [first, second]);
   const committed = readFileSync(file);
   const headerLength = committed.indexOf(10) + 1;
@@ -129,7 +130,7 @@ test('external writes and same-size file replacements are rejected for indexed h
     writeFileSync(file, original);
     assert.throws(() => persistence.readHistory(session), /replaced/);
     assert.throws(() => persistence.readEntry(session, first.seq), /replaced/);
-    assert.throws(() => open(), /replaced/);
+    assert.throws(() => open(), /open for writing/);
     assert.throws(() => writer.append(first), /replaced/);
     assert.deepEqual(readFileSync(file), original);
   } finally {

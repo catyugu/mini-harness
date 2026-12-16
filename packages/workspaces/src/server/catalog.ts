@@ -5,6 +5,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { lstatSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { withLease, tryLease } from '@mini-harness/platform/lease';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import { type getPaths } from '@mini-harness/platform/paths';
 
@@ -33,7 +34,6 @@ interface CatalogLifecycle {
 export class WorkspaceCatalog {
   private readonly file: string;
   private readonly stateRoot: string;
-  private records: WorkspaceRecord[];
   private readonly runtimeScopes: Map<string, ScopeKey>;
   private readonly removing = new Map<string, Promise<{ removed: string; deleted: string[] }>>();
   private closing = false;
@@ -48,34 +48,35 @@ export class WorkspaceCatalog {
     this.file = join(paths.home, 'storages', 'workspace.json');
     mkdirSync(paths.home, { recursive: true, mode: 0o700 });
     this.stateRoot = canonicalWorkspacePath(paths.home);
+    withLease(this.file + '.lock', () => {
+      if (this.records.length === 0) {
+        const root = join(this.stateRoot, defaultWorkspaceName);
+        mkdirSync(root, { recursive: true, mode: 0o700 });
+        this.persist([{ id: workspaceId(root), path: root, name: defaultWorkspaceName }]);
+      }
+    });
+  }
+
+  private get records(): WorkspaceRecord[] {
     const saved = readJson<CatalogState | null>(this.file, null);
-    if (saved === null) {
-      this.records = [];
-    } else {
-      const ids = saved.global?.workspaceIds;
-      const table = saved.tables?.workspaces;
-      if (
-        saved.unit?.name !== 'workspace' ||
-        saved.unit.version !== 1 ||
-        !Array.isArray(ids) ||
-        !table ||
-        Array.isArray(table) ||
-        new Set(ids).size !== Object.keys(table).length ||
-        ids.length !== Object.keys(table).length
-      )
-        throw new Error('Invalid workspace storage unit');
-      this.records = ids.map((id) => {
-        const record = table[id];
-        if (!Object.hasOwn(table, id) || !record) throw new Error('Invalid workspace storage unit');
-        return { ...record, id };
-      });
-    }
-    if (this.records.length === 0) {
-      const root = join(this.stateRoot, defaultWorkspaceName);
-      mkdirSync(root, { recursive: true, mode: 0o700 });
-      this.records = [{ id: workspaceId(root), path: root, name: defaultWorkspaceName }];
-      this.persist(this.records);
-    }
+    if (saved === null) return [];
+    const ids = saved.global?.workspaceIds;
+    const table = saved.tables?.workspaces;
+    if (
+      saved.unit?.name !== 'workspace' ||
+      saved.unit.version !== 1 ||
+      !Array.isArray(ids) ||
+      !table ||
+      Array.isArray(table) ||
+      new Set(ids).size !== Object.keys(table).length ||
+      ids.length !== Object.keys(table).length
+    )
+      throw new Error('Invalid workspace storage unit');
+    return ids.map((id) => {
+      const record = table[id];
+      if (!Object.hasOwn(table, id) || !record) throw new Error('Invalid workspace storage unit');
+      return { ...record, id };
+    });
   }
 
   private persist(records: WorkspaceRecord[]) {
@@ -91,7 +92,6 @@ export class WorkspaceCatalog {
 
   private save(records: WorkspaceRecord[]) {
     this.persist(records);
-    this.records = records;
     this.lifecycle.change();
   }
 
@@ -152,16 +152,19 @@ export class WorkspaceCatalog {
   register(path: string, name?: string) {
     const target = this.directory(path);
     const id = workspaceId(target);
-    const existing = this.records.find((item) => item.id === id);
-    if (existing) return { ...existing };
-    const record = {
-      id,
-      path: target,
-      name: name === undefined ? basename(target) || target : this.name(name),
-    };
-    this.save([...this.records, record]);
-    this.lifecycle.membership(id);
-    return { ...record };
+    return withLease(this.file + '.lock', () => {
+      const records = this.records;
+      const existing = records.find((item) => item.id === id);
+      if (existing) return { ...existing };
+      const record = {
+        id,
+        path: target,
+        name: name === undefined ? basename(target) || target : this.name(name),
+      };
+      this.save([...records, record]);
+      this.lifecycle.membership(id);
+      return { ...record };
+    });
   }
 
   private name(name: string) {
@@ -171,37 +174,56 @@ export class WorkspaceCatalog {
   }
 
   rename(id: string, name: string) {
-    const record = { ...this.get(id), name: this.name(name) };
-    this.save(this.records.map((item) => (item.id === id ? record : item)));
-    return { ...record };
+    return withLease(this.file + '.lock', () => {
+      const record = { ...this.get(id), name: this.name(name) };
+      this.save(this.records.map((item) => (item.id === id ? record : item)));
+      return { ...record };
+    });
   }
 
   reorder(ids: string[]) {
-    if (!Array.isArray(ids) || ids.length !== this.records.length || new Set(ids).size !== ids.length)
-      throw new DomainError('invalid_input', 'Order must include every registered workspace');
-    this.save(ids.map((id) => this.get(id)));
-    return this.list();
+    return withLease(this.file + '.lock', () => {
+      const records = new Map(this.records.map((item) => [item.id, item]));
+      if (
+        !Array.isArray(ids) ||
+        ids.length !== records.size ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => !records.has(id))
+      )
+        throw new DomainError('invalid_input', 'Order must include every registered workspace');
+      this.save(ids.map((id) => records.get(id)!));
+      return this.list();
+    });
+  }
+
+  private reserve(id: string, mode: 'shared' | 'exclusive') {
+    this.get(id);
+    const lease = tryLease(this.file + '.' + id + '.lock', mode);
+    if (!lease) throw new DomainError('conflict', 'Workspace is being deleted');
+    return lease;
   }
 
   assertAvailable(id: string) {
-    if (this.removing.has(id)) throw new DomainError('conflict', 'Workspace is being deleted');
+    this.reserve(id, 'shared')[Symbol.dispose]();
   }
 
   remove(id: string) {
     this.lifecycle.assertRemovable();
     if (this.closing) throw new DomainError('unavailable', 'Workspaces are closing');
-    this.assertAvailable(id);
-    this.get(id);
+    const lease = this.reserve(id, 'exclusive');
     const work = Promise.resolve()
       .then(async () => {
         const deleted = await this.lifecycle.deleteSessions(id);
         await this.lifecycle.forgetScope(id);
-        this.save(this.records.filter((record) => record.id !== id));
+        withLease(this.file + '.lock', () => this.save(this.records.filter((record) => record.id !== id)));
         this.lifecycle.membership(id);
         this.runtimeScopes.delete(id);
         return { removed: id, deleted };
       })
-      .finally(() => this.removing.delete(id));
+      .finally(() => {
+        lease[Symbol.dispose]();
+        this.removing.delete(id);
+      });
     this.removing.set(id, work);
     return work;
   }

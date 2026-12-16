@@ -228,7 +228,12 @@ export class Background {
             finishedAt: new Date().toISOString(),
             error: 'Background work interrupted before settlement was recorded',
           };
-          save(sessions.log(id), namespace, work.id, work);
+          try {
+            save(sessions.log(id), namespace, work.id, work);
+          } catch (error) {
+            if (error instanceof DomainError && error.code === 'conflict') break;
+            throw error;
+          }
         }
         if (
           !this.ctx.harnessConversation.hasEvent(id, {

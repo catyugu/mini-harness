@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { fork } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { once } from 'node:events';
+import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
+import { bootProfile, ensureProfile } from '@mini-harness/profile';
+import {
+  appendFileSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  statSync,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fixture } from '../support/api-fixture.ts';
@@ -125,3 +141,76 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
   assert.throws(() => restored.export([healthy.id]), /log is unavailable/);
   assert.match(restored.logError(healthy.id) ?? '', /replaced/);
 });
+
+test(
+  'two processes share catalog updates, not writers, through a Home alias',
+  { timeout: 30000 },
+  async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'mini-shared-'));
+    const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
+    ensurePaths(paths);
+    ensureProfile('headless', paths);
+    const alias = join(root, 'alias');
+    symlinkSync(paths.home, alias, 'junction');
+    const launch = { interactive: false, shutdown() {} } as const;
+    const app = await bootProfile('headless', paths, launch);
+    const peer = fork(new URL('../support/shared-home.js', import.meta.url), {
+      env: { ...process.env, MINI_HARNESS_HOME: alias },
+    });
+    const exited = once(peer, 'exit');
+    t.after(async () => {
+      if (!peer.killed) peer.kill('SIGKILL');
+      await exited;
+      await app.close();
+      rmSync(root, { recursive: true, force: true });
+    });
+    const { harnessSessions: sessions, harnessCredentials: credentials, harnessProfile: profile } = app.ctx;
+    const { version } = profile.configuration('locale', 'home');
+    assert.equal((await once(peer, 'message'))[0], 0);
+    assert.equal(sessions.list().length, 0);
+    const other = once(peer, 'message');
+    const pending = credentials.modify('probe/same', async () => {
+      peer.send('go');
+      await other;
+      return { kind: 'grant', payload: 'stale' };
+    });
+    const conflict = assert.rejects(pending, { code: 'conflict' });
+    const local = await sessions.create({ title: 'Local' });
+    sessions.log(local.id).append({ type: 'plugin-record', namespace: 'probe', data: 'local' });
+    const [{ owner, child }] = await other;
+    await conflict;
+    await credentials.modify('probe/local', () => ({ kind: 'grant', payload: 'local' }));
+    assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
+    assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'remote' });
+    await assert.rejects(
+      profile.editConfig('locale', () => ({ preference: 'en' }), undefined, { target: 'home', version }),
+      { code: 'conflict' },
+    );
+    const observed = once(peer, 'message');
+    peer.send('check');
+    assert.equal((await observed)[0], 3);
+    assert.equal(sessions.list().length, 3);
+    assert.equal(sessions.historyPosition(child)?.sequence, 1);
+    assert.throws(() => sessions.log(child), { code: 'conflict' });
+    assert.equal(sessions.logError(child), undefined);
+    await assert.rejects(sessions.delete([owner]), { code: 'conflict' });
+    assert.deepEqual(sessions.descendants([owner]), [owner, child]);
+    if (process.platform !== 'win32')
+      assert.equal(statSync(join(paths.home, '.session-locks', child)).mode & 0o777, 0o600);
+    peer.kill('SIGKILL');
+    await exited;
+    sessions.log(child).append({ type: 'plugin-record', namespace: 'probe', data: 'after crash' });
+    await app.close();
+    const restored = await bootProfile('headless', paths, launch);
+    try {
+      const records = restored.ctx.harnessSessions;
+      assert.equal(records.list().length, 3);
+      assert.equal(records.historyPosition(child)?.sequence, 2);
+      assert.equal(records.historyPosition(local.id)?.sequence, 1);
+      assert.deepEqual(await records.delete([owner]), [owner, child]);
+      assert.deepEqual(records.list(), [local]);
+    } finally {
+      await restored.close();
+    }
+  },
+);

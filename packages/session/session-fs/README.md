@@ -7,3 +7,5 @@ The base `session-fs` Entry provides `harnessSessionPersistence`. It stores a JS
 It checks identity when indexing, reading and reopening. Symbolic links, aliased hard links, replaced files and truncation of acknowledged bytes are rejected. After validating the complete prefix, writable recovery may discard an incomplete last line. Cleanup can repeat a removal safely.
 
 See [native storage](../../../docs/session-log.md) for paths and durability and [Sessions](../sessions/README.md) for replacing this provider.
+
+Only the writer holding `.session-locks/<id>` may repair or append. Readers inspect a complete prefix and refresh the index after external appends. Closing the writer releases the lease. `sessions.json.lock` guards a fresh catalog edit, never a network request, a resource drain or a wait for a session. Snapshot publication and cleanup preserve unrelated journal entries. Deletion reserves the whole tree in ID order without waiting, checks membership again, and fails before removal if any writer is busy. Each conversation owns its own originals, including fork copies.

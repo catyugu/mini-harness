@@ -44,3 +44,5 @@ Import `SessionPersistence` and `SessionWriter` from `@catyugu/mini-harness/sess
 ```
 
 Catalog replacement must include the cleanup journal. A failed commit blocks new work and catalog edits until restart reloads storage. Existing work can still settle through its writer. [Session FS](../session-fs/README.md) is the default.
+
+Implement `withCatalog` as a synchronous transaction over the latest catalog, including the cleanup journal. Only commit inside that transaction. `reserve` must acquire the full set without waiting or release all of it. `openWriter` excludes other writers through close. `historyChanged` invalidates old read indexes. A busy writer is a conflict, not a corrupt log.

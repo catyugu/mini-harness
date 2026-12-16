@@ -13,3 +13,5 @@ English | [中文](README.zh.md)
 - `platform/modules`: resolve ESM addresses and register `contributeFrontend(ctx, platform, module)` for the current activation without importing the frontend. Its Loader entry anchors configuration and module resolution.
 
 `MINI_HARNESS_HOME` overrides `~/.mini-harness`. [Workspaces](../workspaces/README.md) owns canonical identity, [Sessions](../session/sessions/README.md) owns recovery and [File access](../files/file-access/README.md) supplies a rooted view. Use [Process](../system/process/README.md) to own child processes.
+
+`platform/lease` uses the existing Koffi dependency to lock a persistent private sidecar with `flock` on Unix and `LockFileEx` on Windows. `tryLease` never waits; dispose its handle or let process exit release the kernel lock. `withLease` bounds contention for short synchronous edits. Never replace or unlink the sidecar, hold it over network operations or infer liveness from its presence.

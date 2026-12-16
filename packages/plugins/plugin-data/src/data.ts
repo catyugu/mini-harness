@@ -6,6 +6,7 @@ import { pluginEntryFiber } from '@mini-harness/cordis-loader';
 import { entryAddress } from '@mini-harness/scopes';
 import type { Paths } from '@mini-harness/platform';
 import { CredentialDocument } from './credentials.ts';
+import { withLease } from '@mini-harness/platform/lease';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { CredentialPort, PluginData, PluginSecrets } from './index.ts';
@@ -29,10 +30,14 @@ function pluginData(directory: string): PluginData {
       return readJson(storagePath(this, directory, name), fallback);
     },
     write(name, value) {
-      writeJson(storagePath(this, directory, name), value);
+      return withLease(directory + '.lock', () => {
+        writeJson(storagePath(this, directory, name), value);
+      });
     },
     remove(name) {
-      rmSync(storagePath(this, directory, name), { force: true });
+      return withLease(directory + '.lock', () => {
+        rmSync(storagePath(this, directory, name), { force: true });
+      });
     },
   });
 }
@@ -80,6 +85,7 @@ export default {
     const directory = join(ctx.harnessState.paths.home, 'plugin-data');
     const credentials = new CredentialDocument(join(ctx.harnessState.paths.home, '.credentials.yaml'));
     ctx.provide('harnessCredentials', credentials);
+    ctx.effect(() => credentials.watch((error) => ctx.logger.error(error)));
     ctx.effect(() => () => credentials.idle());
     ctx.provide('harnessPluginData', pluginData(directory));
     ctx.provide('harnessPluginSecrets', pluginSecrets(credentials));
@@ -96,14 +102,16 @@ export default {
 };
 
 function removeScopeData(root: string, keys: readonly ScopeAddress[]) {
-  const info = lstatSync(root, { throwIfNoEntry: false });
-  if (!info) return;
-  if (!info.isDirectory() || relative(root, realpathSync(root)))
-    throw new Error('Plugin data directory has been redirected');
-  const instances = [...keys].map((key) => createHash('sha256').update(key).digest('hex'));
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    for (const instance of instances)
-      rmSync(join(root, entry.name, instance), { recursive: true, force: true });
-  }
+  return withLease(root + '.lock', () => {
+    const info = lstatSync(root, { throwIfNoEntry: false });
+    if (!info) return;
+    if (!info.isDirectory() || relative(root, realpathSync(root)))
+      throw new Error('Plugin data directory has been redirected');
+    const instances = [...keys].map((key) => createHash('sha256').update(key).digest('hex'));
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      for (const instance of instances)
+        rmSync(join(root, entry.name, instance), { recursive: true, force: true });
+    }
+  });
 }

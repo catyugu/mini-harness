@@ -6,7 +6,6 @@ import {
   ftruncateSync,
   lstatSync,
   openSync,
-  readFileSync,
   readSync,
   writeSync,
   type Stats,
@@ -65,7 +64,8 @@ export function readRecordAt(file: string, index: FileIndex, seq: number) {
   if (!address) throw new Error('Missing indexed session record');
   const handle = openSync(file, constants.O_RDONLY | noFollow);
   try {
-    checkFile(handle, file, index, index.length);
+    if (checkFile(handle, file, index).size < index.length)
+      throw new Error('Acknowledged session history is truncated');
     const bytes = Buffer.alloc(address.length);
     for (let offset = 0; offset < bytes.length; ) {
       const read = readSync(handle, bytes, offset, bytes.length - offset, address.offset + offset);
@@ -81,9 +81,13 @@ export function readRecordAt(file: string, index: FileIndex, seq: number) {
 }
 
 function readFile(handle: number, file: string, id: string, descriptor: Stats) {
-  const bytes = readFileSync(handle);
-  if (bytes.length !== descriptor.size) throw new Error('Session file size changed while reading');
-  checkFile(handle, file, descriptor, bytes.length);
+  const bytes = Buffer.alloc(descriptor.size);
+  for (let offset = 0; offset < bytes.length; ) {
+    const count = readSync(handle, bytes, offset, bytes.length - offset, offset);
+    if (!count) throw new Error('Session file size changed while reading');
+    offset += count;
+  }
+  checkFile(handle, file, descriptor);
   const end = bytes.lastIndexOf(10) + 1;
   const entries: SessionEntry[] = [];
   const addresses: RecordAddress[] = [];
@@ -107,9 +111,10 @@ function readFile(handle: number, file: string, id: string, descriptor: Stats) {
 export function readHistory(file: string, id: string, index?: FileIndex) {
   const handle = openSync(file, constants.O_RDONLY | noFollow);
   try {
-    const descriptor = checkFile(handle, file, index, index?.length);
-    if (!descriptor.size) throw new Error('Invalid session log header');
-    return readFile(handle, file, id, descriptor).entries;
+    const descriptor = checkFile(handle, file, index);
+    const { entries, addresses, end } = readFile(handle, file, id, descriptor);
+    if (index && end < index.length) throw new Error('Acknowledged session history is truncated');
+    return { entries, index: { addresses, length: end, dev: descriptor.dev, ino: descriptor.ino } };
   } finally {
     closeSync(handle);
   }

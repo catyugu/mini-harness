@@ -57,16 +57,47 @@ export class SessionRegistry implements Sessions {
   ) {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, this.workspaceService());
-    for (const record of this.state.sessions) {
-      Object.freeze(record.origin);
-      const history = new SessionHistory(record.id);
-      try {
-        persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
-        this.indexes.set(record.id, history.index);
-      } catch (error) {
-        this.fault(record.id, error);
-      }
+    for (const record of this.state.sessions) this.recover(record);
+  }
+
+  private current(next = this.persistence.loadCatalog()) {
+    if (this.catalogFailure) return this.state;
+    if (next === this.state) return this.state;
+    validateCatalog(next, this.workspaceService());
+    const ids = new Set(next.sessions.map(({ id }) => id));
+    for (const { id } of this.state.sessions) {
+      if (ids.has(id)) continue;
+      this.histories.delete(id);
+      this.logErrors.delete(id);
+      this.indexes.delete(id);
+      this.runtimeScopes.delete(id);
     }
+    for (const record of next.sessions) Object.freeze(record.origin);
+    return (this.state = next);
+  }
+
+  private recover(record: SessionRecord) {
+    Object.freeze(record.origin);
+    this.histories.delete(record.id);
+    const history = new SessionHistory(record.id);
+    try {
+      this.persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
+      this.indexes.set(record.id, history.index);
+    } catch (error) {
+      this.fault(record.id, error);
+    }
+  }
+
+  private refreshIndex(id: string) {
+    if (this.histories.get(id) instanceof SessionLog || this.logErrors.has(id)) return;
+    const record = this.get(id);
+    if (record && (!this.indexes.has(id) || this.persistence.historyChanged(record))) this.recover(record);
+  }
+
+  private withoutPending(ids: Set<string>): SessionCatalog {
+    const { version, sessions, pendingCleanup } = this.current();
+    const pending = pendingCleanup?.filter(({ id }) => !ids.has(id));
+    return pending?.length ? { version, sessions, pendingCleanup: pending } : { version, sessions };
   }
 
   registerResources(resources: SessionResources) {
@@ -84,20 +115,24 @@ export class SessionRegistry implements Sessions {
     if (this.catalogFailure) throw this.catalogFailure;
   }
 
-  private commit(state: SessionCatalog) {
+  private edit<T>(change: (state: SessionCatalog, commit: (next: SessionCatalog) => void) => T): T {
     this.assertCatalogValid();
-    try {
-      this.persistence.commitCatalog(state);
-    } catch (cause) {
-      const error = new DomainError(
-        'unavailable',
-        'Could not commit the conversation catalog. Restart the Profile to reload it.',
-        { cause },
-      );
-      this.catalogFailure = error;
-      throw error;
-    }
-    this.state = state;
+    return this.persistence.withCatalog((current, persist) =>
+      change(this.current(current), (state) => {
+        try {
+          persist(state);
+        } catch (cause) {
+          const error = new DomainError(
+            'unavailable',
+            'Could not commit the conversation catalog. Restart the Profile to reload it.',
+            { cause },
+          );
+          this.catalogFailure = error;
+          throw error;
+        }
+        this.state = state;
+      }),
+    );
   }
 
   private notify(id: string, commit?: SessionCommit) {
@@ -107,13 +142,13 @@ export class SessionRegistry implements Sessions {
   }
 
   list(workspaceId?: string | null) {
-    return this.state.sessions
-      .filter((entry) => workspaceId === undefined || entry.workspaceId === workspaceId)
+    return this.current()
+      .sessions.filter((entry) => workspaceId === undefined || entry.workspaceId === workspaceId)
       .map((entry) => ({ ...entry }));
   }
 
   get(id: string) {
-    const entry = this.state.sessions.find((entry) => entry.id === id);
+    const entry = this.current().sessions.find((entry) => entry.id === id);
     return entry && { ...entry };
   }
 
@@ -293,9 +328,13 @@ export class SessionRegistry implements Sessions {
         uploads.set(file.id, file);
       }
 
-      if (!history.entries().length && !uploads.size) return this.publish(session, history);
+      if (!history.entries().length && !uploads.size) {
+        this.publishRecord(session);
+        return this.published(session, history);
+      }
       const identity = { id: session.id, workspaceId: session.workspaceId };
-      this.commit({ ...this.state, pendingCleanup: [identity] });
+      const writer = this.beginSnapshot(session, identity);
+      if (!writer) return this.assertAvailable(session.id);
       try {
         for (const id of history.index.attachments) {
           if (uploads.has(id)) continue;
@@ -303,32 +342,52 @@ export class SessionRegistry implements Sessions {
           if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
           uploads.set(id, { id, bytes });
         }
-        this.writeSnapshot(session, history, [...uploads.values()]);
+        for (const entry of history.entries()) writer.append(entry);
+        if (uploads.size) this.persistence.storeAttachments(session, [...uploads.values()]);
+        this.publishRecord(session);
       } catch (cause) {
-        // The destination was never published, so it has no bound Profile scope to forget.
-        this.removePending([identity]);
+        writer.close();
+        if (this.catalogFailure) throw this.catalogFailure;
+        // A failed publication is still in the journal. Another recovery may already own it.
+        using lease = this.persistence.reserve([session.id]);
+        if (lease && this.current().pendingCleanup?.some(({ id }) => id === session.id))
+          this.removePending([identity]);
+        if (cause instanceof DomainError) throw cause;
         throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
       }
-      return this.publish(session, history);
-    });
-  }
-
-  private writeSnapshot(session: SessionRecord, history: SessionHistory, attachments: HashedBytes[]) {
-    const writer = this.persistence.openWriter(session, (entries) => {
-      if (entries.length) throw new Error('Snapshot destination already has history');
-    });
-    try {
-      for (const entry of history.entries()) writer.append(entry);
-      if (attachments.length) this.persistence.storeAttachments(session, attachments);
-    } finally {
       writer.close();
-    }
+      return this.published(session, history);
+    });
   }
 
-  private publish(session: SessionRecord, history: SessionHistory) {
-    const state = { ...this.state, sessions: [...this.state.sessions, session] };
-    delete state.pendingCleanup;
-    this.commit(state);
+  private beginSnapshot(session: SessionRecord, identity: SessionIdentity) {
+    return this.edit((state, commit) => {
+      if (this.get(session.id)) return;
+      if (state.pendingCleanup?.some(({ id }) => id === session.id))
+        throw new DomainError('conflict', 'Conversation initialization is in progress');
+      commit({ ...state, pendingCleanup: [...(state.pendingCleanup ?? []), identity] });
+      return this.persistence.openWriter(
+        session,
+        (entries) => {
+          if (entries.length) throw new Error('Snapshot destination already has history');
+        },
+        'snapshot',
+      );
+    });
+  }
+
+  private publishRecord(session: SessionRecord) {
+    return this.edit((current, commit) => {
+      if (current.sessions.some(({ id }) => id === session.id))
+        throw new DomainError('conflict', 'Conversation already initialized');
+      if (session.ownerId) this.assertAvailable(session.ownerId);
+      if (session.workspaceId) this.workspaceService()?.assertAvailable(session.workspaceId);
+      const state = this.withoutPending(new Set([session.id]));
+      commit({ ...state, sessions: [...state.sessions, session] });
+    });
+  }
+
+  private published(session: SessionRecord, history: SessionHistory) {
     this.indexes.set(session.id, history.index);
     void this.ctx
       .parallel('session/membership-changed', session.id)
@@ -337,30 +396,25 @@ export class SessionRegistry implements Sessions {
     return { ...session };
   }
 
-  private replace(item: SessionRecord, patch: Pick<SessionRecord, 'title' | 'titleSource'>) {
-    const { id } = item;
-    const updated = { ...item, ...patch };
-    this.commit({
-      ...this.state,
-      sessions: this.state.sessions.map((entry) => (entry.id === id ? updated : entry)),
+  rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
+    const updated = this.edit((state, commit) => {
+      const record = this.assertAvailable(id);
+      if (source === 'auto' && record.titleSource === 'manual') return record;
+      const next = { ...record, title: source === 'auto' ? title.slice(0, 72) : title, titleSource: source };
+      commit({ ...state, sessions: state.sessions.map((item) => (item.id === id ? next : item)) });
+      return next;
     });
     this.notify(id);
     return { ...updated };
   }
 
-  rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
-    const record = this.assertAvailable(id);
-    if (source === 'auto' && record.titleSource === 'manual') return record;
-    return this.replace(record, {
-      title: source === 'auto' ? title.slice(0, 72) : title,
-      titleSource: source,
-    });
-  }
-
   storeAttachments(id: string, files: readonly HashedBytes[]) {
     const record = this.assertAvailable(id);
     for (const file of files) this.assertAttachmentIdentity(file);
-    if (files.length) this.persistence.storeAttachments(record, files);
+    if (files.length) {
+      this.log(id);
+      this.persistence.storeAttachments(record, files);
+    }
   }
 
   private assertAttachmentIdentity({ id, bytes }: HashedBytes) {
@@ -407,6 +461,7 @@ export class SessionRegistry implements Sessions {
     try {
       return access();
     } catch (error) {
+      if (error instanceof DomainError && error.code === 'conflict') throw error;
       this.fault(id, error);
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.', {
         cause: error,
@@ -423,6 +478,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private assertLogReadable(id: string) {
+    this.refreshIndex(id);
     if (this.logErrors.has(id))
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
   }
@@ -583,6 +639,7 @@ export class SessionRegistry implements Sessions {
   }
 
   modifiedAt(record: SessionRecord) {
+    this.refreshIndex(record.id);
     const latest = this.indexes.get(record.id)?.modifiedAt;
     return latest && latest > record.createdAt ? latest : record.createdAt;
   }
@@ -612,7 +669,14 @@ export class SessionRegistry implements Sessions {
   /** Workspace removal has already reserved its catalog entry. */
   removeWorkspaceSessions(workspaceId: string) {
     this.assertOpen();
-    return this.deleteOwnedTree(this.list(workspaceId).map(({ id }) => id));
+    const ids = this.workspaceMembers(workspaceId);
+    return this.deleteOwnedTree(ids);
+  }
+
+  private workspaceMembers(workspaceId: string) {
+    return this.persistence.withCatalog((state) =>
+      state.sessions.filter((session) => session.workspaceId === workspaceId).map(({ id }) => id),
+    );
   }
 
   private deleteOwnedTree(ids: string[]) {
@@ -647,25 +711,22 @@ export class SessionRegistry implements Sessions {
     if (!all.length) return;
     this.assertCatalogValid();
     const chosen = new Set(all);
-    const pendingCleanup = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
-    for (const record of pendingCleanup) this.persistence.checkRemoval(record);
+
     for (const id of all) {
       const history = this.histories.get(id);
       if (history instanceof SessionLog) history.close();
       this.histories.delete(id);
     }
-    this.commit({
-      version: this.state.version,
-      sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
-      pendingCleanup,
-    });
+    using lease = this.persistence.reserve(all);
+    if (!lease) throw new DomainError('conflict', 'A conversation is open for writing in another instance');
+    const pendingCleanup = this.unpublish(all, chosen);
     for (const id of all) {
       this.logErrors.delete(id);
       this.indexes.delete(id);
       this.runtimeScopes.delete(id);
     }
     try {
-      await this.cleanResources();
+      await this.cleanPending(pendingCleanup);
     } finally {
       for (const id of all) {
         void this.ctx
@@ -674,6 +735,21 @@ export class SessionRegistry implements Sessions {
         this.notify(id);
       }
     }
+  }
+
+  private unpublish(all: string[], chosen: Set<string>) {
+    return this.edit((state, commit) => {
+      if (all.some((id) => !this.get(id)) || this.descendants(all).length !== all.length)
+        throw new DomainError('conflict', 'The conversation tree changed before deletion');
+      const pending = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
+      for (const record of pending) this.persistence.checkRemoval(record);
+      commit({
+        version: state.version,
+        sessions: state.sessions.filter((entry) => !chosen.has(entry.id)),
+        pendingCleanup: [...(state.pendingCleanup ?? []), ...pending],
+      });
+      return pending;
+    });
   }
 
   private transactResources<T>(operation: () => Promise<T>) {
@@ -690,9 +766,26 @@ export class SessionRegistry implements Sessions {
   }
 
   private async cleanResources() {
-    const pending = this.state.pendingCleanup;
-    if (!pending?.length) return;
     this.assertCatalogValid();
+    if (!this.current().pendingCleanup?.length) return;
+    const recovery = this.reservePending();
+    if (!recovery) return;
+    try {
+      await this.cleanPending(recovery.pending);
+    } finally {
+      recovery.lease[Symbol.dispose]();
+    }
+  }
+
+  private reservePending() {
+    return this.persistence.withCatalog(({ pendingCleanup: pending }) => {
+      if (!pending?.length) return;
+      const lease = this.persistence.reserve(pending.map(({ id }) => id));
+      if (lease) return { lease, pending };
+    });
+  }
+
+  private async cleanPending(pending: readonly SessionIdentity[]) {
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
     this.removePending(pending);
   }
@@ -700,6 +793,6 @@ export class SessionRegistry implements Sessions {
   private removePending(pending: readonly SessionIdentity[]) {
     this.assertCatalogValid();
     for (const entry of pending) this.persistence.remove(entry);
-    this.commit({ version: this.state.version, sessions: this.state.sessions });
+    this.edit((_, commit) => commit(this.withoutPending(new Set(pending.map(({ id }) => id)))));
   }
 }

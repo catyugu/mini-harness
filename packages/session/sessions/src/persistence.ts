@@ -22,18 +22,22 @@ export interface SessionWriter {
 
 type ValidateHistory = (entries: readonly SessionEntry[]) => void;
 
-/** Application-wide storage. Reads hand ownership of their snapshots to Sessions. */
+/** Application-wide storage. Readers share immutable snapshots. */
 export interface SessionPersistence {
+  /** Short synchronous read/modify/commit section. Never await a Session while holding this lease. */
+  withCatalog<T>(change: (catalog: SessionCatalog, commit: (next: SessionCatalog) => void) => T): T;
+  /** Reserve the entire set without waiting, or return no lease and retain nothing. */
+  reserve(ids: readonly string[]): Disposable | undefined;
+  /** Return the same immutable snapshot until the underlying catalog changes. */
   loadCatalog(): SessionCatalog;
-  /** Atomically persist the catalog and journal. A thrown commit requires Sessions to reload. */
-  commitCatalog(catalog: SessionCatalog): void;
+  historyChanged(session: SessionRecord): boolean;
 
   /** Recover without creating an absent history. Validate the complete prefix before any repair. */
   recoverHistory(session: SessionRecord, validate: ValidateHistory): void;
   readHistory(session: SessionRecord): readonly SessionEntry[];
   readEntry(session: SessionRecord, seq: number): SessionEntry;
   /** Open the sole writer, validating the recovered prefix before accepting any writes. */
-  openWriter(session: SessionRecord, validate: ValidateHistory): SessionWriter;
+  openWriter(session: SessionRecord, validate: ValidateHistory, mode: 'snapshot' | 'append'): SessionWriter;
 
   /** Store original bytes durably before publication. Existing content cannot be overwritten. */
   storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]): void;
