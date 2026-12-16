@@ -90,6 +90,36 @@ test('Web runs with management disabled and persists edits to the sole user laye
         .map(({ id }: { id: string }) => id),
       ['conversation-title', 'pi', 'recent-model', 'plugins', 'layout', 'file-preview'],
     );
+
+    const docs = () => app.ctx.harnessTools.list().filter(({ name }) => name === 'documentation');
+    assert.equal(docs().length, 1);
+    const [tool] = docs();
+    assert.ok(tool);
+    const lookup = (path: string) => runTool(tool, 'reference', { path });
+    for (const path of [
+      '../package.json',
+      '/etc/hosts',
+      'C:\\Users\\a',
+      '\\\\host\\x',
+      'zh/..\\x',
+      'zh/.credentials.yaml',
+      'en/packages/tools/src/registry.ts',
+    ])
+      assert.equal((await lookup(path)).state, 'error', path);
+    const read = async (path: string) => {
+      const { content, state } = await lookup(path);
+      assert.equal(state, 'finished');
+      const [block] = content;
+      assert.ok(block?.type === 'text');
+      return block.text;
+    };
+    assert.match(await read('en/cookbook/adding-a-tool'), /en\/examples\/greeting-service/);
+    assert.match(await read('zh/cookbook/adding-a-tool'), /zh\/examples\/greeting-service/);
+    await profile.update([{ id: 'documentation', disabled: true }]);
+    assert.equal(docs().length, 0);
+    assert.equal(tool.binding.available(), false);
+    await profile.update([{ id: 'documentation', disabled: false }]);
+    assert.equal(docs().length, 1);
   } finally {
     await app.close();
   }

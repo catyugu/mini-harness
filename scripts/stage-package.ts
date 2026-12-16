@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildBrowser } from './build-browser.ts';
+import { writeReference } from './reference.ts';
 import {
   entryTarget,
   installedAddress,
@@ -139,3 +140,4 @@ const manifest = {
   exports,
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
+writeReference('dist');
