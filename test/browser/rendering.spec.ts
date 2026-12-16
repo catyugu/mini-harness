@@ -200,7 +200,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   const thinkingNext = Promise.withResolvers<void>();
   const thinkingDone = Promise.withResolvers<void>();
   const firstThought = 'Inspect the workspace first.';
-  const nextThought = '\n' + 'Review the existing files. '.repeat(30) + 'Ready to list the directory.';
+  const nextThought = '\n' + 'Review the existing files.\n'.repeat(45) + 'Ready to list the directory.';
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
@@ -551,7 +551,17 @@ Below display math`,
   await expect(reasonHeader).toHaveText('Thinking');
   await expect(reasoning.locator('p')).toHaveText(firstThought + nextThought);
   await expect(reasoning.locator('p')).toBeVisible();
+  const thoughtView = thinkingGroup.locator('[data-execution-parts]').locator('..');
+  const headerOffset = () =>
+    reasonHeader.evaluate((button) => {
+      const view = button.closest('[data-execution-parts]')!.parentElement!;
+      return Math.abs(button.getBoundingClientRect().top - view.getBoundingClientRect().top);
+    });
+  await thoughtView.evaluate((view) => (view.scrollTop = 180));
+  await expect(thoughtView).toHaveJSProperty('scrollTop', 180);
+  expect(await headerOffset()).toBeLessThan(2);
   await reasonHeader.click();
+  expect(await headerOffset()).toBeLessThan(2);
   await expect(reasoning.locator('p')).toBeHidden();
   expect(failures.some((message) => message.includes('conversation.tool-view (bad-renderer)'))).toBe(true);
   expect(unhandled).toEqual([]);
