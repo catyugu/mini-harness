@@ -2,7 +2,7 @@ export type CredentialRecord =
   | { kind: 'api-key'; key?: string; env?: Record<string, string> }
   | { kind: 'grant'; payload: unknown };
 
-/** Shared credential authority; modifications are serialized before publication. */
+/** Shared credential authority; modifications of the same record are serialized before publication. */
 export interface CredentialPort {
   resolve(ref: string): string | undefined;
   records(scope: string): ReadonlyMap<string, CredentialRecord>;

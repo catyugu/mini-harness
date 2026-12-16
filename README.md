@@ -13,7 +13,7 @@ npm install -g @catyugu/mini-harness@alpha
 mini-harness web --detached
 ```
 
-Open the printed private URL. In **Settings → Model**, configure a provider. Select a model, register a workspace and send a message. **Settings → General** switches English and Simplified Chinese across Profiles. Recover the address with `mini-harness status` and stop the instance with `mini-harness stop`. See [daily use](docs/user/getting-started.md).
+Open the printed private URL. In **Settings → Model**, configure a provider. Select a model, register a workspace and send a message. **Settings → General** switches English and Simplified Chinese across Profiles. Run `mini-harness status` to list private addresses and IDs, then `mini-harness stop <instance-id>` to stop just that instance. See [daily use](docs/user/getting-started.md).
 
 **There is no sandbox.** Commands and trusted plugins run with your account's permissions. Review [security](SECURITY.md) before working with sensitive files or credentials.
 

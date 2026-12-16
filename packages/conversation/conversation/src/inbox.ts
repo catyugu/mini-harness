@@ -145,12 +145,11 @@ export function recoverInbox(sessions: Sessions, id: string, position: SessionHi
       ...sessions.pluginRecords(id, transcriptNamespace, { after }),
     ].sort((left, right) => left.seq - right.seq),
   );
-  const expired = [...inbox.pending.values()]
-    .filter(({ origin }) => origin.source === 'plugin' && origin.taskId)
-    .map(({ id }) => id);
-  if (!expired.length) return inbox;
+  const expired = ({ origin }: InboxItem) => origin.source === 'plugin' && origin.taskId;
+  if (![...inbox.pending.values()].some(expired)) return inbox;
   const log = sessions.log(id);
-  log.append(inboxRecord({ type: 'cancel', ids: expired }));
+  const ids = [...inboxProjection(log).pending.values()].filter(expired).map((item) => item.id);
+  if (ids.length) log.append(inboxRecord({ type: 'cancel', ids }));
   return inboxProjection(log);
 }
 

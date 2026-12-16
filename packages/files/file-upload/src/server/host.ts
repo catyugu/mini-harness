@@ -108,7 +108,7 @@ function setup(ctx: Context) {
     } else if (!target.workspaceId || target.sourceEntryId) {
       throw new HttpError('invalid_input', 'A workspace is required');
     }
-    if (target.workspaceId !== null) workspaces.assertAvailable(target.workspaceId);
+    using _workspace = target.workspaceId === null ? undefined : workspaces.retain(target.workspaceId);
   }
   function owned(owner: string, id: string) {
     const draft = drafts.get(validId(id));

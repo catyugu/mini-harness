@@ -1,58 +1,77 @@
 import type { Readable } from 'node:stream';
 import type { ContentFile } from '@mini-harness/platform/content-address';
+import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionEntry } from './log-api.ts';
 import type { SessionRecord } from './shared/identity.ts';
 
 export type { SessionEntry, SessionRecord };
+export { sessionIdPattern, validateSession, validateOwnership } from './identity.ts';
 
-export type SessionIdentity = Pick<SessionRecord, 'id' | 'workspaceId'>;
+/** Generation changes on recreation, never on rename or append. Treat it as opaque. */
+export interface SessionSnapshot {
+  readonly record: SessionRecord;
+  readonly generation: string;
+}
 
 export interface OpenAttachment {
   readonly size: number;
   readonly body: Readable;
 }
 
-export type AttachmentSource = ContentFile | { readonly id: string; readonly from: SessionIdentity };
+/** An immutable staged file or an original owned by the specified source generation. */
+export type AttachmentSource = ContentFile | { readonly id: string; readonly from: SessionSnapshot };
 
-export const sessionCatalogVersion = 3;
-
-export interface SessionCatalog {
-  readonly version: typeof sessionCatalogVersion;
-  readonly sessions: readonly SessionRecord[];
-  readonly pendingCleanup?: readonly SessionIdentity[];
+export interface SessionSnapshotInput {
+  readonly record: SessionRecord;
+  readonly owner: SessionSnapshot | undefined;
+  readonly entries: readonly SessionEntry[];
+  readonly attachments: readonly AttachmentSource[];
 }
 
-export interface SessionWriter {
-  /** Persist one prepared entry before returning. A thrown append invalidates this writer. */
+/** Equal revisions of the same generation permit reuse of the history projection. */
+export interface SessionReader extends Disposable {
+  readonly revision: string;
+  read(): readonly SessionEntry[];
+  entry(seq: number): SessionEntry;
+  attachmentSize(contentId: string): number | undefined;
+  /** The returned stream owns its handle and can outlive this reader. */
+  openAttachment(contentId: string): OpenAttachment | undefined;
+  readAttachment(contentId: string): Buffer | undefined;
+  readonly localAttachmentDirectory?: string | undefined;
+}
+
+/** Exclusive until disposed. Append must be durable before returning. */
+export interface SessionWriter extends Disposable {
   append(entry: SessionEntry): void;
-  close(): void;
+  storeAttachments(files: readonly ContentFile[]): void;
 }
 
-type ValidateHistory = (entries: readonly SessionEntry[]) => void;
+/** A commit may have reached storage. Do not publish or issue new work before reopening. */
+export class SessionCommitError extends DomainError {
+  constructor(cause: unknown) {
+    super('unavailable', 'Conversation metadata commit is uncertain. Restart the Profile to reload it.', {
+      cause,
+    });
+  }
+}
 
-/** Application-wide storage. Reads hand ownership of their snapshots to Sessions. */
+type ForgetScopes = (ids: readonly string[]) => Promise<void>;
+
+/** Application-wide persistence. Every operation on a snapshot checks its generation. */
 export interface SessionPersistence {
-  loadCatalog(): SessionCatalog;
-  /** Atomically persist the catalog and journal. A thrown commit requires Sessions to reload. */
-  commitCatalog(catalog: SessionCatalog): void;
-
-  /** Recover without creating an absent history. Validate the complete prefix before any repair. */
-  recoverHistory(session: SessionRecord, validate: ValidateHistory): void;
-  readHistory(session: SessionRecord): readonly SessionEntry[];
-  readEntry(session: SessionRecord, seq: number): SessionEntry;
-  /** Open the sole writer, validating the recovered prefix before accepting any writes. */
-  openWriter(session: SessionRecord, validate: ValidateHistory): SessionWriter;
-
-  /** Copy verified originals before publication without loading them into memory. */
-  storeAttachments(session: SessionIdentity, files: readonly AttachmentSource[]): void;
-  attachmentSize(session: SessionIdentity, contentId: string): number | undefined;
-  openAttachment(session: SessionIdentity, contentId: string): OpenAttachment | undefined;
-  readAttachment(session: SessionIdentity, contentId: string): Buffer | undefined;
-  /** Optional native directory with original uploads named by content identity. */
-  localAttachmentDirectory?(session: SessionIdentity): string | undefined;
-  checkRemoval(session: SessionIdentity): void;
-  /** Remove history and attachments. Safe to repeat after partial cleanup. */
-  remove(session: SessionIdentity): void;
+  list(): readonly SessionSnapshot[];
+  stat(id: string): SessionSnapshot | undefined;
+  /** Publish the complete snapshot if absent, checking parent generation and workspace at commit. */
+  create(input: SessionSnapshotInput): SessionSnapshot | undefined;
+  /** An automatic title must not supersede a manual one, including a concurrent edit. */
+  rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot;
+  open(session: SessionSnapshot): SessionReader;
+  /** Validate the complete prefix synchronously before any writable repair. */
+  openWriter(session: SessionSnapshot, validate: (entries: readonly SessionEntry[]) => void): SessionWriter;
+  /** Recheck the closed set and atomically hide it. Retain ownership through forget and reclamation. */
+  remove(sessions: readonly SessionSnapshot[], forget: ForgetScopes): Promise<void>;
+  /** Resume interrupted reclamation. Never forget resources still owned by another writer. */
+  recover(forget: ForgetScopes): Promise<void>;
 }
 
 declare module '@mini-harness/cordis' {

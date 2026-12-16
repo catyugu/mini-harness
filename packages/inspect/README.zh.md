@@ -28,7 +28,7 @@
 
 ## 查看运行实例
 
-- `runtime` 返回运行版本和 Profile。
+- `runtime` 返回运行版本、Profile 和 `harnessLaunch` 中的当前实例 ID。该 ID 与此实例的 CLI 状态行一致。结果不列出其他实例、控制凭据或私人网址。
 - `plugins` 列出条目声明。复制返回的地址，例如 `plugins/agent`，再沿 `plugins/agent/config` 查看公开字段的类型、枚举选项和可编辑性，不返回实际值。声明浏览器模块不代表某个标签页已挂载该模块。
 
 模型请求已经包含本轮可用的工具及其参数结构。Inspect 不重复列举工具，也不改变权限。

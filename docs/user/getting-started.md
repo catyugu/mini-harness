@@ -13,16 +13,18 @@ mini-harness web --detached
 
 Open the printed URL. It includes a private credential; do not share it. A new launch invalidates old links. One instance owns `~/.mini-harness` or the directory selected by `MINI_HARNESS_HOME`. Run these commands from an environment where your tools are on `PATH`:
 
-| Command                                       | Effect                                                                                  |
-| --------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `mini-harness web`                            | Run in the foreground and open the browser                                              |
-| `mini-harness web --no-open --port 3838`      | Listen on a chosen port without opening a tab                                           |
-| `mini-harness web --cwd ./project --detached` | Run independently; use this directory for unbound conversations, not as a new workspace |
-| `mini-harness status`                         | Recover the running instance's current address                                          |
-| `mini-harness stop`                           | Shut down the instance for this Home                                                    |
-| `mini-harness headless --help`                | Inspect one-prompt operation without a browser                                          |
+| Command                                       | Effect                                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `mini-harness web`                            | Run in the foreground and open the browser                                                                             |
+| `mini-harness web --no-open --port 3838`      | Listen on a chosen port without opening a tab                                                                          |
+| `mini-harness web --cwd ./project --detached` | Run independently; use this directory for unbound conversations, not as a new workspace                                |
+| `mini-harness status [instance-id]`           | List this Home’s instance IDs, Profiles, PIDs, phases and private addresses, or show one instance                      |
+| `mini-harness stop [instance-id]`             | Stop one instance. Without an ID, stop the sole instance, do nothing if none, or list candidates and refuse if several |
+| `mini-harness headless --help`                | Inspect one-prompt operation without a browser                                                                         |
 
-Closing the terminal does not stop a detached instance. Stop it before updating with the same install command or uninstalling with `npm uninstall -g @catyugu/mini-harness`. npm leaves your Home intact. **Do not use `--from-default-profile` to inspect a Profile. It replaces the named directory**, including patches and dependencies. Use `mini-harness web --dump-config` for plain inspection.
+Run `mini-harness web --port 0` twice to open independent instances with different free ports. They can use the same Profile alongside Headless. A fixed port in use blocks only the new listener. Each session can have one writer: close its owner before continuing it elsewhere. Use the same `MINI_HARNESS_HOME` for control. If verification fails, check Home ownership and retry after startup or shutdown. Do not delete live control files or leases.
+
+Closing the terminal does not stop a detached instance. **Stop all instances with their original CLI before upgrading**: this version cannot control an older process. Stop all instances in the Home before plugin package operations, template replacement or uninstall. Repeat the install command to update or run `npm uninstall -g @catyugu/mini-harness` to remove the package. npm leaves your Home intact. **Do not use `--from-default-profile` to inspect a Profile. It replaces the named directory**, including patches and dependencies. Use `mini-harness web --dump-config` for plain inspection.
 
 ## First conversation
 

@@ -7,7 +7,6 @@ export {
   initializeProfile,
   profileFile,
   recreateProfile,
-  runPackageManager,
 } from './profile.ts';
 
 export type CliValues = Readonly<Record<string, string | boolean | undefined>>;
@@ -26,6 +25,7 @@ type Invocation = {
   | { interactive: false }
   | {
       interactive: true;
+      instanceId: string;
       values: CliValues;
       background: boolean;
       signal: AbortSignal;
@@ -36,7 +36,7 @@ export type LaunchOptions = Invocation & { patches?: readonly string[] };
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessLaunch: Readonly<Invocation & { profile: string; patches: readonly string[] }>;
+    harnessLaunch: Readonly<Invocation & { instanceId: string; profile: string; patches: readonly string[] }>;
   }
   interface Events {
     'harness/ready'(): void | Promise<void>;

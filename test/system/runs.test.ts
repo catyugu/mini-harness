@@ -1,5 +1,6 @@
 import { stagedInput } from '../support/uploads.ts';
 import { modelMessages } from '@mini-harness/conversation/model-context';
+import { SessionCommitError } from '@mini-harness/sessions/persistence';
 import { sessionEvent } from '@mini-harness/conversation';
 import {
   historicalMessage,
@@ -8,6 +9,7 @@ import {
   sendRun,
   activeRunCount,
   seedInbox,
+  seedRunningRun,
   readEventsUntil,
 } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
@@ -427,64 +429,41 @@ test('the configured sending mode applies when a user submission omits its mode'
 });
 
 test('startup durably interrupts runs and delivers pending inbox messages', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const initial = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await initial.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const registry = initial.runtime.ctx.harnessSessions;
+  const {
+    app: { runtime },
+    mock,
+  } = await fixture(t);
+  const registry = runtime.ctx.harnessSessions;
   const parent = await registry.create(),
     child = await registry.create({ ownerId: parent.id });
-  registry.log(child.id).append({
-    type: 'plugin-record',
-    namespace: 'runs/history',
-    category: 'execution',
-    key: 'fixture-run',
-    data: {
-      id: 'fixture-run',
-      inputEntryId: null,
-      sessionId: child.id,
-      state: 'running',
-      sequence: 1,
-      createdAt: new Date().toISOString(),
-    },
-  });
+  seedRunningRun(registry.log(child.id), child.id);
   seedInbox(registry.log(child.id), { id: 'steer', mode: 'steer', text: 'Old instruction' });
   seedInbox(registry.log(child.id), { id: 'follow', mode: 'queue', text: 'Recovered follow-up' });
-  await initial.close();
-  const restarted = await createMiniHarnessServer(paths);
-  try {
-    assert.equal(await sendRun(restarted.runtime.ctx, child.id, 'New manual input'), 'Mock response');
-    const prompts = mock.requests.map(({ messages }) => {
-      const content = (messages as { role: string; content: string | { text: string }[] }[]).at(-1)?.content;
-      return Array.isArray(content) ? content.map(({ text }) => text).join('') : content;
-    });
-    assert.deepEqual(
-      prompts.filter((prompt) => !prompt?.startsWith('[agent ')),
-      ['Old instruction', 'Recovered follow-up', 'New manual input'],
-    );
-    assert.deepEqual(
-      restarted.runtime.ctx.harnessConversation
-        .history(child.id, null)!
-        .timeline.flatMap((entry) => (entry.type === 'termination' ? [[entry.id, entry.state]] : [])),
-      [['fixture-run', 'interrupted']],
-    );
-    assert.equal(
-      restarted.runtime.ctx.harnessConversation
-        .history(child.id)
-        .timeline.some(({ id }) => id === 'fixture-run'),
-      false,
-    );
-    assert.deepEqual(
-      restarted.runtime.ctx.harnessConversation.snapshot(child.id).inputs.map(({ id, state }) => [id, state]),
-      [],
-    );
-  } finally {
-    await restarted.close();
-  }
+  await runtime.stop();
+  await runtime.start();
+  assert.equal(await sendRun(runtime.ctx, child.id, 'New manual input'), 'Mock response');
+  const prompts = mock.requests.map(({ messages }) => {
+    const content = (messages as { role: string; content: string | { text: string }[] }[]).at(-1)?.content;
+    return Array.isArray(content) ? content.map(({ text }) => text).join('') : content;
+  });
+  assert.deepEqual(
+    prompts.filter((prompt) => !prompt?.startsWith('[agent ')),
+    ['Old instruction', 'Recovered follow-up', 'New manual input'],
+  );
+  assert.deepEqual(
+    runtime.ctx.harnessConversation
+      .history(child.id, null)!
+      .timeline.flatMap((entry) => (entry.type === 'termination' ? [[entry.id, entry.state]] : [])),
+    [['fixture-run', 'interrupted']],
+  );
+  assert.equal(
+    runtime.ctx.harnessConversation.history(child.id).timeline.some(({ id }) => id === 'fixture-run'),
+    false,
+  );
+  assert.deepEqual(
+    runtime.ctx.harnessConversation.snapshot(child.id).inputs.map(({ id, state }) => [id, state]),
+    [],
+  );
 });
 
 test('a Session subscription spans runs and Profile refreshes, then resets after replay eviction', async (t) => {
@@ -745,7 +724,7 @@ test('Stop targets only the current Run and preserves a paused Inbox across rest
   );
 });
 
-test('uncertain catalog deletion rejects new input and lets an existing run stop', async (t) => {
+test('uncertain session deletion rejects new input and lets an existing run stop', async (t) => {
   const entered = gate();
   const held = gate();
   t.after(held.release);
@@ -768,16 +747,18 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   const run = expectPresent(execution.currentRun(survivor.id), 'existing run');
   await entered.promise;
 
-  const commit = storage.commitCatalog.bind(storage);
-  t.mock.method(storage, 'commitCatalog', (catalog: Parameters<typeof commit>[0]) => {
-    commit(catalog);
-    if (catalog.pendingCleanup?.some(({ id }) => id === deleted.id))
-      throw new Error('Lost catalog deletion acknowledgement');
-  });
+  const remove = storage.remove.bind(storage);
+  t.mock.method(
+    storage,
+    'remove',
+    (targets: Parameters<typeof remove>[0]) =>
+      remove(targets, async () => {
+        throw new SessionCommitError('Lost deletion acknowledgement');
+      }),
+    { times: 1 },
+  );
   assert.equal((await request('/sessions/delete', 'POST', { ids: [deleted.id] })).status, 503);
-  assert.deepEqual(storage.loadCatalog().pendingCleanup, [
-    { id: deleted.id, workspaceId: deleted.workspaceId },
-  ]);
+  assert.equal(storage.stat(deleted.id), undefined);
   const send = (id: string) =>
     request('/sessions/' + id + '/runs', 'POST', { message: 'New input', target: { leafId: null } });
   assert.equal((await send(deleted.id)).status, 503);
@@ -1469,13 +1450,18 @@ test('a run without delivered input belongs to its settlement point and run look
   await app.runtime.stop();
   await app.runtime.start();
   const restored = app.runtime.ctx;
-  const readHistory = t.mock.method(restored.harnessSessionPersistence, 'readHistory');
-  const readEntry = t.mock.method(restored.harnessSessionPersistence, 'readEntry');
+  const storage = restored.harnessSessionPersistence;
+  const open = storage.open.bind(storage);
+  const probe = t.mock.method(storage, 'open', (snapshot: Parameters<typeof open>[0]) => {
+    const reader = open(snapshot);
+    reader.read = () => assert.fail('Reading an unchanged Run projection must not replay history');
+    reader.entry = () => assert.fail('Reading an unchanged Run projection must not fetch entries');
+    return reader;
+  });
   const run = () => restored.harnessConversation.info(id);
   assert.equal(run()?.id, second.id);
   assert.equal(run()?.id, second.id);
-  assert.equal(readHistory.mock.callCount(), 0);
-  assert.equal(readEntry.mock.callCount(), 0);
+  probe.mock.restore();
   // Summary also invokes plugin-owned waiting-for-user projections.
   assert.equal(restored.harnessConversation.summary(id).run?.id, second.id);
 });

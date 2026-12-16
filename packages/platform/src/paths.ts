@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import type { Paths } from './index.ts';
 import { relative, isAbsolute, join, resolve, sep } from 'node:path';
@@ -11,7 +11,7 @@ export function containsPath(root: string, candidate: string) {
 export function getPaths(cwd: string = process.cwd(), env: NodeJS.ProcessEnv = process.env): Paths {
   const project = resolve(cwd);
   const home = resolve(env.MINI_HARNESS_HOME || join(homedir(), '.mini-harness'));
-  return { home, cwd: project };
+  return { home: existsSync(home) ? realpathSync(home) : home, cwd: project };
 }
 
 export function ensurePaths(paths: Paths) {

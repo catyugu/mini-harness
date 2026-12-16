@@ -64,6 +64,19 @@ interface InstalledPackage {
   cli(...args: string[]): Promise<{ stdout: string }>;
 }
 
+function launcher(installed: string) {
+  return (home: string, ...args: string[]) =>
+    execFile(
+      process.execPath,
+      [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
+      {
+        cwd: installed,
+        env: { ...process.env, MINI_HARNESS_HOME: home },
+        timeout: 120000,
+      },
+    );
+}
+
 interface InstalledWeb {
   origin: string;
   token: string;
@@ -80,7 +93,7 @@ async function checkWeb({ cli, paths }: InstalledPackage, verify?: (web: Install
     assert.match((await cli('headless', '--help')).stdout, /--prompt <text>/);
     assert.match((await cli('web', '--dump-config')).stdout, /core:web-server/);
     assert.equal((await cli('status')).stdout, runningStatus);
-    await assert.rejects(cli('web', 'plugin', 'list'), /already running/);
+    await assert.rejects(cli('web', 'plugin', 'list'), /Offline maintenance/);
     const origin = 'http://127.0.0.1:' + port;
     const token = /#token=([a-f0-9]{64})/.exec(launch.stdout)?.[1];
     assert.ok(token);
@@ -366,7 +379,10 @@ async function checkExamples(installation: InstalledPackage) {
         assert.equal(state, expected, path + ': ' + part.text);
         return part.text;
       };
-      assert.equal(await read('runtime'), name + '@' + version + '\nProfile: ' + profile);
+      assert.equal(
+        await read('runtime'),
+        name + '@' + version + '\nProfile: ' + profile + '\nInstance: ' + ctx.harnessLaunch.instanceId,
+      );
       assert.ok(!(await read('plugins')).includes(workbenchPack.name));
       assert.equal((await read('packages')).includes(address), !removed);
       if (removed) {
@@ -941,16 +957,7 @@ async function checkPackage() {
     const published = join(installed, 'node_modules', name);
     const { root, paths } = createFixturePaths(mock.url, published);
     fixtureRoot = root;
-    const cliWithHome = (home: string, ...args: string[]) =>
-      execFile(
-        process.execPath,
-        [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
-        {
-          cwd: installed,
-          env: { ...process.env, MINI_HARNESS_HOME: home },
-          timeout: 120000,
-        },
-      );
+    const cliWithHome = launcher(installed);
     const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
     const manifest = JSON.parse(await readFile(join(published, 'package.json'), 'utf8'));
     const decoy = join(work, 'other', 'node_modules', name);
@@ -1109,8 +1116,16 @@ async function checkPackage() {
     assert.match(headless.stdout, /Mock response/);
 
     const installation = { work, installed, name, published, version: manifest.version, paths, cli };
-    if (withExamples) await checkExamples(installation);
-    else await checkWeb(installation);
+    if (withExamples) {
+      // A loaded native module (the installed filesystem lease backend) stays mapped
+      // until process exit on Windows. Close that process before deleting the install.
+      const { stdout } = await execFile(process.execPath, [
+        process.argv[1]!,
+        '--installed-examples',
+        JSON.stringify(installation),
+      ]);
+      process.stdout.write(stdout);
+    } else await checkWeb(installation);
     const output = process.env.MINI_HARNESS_PACK_OUTPUT;
     if (output) await cp(join(work, filename), output);
     console.log(filename + ' passed clean installation, CLI, browser assets and native agent smoke checks');
@@ -1123,4 +1138,7 @@ async function checkPackage() {
   }
 }
 
-await checkPackage();
+if (process.argv[2] === '--installed-examples') {
+  const pkg: Omit<InstalledPackage, 'cli'> = JSON.parse(process.argv[3]!);
+  await checkExamples({ ...pkg, cli: launcher(pkg.installed).bind(null, pkg.paths.home) });
+} else await checkPackage();

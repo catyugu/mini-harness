@@ -1,7 +1,18 @@
 import { uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  appendFileSync,
+  symlinkSync,
+  statSync,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fixture } from '../support/api-fixture.ts';
@@ -135,3 +146,145 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
   assert.throws(() => restored.export([healthy.id]), /log is unavailable/);
   assert.match(restored.logError(healthy.id) ?? '', /replaced/);
 });
+
+test(
+  'two processes share session generations, not writers, through a Home alias',
+  { timeout: 30000 },
+  async (t) => {
+    const {
+      app: { runtime },
+      root,
+      paths,
+    } = await fixture(t);
+    const alias = join(root, 'alias');
+    symlinkSync(paths.home, alias, 'junction');
+    const peer = fork(new URL('../support/shared-home.js', import.meta.url), {
+      env: { ...process.env, MINI_HARNESS_HOME: alias },
+    });
+    const exited = once(peer, 'exit');
+    t.after(async () => {
+      if (!peer.killed) peer.kill('SIGKILL');
+      await exited;
+    });
+    const {
+      harnessSessions: sessions,
+      harnessCredentials: credentials,
+      harnessProfile: profile,
+      harnessSessionPersistence: storage,
+    } = runtime.ctx;
+    const { version } = profile.configuration('locale', 'home');
+    assert.equal((await once(peer, 'message'))[0], 0);
+    assert.equal(sessions.list().length, 0);
+    const ask = async (message: string) => {
+      const reply = once(peer, 'message');
+      peer.send(message);
+      return (await reply)[0];
+    };
+    const other = once(peer, 'message');
+    const pending = credentials.modify('probe/same', async () => {
+      peer.send('go');
+      await other;
+      return { kind: 'grant', payload: 'rotated' };
+    });
+    const local = await sessions.create({ title: 'Local' });
+    sessions.log(local.id).append({ type: 'plugin-record', namespace: 'probe', data: 'local' });
+    await credentials.modify('probe/local', () => ({ kind: 'grant', payload: 'local' }));
+    const [{ owner, child }] = await other;
+    await pending;
+    assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
+    assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'rotated' });
+    await assert.rejects(
+      profile.editConfig('locale', () => ({ preference: 'en' }), undefined, { target: 'home', version }),
+      { code: 'conflict' },
+    );
+    const position = () => sessions.historyPosition(child)?.sequence;
+    assert.equal(position(), 1);
+    assert.equal(await ask('append'), 3);
+    assert.equal(sessions.list().length, 3);
+    assert.equal(position(), 2);
+    assert.throws(() => sessions.log(child), { code: 'conflict' });
+    assert.equal(sessions.logError(child), undefined);
+    await assert.rejects(sessions.delete([owner]), { code: 'conflict' });
+    assert.deepEqual(sessions.descendants([owner]), [owner, child]);
+    if (process.platform !== 'win32')
+      assert.equal(statSync(join(paths.home, 'sessions', child + '.lock')).mode & 0o777, 0o600);
+    const id = await ask('seed');
+    const previous = storage.stat(id)!;
+    const value = () => sessions.pluginRecords<string>(id, 'generation')[0]?.data;
+    assert.equal(value(), 'old');
+    // Mutate the tree from a peer precisely between selection and commit.
+    const duringDrain = async (action: string) => {
+      let reply: string | undefined;
+      const off = sessions.registerResources({
+        async drain() {
+          reply = await ask(action);
+        },
+      });
+      await assert.rejects(sessions.delete([id]), { code: 'conflict' });
+      off();
+      assert.ok(reply);
+      return reply;
+    };
+    assert.equal(await duringDrain('replace'), id);
+    assert.equal(value(), 'new');
+    assert.throws(() => storage.openWriter(previous, () => {}), { code: 'conflict' });
+    const added = await duringDrain('child');
+    assert.deepEqual(sessions.descendants([id]), [id, added]);
+    // Kill the deleting peer after atomic unpublish, before scope and file cleanup.
+    const file = join(paths.home, 'sessions', 'unbound', added + '.jsonl');
+    const digest = createHash('sha256').update('durable').digest('hex');
+    const original = join(paths.home, 'attachments', added, digest);
+    assert.equal(await ask('delete'), 'hidden');
+    assert.ok(existsSync(file));
+    assert.equal(readFileSync(original, 'utf8'), 'durable');
+    assert.deepEqual(new Set(sessions.list().map(({ id }) => id)), new Set([local.id, owner, child]));
+    assert.equal(storage.stat(id), undefined);
+    assert.equal(storage.stat(added), undefined);
+    const input = { record: previous.record, owner: undefined, entries: [], attachments: [] };
+    assert.throws(() => storage.create(input), { code: 'conflict' });
+    await storage.recover(async () => assert.fail('Peer still owns cleanup'));
+    sessions.rename(owner, 'Still writable');
+    peer.kill('SIGKILL');
+    await exited;
+    // Settle between the startup index scan and the writer acquisition.
+    const [candidate] = sessions.pluginRecords<{ state: string }>(child, 'runs/history');
+    assert.ok(candidate);
+    const open = storage.openWriter.bind(storage);
+    t.mock.method(
+      storage,
+      'openWriter',
+      (...args: Parameters<typeof open>) => {
+        assert.equal(args[0].record.id, child);
+        {
+          using writer = open(args[0], () => {});
+          writer.append({
+            ...candidate,
+            seq: candidate.seq + 1,
+            id: 'aaaaaaaa',
+            data: { ...candidate.data, state: 'completed' },
+          });
+        }
+        return open(...args);
+      },
+      { times: 1 },
+    );
+    await runtime.ctx.parallel('harness/start');
+    assert.equal(
+      sessions.pluginRecords<{ state: string }>(child, 'runs/history')[0]?.data.state,
+      'completed',
+    );
+    sessions.log(child).append({ type: 'plugin-record', namespace: 'probe', data: 'after crash' });
+    await runtime.stop();
+    await runtime.start();
+    const records = runtime.ctx.harnessSessions;
+    assert.equal(existsSync(file), false, 'startup must reclaim the crashed deletion');
+    assert.equal(existsSync(original), false);
+    assert.equal(records.list().length, 3);
+    assert.equal(records.get(owner)?.title, 'Still writable');
+    assert.equal(records.historyPosition(child)?.sequence, 4);
+    assert.equal(records.historyPosition(local.id)?.sequence, 1);
+    assert.deepEqual(await records.delete([owner]), [owner, child]);
+    assert.deepEqual(records.list(), [local]);
+    assert.ok(runtime.ctx.harnessSessionPersistence.create(input));
+  },
+);

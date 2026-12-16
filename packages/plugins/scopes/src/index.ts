@@ -118,6 +118,6 @@ declare module '@mini-harness/cordis' {
     harnessProfileScopes: ProfileScopes;
   }
   interface Events {
-    'profile/scopes-forgotten'(keys: readonly ScopeAddress[]): void;
+    'profile/scopes-forgotten'(keys: readonly ScopeAddress[]): void | Promise<void>;
   }
 }

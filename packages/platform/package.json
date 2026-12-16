@@ -21,10 +21,12 @@
       "browser": "./src/config.ts",
       "default": "./src/config.ts"
     },
-    "./presentation": "./src/presentation.ts"
+    "./presentation": "./src/presentation.ts",
+    "./lease": "./src/lease.ts"
   },
   "dependencies": {
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis-loader": "workspace:*",
+    "koffi": "3.1.1"
   }
 }

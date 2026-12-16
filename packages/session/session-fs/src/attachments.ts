@@ -5,46 +5,20 @@ import {
   constants,
   fsyncSync,
   lstatSync,
-  mkdirSync,
   openSync,
   readSync,
-  realpathSync,
   renameSync,
   rmSync,
 } from 'node:fs';
-import type { AttachmentSource } from '@mini-harness/sessions/persistence';
-import { basename, dirname, join, relative } from 'node:path';
+import type { AttachmentSource, SessionSnapshot } from '@mini-harness/sessions/persistence';
+import { dirname, join } from 'node:path';
 import { syncDirectory } from '@mini-harness/platform/json';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 
-const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
-
-function ownedDirectory(path: string, create: boolean): string | undefined {
-  if (create) {
-    try {
-      mkdirSync(path, { mode: 0o700 });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
-  }
-  try {
-    const info = lstatSync(path);
-    if (
-      !info.isDirectory() ||
-      info.isSymbolicLink() ||
-      relative(join(realpathSync(dirname(path)), basename(path)), realpathSync(path))
-    )
-      throw new Error('Attachment directory outside managed storage');
-    return path;
-  } catch (error) {
-    if (missing(error) && !create) return;
-    throw error;
-  }
-}
+import { storageDirectory, storedFile } from './storage.ts';
 
 export function attachmentDirectory(home: string, id: string, create = false) {
-  const root = ownedDirectory(join(home, 'attachments'), create);
-  return root ? ownedDirectory(join(root, id), create) : undefined;
+  return storageDirectory(home, 'attachments', id, create);
 }
 
 export function deleteAttachments(home: string, id: string) {
@@ -59,20 +33,8 @@ export function attachmentFile(home: string, sessionId: string, id: string) {
   const directory = attachmentDirectory(home, sessionId);
   if (!directory) return;
   if (!sha256Pattern.test(id)) throw new Error('Invalid attachment path identity');
-  const file = join(directory, id);
-  try {
-    const info = lstatSync(file);
-    if (
-      !info.isFile() ||
-      info.isSymbolicLink() ||
-      info.nlink !== 1 ||
-      relative(join(realpathSync(directory), id), realpathSync(file))
-    )
-      throw new Error('Attachment outside managed storage');
-    return { path: file, size: info.size };
-  } catch (error) {
-    if (!missing(error)) throw error;
-  }
+  const path = storedFile(directory, id);
+  if (path) return { path, size: lstatSync(path).size };
 }
 
 function verifyFile(path: string, expected: string) {
@@ -88,7 +50,12 @@ function verifyFile(path: string, expected: string) {
   }
 }
 
-export function storeAttachments(home: string, sessionId: string, files: readonly AttachmentSource[]) {
+export function storeAttachments(
+  home: string,
+  sessionId: string,
+  files: readonly AttachmentSource[],
+  assertSource: (source: SessionSnapshot) => void,
+) {
   const created: string[] = [];
   const undo = () => {
     for (const file of created) rmSync(file, { force: true });
@@ -99,7 +66,9 @@ export function storeAttachments(home: string, sessionId: string, files: readonl
     for (const source of files) {
       const { id } = source;
       if (!sha256Pattern.test(id)) throw new Error('Invalid attachment identity');
-      const file = 'from' in source ? attachmentFile(home, source.from.id, id) : source;
+      const from = 'from' in source ? source.from : undefined;
+      if (from) assertSource(from);
+      const file = 'from' in source ? attachmentFile(home, source.from.record.id, id) : source;
       if (!file) throw new Error('Missing original: ' + id);
       const existing = attachmentFile(home, sessionId, id);
       if (existing) {
@@ -111,7 +80,10 @@ export function storeAttachments(home: string, sessionId: string, files: readonl
       try {
         // Native copy-on-write when available; never link originals to mutable draft storage.
         copyFileSync(file.path, temp, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
-        if ('from' in source) verifyFile(temp, id);
+        if (from) {
+          assertSource(from);
+          verifyFile(temp, id);
+        }
         const handle = openSync(temp, 'r+');
         try {
           fsyncSync(handle);

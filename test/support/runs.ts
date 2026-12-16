@@ -78,6 +78,23 @@ export function historicalMessage(
   };
 }
 
+export function seedRunningRun(log: SessionLogPort, sessionId: string) {
+  log.append({
+    type: 'plugin-record',
+    namespace: 'runs/history',
+    category: 'execution',
+    key: 'fixture-run',
+    data: {
+      id: 'fixture-run',
+      inputEntryId: null,
+      sessionId,
+      state: 'running',
+      sequence: 1,
+      createdAt: new Date().toISOString(),
+    },
+  });
+}
+
 export function seedInboxPause(log: SessionLogPort) {
   log.append({
     type: 'plugin-record',

@@ -13,7 +13,8 @@ export interface WorkspacePort {
   register(path: string, name?: string): WorkspaceRecord;
   rename(id: string, name: string): WorkspaceRecord;
   reorder(ids: string[]): WorkspaceRecord[];
-  assertAvailable(id: string): void;
+  /** Keep the workspace registered through a synchronous resource publication. */
+  retain(id: string): Disposable;
   remove(id: string): Promise<{ removed: string; deleted: string[] }>;
   browse(path: string): {
     path: string;

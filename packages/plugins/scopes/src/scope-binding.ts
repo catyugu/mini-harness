@@ -179,7 +179,7 @@ export default {
       async forget(keys, signal) {
         const caller = Service.caller(this);
         if (keys.length) await caller.harnessProfile.remove(keys, signal);
-        ctx.emit('profile/scopes-forgotten', keys);
+        await ctx.parallel('profile/scopes-forgotten', keys);
       },
     });
     owner.provide('harnessProfileScopes', scopes);
