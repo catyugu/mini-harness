@@ -10,7 +10,9 @@ const slots = (value: string) => (value.match(/\{[^{}]+\}/g) ?? []).sort().join(
 function compare(path: string, en: unknown, zh: unknown) {
   if (typeof en === 'string' && typeof zh === 'string') {
     if (!en.trim() || !zh.trim() || slots(en) !== slots(zh))
-      throw new Error(path + ': empty translation or mismatched placeholders: ' + slots(en) + ' / ' + slots(zh));
+      throw new Error(
+        path + ': empty translation or mismatched placeholders: ' + slots(en) + ' / ' + slots(zh),
+      );
     return;
   }
   if (!en || !zh || typeof en !== 'object' || typeof zh !== 'object')
@@ -22,9 +24,12 @@ function compare(path: string, en: unknown, zh: unknown) {
 for (const file of files('{packages,examples}/**/package.json')) {
   const directory = dirname(file);
   const entries = json(file).exports ?? {};
-  if (!existsSync(join(directory, 'locale', 'en.json')) &&
-      !existsSync(join(directory, 'locale', 'zh.json')) &&
-      !Object.keys(entries).some((key) => key.startsWith('./locale/'))) continue;
+  if (
+    !existsSync(join(directory, 'locale', 'en.json')) &&
+    !existsSync(join(directory, 'locale', 'zh.json')) &&
+    !Object.keys(entries).some((key) => key.startsWith('./locale/'))
+  )
+    continue;
   function metadata(language: string) {
     const key = './locale/' + language + '.json';
     if (entries[key] !== key) throw new Error(file + ': expected export ' + key);
