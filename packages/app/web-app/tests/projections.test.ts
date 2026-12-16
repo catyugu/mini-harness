@@ -12,19 +12,15 @@ test('browser invalidations isolate failed projections and dispose independently
   const registry = new BrowserProjections((_domain, error) => failures.push(String(error)));
   ctx.provide('miniProjections', Service.track(registry));
   const seen: unknown[] = [];
-  const register = (domain: string, name: string) =>
+  const register = (name: string, domain = 'sessions') =>
     ctx.miniProjections.register(domain, {
       sync: (...args) => {
+        if (name === 'first' && args[0] >= 4) throw new Error('Refresh failed');
         seen.push([name, ...args]);
       },
     });
-  const first = ctx.miniProjections.register('sessions', {
-    sync: (...args) => {
-      if (args[0] >= 4) throw new Error('Refresh failed');
-      seen.push(['first', ...args]);
-    },
-  });
-  const second = register('sessions', 'second');
+  const first = register('first');
+  const second = register('second');
   register('settings', 'settings');
   await registry.dispatch({ type: 'change', domain: 'sessions', revision: 3, resourceId: 'one' });
   assert.deepEqual(seen, [
@@ -120,7 +116,9 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
   const ctx = new Context();
   const modules = browserModules(ctx);
   const empty = { epoch: 'first', revision: 0, ui: [], services: [], settings: {} };
-  await modules.sync(empty);
+  const config = ctx.miniConfig.resolve('example');
+  const peer = ctx.miniConfig.resolve('peer');
+  assert.equal(config.getSnapshot(), undefined);
   const browser =
     'data:text/javascript,' +
     encodeURIComponent(`
@@ -132,21 +130,37 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
   const snapshot = {
     ...empty,
     ui: [{ id: 'example', browser, styles: [] }],
-    services: [],
-    settings: { example: { config: {}, version: 'first' } },
+    settings: {
+      example: { config: { a: 1, b: 2 }, version: 'first' },
+      peer: { config: {}, version: 'second' },
+    },
   };
   const failed = await modules.sync({
     ...snapshot,
     settings: { example: { config: {}, version: 'rejected' } },
   });
   assert.match(String(failed.get('example')), /wrong configuration revision/);
-  const activation = modules.sync(snapshot);
-  const removal = modules.sync(empty);
-  assert.equal((await activation).size, 0);
-  assert.equal((await removal).size, 0);
-  assert.equal(ctx.miniConfig.resolve('example').getSnapshot(), undefined);
+  const reconciled = await Promise.all([modules.sync(snapshot), modules.sync(empty)]);
+  assert.deepEqual(reconciled, [new Map(), new Map()]);
+  assert.equal(config.getSnapshot(), undefined);
   for (const runtime of ctx.registry.values())
     for (const fiber of runtime.fibers) assert.notEqual(fiber.entry?.options.id, 'example');
+  const revisions: unknown[] = [];
+  const observe = () => revisions.push([config.getSnapshot()?.version, peer.getSnapshot()?.version]);
+  const release = config.subscribe(observe);
+  config.subscribe(observe)();
+  await modules.sync(snapshot);
+  await modules.sync({
+    ...snapshot,
+    settings: { ...snapshot.settings, example: { config: { b: 2, a: 1 }, version: 'first' } },
+  });
+  assert.strictEqual(config.getSnapshot(), snapshot.settings.example);
+  await modules.sync(empty);
+  assert.deepEqual(revisions, [
+    ['first', 'second'],
+    [undefined, undefined],
+  ]);
+  release();
   await ctx.fiber.dispose();
   await assert.rejects(modules.sync(empty), /Entry tree is closed/);
 });

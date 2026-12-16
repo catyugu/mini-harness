@@ -26,22 +26,22 @@ export class BrowserProjections implements BrowserProjectionPort {
   }
 
   async dispatch(event: ProjectionNotice) {
-    const updates: Promise<void>[] = [];
-    for (const [domain, listeners] of this.subscribers) {
-      if (event.type === 'change' && event.domain !== domain) continue;
-      let revision = 0;
-      if (event.type === 'change') revision = event.revision;
-      else if (Object.hasOwn(event.revisions, domain)) revision = event.revisions[domain] ?? 0;
+    const change = event.type === 'change';
+    const domains = change
+      ? ([[event.domain, this.subscribers.get(event.domain)]] as const)
+      : this.subscribers;
+    const updates = [];
+    for (const [domain, listeners] of domains) {
+      if (!listeners) return;
+      const revision = change
+        ? event.revision
+        : (Object.hasOwn(event.revisions, domain) && event.revisions[domain]) || 0;
       for (const lease of listeners)
         updates.push(
           lease.owner
             .run(() => {
-              if (!listeners.has(lease)) return;
-              return lease.projection.sync(
-                revision,
-                event.type === 'snapshot',
-                event.type === 'change' ? event.resourceId : undefined,
-              );
+              if (listeners.has(lease))
+                return lease.projection.sync(revision, !change, change ? event.resourceId : undefined);
             })
             .then(
               () => {
