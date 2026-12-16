@@ -19,31 +19,39 @@ test('child trees preserve fork ownership and can be opened, exported and delete
       const last = expectPresent(messages.at(-1), 'model message');
       if (last.role === 'tool') return 'Child accepted';
       const task = last.content.replace(/^\[agent[^\]]+\] /, '');
-      if (task === 'Parent task') return { tool: 'spawn', args: { task: 'Child task' } };
-      if (task === 'Child task')
-        return { tool: 'spawn', args: { task: 'Leaf task', provider: 'missing-provider' } };
-      if (task === 'Leaf task') leafRequests++;
+      if (task === 'Parent task')
+        return {
+          tool: 'spawn',
+          args: { task: 'Child task', model: { provider: 'local-mock', id: 'mock-model' } },
+        };
+      if (task === 'Child task') return { tool: 'spawn', args: { task: 'Leaf task' } };
+      if (task === 'Leaf task' && ++leafRequests === 1) return { overflow: 'image' };
       if (task === 'Continue from history') return { tool: 'fork', args: { task: 'Fork child' } };
       if (task === 'Fork child') return 'Fork child completed';
       if (last.content.includes('Child run ')) return 'Child report received';
       return 'Leaf result';
     },
     prepare(paths) {
-      addWebProfileEntries(paths, [
-        { id: 'subagents', config: { maxDepth: 2, maxParallel: 1, model: null } },
-      ]);
+      addWebProfileEntries(paths, [{ id: 'subagents', config: { maxDepth: 2, maxParallel: 1 } }]);
     },
   });
   await openApp(page, host);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   await page.getByRole('button', { name: 'Subagents settings' }).click();
-  const childModel = page.getByRole('combobox', { name: 'Child model', exact: true });
-  await expect(childModel).toHaveValue('null');
-  await childModel.selectOption(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
+  const toggle = page.getByRole('switch', { name: 'Allow the agent to choose models for subagents' });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  const model = page.getByRole('checkbox', { name: /local-mock\/mock-model/ });
+  await model.check();
+  await toggle.click();
+  await expect(model).toBeHidden();
+  await toggle.click();
+  await expect(model).toBeChecked();
   await page.getByRole('button', { name: 'Save configuration' }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
   expect(readWebProfile(paths).configuration('subagents')).toMatchObject({
-    model: { provider: 'local-mock', id: 'mock-model' },
+    allowModelSelection: true,
+    allowedModels: [{ provider: 'local-mock', id: 'mock-model' }],
   });
 
   await page.getByRole('button', { name: 'New conversation', exact: true }).click();

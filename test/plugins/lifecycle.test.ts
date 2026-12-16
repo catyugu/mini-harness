@@ -278,9 +278,7 @@ test('disabled malformed plugins remain valid while actual activation failures r
   await restored.configuration.update([{ id: 'theme', config: { appearance: 'dark' } }]);
   const conversation = await restored.ctx.harnessSessions.create();
   assert.equal(await sendRun(restored.ctx, conversation.id, 'Main agent still works'), 'Mock response');
-  await restored.configuration.update([
-    { id: 'subagents', disabled: false, config: { maxDepth: 2, model: null } },
-  ]);
+  await restored.configuration.update([{ id: 'subagents', disabled: false, config: { maxDepth: 2 } }]);
   assert.ok(
     restored.ctx.harnessTools
       .list({
