@@ -41,4 +41,19 @@ sessions.log(child.id).append({
   },
 });
 process.send!(sessions.list().length);
+await once(process, 'message');
+const initialize = (data: string) =>
+  sessions.createInitialized(
+    {},
+    {
+      key: 'same-initialization',
+      records: [{ type: 'plugin-record', category: 'state', namespace: 'generation', key: 'value', data }],
+      attachments: [],
+    },
+  );
+const old = await initialize('old');
+process.send!(old.id);
+await once(process, 'message');
+await sessions.delete([old.id]);
+process.send!((await initialize('new')).id);
 await once(process, 'disconnect');

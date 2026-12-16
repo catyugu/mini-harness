@@ -205,6 +205,26 @@ test(
     assert.deepEqual(sessions.descendants([owner]), [owner, child]);
     if (process.platform !== 'win32')
       assert.equal(statSync(join(paths.home, '.session-locks', child)).mode & 0o777, 0o600);
+    // The peer deletes and recreates the same initialization key while our delete drains.
+    const seeded = once(peer, 'message');
+    peer.send('seed');
+    const [id] = await seeded;
+    const original = sessions.assertAvailable(id);
+    const value = () => sessions.pluginRecords<string>(id, 'generation')[0]?.data;
+    assert.equal(value(), 'old');
+    const release = sessions.registerResources({
+      async drain() {
+        const replaced = once(peer, 'message');
+        peer.send('replace');
+        assert.equal((await replaced)[0], id);
+      },
+    });
+    await assert.rejects(sessions.delete([id]), { code: 'conflict' });
+    release();
+    assert.equal(value(), 'new');
+    assert.throws(() => storage.openWriter(original, () => {}, 'append'), { code: 'conflict' });
+    await sessions.delete([id]);
+
     peer.kill('SIGKILL');
     await exited;
     // Settle between the startup index scan and the writer acquisition.

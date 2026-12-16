@@ -23,6 +23,7 @@ interface RecordAddress {
 type FileIdentity = Pick<Stats, 'dev' | 'ino'>;
 
 export interface FileIndex extends FileIdentity {
+  readonly createdAt: string;
   addresses: RecordAddress[];
   length: number;
 }
@@ -80,7 +81,7 @@ export function readRecordAt(file: string, index: FileIndex, seq: number) {
   }
 }
 
-function readFile(handle: number, file: string, id: string, descriptor: Stats) {
+function readFile(handle: number, file: string, session: SessionRecord, descriptor: Stats) {
   const bytes = Buffer.alloc(descriptor.size);
   for (let offset = 0; offset < bytes.length; ) {
     const count = readSync(handle, bytes, offset, bytes.length - offset, offset);
@@ -97,7 +98,7 @@ function readFile(handle: number, file: string, id: string, descriptor: Stats) {
   const header = JSON.parse(bytes.toString('utf8', 0, first));
   if (header?.type === 'session' && header.version !== sessionLogVersion)
     throw new Error('Unsupported session log version');
-  if (header?.type !== 'session' || header.id !== id || typeof header.createdAt !== 'string')
+  if (header?.type !== 'session' || header.id !== session.id || header.createdAt !== session.createdAt)
     throw new Error('Invalid session log header');
   for (let offset = first + 1; offset < end; ) {
     const newline = bytes.indexOf(10, offset);
@@ -108,13 +109,14 @@ function readFile(handle: number, file: string, id: string, descriptor: Stats) {
   return { entries, addresses, end };
 }
 
-export function readHistory(file: string, id: string, index?: FileIndex) {
+export function readHistory(file: string, session: SessionRecord, index?: FileIndex) {
   const handle = openSync(file, constants.O_RDONLY | noFollow);
   try {
     const descriptor = checkFile(handle, file, index);
-    const { entries, addresses, end } = readFile(handle, file, id, descriptor);
+    const { entries, addresses, end } = readFile(handle, file, session, descriptor);
     if (index && end < index.length) throw new Error('Acknowledged session history is truncated');
-    return { entries, index: { addresses, length: end, dev: descriptor.dev, ino: descriptor.ino } };
+    const { dev, ino } = descriptor;
+    return { entries, index: { createdAt: session.createdAt, addresses, length: end, dev, ino } };
   } finally {
     closeSync(handle);
   }
@@ -136,10 +138,10 @@ export class HistoryFile implements SessionWriter {
     try {
       const descriptor = checkFile(this.handle, file, previous);
       const { dev, ino, size } = descriptor;
-      const { entries, addresses, end } = readFile(this.handle, file, session.id, descriptor);
+      const { entries, addresses, end } = readFile(this.handle, file, session, descriptor);
       if (previous && end < previous.length) throw new Error('Acknowledged session history is truncated');
       validate(entries);
-      this.index = { addresses, length: size, dev, ino };
+      this.index = { createdAt: session.createdAt, addresses, length: size, dev, ino };
       if (!size) {
         this.write(logHeader(session));
         syncDirectory(dirname(file));

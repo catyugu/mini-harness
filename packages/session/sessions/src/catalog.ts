@@ -65,4 +65,5 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
       item = parent;
     }
   }
+  return records;
 }

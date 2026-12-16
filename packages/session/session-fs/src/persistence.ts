@@ -79,8 +79,13 @@ export class SessionFS implements SessionPersistence {
     return this.catalog.value;
   }
 
-  historyChanged(session: SessionRecord) {
+  private index(session: SessionRecord) {
     const index = this.histories.get(session.id);
+    if (index?.createdAt === session.createdAt) return index;
+  }
+
+  historyChanged(session: SessionRecord) {
+    const index = this.index(session);
     try {
       const stat = lstatSync(nativeFile(this.paths, session, false), { throwIfNoEntry: false });
       return stat?.size !== index?.length || stat?.ino !== index?.ino || stat?.dev !== index?.dev;
@@ -91,9 +96,9 @@ export class SessionFS implements SessionPersistence {
   }
 
   readHistory(session: SessionRecord) {
-    const index = this.histories.get(session.id);
+    const index = this.index(session);
     try {
-      const snapshot = readHistory(nativeFile(this.paths, session, false), session.id, index);
+      const snapshot = readHistory(nativeFile(this.paths, session, false), session, index);
       if (snapshot.index.length !== index?.length) this.histories.set(session.id, snapshot.index);
       return snapshot.entries;
     } catch (error) {
@@ -103,7 +108,7 @@ export class SessionFS implements SessionPersistence {
   }
 
   readEntry(session: SessionRecord, seq: number) {
-    const index = this.histories.get(session.id);
+    const index = this.index(session);
     if (!index) throw new Error('No indexed session history');
     return readRecordAt(nativeFile(this.paths, session, false), index, seq);
   }
@@ -113,7 +118,7 @@ export class SessionFS implements SessionPersistence {
     validate: Parameters<SessionPersistence['openWriter']>[1],
     mode: 'snapshot' | 'append',
   ) {
-    const previous = this.histories.get(session.id);
+    const previous = this.index(session);
     const lease = this.reserve([session.id]);
     if (!lease) throw new DomainError('conflict', 'Conversation is open for writing in another instance');
     try {
