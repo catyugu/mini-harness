@@ -160,6 +160,16 @@ test('settings and plugin configuration have distinct entries and persist change
   await expect(threshold).toHaveValue('85');
   await page.setViewportSize({ width: 1280, height: 720 });
   await allPlugins.click();
+  await catalog.locator('button[data-plugin-row="auto-continue"]').click();
+  const recover = catalog.getByRole('switch', { name: 'Recover on startup' });
+  await expect(recover).toBeChecked();
+  await recover.click();
+  await apply.click();
+  await expect(apply).toBeDisabled();
+  await expect(recover).not.toBeChecked();
+  await catalog.getByRole('button', { name: 'Restore default', exact: true }).click();
+  await expect(recover).toBeChecked();
+  await allPlugins.click();
   await page.screenshot({ path: 'test-results/plugin-catalog-desktop-after.png' });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(page, 'Built-in plugins').click();
