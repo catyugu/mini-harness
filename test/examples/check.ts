@@ -1,4 +1,4 @@
-import { scopeComposition } from '../../test/support/profile.ts';
+import { scopeComposition } from '../support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/build/assembly';
@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { checkPackage, checkWeb, npm, type InstalledPackage } from '../../scripts/check-package.ts';
 import { parseNpmPackResult } from '../../scripts/npm-pack.ts';
-import { readEventsUntil } from '../../test/support/runs.ts';
+import { readEventsUntil } from '../support/runs.ts';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 
 const execFile = promisify(exec);

@@ -157,7 +157,7 @@ export async function checkPackage(
     assert.ok(
       normalFiles.every(
         ({ path }: { path: string }) =>
-          !/^((?:dist|scripts|tests?)\/|(?:docs|examples)\/.*\.js$)/.test(path) &&
+          !/^((?:dist|scripts|test)\/|(?:docs|examples)\/.*\.js$)/.test(path) &&
           !/^(?:packages|vendor)\/.+\/(?:package\.json|[^/]+\.tsx)$/.test(path) &&
           !/\/tests\//.test(path) &&
           !/\.(?:test|spec)\.js$/.test(path),

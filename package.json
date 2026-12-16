@@ -20,7 +20,7 @@
     "check:deps": "pnpm run build && node --test dist/test/system/architecture.test.js",
     "test:node": "node dist/scripts/run-node-tests.js",
     "pack:verify": "node dist/scripts/check-package.js",
-    "test:examples": "node dist/tests/examples/check.js",
+    "test:examples": "node dist/test/examples/check.js",
     "test:playwright": "playwright test -c playwright.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
