@@ -48,7 +48,7 @@ mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 
-For an unpublished version install the same release tarball instead of relying on npm to resolve the peer. Append this entry to `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
+For an unpublished version install the same release tarball instead of relying on npm to resolve the peer. Replace the initial `[]` with this sequence in `~/.mini-harness/profiles/docs-example/cordis.patch.yml`:
 
 ```yaml
 - insert:

@@ -43,7 +43,7 @@ export function writeReference(directory: string) {
     skipLibCheck: true,
   });
   const checker = program.getTypeChecker();
-  const inside = (source: ts.SourceFile) => source.fileName.startsWith(root + sep);
+  const inside = (source: ts.SourceFile) => resolve(source.fileName).startsWith(root + sep);
   const identities = new Map<ts.Node, number>();
   function index(node: ts.Node, entry: string) {
     if (ts.isVariableDeclaration(node)) node = node.parent.parent;
@@ -101,7 +101,8 @@ export function writeReference(directory: string) {
         const linked = checker
           .getSymbolAtLocation(statement.moduleSpecifier)
           ?.declarations?.find(ts.isSourceFile);
-        if (linked && inside(linked) && !owners.has(linked.fileName)) owners.set(linked.fileName, entry);
+        if (linked && inside(linked) && !owners.has(resolve(linked.fileName)))
+          owners.set(resolve(linked.fileName), entry);
       }
       if (
         !ts.isModuleDeclaration(statement) ||

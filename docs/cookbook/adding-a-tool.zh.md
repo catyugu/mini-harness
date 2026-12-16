@@ -48,7 +48,7 @@ mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 
-如果目标版本尚未发布，请安装同一版本的发行包，不要依赖 npm 自动解析对等依赖。将下列条目追加到 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`：
+如果目标版本尚未发布，请安装同一版本的发行包，不要依赖 npm 自动解析对等依赖。用下列序列替换初始的 `[]`，文件为 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`：
 
 ```yaml
 - insert:

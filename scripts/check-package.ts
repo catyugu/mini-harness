@@ -590,6 +590,55 @@ async function checkExamples(installation: InstalledPackage) {
   console.log('The four installed examples passed local plugin checks');
 }
 
+async function checkDocumentation(directory: string, cwd: string, version: string) {
+  const script = join(directory, 'documentation.mjs');
+  await writeFile(
+    script,
+    `
+    import assert from 'node:assert/strict';
+    import { Context } from '@catyugu/mini-harness/cordis';
+    import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
+    import { runTool } from '@catyugu/mini-harness/tools/execution';
+
+    const ctx = new Context();
+    const loader = new EntryTree(ctx, async ({ name }) => ({
+      plugin: pluginModule(await import('@catyugu/mini-harness/' + name)),
+    }));
+    try {
+      await loader.update([{ id: 'tools', name: 'tools/host' }, { id: 'documentation', name: 'documentation' }]);
+      const [tool] = ctx.harnessTools.list();
+      assert.equal(tool.name, 'documentation');
+      const responses = [];
+      async function lookup(path) {
+        const { state, content } = await runTool(tool, 'lookup', path ? { path } : {});
+        assert.equal(state, 'finished', path + ': ' + content[0].text);
+        responses.push(content[0].text);
+        return content[0].text;
+      }
+      const root = await lookup('');
+      assert.ok(root.includes('@catyugu/mini-harness@' + process.argv[2]));
+      assert.ok((await lookup('zh/cookbook/adding-a-tool')).includes('zh/examples/greeting-service'));
+      assert.ok((await lookup('en/examples/greeting-service')).includes('src/tool.ts'));
+      assert.ok((await lookup('en/examples/greeting-service/src/tool.ts')).includes('scoped_greeting'));
+      assert.ok((await lookup('zh/services/harnessTools')).includes('zh/modules/tools/ToolPort'));
+      assert.ok((await lookup('zh/modules/tools')).includes('@catyugu/mini-harness/tools'));
+      const port = await lookup('zh/modules/tools/ToolPort');
+      assert.ok(port.includes('register(tool:') && port.includes('requests cancellation'));
+      assert.ok((await lookup('en/events/harness/ready')).includes('harness/ready'));
+      assert.ok((await lookup('en/slots/sidebar.actions')).includes('sidebar.actions'));
+      assert.ok((await lookup('en/modules/ui-layout')).includes('Browser only'));
+      assert.ok((await lookup('en/modules/profile/bootProfile')).includes('function bootProfile('));
+      process.stdout.write(JSON.stringify(responses));
+    } finally {
+      await loader.close();
+      await ctx.fiber.dispose();
+    }
+  `,
+  );
+  const { stdout } = await execFile(process.execPath, [script, version], { cwd, timeout: 30000 });
+  return stdout;
+}
+
 async function checkPackage() {
   const withExamples = process.argv.includes('--examples');
   const work = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), 'mini-harness-pack-'));
@@ -677,6 +726,15 @@ async function checkPackage() {
       entryCounts[kind] = (entryCounts[kind] ?? 0) + 1;
     }
     console.log('Published exports:', JSON.stringify(entryCounts));
+    const inventory = new Set(normalFiles.map(({ path }) => path));
+    assert.ok(inventory.has('docs/reference/index.json'));
+    assert.ok(normalFiles.every(({ path }) => !path.endsWith('.i18n.yaml')));
+    for (const { path } of normalFiles) {
+      if (path.endsWith('.zh.md')) assert.ok(inventory.has(path.replace(/\.zh\.md$/, '.md')), path);
+    }
+    for (const [key, entry] of Object.entries<string | { types: string }>(manifestEntries)) {
+      if (typeof entry !== 'string') assert.ok(inventory.has(entry.types.slice(2)), key);
+    }
     console.log(
       'Published documentation:',
       normalFiles
@@ -699,6 +757,7 @@ async function checkPackage() {
       JSON.stringify({
         compressed: (await stat(join(work, filename))).size,
         unpacked: await bytes(normalFiles),
+        navigation: (await stat('dist/docs/reference/index.json')).size,
         publicFiles: publicFiles.length,
         publicBytes: await bytes(publicFiles),
       }),
@@ -761,15 +820,22 @@ async function checkPackage() {
       devDependencies: { '@types/node': nodeTypes, typescript: '~5.9.3', vite: '7.3.8' },
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
-    await writeFile(join(installed, 'package.json'), JSON.stringify(fixture));
-    console.log('Installing relocated ' + filename + ' in a standalone npm project');
-    await npm(
-      ['install', '--prefer-offline', '--include=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
-      {
-        cwd: installed,
-        timeout: 240000,
-      },
-    );
+    async function install(directory: string, manifest: object) {
+      await writeFile(join(directory, 'package.json'), JSON.stringify(manifest));
+      await npm(
+        ['install', '--prefer-offline', '--include=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
+        { cwd: directory, timeout: 240000 },
+      );
+    }
+    const ordinary = join(work, 'ordinary');
+    await mkdir(ordinary);
+    console.log('Installing ordinary and relocated archives outside the repository');
+    await install(ordinary, {
+      private: true,
+      dependencies: { [name]: 'file:../' + filename },
+      overrides: fixture.overrides,
+    });
+    await install(installed, fixture);
     const published = join(installed, 'node_modules', name);
     const { root, paths } = createFixturePaths(mock.url, published);
     fixtureRoot = root;
@@ -785,6 +851,20 @@ async function checkPackage() {
       );
     const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
     const manifest = JSON.parse(await readFile(join(published, 'package.json'), 'utf8'));
+    const decoy = join(work, 'other', 'node_modules', name);
+    await mkdir(decoy, { recursive: true });
+    await writeFile(join(decoy, 'package.json'), JSON.stringify({ name, version: '0.0.0-wrong' }));
+    const cwd = join(work, 'other');
+    const index = 'docs/reference/index.json';
+    assert.equal(
+      await readFile(join(ordinary, 'node_modules', name, index), 'utf8'),
+      await readFile(join(published, index), 'utf8'),
+    );
+    assert.equal(
+      await checkDocumentation(ordinary, cwd, manifest.version),
+      await checkDocumentation(installed, cwd, manifest.version),
+    );
+    console.log('Documentation matched across ordinary and relocated installations');
     assert.ok(
       manifest.dependencies['@lydell/node-pty'],
       'The installed package must require its PTY backend',

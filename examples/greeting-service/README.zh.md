@@ -13,7 +13,7 @@ mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 
-追加到 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`：
+用下列序列替换初始的 `[]`，文件为 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`：
 
 ```yaml
 - insert:
