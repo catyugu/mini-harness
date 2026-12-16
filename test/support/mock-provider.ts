@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -210,7 +210,7 @@ export function writeProviderConfiguration(home: string, configuration: FixtureP
 }
 
 export function createFixturePaths(mockUrl: string) {
-  const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'mini-harness-e2e-'));
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
   const cwd = join(root, 'workspace');
   mkdirSync(cwd);
   const home = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });

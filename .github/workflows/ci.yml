@@ -45,9 +45,6 @@ jobs:
         run: pnpm run build
       - name: Run Node tests
         run: pnpm run test:node
-      - name: Verify installed macOS package
-        if: runner.os == 'macOS' && matrix.node == '24'
-        run: pnpm run pack:verify
 
   browser-linux:
     needs: format

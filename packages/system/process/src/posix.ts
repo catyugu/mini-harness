@@ -40,7 +40,7 @@ export function startPosix(
       const { code } = error as NodeJS.ErrnoException;
       if (code === 'ESRCH') return false;
       // A denied existence probe still needs the process table check below.
-      if (signal === 0 && code === 'EPERM') return true;
+      if (process.platform === 'darwin' && signal === 0 && code === 'EPERM') return true;
       throw error;
     }
   }
