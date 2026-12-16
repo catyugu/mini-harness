@@ -140,7 +140,7 @@ async function checkPackage() {
     assert.ok(
       normalFiles.every(
         ({ path }: { path: string }) =>
-          !/^((?:dist|scripts|test)\/|docs\/.*\.js$)/.test(path) &&
+          !/^((?:dist|scripts|test)\/|(?:docs|examples)\/.*\.js$)/.test(path) &&
           !/^(?:packages|vendor)\/.+\/(?:package\.json|[^/]+\.tsx)$/.test(path) &&
           !/\/tests\//.test(path) &&
           !/\.(?:test|spec)\.js$/.test(path),
@@ -356,7 +356,7 @@ async function checkPackage() {
     const examples = join(installed, 'plugin-examples');
     const buildExample = async (id: string) => {
       const directory = join(examples, id);
-      await cp(join(published, 'docs/examples', id), directory, { recursive: true });
+      await cp(join(published, 'examples', id), directory, { recursive: true });
       await npm(['run', 'build'], { cwd: directory });
       return parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,

@@ -83,7 +83,15 @@ for (const { specifier, address, directory, entry, target, frontend } of entries
   exports[specifier] = published;
 }
 
-for (const path of ['README.md', 'SECURITY.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs', 'profiles']) {
+for (const path of [
+  'README.md',
+  'SECURITY.md',
+  'LICENSE',
+  'THIRD_PARTY_NOTICES.md',
+  'docs',
+  'examples',
+  'profiles',
+]) {
   cpSync(path, join('dist', path), { recursive: true });
 }
 
@@ -104,12 +112,14 @@ const manifest = {
     'types/vendor/',
     'types/packages/',
     'docs/',
+    'examples/',
     '!**/tests/**',
     '!packages/**/package.json',
     '!vendor/**/package.json',
     '!**/*.test.js',
     '!**/*.spec.js',
     '!docs/**/*.js',
+    '!examples/**/*.js',
     'SECURITY.md',
     'THIRD_PARTY_NOTICES.md',
   ],

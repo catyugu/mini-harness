@@ -1,10 +1,10 @@
 # Create a plugin
 
-This walkthrough activates a service provider and a route consumer from one [greeting package](../examples/greeting-service/). Both entries use public `@catyugu/mini-harness/*` imports.
+This walkthrough activates a service provider and a route consumer from one [greeting package](../../examples/greeting-service/). Both entries use public `@catyugu/mini-harness/*` imports.
 
 ## 1. Build the package
 
-Copy [greeting-service](../examples/greeting-service/) outside the checkout. Follow the [build and install steps](../examples/README.md#build-and-install) to pack the project and initialize an unused Web Profile, then install the tarball:
+Copy [greeting-service](../../examples/greeting-service/) outside the checkout. Follow the [build and install steps](../../examples/README.md#build-and-install) to pack the project and initialize an unused Web Profile, then install the tarball:
 
 ```sh
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
@@ -12,9 +12,9 @@ mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0
 
 ## 2. Declare the contract
 
-The [provider](../examples/greeting-service/src/index.ts) augments the public Cordis `Context` with an `exampleGreeting` service, exports `provide = ['exampleGreeting']`, and supplies the value in `apply` through `ctx.provide`. Its native `Config` schema defines a `prefix` default.
+The [provider](../../examples/greeting-service/src/index.ts) augments the public Cordis `Context` with an `exampleGreeting` service, exports `provide = ['exampleGreeting']`, and supplies the value in `apply` through `ctx.provide`. Its native `Config` schema defines a `prefix` default.
 
-The [route consumer](../examples/greeting-service/src/route.ts) exports `inject = ['exampleGreeting', 'harnessRoutes']`. It exposes `GET /api/greeting/hello/:name` through the typed [remote contract](../examples/greeting-service/src/remote.ts). The route follows the consumer's lifetime. Required dependencies determine activation; listing a plugin earlier in YAML is not a substitute for `inject`.
+The [route consumer](../../examples/greeting-service/src/route.ts) exports `inject = ['exampleGreeting', 'harnessRoutes']`. It exposes `GET /api/greeting/hello/:name` through the typed [remote contract](../../examples/greeting-service/src/remote.ts). The route follows the consumer's lifetime. Required dependencies determine activation; listing a plugin earlier in YAML is not a substitute for `inject`.
 
 Use the same shape for your own capability. Import types from the [declared package exports](../plugins.md), give shared state one service owner, and bind registrations and async work to [Cordis lifetimes](../cordis.md).
 

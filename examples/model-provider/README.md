@@ -18,9 +18,9 @@ Start `mini-harness docs-example`, select **Example echo** and send `Hello`. The
 
 ## Compare two scoped replacements
 
-In an existing [session group](../../scoped-providers.md), try one of these at a time:
+In an existing [session group](../../docs/scoped-providers.md), try one of these at a time:
 
 - Add `{ id: echo-transport, name: mini-harness-example-model-provider/transport }` to the group's `config`. The [transport](src/transport.ts) answers `Scoped model transport` only for `example/echo`. The catalog and normal Run remain in use.
 - Set `isolate: { harnessRunExecution: true }` on the group and use `{ id: echo-run, name: mini-harness-example-model-provider/run }` in its `config`. The [Run implementation](src/run.ts) admits the input, records status and answers `Scoped echo: Hello` without calling any model.
 
-Remove the scoped Entry and its isolation to restore the inherited behavior. See the [provider cookbook](../../cookbook/adding-a-model-provider.md) for the stream contract.
+Remove the scoped Entry and its isolation to restore the inherited behavior. See the [provider cookbook](../../docs/cookbook/adding-a-model-provider.md) for the stream contract.

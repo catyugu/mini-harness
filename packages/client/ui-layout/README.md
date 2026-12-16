@@ -13,7 +13,7 @@ Browser plugins import [`@catyugu/mini-harness/ui-layout`](src/index.ts) and inj
 | `miniDialogs` | Request a lifetime-bound confirmation.                                                |
 | `miniLayout`  | Close the navigation drawer.                                                          |
 
-The [browser panel example](../../../docs/examples/workbench/src/panel.tsx) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
+The [browser panel example](../../../examples/workbench/src/panel.tsx) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
 
 ```tsx
 const notes = ctx.miniTabs.register<{ text: string }>('example.notes', {
