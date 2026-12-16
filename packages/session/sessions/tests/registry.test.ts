@@ -115,11 +115,17 @@ test('initialization retains resources before publication and never serializes l
     );
   const publications: string[] = [];
   const retained = new Set<string>();
-  ctx.on('session/retain', (session, [ref], source) => {
-    if (ref !== grant && source !== owner.id) throw new Error('Missing grant');
-    assert.equal(ref?.id, id);
-    retained.add(session);
-    return true;
+  const unexpected = () => assert.fail('Unexpected attachment operation');
+  ctx.provide('harnessAttachments', {
+    stage: unexpected,
+    scoped: unexpected,
+    release: unexpected,
+    recover: unexpected,
+    retain(session, [ref], source, committed) {
+      if (ref !== grant && (source !== owner.id || !committed?.has(id))) throw new Error('Missing grant');
+      assert.equal(ref?.id, id);
+      retained.add(session);
+    },
   });
   ctx.on('session/membership-changed', (session) => {
     assert.ok(retained.has(session));
@@ -134,12 +140,7 @@ test('initialization retains resources before publication and never serializes l
     attachments: [id],
   } as const;
   const create = (ref: { id: string }) =>
-    sessions.createInitialized(
-      { ownerId: owner.id },
-      {
-        prepare: () => ({ records: [{ ...record, resources: [ref] }] }),
-      },
-    );
+    sessions.create({ ownerId: owner.id }, { prepare: () => [{ ...record, resources: [ref] }] });
   await assert.rejects(create({ id }), /persist/);
   assert.deepEqual(sessions.list(), [owner]);
   assert.deepEqual(publications, []);

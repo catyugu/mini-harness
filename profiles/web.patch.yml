@@ -17,8 +17,6 @@
       name: '@catyugu/mini-harness/workspaces/web'
     - id: sessions-web
       name: '@catyugu/mini-harness/sessions/web'
-    - id: attachments-web
-      name: '@catyugu/mini-harness/attachments/web'
     - id: conversation-services
       name: '@catyugu/mini-harness/conversation/services'
     - id: tool-policy-web
@@ -66,8 +64,8 @@
       name: '@catyugu/mini-harness/provider-pi/web'
     - id: plugins
       name: '@catyugu/mini-harness/plugins/ui-plugins'
-    - id: file-upload
-      name: '@catyugu/mini-harness/file-upload/host'
+    - id: attachment-input
+      name: '@catyugu/mini-harness/conversation/attachment-input'
     - id: file-preview
       name: '@catyugu/mini-harness/file-preview/host'
     - id: git-diff

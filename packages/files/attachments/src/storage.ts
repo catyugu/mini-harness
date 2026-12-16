@@ -6,9 +6,9 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { syncDirectory } from '@mini-harness/platform/json';
 import { tryLease, withLease } from '@mini-harness/platform/lease';
 import { readLocalSecret, requirePrivateDirectory } from '@mini-harness/platform/local-secret';
-import type { Sessions, SessionResource } from '@mini-harness/sessions';
-import type { Attachments, DraftAttachment } from './index.ts';
-import { receive } from './stream.ts';
+import { detectImageMimeType } from '@mini-harness/platform/media';
+import { receive } from '@mini-harness/file-upload/receive';
+import type { AttachmentReader, AttachmentReference, Attachments, DraftAttachment } from './index.ts';
 
 const uuid = /^[a-f0-9-]{36}$/i;
 const marker = /^([ds])\.([a-f0-9-]{36})\.([a-f0-9-]{36})$/i;
@@ -48,12 +48,9 @@ export class AttachmentStore implements Attachments {
   private readonly lock: string;
   private readonly epoch = randomUUID();
   private readonly lease: Disposable;
-  private readonly drafts = new Map<SessionResource, string>();
+  private readonly drafts = new Map<AttachmentReference, string>();
 
-  constructor(
-    home: string,
-    private readonly sessions: Sessions,
-  ) {
+  constructor(home: string) {
     this.root = join(home, 'attachments');
     this.staging = join(home, '.uploads');
     this.lock = join(home, 'attachments.lock');
@@ -93,7 +90,7 @@ export class AttachmentStore implements Attachments {
   }
 
   // Each marker belongs to one activation. A recovery pass can never remove a newer writer's claim.
-  recover() {
+  recover(references: (owner: string) => ReadonlySet<string> | undefined) {
     for (const epoch of fs.readdirSync(this.staging)) {
       if (!uuid.test(epoch) || epoch === this.epoch) continue;
       withLease(this.lock, () => {
@@ -114,17 +111,11 @@ export class AttachmentStore implements Attachments {
         const [, kind, epoch, owner] = marker.exec(name)!;
         if (fs.lstatSync(join(this.staging, epoch!), { throwIfNoEntry: false })) return false;
         if (kind === 'd') return true;
-        if (this.sessions.logError(owner!)) return false;
         let ids = referenced.get(owner!);
         if (!ids) {
-          try {
-            ids = this.sessions.historyPosition(owner!)?.resources() ?? new Set<string>();
-            referenced.set(owner!, ids);
-          } catch (error) {
-            // A damaged log cannot prove that its resources are abandoned.
-            if (this.sessions.logError(owner!)) return false;
-            throw error;
-          }
+          ids = references(owner!);
+          if (!ids) return false;
+          referenced.set(owner!, ids);
         }
         return !ids.has(id);
       });
@@ -160,63 +151,52 @@ export class AttachmentStore implements Attachments {
   }
 
   async stage(input: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal) {
+    using pending = await receive(join(this.staging, this.epoch), input, size, signal);
     signal.throwIfAborted();
-    const token = randomUUID();
-    const pending = join(this.staging, this.epoch, token);
-    const path = join(pending, token);
-    const key = 'd.' + this.epoch + '.' + token;
-    requirePrivateDirectory(join(this.staging, this.epoch));
-    fs.mkdirSync(pending, { mode: 0o700 });
-    try {
-      const { stat, ...info } = await receive(path, input, size, signal);
-      signal.throwIfAborted();
-      const directory = this.directory(info.id);
-      withLease(this.lock, () => {
-        requirePrivateDirectory(pending);
-        const identity = stamp(stat, info.id);
-        if (stamp(fs.lstatSync(path, { bigint: true }), info.id) !== identity)
-          throw new Error('Upload changed before publication');
-        if (fs.lstatSync(directory, { throwIfNoEntry: false })) {
-          if (original(directory).size !== size) throw new Error('Conflicting original');
-          fs.writeFileSync(join(directory, key), '', privateFile);
-          return;
-        }
-        fs.writeFileSync(join(pending, 'seal'), JSON.stringify(token + '\n' + identity), {
-          flag: 'wx',
-          mode: 0o400,
-          flush: true,
-        });
-        fs.writeFileSync(join(pending, key), '', privateFile);
-        syncDirectory(pending);
-        fs.renameSync(pending, directory);
-        syncDirectory(this.root);
+    const { id, name, path, stat, prefix } = pending;
+    const key = 'd.' + this.epoch + '.' + name;
+    const directory = this.directory(id);
+    withLease(this.lock, () => {
+      requirePrivateDirectory(pending.directory);
+      const identity = stamp(stat, id);
+      if (stamp(fs.lstatSync(path, { bigint: true }), id) !== identity)
+        throw new Error('Upload changed before publication');
+      if (fs.lstatSync(directory, { throwIfNoEntry: false })) {
+        if (original(directory).size !== size) throw new Error('Conflicting original');
+        fs.writeFileSync(join(directory, key), '', privateFile);
+        return;
+      }
+      fs.writeFileSync(join(pending.directory, 'seal'), JSON.stringify(name + '\n' + identity), {
+        flag: 'wx',
+        mode: 0o400,
+        flush: true,
       });
-      const ref: DraftAttachment = Object.freeze({
-        ...info,
-        [Symbol.dispose]: () => {
-          if (!this.drafts.has(ref)) return;
-          this.drop(directory, [key]);
-          this.drafts.delete(ref);
-        },
-      });
-      this.drafts.set(ref, key);
-      return ref;
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        'code' in error &&
-        ['ENOSPC', 'EDQUOT', 'EFBIG'].includes(String(error.code))
-      )
-        throw new DomainError('unavailable', 'The host could not store this upload', { cause: error });
-      throw error;
-    } finally {
-      fs.rmSync(pending, { recursive: true, force: true });
-    }
+      fs.writeFileSync(join(pending.directory, key), '', privateFile);
+      syncDirectory(pending.directory);
+      fs.renameSync(pending.directory, directory);
+      syncDirectory(this.root);
+    });
+    const ref: DraftAttachment = Object.freeze({
+      id,
+      size,
+      imageType: detectImageMimeType(prefix),
+      [Symbol.dispose]: () => {
+        if (!this.drafts.has(ref)) return;
+        this.drop(directory, [key]);
+        this.drafts.delete(ref);
+      },
+    });
+    this.drafts.set(ref, key);
+    return ref;
   }
 
-  retain(sessionId: string, refs: readonly SessionResource[], source = sessionId) {
-    const prior = this.sessions.historyPosition(source)?.resources();
-    const key = 's.' + this.epoch + '.' + sessionId;
+  retain(
+    owner: string,
+    refs: readonly AttachmentReference[],
+    source: string,
+    prior: ReadonlySet<string> | undefined,
+  ) {
+    const key = 's.' + this.epoch + '.' + owner;
     const added: string[] = [];
     try {
       for (const ref of refs) {
@@ -229,7 +209,7 @@ export class AttachmentStore implements Attachments {
           if (!inherited && (!draft || !owners.includes(draft)))
             throw new DomainError('invalid_input', 'Missing original: ' + ref.id);
           original(directory);
-          if ((source === sessionId && inherited) || owners.includes(key)) return;
+          if ((source === owner && inherited) || owners.includes(key)) return;
           fs.writeFileSync(join(directory, key), '', privateFile);
           added.push(directory);
           syncDirectory(directory);
@@ -239,45 +219,44 @@ export class AttachmentStore implements Attachments {
       for (const directory of added) this.drop(directory, [key]);
       throw error;
     }
-    return true as const;
   }
 
-  private owned(sessionId: string, id: string) {
-    const directory = this.directory(id);
-    if (!this.owners(directory).some((name) => name.startsWith('s.') && name.endsWith('.' + sessionId)))
-      return;
-    return original(directory);
-  }
-
-  private lookup(sessionId: string, id: string) {
-    this.sessions.assertAvailable(sessionId);
-    if (this.sessions.historyPosition(sessionId)?.resources().has(id)) return this.owned(sessionId, id);
-  }
-
-  size(sessionId: string, id: string) {
-    return this.lookup(sessionId, id)?.size;
-  }
-
-  paths(sessionId: string) {
-    const ids = this.sessions.historyPosition(sessionId)?.resources() ?? [];
-    return Array.from(ids, (id) => this.owned(sessionId, id)?.path).filter((path) => path !== undefined);
-  }
-
-  open(sessionId: string, id: string) {
-    const file = this.lookup(sessionId, id);
-    if (file) return { size: file.size, body: fs.createReadStream(file.path, { fd: openOriginal(file) }) };
-  }
-
-  read(sessionId: string, id: string) {
-    const file = this.lookup(sessionId, id);
-    if (!file) return;
-    const fd = openOriginal(file);
-    try {
-      const bytes = fs.readFileSync(fd);
-      if (sha256(bytes) !== id) throw new Error('Original does not match its content ID');
-      return bytes;
-    } finally {
-      fs.closeSync(fd);
-    }
+  scoped(owner: string, referenced: ReadonlySet<string>): AttachmentReader {
+    const find = (id: string) => {
+      if (!referenced.has(id)) return;
+      const directory = this.directory(id);
+      if (this.owners(directory).some((name) => name.startsWith('s.') && name.endsWith('.' + owner)))
+        return original(directory);
+    };
+    const read = (id: string) => {
+      const file = find(id);
+      if (!file) return;
+      const fd = openOriginal(file);
+      try {
+        const bytes = fs.readFileSync(fd);
+        if (sha256(bytes) !== id) throw new Error('Original does not match its content ID');
+        return bytes;
+      } finally {
+        fs.closeSync(fd);
+      }
+    };
+    return {
+      size: (id) => find(id)?.size,
+      paths: () => Array.from(referenced, (id) => find(id)?.path).filter((path) => path !== undefined),
+      open(id) {
+        const file = find(id);
+        if (file)
+          return { size: file.size, body: fs.createReadStream(file.path, { fd: openOriginal(file) }) };
+      },
+      read,
+      export: () =>
+        Object.fromEntries(
+          Array.from(referenced, (id) => {
+            const bytes = read(id);
+            if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+            return [id, bytes.toString('base64')];
+          }),
+        ),
+    };
   }
 }

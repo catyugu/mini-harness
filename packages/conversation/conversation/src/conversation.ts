@@ -1,8 +1,9 @@
+import type { SessionWrite } from '@mini-harness/sessions/log-api';
 import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
-import type { SessionCreation, SessionContents } from '@mini-harness/sessions';
+import type { SessionCreation } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
@@ -389,7 +390,7 @@ class Conversation implements ConversationPort {
     this.assertOpen();
     const submission = { ...message, origin, mode };
     const identity = submissionIdentity(submission);
-    const session = await this.registry.createInitialized(
+    const session = await this.registry.create(
       {
         ...(workspaceId === undefined ? {} : { workspaceId }),
         ...(options === undefined ? {} : { options }),
@@ -402,7 +403,7 @@ class Conversation implements ConversationPort {
             ? this.ctx.harnessProfileScopes.context(`workspace:${session.workspaceId}`)
             : this.ctx;
           if (origin.source === 'user') this.validateInput(scope, prepared.record.data.item);
-          return { records: [prepared.record] };
+          return [prepared.record];
         },
       },
     );
@@ -421,12 +422,12 @@ class Conversation implements ConversationPort {
 
   prepare(
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
-  ): SessionContents {
+  ): readonly SessionWrite[] {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
     const { record } = prepareInboxSubmission(input, input.mode, identity);
-    return { records: [record] };
+    return [record];
   }
 
   inputRestriction(id: string) {

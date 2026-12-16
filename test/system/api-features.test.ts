@@ -1,3 +1,4 @@
+import { sessionFiles } from '@mini-harness/sessions/attachments';
 import { draftSizes, uploadClient, uploadSelection } from '../support/uploads.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -389,8 +390,7 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(statSync(path).nlink, 1);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
 
-  const storage = app.runtime.ctx.harnessAttachments;
-  assert.equal(storage.read(sibling.id, attachmentId), undefined);
+  assert.equal(sessionFiles(app.runtime.ctx, sibling.id).read(attachmentId), undefined);
   const forged = {
     type: 'plugin-record',
     namespace: 'fixture',
@@ -423,11 +423,11 @@ test('unbound conversations use the startup directory and read committed uploads
   const accepted = await submit(uploads.credential, uploadSelection(copy, receipts), independent.id);
   assert.equal(accepted.status, 202);
   assert.equal((await finish(independent.id)).body.run.state, 'completed');
-  assert.deepEqual(storage.paths(independent.id), [sourcePath]);
+  assert.deepEqual(sessionFiles(app.runtime.ctx, independent.id).paths(), [sourcePath]);
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
-  assert.deepEqual(storage.read(fork.id, attachmentId), bytes);
+  assert.deepEqual(sessionFiles(app.runtime.ctx, fork.id).read(attachmentId), bytes);
   await sessions.delete([fork.id]);
-  assert.deepEqual(storage.read(independent.id, attachmentId), bytes);
+  assert.deepEqual(sessionFiles(app.runtime.ctx, independent.id).read(attachmentId), bytes);
   await sessions.delete([independent.id]);
   assert.ok(existsSync(sourcePath), 'the independent draft still holds the original');
   assert.equal((await uploads.request(uploads.path(survivorDraft), { method: 'DELETE' })).status, 200);

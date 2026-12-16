@@ -547,52 +547,55 @@ importers:
   packages/conversation/conversation:
     dependencies:
       '@mini-harness/agent':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../agent/agent
+      '@mini-harness/attachments':
+        specifier: 'workspace:*'
+        version: link:../../files/attachments
       '@mini-harness/cordis':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../../vendor/cordis
       '@mini-harness/cordis-loader':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../../vendor/cordis-loader
       '@mini-harness/input':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../input
       '@mini-harness/llm':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../model/llm
       '@mini-harness/platform':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../platform
       '@mini-harness/scopes':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../plugins/scopes
       '@mini-harness/sessions':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../session/sessions
       '@mini-harness/tasks':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../tasks
       '@mini-harness/tools':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../tools
       '@mini-harness/transport':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../transport
       '@mini-harness/ui-layout':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../client/ui-layout
       '@mini-harness/ui-primitives':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../client/ui-primitives
       '@mini-harness/ui-runtime':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../client/ui-runtime
       '@mini-harness/ui-slots':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../client/ui-slots
       '@mini-harness/workspaces':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../workspaces
       react:
         specifier: 19.3.1
@@ -712,17 +715,32 @@ importers:
   packages/files/attachments:
     dependencies:
       '@mini-harness/cordis':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../../vendor/cordis
+      '@mini-harness/file-preview':
+        specifier: 'workspace:*'
+        version: link:../file-preview
+      '@mini-harness/file-upload':
+        specifier: 'workspace:*'
+        version: link:../file-upload
       '@mini-harness/platform':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../platform
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
       '@mini-harness/transport':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../transport
+      '@mini-harness/ui-primitives':
+        specifier: 'workspace:*'
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: 'workspace:*'
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: 'workspace:*'
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/files/file-access:
     dependencies:
@@ -756,45 +774,12 @@ importers:
 
   packages/files/file-upload:
     dependencies:
-      '@mini-harness/attachments':
-        specifier: workspace:*
-        version: link:../attachments
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../../conversation/conversation
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/file-preview':
-        specifier: workspace:*
-        version: link:../file-preview
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
       '@mini-harness/platform':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../platform
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
       '@mini-harness/transport':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../transport
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../../client/ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../../client/ui-slots
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/files/files:
     dependencies:
@@ -1143,23 +1128,26 @@ importers:
 
   packages/session/sessions:
     dependencies:
+      '@mini-harness/attachments':
+        specifier: 'workspace:*'
+        version: link:../../files/attachments
       '@mini-harness/cordis':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../../vendor/cordis
       '@mini-harness/cordis-include':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../../vendor/cordis-include
       '@mini-harness/platform':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../platform
       '@mini-harness/scopes':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../plugins/scopes
       '@mini-harness/transport':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../transport
       '@mini-harness/workspaces':
-        specifier: workspace:*
+        specifier: 'workspace:*'
         version: link:../../workspaces
 
   packages/settings:

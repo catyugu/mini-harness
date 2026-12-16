@@ -16,7 +16,7 @@ Import `@catyugu/mini-harness/conversation` and inject `harnessConversation`. Th
 
 Cancelling the queue leaves Steer intact. Stopping a Run pauses the Inbox and cancels pending Steer; queued work remains for later user input. Stopping a separate `runTask`, such as manual compaction, cancels that Task without pausing the Inbox. Use the active `summary.task` identity, not the latest Run.
 
-The browser gives each draft a `draftId` at creation. Switching workspaces or sessions preserves it; acceptance or discard ends the draft. Nothing creates a Session before the first send. A plugin supplies bounded references through `composer/submit` and resolves them against the authenticated context in `conversation/compose`. The Session checks the message identity before resolving new input. [File Upload](../../files/file-upload/README.md) owns its draft content and display; Conversation does not know the transfer state.
+The browser gives each draft a `draftId` at creation. Switching workspaces or sessions preserves it; acceptance or discard ends the draft. Nothing creates a Session before the first send. A plugin supplies bounded references through `composer/submit` and resolves them against the authenticated context in `conversation/compose`. The Session checks the message identity before resolving new input. [Attachments](../../files/attachments/README.md) owns its draft content and display; Conversation does not know the transfer state.
 
 ## Branches and retries
 

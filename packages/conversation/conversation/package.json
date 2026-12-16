@@ -19,7 +19,9 @@
     "./services": "./src/conversation-web.ts",
     "./frontend/browser": "./src/browser/conversation/conversation.tsx",
     "./frontend/browser/services": "./src/browser/services.ts",
-    "./client": "./src/browser/client.ts"
+    "./client": "./src/browser/client.ts",
+    "./attachment-input": "./src/attachment-input.ts",
+    "./frontend/browser/attachments": "./src/browser/attachments.tsx"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",
@@ -38,6 +40,7 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/attachments": "workspace:*"
   }
 }

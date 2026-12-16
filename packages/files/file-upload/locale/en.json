@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/file-upload/host": {
-      "title": "File uploads",
-      "description": "Send files from your device as part of a message."
-    }
-  }
-}

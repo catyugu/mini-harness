@@ -3,10 +3,6 @@
     "@catyugu/mini-harness/attachments/host": {
       "title": "Attachments",
       "description": "Store and share immutable originals across conversations"
-    },
-    "@catyugu/mini-harness/attachments/web": {
-      "title": "Attachment downloads",
-      "description": "Stream originals referenced by a conversation"
     }
   }
 }

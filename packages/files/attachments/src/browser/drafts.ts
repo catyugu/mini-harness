@@ -1,14 +1,14 @@
 import type { Context } from '@mini-harness/cordis';
 import type { PreviewResource } from '@mini-harness/file-preview';
-import type { ComposerDraft } from '@mini-harness/conversation/client';
+import { transferQueue } from '@mini-harness/file-upload/client';
+import type { AttachmentTarget } from '../drafts.ts';
 import { api, authorizedHeaders } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { contentKey, manifest, storedFiles, type Receipt } from '../index.ts';
-import type { TransferRequest, TransferUpdate } from './worker.ts';
+import { draftRoute, manifest, type Receipt } from '../shared.ts';
 
 type Phase =
   | { state: 'queued' | 'cancelled' | 'removing' }
-  | { state: 'sending'; worker: Worker; sent: number }
+  | { state: 'sending'; sent: number }
   | { state: 'ready'; receipt: Receipt }
   | { state: 'failed' | 'removeFailed'; error: unknown };
 
@@ -24,32 +24,24 @@ export interface DraftItem {
   readonly lifetime: AbortController;
   itemId: string;
   phase: Phase;
-}
-
-interface DraftTarget {
-  workspaceId: string | null;
-  sessionId?: string;
-  sourceEntryId?: string;
+  cancelTransfer?: () => void;
 }
 
 interface UploadDraft {
-  readonly target: DraftTarget;
+  readonly target: AttachmentTarget;
   readonly items: Map<string, DraftItem>;
   nextOrder: number;
 }
 
-const taskLimit = 3;
-const route = (id: string, item?: string) => '/uploads/' + id + (item === undefined ? '' : '/' + item);
 const failed = {
   en: 'Retry or remove unfinished uploads before sending.',
   zh: '请重试或移除未完成的上传，再发送消息。',
 };
 
-export function createUploads(ctx: Context) {
-  const composer = ctx.miniComposer;
+export function createAttachmentDrafts(ctx: Context, availabilityChanged: (draft: string) => void) {
   const signal = ctx.fiber.signal;
   const drafts = new Map<string, UploadDraft>();
-  const workers = new Set<Worker>();
+  const transfer = transferQueue(signal);
   const changes = createNotifier(signal);
   let snapshot = new Map<string, readonly DraftItem[]>();
   function publish(draftId: string, availability = true) {
@@ -62,7 +54,7 @@ export function createUploads(ctx: Context) {
       );
     else snapshot.delete(draftId);
     changes.notify();
-    if (availability && composer.getSnapshot().draftId === draftId) composer.refresh();
+    if (availability) availabilityChanged(draftId);
   }
   function start(draftId: string, draft: UploadDraft, item: DraftItem, file: File) {
     const { name, type: mimeType, size } = file;
@@ -71,89 +63,45 @@ export function createUploads(ctx: Context) {
       'Content-Type': 'application/octet-stream',
       'X-Mini-Harness-Upload': encodeURIComponent(JSON.stringify(metadata)),
     });
-    const worker = new Worker(import.meta.resolve('@catyugu/mini-harness/file-upload/worker'), {
-      type: 'module',
-    });
-    workers.add(worker);
-    const phase: Phase = { state: 'sending', worker, sent: 0 };
-    item.phase = phase;
-    const complete = (next: Phase) => {
-      if (item.phase !== phase) return;
-      stop(item);
-      item.phase = next;
-      publish(draftId);
-      schedule();
-    };
-    worker.onmessage = ({ data }: MessageEvent<TransferUpdate>) => {
-      if (item.phase !== phase) return;
-      switch (data.type) {
-        case 'progress':
-          phase.sent = data.sent;
-          publish(draftId, false);
-          break;
-        case 'ready':
-          if (data.receipt.itemId === item.itemId) complete({ state: 'ready', receipt: data.receipt });
-          else complete({ state: 'failed', error: 'Mismatched upload receipt' });
-          break;
-        case 'failed':
-          complete({ state: 'failed', error: data.error });
-      }
-    };
-    worker.onerror = ({ message }) =>
-      complete({ state: 'failed', error: message || 'Could not start the upload worker' });
-    worker.postMessage({
-      url: '/api' + route(draftId, item.itemId),
-      headers: [...headers],
-      file,
-    } satisfies TransferRequest);
-    publish(draftId);
-  }
-  function stop(item: DraftItem) {
-    if (item.phase.state !== 'sending') return;
-    const { worker } = item.phase;
-    worker.terminate();
-    workers.delete(worker);
-  }
-  function schedule() {
-    if (signal.aborted) return;
-    for (const [id, draft] of drafts) {
-      for (const item of draft.items.values()) {
-        if (workers.size === taskLimit) return;
-        if (item.phase.state !== 'queued' || item.file.kind !== 'memory') continue;
-        try {
-          start(id, draft, item, item.file.blob);
-        } catch (error) {
-          stop(item);
-          item.phase = { state: 'failed', error };
-          publish(id);
+    item.cancelTransfer = transfer(
+      { url: '/api' + draftRoute(draftId, item.itemId), headers: [...headers], file },
+      (update) => {
+        switch (update.type) {
+          case 'sending':
+            item.phase = { state: 'sending', sent: 0 };
+            break;
+          case 'progress':
+            if (item.phase.state !== 'sending') return;
+            item.phase.sent = update.sent;
+            publish(draftId, false);
+            return;
+          case 'ready': {
+            const result = update.response as Receipt | undefined;
+            item.phase =
+              result?.itemId === item.itemId && typeof result.receipt === 'string'
+                ? { state: 'ready', receipt: result }
+                : { state: 'failed', error: 'Mismatched upload receipt' };
+            delete item.cancelTransfer;
+            break;
+          }
+          case 'failed':
+            item.phase = { state: 'failed', error: update.error };
+            delete item.cancelTransfer;
+            break;
         }
-      }
-    }
-  }
-  function target({ workspaceId, sessionId, revision }: ComposerDraft): DraftTarget {
-    return {
-      workspaceId,
-      ...(sessionId ? { sessionId } : {}),
-      ...(revision ? { sourceEntryId: revision.sourceEntryId } : {}),
-    };
+        publish(draftId);
+      },
+    );
   }
 
-  function add(files: File[]) {
-    const current = composer.getSnapshot();
-    if (
-      current.awaitingAcceptance ||
-      signal.aborted ||
-      (!current.workspaceId && !current.sessionId) ||
-      !files.length
-    )
-      return;
-    const id = current.draftId;
-    const draft = drafts.get(id) ?? { target: target(current), items: new Map(), nextOrder: 0 };
+  function add(id: string, target: AttachmentTarget, files: File[]) {
+    if (signal.aborted || !files.length) return;
+    const draft = drafts.get(id) ?? { target, items: new Map(), nextOrder: 0 };
     drafts.set(id, draft);
     for (const file of files) {
       const lifetime = new AbortController();
       const key = crypto.randomUUID();
-      draft.items.set(key, {
+      const item: DraftItem = {
         key,
         itemId: key,
         order: draft.nextOrder++,
@@ -168,13 +116,14 @@ export function createUploads(ctx: Context) {
         },
         lifetime,
         phase: { state: 'queued' },
-      });
+      };
+      draft.items.set(key, item);
+      start(id, draft, item, file);
     }
     publish(id);
-    schedule();
   }
   async function transition(draftId: string, key: string, action: 'cancel' | 'remove' | 'retry') {
-    if (composer.getSnapshot().awaitingAcceptance || signal.aborted) return;
+    if (signal.aborted) return;
     const draft = drafts.get(draftId);
     const item = draft?.items.get(key);
     if (
@@ -186,12 +135,12 @@ export function createUploads(ctx: Context) {
       return;
     const state = item.phase.state;
     const skip = state === 'queued' || state === 'cancelled';
-    stop(item);
+    item.cancelTransfer?.();
+    delete item.cancelTransfer;
     item.phase = { state: 'removing' };
     publish(draftId);
-    schedule();
     try {
-      if (!skip) await api(route(draftId, item.itemId), { method: 'DELETE', signal });
+      if (!skip) await api(draftRoute(draftId, item.itemId), { method: 'DELETE', signal });
       if (drafts.get(draftId) !== draft) return;
       if (action === 'remove') {
         draft.items.delete(key);
@@ -200,19 +149,19 @@ export function createUploads(ctx: Context) {
       else {
         item.itemId = crypto.randomUUID();
         item.phase = { state: 'queued' };
+        if (item.file.kind === 'memory') start(draftId, draft, item, item.file.blob);
       }
     } catch (error) {
       item.phase = { state: 'removeFailed', error };
     }
     publish(draftId);
-    schedule();
   }
 
-  async function hydrate(draftId: string, target: Required<DraftTarget>, lifetime: AbortSignal) {
+  async function hydrate(draftId: string, target: Required<AttachmentTarget>, lifetime: AbortSignal) {
     const draft: UploadDraft = { target, nextOrder: 0, items: new Map() };
     drafts.set(draftId, draft);
     try {
-      const response = await api(route(draftId), {
+      const response = await api(draftRoute(draftId), {
         method: 'POST',
         body: JSON.stringify(target),
         signal: lifetime,
@@ -239,24 +188,17 @@ export function createUploads(ctx: Context) {
     if (!draft) return;
     drafts.delete(id);
     for (const item of draft.items.values()) {
-      stop(item);
+      item.cancelTransfer?.();
       item.lifetime.abort();
     }
     publish(id);
     if (!accepted)
-      void api(route(id), { method: 'DELETE', keepalive: true }).catch((error) => {
+      void api(draftRoute(id), { method: 'DELETE', keepalive: true }).catch((error) => {
         if (!signal.aborted) ctx.logger.warn('Could not discard staged files', error);
       });
-    schedule();
   }
 
-  ctx.on('composer/has-input', (id) => (drafts.get(id)?.items.size ? true : undefined));
-  ctx.on('composer/blocked', (id) =>
-    [...(drafts.get(id)?.items.values() ?? [])].some((item) => item.phase.state !== 'ready')
-      ? true
-      : undefined,
-  );
-  ctx.on('composer/submit', async (id, references) => {
+  async function reference(id: string) {
     const draft = drafts.get(id);
     if (!draft || (!draft.items.size && draft.target.sourceEntryId === undefined)) return;
     const receipts = [...draft.items.values()].map(({ phase }) => {
@@ -264,20 +206,8 @@ export function createUploads(ctx: Context) {
       return phase.receipt;
     });
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(manifest(receipts)));
-    references.set(
-      contentKey,
-      [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join(''),
-    );
-  });
-  ctx.on('composer/edit', async (id, { sessionId, message }, pending, signal) => {
-    if (!storedFiles(message.parts).length) return;
-    const session = ctx.miniSessions.find(sessionId);
-    if (!session) throw new Error('Conversation not found');
-    await hydrate(id, { workspaceId: session.workspaceId, sessionId, sourceEntryId: message.id }, signal);
-    pending.delete(contentKey);
-  });
-  ctx.on('composer/closed', close);
-  ctx.on('conversation/summary', (parts) => storedFiles(parts)[0]?.name);
+    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
   const closeAll = () => {
     for (const [id] of drafts) close(id, false);
   };
@@ -285,7 +215,7 @@ export function createUploads(ctx: Context) {
   const refresh = setInterval(() => {
     for (const [id, draft] of drafts) {
       if (![...draft.items.values()].some((item) => item.phase.state === 'ready')) continue;
-      void api(route(id) + '/keep-alive', { method: 'POST', signal }).catch(() => {});
+      void api(draftRoute(id) + '/keep-alive', { method: 'POST', signal }).catch(() => {});
     }
   }, 300000);
   ctx.effect(() => () => {
@@ -296,5 +226,11 @@ export function createUploads(ctx: Context) {
     source: { getSnapshot: () => snapshot, subscribe: changes.subscribe },
     add,
     transition,
+    close,
+    hydrate,
+    reference,
+    hasInput: (id: string) => Boolean(drafts.get(id)?.items.size),
+    blocked: (id: string) =>
+      [...(drafts.get(id)?.items.values() ?? [])].some(({ phase }) => phase.state !== 'ready'),
   };
 }

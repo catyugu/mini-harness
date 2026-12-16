@@ -114,22 +114,20 @@ function apply(ctx: Context) {
     assertAllowed();
     const input = { ownerId, title: childTitle(request.task) };
     const initial: SessionInitialization = {
-      prepare: () => ({
-        records: [
-          {
-            type: 'plugin-record',
-            namespace: managedNamespace,
-            category: 'execution',
-            key: managedKey,
-            data: true,
-          },
-          ...prepared.records,
-        ],
-      }),
+      prepare: () => [
+        {
+          type: 'plugin-record',
+          namespace: managedNamespace,
+          category: 'execution',
+          key: managedKey,
+          data: true,
+        },
+        ...prepared,
+      ],
     };
     const { id: sessionId } = origin
       ? await sessions.fork(origin, { ...input, initial })
-      : await sessions.createInitialized(input, initial);
+      : await sessions.create(input, initial);
     const run = execution.wake(sessionId);
     if (!run) throw new DomainError('unavailable', 'Could not admit child input');
     return { sessionId, runId: run.id };

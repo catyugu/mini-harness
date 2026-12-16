@@ -1,22 +1,23 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
-import type { DraftAttachment } from '@mini-harness/attachments';
-import type { Context, Plugin } from '@mini-harness/cordis';
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import type { AttachmentReader, DraftAttachment } from './index.ts';
+import type { Context } from '@mini-harness/cordis';
+import type { UploadReceipt } from '@mini-harness/file-upload';
+import { uploadClient, uploadReceipt } from '@mini-harness/file-upload/identity';
 import { sha256 } from '@mini-harness/platform/content-address';
 import { HttpError, type RouteRequest } from '@mini-harness/transport';
 import { Check, Type } from '@mini-harness/transport/endpoint';
 import {
-  isUserRecord,
-  transcriptMessage,
-  type InputTarget,
-  type InputContribution,
-} from '@mini-harness/conversation';
-import type { ImagePart } from '@mini-harness/llm';
-import type { Sessions } from '@mini-harness/sessions';
-import type { WorkspacePort } from '@mini-harness/workspaces';
-import { contentKey, storedFiles, manifest, imageMimeType, type StoredFile, type Receipt } from '../index.ts';
+  draftBase,
+  contentKey,
+  storedFiles,
+  manifest,
+  imageMimeType,
+  type StoredFile,
+  type Receipt,
+} from './shared.ts';
 
+const endpoint = `/api${draftBase}/:draft` as const;
 const identity = Type.String({ pattern: '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' });
 const entryId = Type.String({ pattern: '^[a-f0-9]{32}$' });
 const targetFields = {
@@ -38,24 +39,34 @@ const editSchema = Type.Object(
   { ...targetFields, sessionId: identity, sourceEntryId: entryId },
   { additionalProperties: false },
 );
-type Target = Pick<InputTarget, 'workspaceId' | 'sessionId' | 'sourceEntryId'>;
-type UploadItem =
-  | { kind: 'receiving'; abort: AbortController; done: Promise<Receipt> }
-  | { kind: 'ready'; order: number; receipt: Receipt; staged?: DraftAttachment };
+export interface AttachmentTarget {
+  workspaceId: string | null;
+  sessionId?: string;
+  sourceEntryId?: string;
+}
+interface DraftTargets {
+  check(target: AttachmentTarget): void;
+  saved(id: string, entry: string): Readonly<Record<string, unknown>> | undefined;
+  present(): ReadonlySet<string>;
+  originals(id: string): AttachmentReader;
+}
+interface Ready {
+  kind: 'ready';
+  proof: UploadReceipt;
+  order: number;
+  itemId: string;
+  file: StoredFile;
+  staged?: DraftAttachment;
+}
+type UploadItem = { kind: 'receiving'; abort: AbortController; done: Promise<Receipt> } | Ready;
 interface Draft {
-  target: Target;
+  target: AttachmentTarget;
   owner: string;
   items: Map<string, UploadItem>;
   phase: { kind: 'open' | 'committing' } | { kind: 'closing'; done: Promise<void> };
   touched: number;
 }
 
-function caller({ request }: RouteRequest) {
-  const key = request.headers['x-mini-harness-client-key'];
-  if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))
-    throw new HttpError('forbidden', 'A private client key is required');
-  return sha256(Buffer.from(JSON.stringify([request.headers.authorization, key])));
-}
 function validId(id: string) {
   if (!Check(identity, id)) throw new HttpError('invalid_input', 'Invalid draft or item ID');
   return id;
@@ -76,10 +87,10 @@ function metadata({ request }: RouteRequest) {
     throw new HttpError('invalid_input', 'Invalid file metadata');
   return value;
 }
-function receipt(itemId: string, file: StoredFile): Receipt {
-  return { itemId, receipt: randomBytes(24).toString('hex'), file };
+function receipt({ itemId, proof, file }: Ready): Receipt {
+  return { itemId, receipt: proof.token, file };
 }
-function sameTarget(a: Target, b: Target) {
+function sameTarget(a: AttachmentTarget, b: AttachmentTarget) {
   return (
     a.sessionId === b.sessionId && a.workspaceId === b.workspaceId && a.sourceEntryId === b.sourceEntryId
   );
@@ -88,24 +99,12 @@ function retiredKey(owner: string, draft: string, item?: string) {
   return [owner, draft, item].join(':');
 }
 
-function setup(ctx: Context) {
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/file-upload/frontend/browser');
+export function mountDrafts(ctx: Context, targets: DraftTargets) {
   const routes = ctx.harnessRoutes;
-  const sessions: Sessions = ctx.harnessSessions;
-  const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   const storage = ctx.harnessAttachments;
   const drafts = new Map<string, Draft>();
   const retired = new Map<string, number>();
 
-  function checkTarget(target: Target) {
-    if (target.sessionId) {
-      if (sessions.assertAvailable(target.sessionId).workspaceId !== target.workspaceId)
-        throw new HttpError('forbidden', 'Wrong conversation workspace');
-    } else if (!target.workspaceId || target.sourceEntryId) {
-      throw new HttpError('invalid_input', 'A workspace is required');
-    }
-    using _workspace = target.workspaceId === null ? undefined : workspaces.retain(target.workspaceId);
-  }
   function owned(owner: string, id: string) {
     const draft = drafts.get(validId(id));
     if (draft) {
@@ -114,10 +113,10 @@ function setup(ctx: Context) {
     }
     return draft;
   }
-  function reserve(owner: string, id: string, target: Target) {
+  function reserve(owner: string, id: string, target: AttachmentTarget) {
     const previous = owned(owner, id);
     if (retired.has(retiredKey(owner, id))) throw new HttpError('conflict', 'Closed draft');
-    checkTarget(target);
+    targets.check(target);
     if (previous) {
       requireOpen(previous);
       if (!sameTarget(previous.target, target)) throw new HttpError('forbidden', 'Draft target changed');
@@ -163,9 +162,9 @@ function setup(ctx: Context) {
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const [key, at] of retired) if (now - at > 600000) retired.delete(key);
-    let present: Set<string> | undefined;
+    let present: ReadonlySet<string> | undefined;
     try {
-      if (drafts.size) present = new Set(sessions.list().map((session) => session.id));
+      if (drafts.size) present = targets.present();
     } catch (error) {
       ctx.logger.warn('Could not check draft targets', error);
     }
@@ -179,33 +178,12 @@ function setup(ctx: Context) {
     }
   }, 60000);
   sweep.unref();
-  ctx.on('workspaces/changed', () => {
-    const active = new Set(workspaces.list().map(({ id }) => id));
-    for (const [id, draft] of drafts) {
-      const { workspaceId } = draft.target;
-      if (draft.phase.kind === 'open' && workspaceId !== null && !active.has(workspaceId))
-        void removeDraft(id, draft);
-    }
-  });
   ctx.effect(() => async () => {
     clearInterval(sweep);
     await Promise.all([...drafts].map(([id, draft]) => removeDraft(id, draft)));
   });
-  ctx.effect(() =>
-    sessions.registerResources({
-      async drain(ids) {
-        const removing = new Set(ids);
-        await Promise.all(
-          [...drafts].flatMap(([id, draft]) =>
-            draft.target.sessionId && removing.has(draft.target.sessionId) ? [discard(id, draft)] : [],
-          ),
-        );
-      },
-    }),
-  );
-
-  routes.raw('PUT', '/api/uploads/:draft/:item', async (request) => {
-    const owner = caller(request);
+  routes.raw('PUT', `${endpoint}/:item`, async (request) => {
+    const owner = uploadClient(request);
     const { draft: id } = request.params;
     const itemId = validId(request.params.item);
     const meta = metadata(request);
@@ -219,19 +197,21 @@ function setup(ctx: Context) {
       try {
         file = await storage.stage(addAbortSignal(signal, request.request), meta.size, signal);
         signal.throwIfAborted();
-        checkTarget(draft.target);
+        targets.check(draft.target);
         const image = file.imageType;
         if (!image && imageMimeType.test(meta.mimeType))
           throw new HttpError('invalid_input', 'Invalid image content: ' + meta.name);
-        const result = receipt(itemId, {
-          name: meta.name,
-          mimeType: image ?? meta.mimeType,
-          id: file.id,
-          size: file.size,
-        });
-        draft.items.set(itemId, { kind: 'ready', order: meta.order, receipt: result, staged: file });
+        const result: Ready = {
+          kind: 'ready',
+          proof: uploadReceipt(owner),
+          order: meta.order,
+          itemId,
+          staged: file,
+          file: { name: meta.name, mimeType: image ?? meta.mimeType, id: file.id, size: file.size },
+        };
+        draft.items.set(itemId, result);
         draft.touched = Date.now();
-        return result;
+        return receipt(result);
       } catch (error) {
         file?.[Symbol.dispose]();
         draft.items.delete(itemId);
@@ -248,23 +228,23 @@ function setup(ctx: Context) {
     return done;
   });
 
-  routes.raw('POST', '/api/uploads/:draft', async (request) => {
+  routes.raw('POST', endpoint, async (request) => {
     const input = await request.body();
     if (!Check(editSchema, input)) throw new HttpError('invalid_input', 'A saved message is required');
-    const saved = sessions.entry(input.sessionId, input.sourceEntryId);
-    const record = saved && transcriptMessage(saved);
-    if (!isUserRecord(record)) throw new HttpError('invalid_input', 'User message not found');
-    const files = storedFiles(record.presentation);
-    const draft = reserve(caller(request), request.params.draft, input);
+    const owner = uploadClient(request);
+    const draft = reserve(owner, request.params.draft, input);
     if (draft.items.size) throw new HttpError('conflict', 'Draft is not empty');
-    return files.map((file, order) => {
-      const value = receipt(randomUUID(), file);
-      draft.items.set(value.itemId, { kind: 'ready', order, receipt: value });
-      return value;
+    const saved = targets.saved(input.sessionId, input.sourceEntryId);
+    if (!saved) throw new HttpError('invalid_input', 'User message not found');
+    return storedFiles(saved).map((file, order) => {
+      const itemId = randomUUID();
+      const value: Ready = { kind: 'ready', itemId, proof: uploadReceipt(owner), order, file };
+      draft.items.set(itemId, value);
+      return receipt(value);
     });
   });
-  routes.raw('DELETE', '/api/uploads/:draft/:item', async (request) => {
-    const owner = caller(request);
+  routes.raw('DELETE', `${endpoint}/:item`, async (request) => {
+    const owner = uploadClient(request);
     const { draft: id } = request.params;
     const itemId = validId(request.params.item);
     const draft = owned(owner, id);
@@ -276,8 +256,8 @@ function setup(ctx: Context) {
     }
     return { removed: true };
   });
-  routes.raw('DELETE', '/api/uploads/:draft', async (request) => {
-    const owner = caller(request);
+  routes.raw('DELETE', endpoint, async (request) => {
+    const owner = uploadClient(request);
     const id = request.params.draft;
     const draft = owned(owner, id);
     if (draft?.phase.kind === 'committing') throw new HttpError('conflict', 'Draft submission in progress');
@@ -285,29 +265,31 @@ function setup(ctx: Context) {
     else retired.set(retiredKey(owner, id), Date.now());
     return { removed: true };
   });
-  routes.raw('POST', '/api/uploads/:draft/keep-alive', (request) => {
-    const draft = owned(caller(request), request.params.draft);
+  routes.raw('POST', `${endpoint}/keep-alive`, (request) => {
+    const draft = owned(uploadClient(request), request.params.draft);
     if (!draft) throw new HttpError('not_found', 'Draft unavailable');
     requireOpen(draft);
     return { active: true };
   });
 
-  function claim(reference: string, target: InputTarget): InputContribution {
-    const draft = owned(caller(target.request), target.draftId);
+  function claim(reference: string, target: AttachmentTarget, draftId: string, request: RouteRequest) {
+    const owner = uploadClient(request);
+    const draft = owned(owner, draftId);
     if (!draft || !sameTarget(draft.target, target))
       throw new HttpError('forbidden', 'Unknown draft or target');
     requireOpen(draft);
-    checkTarget(target);
+    targets.check(target);
     const items = [...draft.items.values()]
       .map((item) => {
         if (item.kind !== 'ready') throw new HttpError('conflict', 'Unfinished draft');
-        const { id, size, name } = item.receipt.file;
-        if (!item.staged && (!target.sessionId || storage.size(target.sessionId, id) !== size))
+        if (item.proof.client !== owner) throw new HttpError('forbidden', 'Upload belongs to another client');
+        const { id, size, name } = item.file;
+        if (!item.staged && (!target.sessionId || targets.originals(target.sessionId).size(id) !== size))
           throw new HttpError('invalid_input', 'Original file unavailable: ' + name);
         return item;
       })
       .sort((a, b) => a.order - b.order);
-    const receipts = items.map(({ receipt }) => receipt);
+    const receipts = items.map(receipt);
     if (new Set(items.map(({ order }) => order)).size !== receipts.length)
       throw new HttpError('invalid_input', 'Duplicate file order');
     if (sha256(Buffer.from(manifest(receipts))) !== reference)
@@ -320,38 +302,29 @@ function setup(ctx: Context) {
       data: files,
       ...(files.length ? { label: files[0]!.name, text: 'Attachments (upload order):\n' + names } : {}),
       imageCount: files.filter(({ mimeType }) => imageMimeType.test(mimeType)).length,
-      resources: items.map((item) => item.staged ?? item.receipt.file),
-      settle(accepted) {
-        if (accepted) void removeDraft(target.draftId, draft);
+      resources: items.map((item) => item.staged ?? item.file),
+      settle(accepted: boolean) {
+        if (accepted) void removeDraft(draftId, draft);
         else draft.phase = { kind: 'open' };
       },
     };
   }
-  ctx.on('conversation/compose', (key, reference, target) =>
-    key === contentKey ? claim(reference, target) : undefined,
-  );
-  ctx.on('runs/prepare-request', (request, { sessionId }) => {
-    const paths = storage.paths(sessionId);
-    if (!paths.length) return;
-    const location =
-      'Read-only original uploads (indexed by content ID). Copy into the workspace before editing:\n' +
-      paths.map((path) => JSON.stringify(path)).join('\n');
-    return { ...request, systemPrompt: [request.systemPrompt, location].filter(Boolean).join('\n\n') };
-  });
-  ctx.on('runs/prepare-input', (content, { sessionId, original, signal }) => {
-    const images: ImagePart[] = [];
-    for (const file of storedFiles(original)) {
-      if (!imageMimeType.test(file.mimeType)) continue;
-      signal.throwIfAborted();
-      const bytes = storage.read(sessionId, file.id);
-      if (!bytes) throw new HttpError('invalid_input', 'Missing image: ' + file.name);
-      images.push({ type: 'image', mimeType: file.mimeType, data: bytes.toString('base64') });
-    }
-    if (images.length) return [...content, ...images];
-  });
+  return {
+    claim,
+    async drain(ids: readonly string[]) {
+      const removing = new Set(ids);
+      await Promise.all(
+        [...drafts].flatMap(([id, draft]) =>
+          draft.target.sessionId && removing.has(draft.target.sessionId) ? [discard(id, draft)] : [],
+        ),
+      );
+    },
+    removeWorkspaces(active: ReadonlySet<string>) {
+      for (const [id, draft] of drafts) {
+        const { workspaceId } = draft.target;
+        if (draft.phase.kind === 'open' && workspaceId !== null && !active.has(workspaceId))
+          void removeDraft(id, draft);
+      }
+    },
+  };
 }
-
-export default {
-  inject: ['harnessRoutes', 'harnessSessions', 'harnessWorkspaces', 'harnessAttachments'],
-  apply: setup,
-} satisfies Plugin.Object;

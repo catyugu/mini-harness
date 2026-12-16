@@ -28,7 +28,7 @@ export function uploadClient(
   owner = randomBytes(32).toString('hex'),
 ) {
   const credential = { ...headers, 'X-Mini-Harness-Client-Key': owner };
-  const path = (draft: string, item?: string) => '/uploads/' + draft + (item ? '/' + item : '');
+  const path = (draft: string, item?: string) => '/attachment-drafts/' + draft + (item ? '/' + item : '');
   return {
     credential,
     path,

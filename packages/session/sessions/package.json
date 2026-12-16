@@ -21,7 +21,8 @@
     },
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
-    "./web": "./src/web.ts"
+    "./web": "./src/web.ts",
+    "./attachments": "./src/attachments.ts"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",
@@ -29,6 +30,7 @@
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/attachments": "workspace:*"
   }
 }

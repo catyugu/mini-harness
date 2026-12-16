@@ -60,7 +60,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [file-access](../packages/files/file-access/README.md): Filesystem operations
 - [files](../packages/files/files/README.md): Agent file tools and browser tree
 - [attachments](../packages/files/attachments/README.md): Shared originals and ownership
-- [file-upload](../packages/files/file-upload/README.md): Independent streaming uploads and attachment presentation
+- [file-upload](../packages/files/file-upload/README.md): Independent streaming uploads
 - [file-preview](../packages/files/file-preview/README.md): Previews and downloads
 - [git-diff](../packages/git-diff/README.md): Read-only change inspection
 - [skills](../packages/skills/README.md): Instruction discovery and loading

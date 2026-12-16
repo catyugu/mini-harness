@@ -2,16 +2,6 @@
 
 English | [中文](README.zh.md)
 
-The Web Profile loads `@catyugu/mini-harness/file-upload/host`. Its browser companion adds file input, drop, paste, `/file`, draft status and history cards to [Conversation](../../conversation/conversation/README.md). Use `@` for a workspace path, not a copy. [File Preview](../file-preview/README.md) opens the source or the saved original.
+The browser `transferQueue` sends files with a small pool of Workers. Each request streams its file and reports progress; cancellation removes a queued request or stops its Worker. Retrying queues a new request from byte zero.
 
-## From draft to message
-
-Adding a file immediately starts or queues its own Worker and raw HTTP request. The parallelism limit applies to active workers, not file count or size. Cancel stops that file without stopping the Agent; Retry starts from byte zero. Remove deletes that staged reference and closes its draft preview. Send waits for all remaining files to be ready. Switch conversations without moving the files; use `/discard` to close a draft.
-
-The Host checks the client and target, then sends the stream to [Attachments](../attachments/README.md). Submission carries a digest of the ordered receipts, not bytes. Acceptance releases the draft hold after the conversation acquires its own. The saved presentation has names, types, sizes and content IDs, not draft receipts. Model requests read ordinary files through their paths; supported images are read only when preparing an input and are subject to the model's media constraints. Disk space, network proxies and image decoding still impose practical limits.
-
-## Disable or inspect
-
-Stopping the plugin cancels pending work and releases draft references. Committed originals and message text remain. You can still send text and `@` references. Re-enable to see saved cards or edit a message that needs their content. Removing a card while editing does not delete the history original.
-
-The standard public exports and [Inspect](../../inspect/README.md) show installed contracts without activating the plugin. This plugin does not need Inspect to transfer or retry files.
+The host `receive` checks the declared size while streaming into a private temporary file and computes its digest once. The consumer may adopt the completed file atomically; disposal removes what was not adopted. `uploadClient` and `uploadReceipt` bind opaque transfer proofs to the HTTP caller. [Attachments](../attachments/README.md) is a consumer, not a dependency.

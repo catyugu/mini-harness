@@ -2,7 +2,6 @@ import type { ScopeKey } from '@mini-harness/scopes';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
   LogRecord,
-  SessionResource,
   SessionWrite,
   PluginEntry,
   SessionCommit,
@@ -44,13 +43,8 @@ export interface SessionCreation {
 export interface SessionInitialization {
   /** Repeatable initialization identity; publication with the same key returns the existing Session. */
   key?: string;
-  /** Prepare only a new identity, after checking the initialization key. */
-  prepare(session: SessionRecord): SessionContents;
-}
-
-export interface SessionContents {
-  /** Initial records to append after inherited data, in order. */
-  records: readonly SessionWrite[];
+  /** Prepare initial records only for a new identity, after checking the initialization key. */
+  prepare(session: SessionRecord): readonly SessionWrite[];
 }
 
 export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
@@ -95,10 +89,8 @@ export interface Sessions {
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  /** Create a fresh session with plugin-provided initial state. */
-  create(input?: SessionCreation): Promise<SessionRecord>;
-  /** Create a fresh session with additional records and their resources. */
-  createInitialized(input: SessionCreation, initial: SessionInitialization): Promise<SessionRecord>;
+  /** Create a fresh session with initial state and optional caller records. */
+  create(input?: SessionCreation, initial?: SessionInitialization): Promise<SessionRecord>;
   /** Inherit the source history and state, then append any supplied initial records. */
   fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
@@ -114,10 +106,7 @@ export interface Sessions {
 
 declare module '@mini-harness/cordis' {
   interface Events {
-    /** Synchronous resource owner, called under the writer or creation reservation. */
-    'session/retain'(id: string, refs: readonly SessionResource[], source?: string): true | void;
     'session/resource-available'(id: string, key: string): boolean | void;
-    'session/export'(id: string, keys: ReadonlySet<string>): Record<string, string> | void;
     /** Session metadata or committed history changed. */
     'session/changed'(change: SessionChange): void;
     'session/membership-changed'(id: string): void;

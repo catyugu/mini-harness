@@ -1,3 +1,4 @@
+import type { SessionWrite } from '@mini-harness/sessions/log-api';
 import type { RouteRequest } from '@mini-harness/transport';
 import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
@@ -14,7 +15,7 @@ export type {
   RunExecution,
 } from './execution-api.ts';
 export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
-import type { SessionCreation, SessionContents, SessionResource } from '@mini-harness/sessions';
+import type { SessionCreation, SessionResource } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { InputPart, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
@@ -89,7 +90,7 @@ export interface ConversationPort {
   postEvent(id: string, event: SessionEvent): void;
   hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>): boolean;
   /** Prepare records and private resources for atomic session initialization. */
-  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): SessionContents;
+  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): readonly SessionWrite[];
   /** Dispatch pending input when unrestricted and return the live Run. */
   wake(id: string): TaskHandle<void> | undefined;
   /** Cancel only the matching live session task; pause the Inbox for an Agent Run. */

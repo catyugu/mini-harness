@@ -1,19 +1,36 @@
 import type { Readable } from 'node:stream';
-import type { SessionResource } from '@mini-harness/sessions';
+
+export interface AttachmentReference {
+  readonly id: string;
+}
 
 /** Pass this handle to the committing record. Dispose on acceptance or discard, not on rejection. */
-export interface DraftAttachment extends SessionResource, Disposable {
+export interface DraftAttachment extends AttachmentReference, Disposable {
   readonly size: number;
   readonly imageType: string | undefined;
 }
 
+export interface AttachmentReader {
+  size(id: string): number | undefined;
+  open(id: string): { body: Readable; size: number } | undefined;
+  read(id: string): Buffer | undefined;
+  export(): Record<string, string>;
+  /** Only committed originals owned by this scope. Non-local stores return no paths. */
+  paths(): string[];
+}
+
 export interface Attachments {
   stage(input: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal): Promise<DraftAttachment>;
-  size(sessionId: string, id: string): number | undefined;
-  open(sessionId: string, id: string): { body: Readable; size: number } | undefined;
-  read(sessionId: string, id: string): Buffer | undefined;
-  /** Only originals reachable from this session. Non-local stores return no paths. */
-  paths(sessionId: string): string[];
+  scoped(owner: string, committed: ReadonlySet<string>): AttachmentReader;
+  retain(
+    owner: string,
+    refs: readonly AttachmentReference[],
+    source: string,
+    committed: ReadonlySet<string> | undefined,
+  ): void;
+  release(owners: readonly string[]): void;
+  /** An undefined index means the owner's committed references could not be recovered. */
+  recover(references: (owner: string) => ReadonlySet<string> | undefined): void;
 }
 
 declare module '@mini-harness/cordis' {

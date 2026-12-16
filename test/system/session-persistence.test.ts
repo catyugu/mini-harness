@@ -1,3 +1,4 @@
+import { sessionFiles } from '@mini-harness/sessions/attachments';
 import { uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -67,9 +68,9 @@ test('the web Profile runs end to end with a replacement session backend', async
     ['retained'],
   );
 
-  const [path] = ctx.harnessAttachments.paths(id);
+  const [path] = sessionFiles(ctx, id).paths();
   assert.ok(path);
-  assert.deepEqual(ctx.harnessAttachments.read(id, attachment), bytes);
+  assert.deepEqual(sessionFiles(ctx, id).read(attachment), bytes);
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });
   assert.equal(exported.body.version, 4);
@@ -231,7 +232,7 @@ test(
     // Kill the deleting peer after atomic unpublish, before scope and file cleanup.
     const file = join(paths.home, 'sessions', 'unbound', added + '.jsonl');
     const digest = createHash('sha256').update('durable').digest('hex');
-    const [original] = runtime.ctx.harnessAttachments.paths(added);
+    const [original] = sessionFiles(runtime.ctx, added).paths();
     assert.ok(original && original.includes(digest));
     const orphan = join(
       paths.home,
@@ -291,7 +292,7 @@ test(
     const records = runtime.ctx.harnessSessions;
     assert.equal(existsSync(file), false, 'startup must reclaim the crashed deletion');
     assert.equal(existsSync(orphan), false);
-    assert.equal(runtime.ctx.harnessAttachments.read(survivor.id, digest)?.toString(), 'durable');
+    assert.equal(sessionFiles(runtime.ctx, survivor.id).read(digest)?.toString(), 'durable');
     await records.delete([survivor.id]);
     assert.equal(existsSync(original), false);
     assert.equal(records.list().length, 3);

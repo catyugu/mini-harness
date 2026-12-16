@@ -1,5 +1,3 @@
-import type { Receipt } from '../index.ts';
-
 export interface TransferRequest {
   readonly url: string;
   readonly headers: ReadonlyArray<readonly [string, string]>;
@@ -8,7 +6,7 @@ export interface TransferRequest {
 
 export type TransferUpdate =
   | { type: 'progress'; sent: number }
-  | { type: 'ready'; receipt: Receipt }
+  | { type: 'ready'; response: unknown }
   | { type: 'failed'; error: string };
 
 self.addEventListener(
@@ -23,8 +21,7 @@ self.addEventListener(
     request.upload.onprogress = (event) => send({ type: 'progress', sent: event.loaded });
     request.onerror = () => send({ type: 'failed', error: 'Upload connection closed' });
     request.onload = () => {
-      if (request.status >= 200 && request.status < 300 && request.response?.receipt)
-        send({ type: 'ready', receipt: request.response });
+      if (request.status >= 200 && request.status < 300) send({ type: 'ready', response: request.response });
       else send({ type: 'failed', error: request.response?.error ?? 'HTTP ' + request.status });
     };
     request.send(file);

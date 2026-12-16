@@ -1,11 +1,11 @@
 import css from './style.module.css';
 import { useState, useEffect } from 'react';
 import { api } from '@mini-harness/transport/client';
-import { attachmentUrl } from '@mini-harness/attachments/shared';
+import { attachmentUrl } from '../shared.ts';
 import type { FilePreviewPort } from '@mini-harness/file-preview';
-import type { UploadResource } from './uploads.ts';
+import type { UploadResource } from './drafts.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import { imageMimeType } from '../index.ts';
+import { imageMimeType } from '../shared.ts';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
@@ -26,7 +26,7 @@ type Props = {
   signal: AbortSignal;
   preview: FilePreviewPort | undefined;
   workspace: string | undefined;
-  t: TranslateNS<'file-upload'>;
+  t: TranslateNS<'attachments'>;
 };
 
 function Thumbnail({ file, signal, t }: Pick<Props, 'file' | 'signal' | 't'>) {

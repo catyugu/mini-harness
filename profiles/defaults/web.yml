@@ -6,7 +6,6 @@ requires:
     - harnessWeb
     - harnessWorkspaces
     - harnessSessions
-    - harnessAttachments
     - harnessConversation
     - harnessRunExecution
     - harnessModels
@@ -16,7 +15,6 @@ requires:
   entries:
     - workspace-web
     - sessions-web
-    - attachments-web
     - conversation-services
 toggles:
   - conversation-title

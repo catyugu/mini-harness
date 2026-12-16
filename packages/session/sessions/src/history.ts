@@ -21,24 +21,18 @@ export class HistoryIndex {
   modifiedAt?: string;
   leafId: string | null = null;
 
-  get sequence() {
-    return this.entries.size;
-  }
-
-  *ancestors() {
-    for (let id = this.leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
-  }
-
   readonly position: SessionHistoryPosition = (() => {
     const index = this;
     return Object.freeze({
       get sequence() {
-        return index.sequence;
+        return index.entries.size;
       },
       get leafId() {
         return index.leafId;
       },
-      ancestors: () => index.ancestors(),
+      *ancestors() {
+        for (let id = index.leafId; id !== null; id = index.entries.get(id)!.parentId) yield id;
+      },
       resources: () => new Set(index.attachments),
       hasRecords: (namespace: string) => index.records.has(namespace),
     });

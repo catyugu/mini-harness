@@ -45,8 +45,6 @@ interface SessionView {
   error?: string;
 }
 
-const emptyInitialization: SessionInitialization = { prepare: () => ({ records: [] }) };
-
 export class SessionRegistry implements Sessions {
   private readonly views = new Map<string, SessionView>();
   private failure?: SessionCommitError;
@@ -275,30 +273,27 @@ export class SessionRegistry implements Sessions {
     return { session: Object.freeze(record), owner: parent };
   }
 
-  create(input: SessionCreation = {}) {
-    return this.createSnapshot(input, null, emptyInitialization);
-  }
-
-  createInitialized(input: SessionCreation, initial: SessionInitialization) {
+  create(input: SessionCreation = {}, initial?: SessionInitialization) {
     return this.createSnapshot(input, null, initial);
   }
 
-  fork(origin: SessionOrigin, { initial = emptyInitialization, ...input }: SessionForkOptions = {}) {
+  fork(origin: SessionOrigin, { initial, ...input }: SessionForkOptions = {}) {
     return this.createSnapshot(input, origin, initial);
   }
 
   private createSnapshot(
     input: SessionCreation,
     origin: SessionOrigin | null,
-    initial: SessionInitialization,
+    initial?: SessionInitialization,
   ) {
     return this.transactResources(async () => {
       await this.recover();
       let id: string | undefined;
-      if (initial.key !== undefined) {
-        if (typeof initial.key !== 'string' || !initial.key || initial.key.length > 256)
+      const key = initial?.key;
+      if (key !== undefined) {
+        if (typeof key !== 'string' || !key || key.length > 256)
           throw new DomainError('invalid_input', 'Invalid Session initialization key');
-        const hash = createHash('sha256').update(initial.key).digest('hex').slice(0, 32);
+        const hash = createHash('sha256').update(key).digest('hex').slice(0, 32);
         id = [
           hash.slice(0, 8),
           hash.slice(8, 12),
@@ -315,7 +310,7 @@ export class SessionRegistry implements Sessions {
         creation = { ...input, title, workspaceId: source.record.workspaceId };
       }
       const { session, owner } = this.newSession(creation, origin, id);
-      const contents = initial.prepare(session);
+      const initialRecords = initial?.prepare(session) ?? [];
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
@@ -344,7 +339,7 @@ export class SessionRegistry implements Sessions {
             'Unknown session options: ' + [...options.keys()].join(', '),
           );
       }
-      records.push(...contents.records);
+      records.push(...initialRecords);
       const claims = records.flatMap(({ resources }) => resources ?? []);
       for (const { resources: _, ...event } of records) {
         if (event.type !== 'plugin-record' || event.category === undefined)
@@ -393,16 +388,13 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  private retain(
-    id: string,
-    keys: Iterable<string>,
-    grants: readonly SessionResource[] = [],
-    source?: string,
-  ) {
+  private retain(id: string, keys: Iterable<string>, grants: readonly SessionResource[] = [], source = id) {
     const claims = new Map(grants.map((ref) => [ref.id, ref]));
     const refs = Array.from(keys, (key) => claims.get(key) ?? { id: key });
-    if (refs.length && !this.ctx.bail('session/retain', id, refs, source))
-      throw new DomainError('unavailable', 'Missing session resource provider');
+    if (!refs.length) return;
+    const store = this.ctx.get('harnessAttachments');
+    if (!store) throw new DomainError('unavailable', 'Missing session resource provider');
+    store.retain(id, refs, source, this.historyPosition(source)?.resources());
   }
 
   logError(id: string) {
@@ -662,14 +654,13 @@ export class SessionRegistry implements Sessions {
         throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
       const history = this.accessHistory(id, () => {
         using reader = this.persistence.open(session);
-        const history = new SessionHistory(id);
-        history.loadEntries(reader.read());
-        return history;
+        return this.load(this.views.get(id)!, reader);
       });
-      const attachments = this.ctx.bail('session/export', id, history.index.attachments);
-      if (!attachments && history.index.attachments.size)
+      const keys = history.index.attachments;
+      const attachments = this.ctx.get('harnessAttachments')?.scoped(id, keys).export();
+      if (!attachments && keys.size)
         throw new DomainError('unavailable', 'Missing session resource provider');
-      return { ...record, log: exportHistory(record, history.entries()), attachments: attachments || {} };
+      return { ...record, log: exportHistory(record, history.entries()), attachments: attachments ?? {} };
     });
   }
 

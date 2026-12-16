@@ -30,13 +30,13 @@ await report({ owner: owner.id, child: child.id });
 seedRunningRun(log, child.id);
 await report(sessions.list().length);
 const seed = (data: string) =>
-  sessions.createInitialized(
+  sessions.create(
     { workspaceId: null },
     {
       key: 'same-initialization',
-      prepare: () => ({
-        records: [{ type: 'plugin-record', category: 'state', namespace: 'generation', key: 'value', data }],
-      }),
+      prepare: () => [
+        { type: 'plugin-record', category: 'state', namespace: 'generation', key: 'value', data },
+      ],
     },
   );
 const { id } = await seed('old');

@@ -100,7 +100,7 @@ test('workspace references and uploaded files preserve draft identity and previe
 
   const uploadRequests: string[] = [];
   page.context().on('request', (request: Request) => {
-    if (request.method() === 'PUT' && new URL(request.url()).pathname.startsWith('/api/uploads/'))
+    if (request.method() === 'PUT' && new URL(request.url()).pathname.startsWith('/api/attachment-drafts/'))
       uploadRequests.push(request.url());
   });
   const activeWorkers = new Set<unknown>();
@@ -238,7 +238,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   const heldNames = new Set(['cancel.bin', 'remove.bin']);
   const stagedSizes = () => draftSizes(paths.home);
   const upstream = new Set<ReturnType<typeof httpRequest>>();
-  const uploads = '**/api/uploads/**';
+  const uploads = '**/api/attachment-drafts/**';
   await page.context().route(uploads, async (route) => {
     const request = route.request();
     if (request.method() !== 'PUT') return route.continue();
@@ -316,7 +316,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   await expect(mobilePanel.locator('video[controls]')).toBeVisible();
   await expect(page.locator('[data-media-preview]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await patchSettings(host, [{ id: 'file-upload', disabled: true }]);
+  await patchSettings(host, [{ id: 'attachment-input', disabled: true }]);
   await expect(page.getByRole('button', { name: 'Attach files' })).toHaveCount(0);
   await expect(page.locator('#composer input[type=file]')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('uploads-disabled.png') });
@@ -336,7 +336,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
   await expect.poll(() => mock.requests.length).toBe(3);
   expect(uploadRequests).toHaveLength(before);
-  await patchSettings(host, [{ id: 'file-upload', disabled: false }]);
+  await patchSettings(host, [{ id: 'attachment-input', disabled: false }]);
   await expect(page.getByRole('button', { name: 'Attach files' })).toHaveCount(1);
   const add = async () => {
     const put = page
@@ -344,7 +344,7 @@ test('workspace references and uploaded files preserve draft identity and previe
       .waitForEvent(
         'request',
         (request) =>
-          request.method() === 'PUT' && new URL(request.url()).pathname.startsWith('/api/uploads/'),
+          request.method() === 'PUT' && new URL(request.url()).pathname.startsWith('/api/attachment-drafts/'),
       );
     await page.locator('#composer input[type=file]').setInputFiles({
       name: 'discard.txt',

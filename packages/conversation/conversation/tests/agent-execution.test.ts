@@ -1,3 +1,4 @@
+import { sessionFiles } from '@mini-harness/sessions/attachments';
 import { messageRecord, transcriptMessage } from '../src/transcript.ts';
 import { toolExecution } from '../src/tool-journal.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
@@ -851,7 +852,7 @@ test('text models see historical placeholders in the request and audit snapshot,
   const [historical] = projectTimeline(log).timeline.filter(isViewMessage);
   assert.ok(historical?.role === 'user');
   assert.deepEqual(historical.parts, { 'fixture.media': part });
-  assert.equal(ctx.harnessAttachments.read(record.id, originalFile.id)?.toString('base64'), image.data);
+  assert.equal(sessionFiles(ctx, record.id).read(originalFile.id)?.toString('base64'), image.data);
   const previous = projectTimeline(log);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),

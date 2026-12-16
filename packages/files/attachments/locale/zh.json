@@ -3,10 +3,6 @@
     "@catyugu/mini-harness/attachments/host": {
       "title": "附件",
       "description": "保存不可变原件，在会话之间共享相同内容"
-    },
-    "@catyugu/mini-harness/attachments/web": {
-      "title": "附件下载",
-      "description": "流式传输会话引用的原件"
     }
   }
 }
