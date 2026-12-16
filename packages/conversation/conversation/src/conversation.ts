@@ -138,8 +138,7 @@ class Conversation implements ConversationPort {
   }
 
   private launch(id: string, log: SessionLogPort, pending: ActiveRun['pending']) {
-    const position = this.registry.historyPosition(id);
-    if (position && this.recoverRun(id, position)) pending = pendingWork(log);
+    if (this.recoverRun(log)) pending = pendingWork(log);
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
@@ -573,7 +572,8 @@ class Conversation implements ConversationPort {
         const position = this.registry.historyPosition(id);
         if (!position) continue;
         const inbox = recoverInbox(this.registry, id, position);
-        this.recoverRun(id, position);
+        // Indexes identify candidates only. A peer may settle before we obtain the writer.
+        if (this.runHistory(id, position).history.unfinished()) this.recoverRun(this.registry.log(id));
         if (
           !inbox.paused &&
           (inbox.pending.size > 0 ||
@@ -588,12 +588,12 @@ class Conversation implements ConversationPort {
     }
   }
 
-  private recoverRun(id: string, position: SessionHistoryPosition) {
-    const run = this.runHistory(id, position).history.unfinished();
+  private recoverRun(log: SessionLogPort) {
+    const run = runProjection(log).history.unfinished();
     if (!run) return;
     const interrupted: RunInfo = {
       ...run,
-      ...this.registry.inspectLog(id, (log) => runMessages(log).get(run.id)),
+      ...runMessages(log).get(run.id),
       state: 'interrupted',
       finishedAt: new Date().toISOString(),
       error: 'Run interrupted before settlement was recorded',

@@ -57,7 +57,14 @@ export class SessionRegistry implements Sessions {
   ) {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, this.workspaceService());
-    for (const record of this.state.sessions) this.recover(record);
+    for (const record of this.state.sessions) {
+      Object.freeze(record.origin);
+      try {
+        this.indexes.set(record.id, this.loadHistory(record).index);
+      } catch (error) {
+        this.fault(record.id, error);
+      }
+    }
   }
 
   private current(next = this.persistence.loadCatalog()) {
@@ -76,22 +83,14 @@ export class SessionRegistry implements Sessions {
     return (this.state = next);
   }
 
-  private recover(record: SessionRecord) {
-    Object.freeze(record.origin);
-    this.histories.delete(record.id);
-    const history = new SessionHistory(record.id);
-    try {
-      this.persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
-      this.indexes.set(record.id, history.index);
-    } catch (error) {
-      this.fault(record.id, error);
-    }
-  }
-
   private refreshIndex(id: string) {
     if (this.histories.get(id) instanceof SessionLog || this.logErrors.has(id)) return;
     const record = this.get(id);
-    if (record && (!this.indexes.has(id) || this.persistence.historyChanged(record))) this.recover(record);
+    if (!record || (this.indexes.has(id) && !this.persistence.historyChanged(record))) return;
+    this.histories.delete(id);
+    const history = this.readHistory(record);
+    this.indexes.set(id, history.index);
+    return history;
   }
 
   private withoutPending(ids: Set<string>): SessionCatalog {
@@ -469,18 +468,20 @@ export class SessionRegistry implements Sessions {
     }
   }
 
+  private loadHistory(record: SessionRecord) {
+    const history = new SessionHistory(record.id);
+    history.loadEntries(this.persistence.readHistory(record));
+    return history;
+  }
+
   private readHistory(record: SessionRecord) {
-    return this.accessHistory(record.id, () => {
-      const history = new SessionHistory(record.id);
-      history.loadEntries(this.persistence.readHistory(record));
-      return history;
-    });
+    return this.accessHistory(record.id, () => this.loadHistory(record));
   }
 
   private assertLogReadable(id: string) {
-    this.refreshIndex(id);
     if (this.logErrors.has(id))
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+    return this.refreshIndex(id);
   }
 
   private readEntry(id: string, entryId: string, index: HistoryIndex) {
@@ -571,8 +572,8 @@ export class SessionRegistry implements Sessions {
   }
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
-    this.assertLogReadable(id);
-    const history = this.histories.get(id) ?? this.readHistory(this.assertAvailable(id));
+    const history =
+      this.assertLogReadable(id) ?? this.histories.get(id) ?? this.readHistory(this.assertAvailable(id));
     return read(this.rememberHistory(id, history));
   }
 
@@ -649,8 +650,7 @@ export class SessionRegistry implements Sessions {
       const record = this.assertAvailable(id);
       if (this.busy(id))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
-      this.assertLogReadable(id);
-      const history = this.readHistory(record);
+      const history = this.assertLogReadable(id) ?? this.readHistory(record);
       const attachments: Record<string, string> = {};
       for (const contentId of history.index.attachments) {
         const bytes = this.attachmentBytes(record, contentId);

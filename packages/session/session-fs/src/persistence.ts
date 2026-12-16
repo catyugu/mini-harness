@@ -31,13 +31,20 @@ export class SessionFS implements SessionPersistence {
   private catalog?: { revision: string; value: SessionCatalog };
 
   withCatalog<T>(change: (catalog: SessionCatalog, commit: (next: SessionCatalog) => void) => T): T {
-    return withLease(this.catalogFile + '.lock', () =>
-      change(this.loadCatalog(), (next) => {
-        writeJson(this.catalogFile, next);
-        delete this.catalog;
-        syncDirectory(this.paths.home);
-      }),
-    );
+    return withLease(this.catalogFile + '.lock', () => {
+      let open = true;
+      try {
+        return change(this.loadCatalog(), (next) => {
+          if (!open) throw new Error('Catalog transaction has ended');
+          open = false;
+          writeJson(this.catalogFile, next);
+          delete this.catalog;
+          syncDirectory(this.paths.home);
+        });
+      } finally {
+        open = false;
+      }
+    });
   }
 
   reserve(ids: readonly string[]) {
@@ -83,33 +90,12 @@ export class SessionFS implements SessionPersistence {
     }
   }
 
-  recoverHistory(session: SessionRecord, validate: Parameters<SessionPersistence['recoverHistory']>[1]) {
-    const previous = this.histories.get(session.id);
-    using lease = this.reserve([session.id]);
-    let log: HistoryFile;
-    try {
-      const file = nativeFile(this.paths, session, false);
-      if (!lease) {
-        // A live writer owns tail repair. Inspect a complete prefix only.
-        const snapshot = readHistory(file, session.id, previous);
-        validate(snapshot.entries);
-        this.histories.set(session.id, snapshot.index);
-        return;
-      }
-      log = new HistoryFile(file, session, 0, validate, previous);
-    } catch (error) {
-      if (previous || !missing(error)) throw error;
-      validate([]);
-      return;
-    }
-    log.close();
-    this.histories.set(session.id, log.index);
-  }
-
   readHistory(session: SessionRecord) {
     const index = this.histories.get(session.id);
     try {
-      return readHistory(nativeFile(this.paths, session, false), session.id, index).entries;
+      const snapshot = readHistory(nativeFile(this.paths, session, false), session.id, index);
+      if (snapshot.index.length !== index?.length) this.histories.set(session.id, snapshot.index);
+      return snapshot.entries;
     } catch (error) {
       if (!index && missing(error)) return [];
       throw error;

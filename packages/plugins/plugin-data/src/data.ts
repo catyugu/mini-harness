@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Service } from '@mini-harness/cordis';
 import { pluginEntryFiber } from '@mini-harness/cordis-loader';
@@ -18,10 +18,7 @@ function storagePath(service: object, directory: string, name: string) {
   ctx.fiber.signal.throwIfAborted();
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(name)) throw new Error('Invalid private data name');
   const instance = scope ? createHash('sha256').update(scope).digest('hex') : 'application';
-  const root = join(directory, encodeURIComponent(id), instance);
-  mkdirSync(root, { recursive: true, mode: 0o700 });
-  const file = join(root, name + '.json');
-  return file;
+  return join(directory, encodeURIComponent(id), instance, name + '.json');
 }
 
 function pluginData(directory: string): PluginData {

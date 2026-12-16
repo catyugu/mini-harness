@@ -32,8 +32,7 @@ export interface SessionPersistence {
   loadCatalog(): SessionCatalog;
   historyChanged(session: SessionRecord): boolean;
 
-  /** Recover without creating an absent history. Validate the complete prefix before any repair. */
-  recoverHistory(session: SessionRecord, validate: ValidateHistory): void;
+  /** Index the complete prefix without creating, locking or repairing a history. */
   readHistory(session: SessionRecord): readonly SessionEntry[];
   readEntry(session: SessionRecord, seq: number): SessionEntry;
   /** Open the sole writer, validating the recovered prefix before accepting any writes. */

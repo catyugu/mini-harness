@@ -10,6 +10,7 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
   const { sessions, pendingCleanup } = catalog;
   if (pendingCleanup !== undefined && !Array.isArray(pendingCleanup))
     throw new Error('Invalid session cleanup journal');
+  const workspaceIds = workspaces && new Set(workspaces.list().map(({ id }) => id));
   const records = new Map<string, SessionRecord>();
   for (const record of sessions) {
     if (
@@ -37,7 +38,8 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
           (typeof origin.entryId !== 'string' || !entryIdPattern.test(origin.entryId))))
     )
       throw new Error('Invalid conversation origin');
-    if (record.workspaceId !== null) workspaces?.get(record.workspaceId);
+    if (record.workspaceId !== null && workspaceIds && !workspaceIds.has(record.workspaceId))
+      throw new Error('Conversation refers to an unknown workspace');
     records.set(record.id, record);
   }
   const pendingIds = new Set<string>();

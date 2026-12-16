@@ -90,11 +90,6 @@ export class WorkspaceCatalog {
     writeJson(this.file, unit);
   }
 
-  private save(records: WorkspaceRecord[]) {
-    this.persist(records);
-    this.lifecycle.change();
-  }
-
   private directory(path: string) {
     if (typeof path !== 'string' || !isAbsolute(path))
       throw new DomainError('invalid_input', 'Enter an absolute directory path');
@@ -109,7 +104,7 @@ export class WorkspaceCatalog {
   }
 
   list() {
-    return this.records.map((record) => ({ ...record }));
+    return this.records;
   }
 
   scope(id: string) {
@@ -119,10 +114,14 @@ export class WorkspaceCatalog {
     return key;
   }
 
-  get(id: string) {
-    const record = this.records.find((item) => item.id === id);
+  private find(records: WorkspaceRecord[], id: string) {
+    const record = records.find((item) => item.id === id);
     if (!record) throw new DomainError('not_found', 'Workspace not found');
-    return { ...record };
+    return record;
+  }
+
+  get(id: string) {
+    return this.find(this.records, id);
   }
 
   resolveRoot(root: string, id: string) {
@@ -152,19 +151,25 @@ export class WorkspaceCatalog {
   register(path: string, name?: string) {
     const target = this.directory(path);
     const id = workspaceId(target);
-    return withLease(this.file + '.lock', () => {
+    let added = false;
+    const workspace = withLease(this.file + '.lock', () => {
       const records = this.records;
       const existing = records.find((item) => item.id === id);
-      if (existing) return { ...existing };
+      if (existing) return existing;
       const record = {
         id,
         path: target,
         name: name === undefined ? basename(target) || target : this.name(name),
       };
-      this.save([...records, record]);
-      this.lifecycle.membership(id);
-      return { ...record };
+      this.persist([...records, record]);
+      added = true;
+      return record;
     });
+    if (added) {
+      this.lifecycle.change();
+      this.lifecycle.membership(id);
+    }
+    return workspace;
   }
 
   private name(name: string) {
@@ -174,15 +179,19 @@ export class WorkspaceCatalog {
   }
 
   rename(id: string, name: string) {
-    return withLease(this.file + '.lock', () => {
-      const record = { ...this.get(id), name: this.name(name) };
-      this.save(this.records.map((item) => (item.id === id ? record : item)));
-      return { ...record };
+    const updated = withLease(this.file + '.lock', () => {
+      const records = this.records;
+      const record = this.find(records, id);
+      record.name = this.name(name);
+      this.persist(records);
+      return record;
     });
+    this.lifecycle.change();
+    return updated;
   }
 
   reorder(ids: string[]) {
-    return withLease(this.file + '.lock', () => {
+    const ordered = withLease(this.file + '.lock', () => {
       const records = new Map(this.records.map((item) => [item.id, item]));
       if (
         !Array.isArray(ids) ||
@@ -191,20 +200,28 @@ export class WorkspaceCatalog {
         ids.some((id) => !records.has(id))
       )
         throw new DomainError('invalid_input', 'Order must include every registered workspace');
-      this.save(ids.map((id) => records.get(id)!));
-      return this.list();
+      const result = ids.map((id) => records.get(id)!);
+      this.persist(result);
+      return result;
     });
+    this.lifecycle.change();
+    return ordered;
   }
 
   private reserve(id: string, mode: 'shared' | 'exclusive') {
-    this.get(id);
+    if (!/^[a-f0-9]{32}$/.test(id)) throw new DomainError('not_found', 'Workspace not found');
     const lease = tryLease(this.file + '.' + id + '.lock', mode);
     if (!lease) throw new DomainError('conflict', 'Workspace is being deleted');
     return lease;
   }
 
   assertAvailable(id: string) {
-    this.reserve(id, 'shared')[Symbol.dispose]();
+    const lease = this.reserve(id, 'shared');
+    try {
+      this.get(id);
+    } finally {
+      lease[Symbol.dispose]();
+    }
   }
 
   remove(id: string) {
@@ -213,9 +230,11 @@ export class WorkspaceCatalog {
     const lease = this.reserve(id, 'exclusive');
     const work = Promise.resolve()
       .then(async () => {
+        this.get(id);
         const deleted = await this.lifecycle.deleteSessions(id);
         await this.lifecycle.forgetScope(id);
-        withLease(this.file + '.lock', () => this.save(this.records.filter((record) => record.id !== id)));
+        withLease(this.file + '.lock', () => this.persist(this.records.filter((record) => record.id !== id)));
+        this.lifecycle.change();
         this.lifecycle.membership(id);
         this.runtimeScopes.delete(id);
         return { removed: id, deleted };

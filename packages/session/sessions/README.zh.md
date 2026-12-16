@@ -45,4 +45,4 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 替换目录表时必须包含清理日志。提交失败会阻止新工作和目录修改，直到重启并重新加载存储。已有工作仍能通过已打开的写入器收尾。默认提供者是[会话文件存储](../session-fs/README.zh.md)。
 
-用 `withCatalog` 在最新目录表及清理日志上执行同步事务，只能在事务内提交。`reserve` 必须立即拿到全部租约，否则全部释放。`openWriter` 排斥其他写入器，直到关闭。`historyChanged` 用于使旧的读取索引失效。写入器忙属于冲突，不是日志损坏。
+用 `withCatalog` 在最新目录表及清理日志上执行同步事务，只能在事务内提交。`reserve` 必须立即拿到全部租约，否则全部释放。`openWriter` 排斥其他写入器，直到关闭。`readHistory` 只为完整前缀建立索引，不修改文件；`historyChanged` 用于使旧的读取索引失效。作用域清理全部成功后，才能移除对应的待清理记录。写入器忙属于冲突，不是日志损坏。

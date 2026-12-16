@@ -6,7 +6,8 @@ import { watch, readFileSync, lstatSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import { DomainError } from '@mini-harness/platform/errors';
-import { withLease } from '@mini-harness/platform/lease';
+import { tryLease, withLease } from '@mini-harness/platform/lease';
+import { sha256 } from '@mini-harness/platform/content-address';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { writableNode } from '@mini-harness/platform/yaml';
 
@@ -101,7 +102,7 @@ function decode(document: Document) {
 
 /** Owns the shared credential document, independently of declarative Profile configuration. */
 export class CredentialDocument implements CredentialPort {
-  private writes: Promise<void> = Promise.resolve();
+  private readonly writes = new Map<string, Promise<void>>();
   private snapshot: ReturnType<typeof decode>;
   private revision = '';
   private readonly listeners = new Set<(key: string) => void>();
@@ -181,23 +182,27 @@ export class CredentialDocument implements CredentialPort {
   }
 
   modify(key: string, update: Parameters<CredentialPort['modify']>[1], signal?: AbortSignal) {
-    const pending = this.writes.then(async () => {
+    const pending = (this.writes.get(key) ?? Promise.resolve()).then(async () => {
       signal?.throwIfAborted();
+      // A rotating grant must not be spent twice. Never hold the document lease across network I/O.
+      using claim = tryLease(this.filename + '.' + sha256(Buffer.from(recordKey(key))) + '.lock');
+      if (!claim) throw new DomainError('conflict', 'Credential is being updated by another instance');
       const before = this.read(key);
       const next = await update(structuredClone(before));
       signal?.throwIfAborted();
       this.publish(this.write(key, before, next));
       return structuredClone(this.snapshot.records.get(key));
     });
-    this.writes = pending.then(
-      () => {},
-      () => {},
-    );
+    const release = () => {
+      if (this.writes.get(key) === done) this.writes.delete(key);
+    };
+    const done: Promise<void> = pending.then(release, release);
+    this.writes.set(key, done);
     return pending;
   }
 
-  idle() {
-    return this.writes;
+  async idle() {
+    await Promise.all(this.writes.values());
   }
 
   private write(key: string, before: CredentialRecord | undefined, record: CredentialRecord | undefined) {

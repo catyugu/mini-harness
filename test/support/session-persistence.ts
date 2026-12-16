@@ -37,10 +37,6 @@ export class MemorySessionPersistence implements SessionPersistence {
     this.catalog = structuredClone(catalog);
   }
 
-  recoverHistory(session: SessionRecord, validate: Parameters<SessionPersistence['recoverHistory']>[1]) {
-    validate(this.readHistory(session));
-  }
-
   readHistory({ id }: SessionRecord) {
     return structuredClone(this.histories.get(id) ?? []);
   }

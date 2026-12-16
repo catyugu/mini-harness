@@ -274,15 +274,36 @@ async function main() {
     }
     return;
   }
-  const checked = await preflight(invocation, paths);
-  if ('help' in checked) {
-    console.log(checked.help);
-    return;
-  }
   const detachedId = process.env.MINI_HARNESS_DETACHED_INSTANCE;
   delete process.env.MINI_HARNESS_DETACHED_INSTANCE;
+  // Explicit inspection must not create a Home, install dependencies or wait for maintenance.
+  if (invocation.args.includes('--help') || invocation.args.includes('-h')) {
+    const result = await preflight(invocation, paths);
+    if ('help' in result) return console.log(result.help);
+  }
   ensurePaths(paths);
-  if (checked.values.detached && detachedId === undefined) {
+  let detach = false;
+  await serve(
+    paths,
+    {
+      profile,
+      patches,
+      ...(detachedId === undefined ? {} : { detachedId }),
+      ...(template === undefined ? {} : { template }),
+    },
+    async () => {
+      const result = await preflight(invocation, paths);
+      if ('help' in result) {
+        console.log(result.help);
+        return;
+      }
+      if (detachedId !== undefined && !result.values.detached)
+        throw new Error('Profile CLI changed during startup');
+      detach = !!result.values.detached && detachedId === undefined;
+      if (!detach) return result.values;
+    },
+  );
+  if (detach)
     await detachProfile(
       [
         executable,
@@ -296,24 +317,6 @@ async function main() {
       ],
       paths,
     );
-    return;
-  }
-  await serve(
-    paths,
-    {
-      profile,
-      patches,
-      ...(detachedId === undefined ? {} : { detachedId }),
-      ...(template === undefined ? {} : { template }),
-    },
-    async () => {
-      const current = await preflight(invocation, paths);
-      if ('help' in current) throw new Error('Unexpected help during launch');
-      if (Boolean(current.values.detached) !== Boolean(checked.values.detached))
-        throw new Error('Profile CLI changed during startup');
-      return current.values;
-    },
-  );
 }
 
 main().catch((error) => {

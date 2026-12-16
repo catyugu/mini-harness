@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
+import { tryLease } from '@mini-harness/platform/lease';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -176,7 +177,7 @@ test(
         { code: 1 },
       );
       assert.match(await run('stop', ids[0]!), /stopped/);
-      await readers[0]!.done;
+      assert.equal(await readers[0]!.done, 'success');
       assert.match(await run('status', ids[1]!), /Profile headless/);
       readers[1]!.child.kill('SIGKILL');
       await readers[1]!.done;
@@ -261,7 +262,10 @@ test(
       join(profile, 'entry.mjs'),
       `import { appendFileSync } from 'node:fs';
 appendFileSync(${JSON.stringify(imported)}, 'entry');
-export const cli = { options: { message: { type: 'string', short: 'm', description: 'Message' } } };
+export const cli = {
+  options: { message: { type: 'string', short: 'm', description: 'Message' } },
+  validate() { appendFileSync(${JSON.stringify(imported)}, 'validated'); }
+};
 export const inject = ['harnessLaunch'];
 export function apply(ctx) {
   appendFileSync(${JSON.stringify(applied)}, 'entry');
@@ -272,7 +276,7 @@ export function apply(ctx) {
   if (!Object.isFrozen(values)) throw new Error('Invocation arguments must be immutable');
   ctx.on('harness/open', () => {
     console.log(JSON.stringify(values));
-    ctx.harnessLaunch.shutdown();
+    process.stdin.once('data', () => ctx.harnessLaunch.shutdown());
   });
 }`,
     );
@@ -338,11 +342,26 @@ export function apply(ctx) {
     assert.equal(existsSync(applied), false);
     assert.equal(readFileSync(file, 'utf8'), source);
     const appArgs = ['--', '-m', 'status', '--quiet', '--dynamic'];
-    assert.equal(
-      (await command(...prefix, ...appArgs)).stdout,
-      JSON.stringify({ message: 'status', quiet: true, dynamic: true }) + '\n',
-    );
+    const launched = command(...prefix, ...appArgs);
+    await Promise.race([
+      once(launched.child.stdout!, 'data'),
+      launched.then(() => assert.fail('Exited before shutdown')),
+    ]);
+    // Shutdown must close this generation even while a concurrent launcher owns admission.
+    const gate = tryLease(join(home, '.admission.lock'));
+    assert.ok(gate);
+    try {
+      launched.child.stdin!.end('shutdown');
+      assert.equal(
+        (await launched).stdout,
+        JSON.stringify({ message: 'status', quiet: true, dynamic: true }) + '\n',
+      );
+    } finally {
+      gate[Symbol.dispose]();
+    }
+    assert.match((await command('stop')).stdout, /not running/);
     assert.equal(readFileSync(applied, 'utf8'), 'entry');
+    assert.equal(readFileSync(imported, 'utf8'), 'entryentryvalidated');
     for (const [name, short, pattern] of [
       ['message', 'q', /Conflicting CLI option --message/],
       ['other', 'm', /Conflicting CLI alias -m/],

@@ -6,7 +6,7 @@ import { register } from './process.ts';
 export async function serve(
   paths: Paths,
   selection: { profile: string; patches: readonly string[]; template?: string; detachedId?: string },
-  validate: () => Promise<CliValues>,
+  validate: () => Promise<CliValues | undefined>,
 ) {
   const { profile, patches, template, detachedId } = selection;
   const id = detachedId ?? randomUUID();
@@ -34,14 +34,19 @@ export async function serve(
       },
       shutdown,
     },
-    template !== undefined,
-    async () => {
+    async (requireOffline) => {
       const values = await validate();
+      if (!values) return;
       if (template === undefined) ensureProfile(profile, paths);
-      else recreateProfile(profile, template, paths);
+      else {
+        requireOffline();
+        recreateProfile(profile, template, paths);
+      }
       return values;
     },
   );
+  if (!registration) return;
+  const { close: closeRegistration } = registration;
   const signal = () => shutdown();
   function close() {
     return (ending ??= (async () => {
@@ -50,7 +55,7 @@ export async function serve(
       } finally {
         process.off('SIGTERM', signal);
         process.off('SIGINT', signal);
-        await registration.close();
+        await closeRegistration();
       }
     })());
   }

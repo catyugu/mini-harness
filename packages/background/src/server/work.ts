@@ -222,14 +222,20 @@ export class Background {
       for (let work of this.history(id)) {
         if (this.active.has(work.id)) continue;
         if (!terminal(work.state)) {
-          work = {
-            ...work,
-            state: 'interrupted',
-            finishedAt: new Date().toISOString(),
-            error: 'Background work interrupted before settlement was recorded',
-          };
           try {
-            save(sessions.log(id), namespace, work.id, work);
+            const log = sessions.log(id);
+            const [latest] = this.history(id, { key: work.id });
+            if (!latest) continue;
+            work = latest;
+            if (!terminal(work.state)) {
+              work = {
+                ...work,
+                state: 'interrupted',
+                finishedAt: new Date().toISOString(),
+                error: 'Background work interrupted before settlement was recorded',
+              };
+              save(log, namespace, work.id, work);
+            }
           } catch (error) {
             if (error instanceof DomainError && error.code === 'conflict') break;
             throw error;

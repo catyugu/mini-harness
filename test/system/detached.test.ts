@@ -26,11 +26,14 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   mkdirSync(home, { mode: 0o700 });
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
   const marker = join(root, 'activation.log');
+  const verbose = join(root, 'verbose');
   const overlay = join(root, 'extra.yml');
   writeFileSync(
     join(root, 'observe.mjs'),
-    `import { appendFileSync } from 'node:fs';
-    export function apply() { appendFileSync(${JSON.stringify(marker)}, process.pid + '\\n'); }`,
+    `import { appendFileSync,existsSync } from 'node:fs';
+    export function apply(ctx) {
+      ctx.on('harness/status', () => existsSync(${JSON.stringify(verbose)})?'x'.repeat(9000):undefined);
+      appendFileSync(${JSON.stringify(marker)}, process.pid + '\\n'); }`,
   );
   writeFileSync(overlay, JSON.stringify([{ insert: [{ id: 'observe', name: './observe.mjs' }] }]));
   const args = ['--cwd', cwd, '--patch', overlay, '--detached', '--port', '0'];
@@ -88,7 +91,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   try {
     writeFileSync(file, '""');
     await assert.rejects(command('stop'), /Cannot verify instance/);
-    await assert.rejects(command('web', 'plugin', 'list'), /Cannot verify instance/);
+    await assert.rejects(command('web', 'plugin', 'list'), /Offline maintenance/);
     assert.equal((await command('status', firstId)).stdout, reported);
   } finally {
     writeFileSync(file, control);
@@ -98,7 +101,11 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   assert.equal((await command('status')).stdout, reported);
   assert.equal((await fetch(announced)).status, 200);
   assert.equal((await fetch(base + '/api/shutdown', { method: 'POST' })).status, 401);
+  // The stop exchange cannot depend on arbitrary plugin status output.
+  writeFileSync(verbose, '');
+  await assert.rejects(command('status', firstId), /Invalid instance response/);
   assert.match((await command('stop')).stdout, /stopped/);
+  rmSync(verbose);
   assert.equal(existsSync(join(home, 'server.json')), false);
   await assert.rejects(command('status'), /Command failed/);
   const rescue = join(home, 'profiles', 'rescue');

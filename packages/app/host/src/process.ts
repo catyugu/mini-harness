@@ -55,41 +55,42 @@ async function admission<T>(home: string, action: (directory: string) => T | Pro
   throw new Error('Home is busy with startup or offline maintenance');
 }
 
-function active(directory: string, target?: string) {
+function owned(directory: string, id: string) {
+  const owner = join(directory, id + '.lease');
+  const file = join(directory, id + '.json');
+  if (!lstatSync(owner, { throwIfNoEntry: false })) {
+    if (!lstatSync(file, { throwIfNoEntry: false })) return false;
+    throw new Error('Cannot verify instance ' + id + '; missing lease');
+  }
+  const lease = tryLease(owner);
+  if (!lease) return true;
+  lease[Symbol.dispose]();
+  // Admission prevents an ID being republished during crash cleanup.
+  rmSync(file, { force: true });
+  rmSync(owner, { force: true });
+  return false;
+}
+
+function owners(directory: string) {
   const ids = new Set<string>();
   for (const name of readdirSync(directory)) {
     const match = /^(.+)\.(json|lease)$/.exec(name);
-    if (match && (!target || target === match[1])) ids.add(checkId(match[1]!));
+    if (match) ids.add(checkId(match[1]!));
   }
-  const live: Control[] = [];
-  for (const id of [...ids].sort()) {
-    const owner = join(directory, id + '.lease');
-    if (!lstatSync(owner, { throwIfNoEntry: false }))
-      throw new Error('Cannot verify instance ' + id + '; missing lease');
-    const lease = tryLease(owner);
-    const file = join(directory, id + '.json');
-    if (lease) {
-      lease[Symbol.dispose]();
-      // The owner died. Holding admission prevents an ID being republished during cleanup.
-      rmSync(file, { force: true });
-      rmSync(owner, { force: true });
-      continue;
-    }
-    const secret = readLocalSecret(file);
-    const match = secret && /^(\d{1,5}):([a-f0-9]{64})$/.exec(secret);
-    if (!match || !Number(match[1]) || Number(match[1]) > 65535)
-      throw new Error('Cannot verify instance ' + id + '; refusing operation');
-    live.push({ id, port: Number(match[1]), key: match[2]! });
-  }
-  return live;
+  return [...ids].sort().filter((id) => owned(directory, id));
+}
+
+function endpoint(directory: string, id: string): Control {
+  const secret = readLocalSecret(join(directory, id + '.json'));
+  const match = secret && /^(\d{1,5}):([a-f0-9]{64})$/.exec(secret);
+  if (!match || !Number(match[1]) || Number(match[1]) > 65535)
+    throw new Error('Cannot verify instance ' + id + '; refusing operation');
+  return { id, port: Number(match[1]), key: match[2]! };
 }
 
 function requireOffline(directory: string) {
-  const live = active(directory);
-  if (live.length)
-    throw new Error(
-      'Offline maintenance requires stopping all instances: ' + live.map((x) => x.id).join(', '),
-    );
+  const live = owners(directory);
+  if (live.length) throw new Error('Offline maintenance requires stopping all instances: ' + live.join(', '));
 }
 
 export function maintain<T>(home: string, action: () => T | Promise<T>) {
@@ -102,7 +103,10 @@ export function maintain<T>(home: string, action: () => T | Promise<T>) {
 async function discover(home: string, target?: string) {
   if (target !== undefined) checkId(target);
   if (!lstatSync(home, { throwIfNoEntry: false })) return [];
-  return admission(home, (directory) => active(directory, target));
+  return admission(home, (directory) => {
+    if (target) return owned(directory, target) ? [endpoint(directory, target)] : [];
+    return owners(directory).map((id) => endpoint(directory, id));
+  });
 }
 
 function sign(key: string, message: string) {
@@ -114,13 +118,12 @@ export async function register<T>(
   home: string,
   id: string,
   control: InstanceControl,
-  replace: boolean,
-  prepare: () => Promise<T>,
+  prepare: (requireOffline: () => void) => Promise<T | undefined>,
 ) {
   checkId(id);
   return admission(home, async (directory) => {
-    if (replace) requireOffline(directory);
-    const values = await prepare();
+    const values = await prepare(() => requireOffline(directory));
+    if (!values) return;
     const leaseFile = join(directory, id + '.lease');
     const lease = tryLease(leaseFile);
     if (!lease) throw new Error('Instance ID is already registered');
@@ -155,14 +158,16 @@ export async function register<T>(
       });
     });
     async function close() {
+      // The instance must be able to exit even while another launcher owns admission.
+      // A later discovery can reap both files if the gate is busy.
       try {
         for (const socket of sockets) socket.destroy();
         await new Promise<void>((done) => server.close(() => done()));
-        rmSync(file, { force: true });
       } finally {
         lease![Symbol.dispose]();
-        rmSync(leaseFile, { force: true });
       }
+      using gate = tryLease(join(home, '.admission.lock'));
+      if (gate) owned(directory, id);
     }
     try {
       server.listen(0, host);
@@ -170,7 +175,7 @@ export async function register<T>(
       const address = server.address();
       if (!address || typeof address === 'string') throw new Error('No local control endpoint');
       writeLocalSecret(file, address.port + ':' + key);
-      return { values, close: () => admission(home, close) };
+      return { values, close };
     } catch (error) {
       await close();
       throw error;
@@ -278,14 +283,15 @@ export async function controlInstance(home: string, operation: Operation, id?: s
     console.log(id ? 'Instance ' + id + ' is not running' : 'mini-harness is not running');
     return operation === 'status' ? 1 : 0;
   }
-  const statuses = await Promise.all(controls.map((entry) => exchange(entry, 'status')));
   if (operation === 'status') {
+    const statuses = await Promise.all(controls.map((entry) => exchange(entry, 'status')));
     for (const status of statuses) console.log([describe(status), ...status.details].join(' '));
     return 0;
   }
   if (controls.length !== 1)
     throw new Error(
-      'Specify an instance ID with mini-harness stop <instance-id>:\n' + statuses.map(describe).join('\n'),
+      'Specify an instance ID with mini-harness stop <instance-id>:\n' +
+        controls.map(({ id }) => id).join('\n'),
     );
   const target = controls[0]!;
   await exchange(target, 'stop');

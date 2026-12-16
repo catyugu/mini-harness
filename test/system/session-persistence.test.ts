@@ -172,16 +172,17 @@ test(
     const pending = credentials.modify('probe/same', async () => {
       peer.send('go');
       await other;
-      return { kind: 'grant', payload: 'stale' };
+      return { kind: 'grant', payload: 'rotated' };
     });
-    const conflict = assert.rejects(pending, { code: 'conflict' });
     const local = await sessions.create({ title: 'Local' });
     sessions.log(local.id).append({ type: 'plugin-record', namespace: 'probe', data: 'local' });
-    const [{ owner, child }] = await other;
-    await conflict;
     await credentials.modify('probe/local', () => ({ kind: 'grant', payload: 'local' }));
+    const [{ owner, child, rotated, refused }] = await other;
+    await pending;
+    assert.equal(rotated, false, 'a competing refresh must not enter the callback');
+    assert.equal(refused, true);
     assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
-    assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'remote' });
+    assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'rotated' });
     await assert.rejects(
       profile.editConfig('locale', () => ({ preference: 'en' }), undefined, { target: 'home', version }),
       { code: 'conflict' },
@@ -190,7 +191,14 @@ test(
     peer.send('check');
     assert.equal((await observed)[0], 3);
     assert.equal(sessions.list().length, 3);
-    assert.equal(sessions.historyPosition(child)?.sequence, 1);
+    const storage = app.ctx.harnessSessionPersistence;
+    const read = t.mock.method(storage, 'readHistory');
+    assert.equal(
+      sessions.inspectLog(child, (log) => log.entries().length),
+      2,
+    );
+    assert.equal(read.mock.callCount(), 1);
+    read.mock.restore();
     assert.throws(() => sessions.log(child), { code: 'conflict' });
     assert.equal(sessions.logError(child), undefined);
     await assert.rejects(sessions.delete([owner]), { code: 'conflict' });
@@ -199,16 +207,56 @@ test(
       assert.equal(statSync(join(paths.home, '.session-locks', child)).mode & 0o777, 0o600);
     peer.kill('SIGKILL');
     await exited;
+    // Settle between the startup index scan and the writer acquisition.
+    const [candidate] = sessions.pluginRecords<{ state: string }>(child, 'runs/history');
+    assert.ok(candidate);
+    const open = storage.openWriter.bind(storage);
+    const intercept = t.mock.method(
+      storage,
+      'openWriter',
+      (...args: Parameters<typeof open>) => {
+        if (args[0].id === child) {
+          const writer = open(args[0], () => {}, 'append');
+          writer.append({
+            ...candidate,
+            seq: candidate.seq + 1,
+            id: 'aaaaaaaa',
+            data: { ...candidate.data, state: 'completed' },
+          });
+          writer.close();
+        }
+        return open(...args);
+      },
+      { times: 1 },
+    );
+    await app.ctx.parallel('harness/start');
+    assert.equal(intercept.mock.callCount(), 1);
+    assert.equal(
+      sessions.pluginRecords<{ state: string }>(child, 'runs/history')[0]?.data.state,
+      'completed',
+    );
     sessions.log(child).append({ type: 'plugin-record', namespace: 'probe', data: 'after crash' });
     await app.close();
     const restored = await bootProfile('headless', paths, launch);
     try {
       const records = restored.ctx.harnessSessions;
       assert.equal(records.list().length, 3);
-      assert.equal(records.historyPosition(child)?.sequence, 2);
+      assert.equal(records.historyPosition(child)?.sequence, 4);
       assert.equal(records.historyPosition(local.id)?.sequence, 1);
       assert.deepEqual(await records.delete([owner]), [owner, child]);
       assert.deepEqual(records.list(), [local]);
+      const off = restored.ctx.on('profile/scopes-forgotten', async () => {
+        throw new Error('Could not purge private plugin data');
+      });
+      await assert.rejects(records.delete([local.id]), /profile\/scopes-forgotten/);
+      off();
+      const remaining = restored.ctx.harnessSessionPersistence;
+      assert.deepEqual(
+        remaining.loadCatalog().pendingCleanup?.map(({ id }) => id),
+        [local.id],
+      );
+      await records.create();
+      assert.equal(remaining.loadCatalog().pendingCleanup, undefined);
     } finally {
       await restored.close();
     }

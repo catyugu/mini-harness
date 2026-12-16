@@ -46,18 +46,21 @@ export function tryLease(file: string, mode: Mode = 'exclusive'): Disposable | u
   const fd = openSync(file, constants.O_CREAT | constants.O_RDWR | (constants.O_NOFOLLOW ?? 0), 0o600);
   let acquired = false;
   try {
-    const info = fstatSync(fd);
-    const path = lstatSync(file);
+    if (!lock(fd, mode)) return;
+    // The pathname may have been replaced while acquiring the handle.
+    const info = fstatSync(fd, { bigint: true });
+    const path = lstatSync(file, { bigint: true });
     if (
       !path.isFile() ||
-      info.nlink !== 1 ||
+      info.nlink !== 1n ||
       info.ino !== path.ino ||
       info.dev !== path.dev ||
-      (process.platform !== 'win32' && (info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0))
+      (process.platform !== 'win32' &&
+        (Number(info.uid) !== process.getuid?.() || (info.mode & 0o077n) !== 0n))
     )
       throw new Error('Expected a private, regular lease file');
-    acquired = lock(fd, mode);
-    if (acquired) return { [Symbol.dispose]: () => closeSync(fd) };
+    acquired = true;
+    return { [Symbol.dispose]: () => closeSync(fd) };
   } finally {
     if (!acquired) closeSync(fd);
   }

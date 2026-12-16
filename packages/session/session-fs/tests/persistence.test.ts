@@ -54,6 +54,11 @@ const first: SessionEntry<string> = {
 
 test('recovery repairs only an unacknowledged tail and rejects damage to the committed prefix', (t) => {
   const { paths, file, session, persistence, open } = fixture(t);
+  let escaped!: (next: ReturnType<typeof persistence.loadCatalog>) => void;
+  persistence.withCatalog((_, commit) => {
+    escaped = commit;
+  });
+  assert.throws(() => escaped({ version: 3, sessions: [] }), /transaction has ended/);
   const writer = open();
   writer.append(first);
   writer.close();
@@ -66,13 +71,17 @@ test('recovery repairs only an unacknowledged tail and rejects damage to the com
   assert.deepEqual(readFileSync(file), torn);
   assert.throws(
     () =>
-      restored.recoverHistory(session, () => {
-        throw new Error('Invalid session ancestry');
-      }),
+      restored.openWriter(
+        session,
+        () => {
+          throw new Error('Invalid session ancestry');
+        },
+        'append',
+      ),
     /Invalid session ancestry/,
   );
   assert.deepEqual(readFileSync(file), torn);
-  restored.recoverHistory(session, (entries) => assert.deepEqual(entries, [first]));
+  restored.openWriter(session, (entries) => assert.deepEqual(entries, [first]), 'append').close();
   assert.deepEqual(readFileSync(file), original);
   assert.deepEqual(restored.readEntry(session, first.seq), first);
   const second = { ...first, seq: 2, id: '22222222', parentId: first.id };
@@ -84,10 +93,7 @@ test('recovery repairs only an unacknowledged tail and rejects damage to the com
   const headerLength = committed.indexOf(10) + 1;
   for (const length of [committed.length - 1, headerLength, 0]) {
     truncateSync(file, length);
-    assert.throws(
-      () => persistence.recoverHistory(session, () => {}),
-      /Acknowledged session history is truncated/,
-    );
+    assert.throws(() => persistence.readHistory(session), /Acknowledged session history is truncated/);
     assert.throws(() => open(), /Acknowledged session history is truncated/);
     assert.deepEqual(readFileSync(file), committed.subarray(0, length));
   }
@@ -102,17 +108,14 @@ test('unsupported versions, corrupt records and checksum changes fail closed', (
   const restored = new SessionFS(paths);
   for (const text of [original + '{"invalid":true}\n', original.replace('acknowledged', 'tampered')]) {
     writeFileSync(file, text);
-    assert.throws(() => restored.recoverHistory(session, () => {}), /Corrupt session log checksum/);
+    assert.throws(() => restored.readHistory(session), /Corrupt session log checksum/);
     assert.equal(readFileSync(file, 'utf8'), text);
   }
   const old =
     JSON.stringify({ type: 'session', version: 3, id: session.id, createdAt: session.createdAt }) +
     '\n{"unfinished"';
   writeFileSync(file, old);
-  assert.throws(
-    () => new SessionFS(paths).recoverHistory(session, () => {}),
-    /Unsupported session log version/,
-  );
+  assert.throws(() => new SessionFS(paths).readHistory(session), /Unsupported session log version/);
   assert.equal(readFileSync(file, 'utf8'), old);
 });
 
@@ -140,7 +143,6 @@ test('external writes and same-size file replacements are rejected for indexed h
 
 test('history and deletion remain absent until written and reject links outside managed storage', (t) => {
   const { file, session, persistence, open } = fixture(t);
-  persistence.recoverHistory(session, (entries) => assert.deepEqual(entries, []));
   assert.deepEqual(persistence.readHistory(session), []);
   persistence.checkRemoval(session);
   persistence.remove(session);
