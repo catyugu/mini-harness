@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
-import { parseNpmPackResult, type PackedArtifact } from './npm-pack.ts';
+import { parseNpmPackResult } from './npm-pack.ts';
 import { readEventsUntil } from '../test/support/runs.ts';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 import {
@@ -75,7 +75,6 @@ async function checkPackage() {
   });
   const { root, paths } = createFixturePaths(mock.url);
   const installed = join(work, 'install');
-  const plugin = join(installed, 'task-notes');
   let started = false;
   const cliWithHome = (home: string, ...args: string[]) =>
     execFile(
@@ -97,7 +96,6 @@ async function checkPackage() {
       'LICENSE',
       'THIRD_PARTY_NOTICES.md',
       'docs/plugins.md',
-      'docs/examples/task-notes/package.json',
       'profiles/base.patch.yml',
       'profiles/web.patch.yml',
       'profiles/headless.patch.yml',
@@ -355,80 +353,20 @@ async function checkPackage() {
       ],
       { cwd: installed, timeout: 20000 },
     );
-    await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
-    await npm(['run', 'build'], { cwd: plugin });
     const examples = join(installed, 'plugin-examples');
-    await mkdir(examples);
-    const runtimeExamples = [
-      'browser-panel',
-      'run-strategy',
-      'workbench',
-      'greeting-service',
-      'greeting-route',
-    ];
-    for (const example of [
-      ...runtimeExamples,
-      'model-provider',
-      'scoped-tool',
-      'conversation-policy',
-      'process-preview',
-    ])
-      await cp(resolve('docs/examples', example), join(examples, example), { recursive: true });
-    await writeFile(
-      join(examples, 'tsconfig.json'),
-      JSON.stringify({
-        compilerOptions: {
-          jsx: 'react-jsx',
-          target: 'ES2022',
-          module: 'NodeNext',
-          strict: true,
-          noEmitOnError: true,
-          rewriteRelativeImportExtensions: true,
-          rootDir: '.',
-          outDir: 'compiled',
-          declaration: true,
-        },
-        include: ['*/src/**/*.ts', '*/src/**/*.tsx'],
-      }),
-    );
-    await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });
-    const additional: (PackedArtifact & { id: string })[] = [];
-    for (const id of runtimeExamples) {
+    const buildExample = async (id: string) => {
       const directory = join(examples, id);
-      if (id === 'greeting-service' || id === 'workbench') {
-        await npm(['run', 'build'], { cwd: directory });
-        const packed = parseNpmPackResult(
-          (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
-        );
-        additional.push({ ...packed, id });
-        continue;
-      }
-      await cp(join(examples, 'compiled', id, 'src'), join(directory, 'dist'), { recursive: true });
-      const host = { types: './dist/plugin.d.ts', default: './dist/plugin.js' };
-      const exports =
-        id === 'browser-panel'
-          ? { './host': host, './frontend/browser': { browser: './dist/browser/browser.js' } }
-          : { '.': host };
-      await writeFile(
-        join(directory, 'package.json'),
-        JSON.stringify({
-          name: 'mini-harness-example-' + id,
-          version: '1.0.0',
-          type: 'module',
-          exports,
-          files: ['dist/'],
-          peerDependencies: {
-            [name]: '^' + manifest.version,
-            ...(id === 'browser-panel' ? { react: '^19.0.0' } : {}),
-          },
-        }),
-      );
-      if (id === 'browser-panel') await bundleClient(directory, { browser: './src/web.tsx' });
-      const packed = parseNpmPackResult(
+      await cp(join(published, 'docs/examples', id), directory, { recursive: true });
+      await npm(['run', 'build'], { cwd: directory });
+      return parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );
-      additional.push({ ...packed, id });
-    }
+    };
+    const notesPack = await buildExample('task-notes');
+    const greetingPack = await buildExample('greeting-service');
+    const modelPack = await buildExample('model-provider');
+    const workbenchPack = await buildExample('workbench');
+
     // Independently published shared ESM library and consumer. Neither is a workspace package.
     const providerName = 'mini-harness-example-shared-provider';
     const consumerName = 'mini-harness-example-shared-consumer';
@@ -437,11 +375,6 @@ async function checkPackage() {
     const sharedSpecifier = providerName + '/library';
     await mkdir(providerDirectory);
     await mkdir(consumerDirectory);
-    const remoteExample = resolve('docs/examples/remote-service/src');
-    await cp(join(remoteExample, 'probe-contract.ts'), join(providerDirectory, 'probe-contract.ts'));
-    await cp(join(remoteExample, 'probe-contract.ts'), join(consumerDirectory, 'probe-contract.ts'));
-    await cp(join(remoteExample, 'probe.ts'), join(providerDirectory, 'probe.ts'));
-    await cp(join(remoteExample, 'probe-consumer.ts'), join(consumerDirectory, 'probe-consumer.ts'));
     const sharedPackage = {
       version: '1.0.0',
       type: 'module',
@@ -503,9 +436,8 @@ async function checkPackage() {
           },
           './frontend/browser': { browser: './published-assets/browser.js' },
           './files': './files.js',
-          './probe': './probe.js',
         },
-        files: ['declarations/', 'published-assets/', 'files.js', 'probe.js', 'probe-contract.js'],
+        files: ['declarations/', 'published-assets/', 'files.js'],
       }),
     );
     await writeFile(
@@ -529,7 +461,7 @@ async function checkPackage() {
       }
       `,
     );
-    await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'files.ts', 'probe.ts'], {
+    await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'files.ts'], {
       cwd: providerDirectory,
     });
     const providerPack = parseNpmPackResult(
@@ -544,6 +476,7 @@ async function checkPackage() {
         '--no-fund',
         '--prefer-offline',
         join(work, providerPack.filename),
+        join(work, greetingPack.filename),
       ],
       { cwd: installed, timeout: 240000 },
     );
@@ -552,10 +485,10 @@ async function checkPackage() {
       JSON.stringify({
         ...sharedPackage,
         name: consumerName,
+        devDependencies: { [greetingPack.name]: '1.0.0' },
         peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
         exports: {
           './frontend/browser': { browser: './dist/browser/browser.js' },
-          './frontend/probe': { browser: './dist/browser/probe.js' },
         },
         files: ['dist/browser/'],
       }),
@@ -570,8 +503,14 @@ async function checkPackage() {
       import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
       import { filesRemote } from '@catyugu/mini-harness/files';
       import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
-      import type {} from './probe-consumer.ts';
-      export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, exampleProbe: null, sharedFixture: null, miniSlots: null };
+      import { greetingRemote } from '${greetingPack.name}/remote';
+      export const inject = {
+        'remote.files': filesRemote,
+        'remote.workspaces': workspaceRemote,
+        'remote.example/greeting': greetingRemote,
+        sharedFixture: null,
+        miniSlots: null,
+      };
       export async function apply(ctx: Context) {
         const [workspace] = await ctx['remote.workspaces'].list({});
         if (!workspace) throw new Error('Missing fixture workspace');
@@ -580,7 +519,8 @@ async function checkPackage() {
           // @ts-expect-error The contract requires a string workspace id.
           void ctx['remote.files'].tree({ id: 42 });
         }
-        if (ctx.exampleProbe !== 'packed contract')
+        const { greeting } = await ctx['remote.example/greeting'].hello({ name: 'packed contract' });
+        if (greeting !== 'Hello, packed contract')
           throw new Error('Independent remote contract failed');
         if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
         const slots: SlotPort = ctx.miniSlots;
@@ -597,11 +537,11 @@ async function checkPackage() {
     await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
       cwd: consumerDirectory,
     });
-    await bundleClient(consumerDirectory, { browser: './web.tsx', probe: './probe-consumer.ts' });
+    await bundleClient(consumerDirectory, { browser: './web.tsx' });
     const consumerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
     );
-    additional.push({ ...providerPack, id: 'shared-provider' }, { ...consumerPack, id: 'shared-consumer' });
+    const plugins = [notesPack, greetingPack, modelPack, workbenchPack, providerPack, consumerPack];
     const fixturePatches = parse(
       await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
     );
@@ -628,24 +568,20 @@ async function checkPackage() {
     );
     assert.match(headless.stdout, /Mock response/);
 
-    const pluginPack = parseNpmPackResult(
-      (await npm(['pack', '--json', '--pack-destination', work], { cwd: plugin })).stdout,
-    );
     await cli(
       'web',
       'plugin',
       'add',
-      join(work, pluginPack.filename),
-      ...additional.map(({ filename }) => join(work, filename)),
+      ...plugins.map(({ filename }) => join(work, filename)),
       '--no-audit',
       '--no-fund',
     );
     const profileDirectory = join(paths.home, 'profiles', 'web');
     const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
-    assert.ok(profileManifest.dependencies[pluginPack.name]);
+    for (const plugin of plugins) assert.ok(profileManifest.dependencies[plugin.name]);
     assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
     assert.equal(await realpath(join(paths.home, 'node_modules', name)), await realpath(published));
-    await access(join(profileDirectory, 'node_modules', pluginPack.name, 'dist/plugin.js'));
+    await access(join(profileDirectory, 'node_modules', notesPack.name, 'dist/plugin.js'));
     const profileFile = join(profileDirectory, 'cordis.patch.yml');
     await writeFile(
       profileFile,
@@ -654,35 +590,20 @@ async function checkPackage() {
         { id: 'core:web-server', config: { port: 3837, libraries: [sharedSpecifier] } },
         {
           insert: [
-            { id: 'task-notes', name: pluginPack.name + '/host' },
-            { id: 'alternate-files', name: providerName + '/files', disabled: true },
-            { id: 'remote-probe', name: providerName + '/probe' },
+            { id: 'task-notes', name: notesPack.name + '/host' },
+            { id: 'greeting-service', name: greetingPack.name },
+            { id: 'greeting-route', name: greetingPack.name + '/route' },
+            { id: 'example-provider', name: modelPack.name },
+            { id: 'browser-panel', name: workbenchPack.name + '/host', config: { replaceComposer: true } },
             {
-              id: 'remote-probe-consumer',
-              name: consumerName + '/frontend/probe',
+              id: 'workbench',
+              name: workbenchPack.name + '/frontend/workbench',
               runtime: 'browser',
+              disabled: true,
             },
-            ...additional.map(({ id, name }) => {
-              if (id === 'browser-panel')
-                return { id, name: name + '/host', config: { replaceComposer: true } };
-              if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
-              if (id === 'shared-provider' || id === 'shared-consumer') {
-                return {
-                  id,
-                  name: name + '/frontend/browser',
-                  runtime: 'browser',
-                };
-              }
-              if (id === 'workbench') {
-                return {
-                  id,
-                  name: name + '/frontend/browser',
-                  runtime: 'browser',
-                  disabled: true,
-                };
-              }
-              return { id, name, disabled: true };
-            }),
+            { id: 'alternate-files', name: providerName + '/files', disabled: true },
+            { id: 'shared-provider', name: providerName + '/frontend/browser', runtime: 'browser' },
+            { id: 'shared-consumer', name: consumerName + '/frontend/browser', runtime: 'browser' },
           ],
         },
       ]),
@@ -792,7 +713,8 @@ async function checkPackage() {
       return JSON.stringify(events);
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
-    assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
+    const mockModel = { provider: 'local-mock', id: 'mock-model' };
+    assert.match(await runIn(sessionId, { message: 'Pack smoke test', model: mockModel }), /Mock response/);
     const conversation: {
       timeline: import('@mini-harness/conversation/stream').RunHistoryEntry[];
     } = await (await get('/api/sessions/' + sessionId + '/history')).json();
@@ -806,12 +728,15 @@ async function checkPackage() {
     );
 
     const { id: scopedId } = await (await write('/api/sessions', 'POST', {})).json();
+    const echo = { provider: 'example', id: 'echo' };
+    const response = await runIn(scopedId, { message: 'Installed provider', model: echo });
+    assert.match(response, /Echo: Installed provider/);
     const scope = 'session:' + scopedId;
     await configure([
       scopeComposition({
         [scope]: {
           isolate: { harnessRunExecution: true },
-          config: [{ id: 'scoped-run-strategy', name: 'mini-harness-example-run-strategy' }],
+          config: [{ id: 'scoped-run-strategy', name: modelPack.name + '/run' }],
         },
       }),
     ]);
@@ -822,7 +747,7 @@ async function checkPackage() {
       await configure([scopeComposition({ [scope]: null })]);
       await runIn(scopedId, {
         message: 'Select the mock model for the browser',
-        model: { provider: 'local-mock', id: 'mock-model' },
+        model: mockModel,
       });
       const { chromium, expect } = await import('@playwright/test');
       const browser = await chromium.launch(
@@ -853,9 +778,9 @@ async function checkPackage() {
             .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href)),
           sharedStyles,
         );
-        await configure([{ id: 'remote-probe', disabled: true }]);
+        await configure([{ id: 'greeting-route', disabled: true }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-        await configure([{ id: 'remote-probe', disabled: false }]);
+        await configure([{ id: 'greeting-route', disabled: false }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
         await configure([{ id: 'shared-consumer', disabled: true }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
@@ -901,7 +826,8 @@ async function checkPackage() {
         ]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         await expect(panelStyle).toHaveCount(0);
-        assert.equal((await get(panel.browser)).status, 404);
+        const active: typeof bootstrap = await (await get('/api/bootstrap')).json();
+        assert.ok(!active.ui.some(({ id }) => id === 'browser-panel'));
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
         await workbench.fill('Installed independent frontend');
         await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -909,21 +835,20 @@ async function checkPackage() {
       } finally {
         await browser.close();
       }
+      // The two views share a Vite build. Its assets disappear with the last active entry.
+      await configure([
+        { id: 'layout', disabled: false },
+        { id: 'conversation', disabled: false },
+        { id: 'workbench', disabled: true },
+      ]);
+      assert.equal((await get(panel.browser)).status, 404);
     }
     assert.match((await cli('status')).stdout, /is running/);
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;
-    await cli(
-      'web',
-      'plugin',
-      'remove',
-      pluginPack.name,
-      ...additional.map(({ name }) => name),
-      '--no-audit',
-      '--no-fund',
-    );
+    await cli('web', 'plugin', 'remove', ...plugins.map(({ name }) => name), '--no-audit', '--no-fund');
     const afterRemoval = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
-    for (const { name } of [pluginPack, ...additional]) {
+    for (const { name } of plugins) {
       assert.ok(!afterRemoval.dependencies?.[name]);
       await assert.rejects(access(join(profileDirectory, 'node_modules', name)));
     }

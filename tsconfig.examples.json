@@ -1,0 +1,11 @@
+{
+  "extends": "./packages/tooling/build/tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "rootDir": "dist/test/example-sources",
+    "outDir": "dist/test/examples",
+    "declaration": false,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["dist/test/example-sources"]
+}

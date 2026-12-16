@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildBrowser } from './build-browser.ts';
 import {
@@ -87,6 +87,13 @@ for (const { name: owner, directory, exports: entries = {} } of workspace.values
 
 for (const path of ['README.md', 'SECURITY.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs', 'profiles']) {
   cpSync(path, join('dist', path), { recursive: true });
+}
+
+// Test sources resolve the staged package's own exports. Keep the independent package scopes in docs/.
+for (const project of readdirSync('docs/examples', { withFileTypes: true })) {
+  if (!project.isDirectory()) continue;
+  const source = join('docs/examples', project.name, 'src');
+  cpSync(source, join('dist/test/example-sources', project.name), { recursive: true });
 }
 
 const manifest = {

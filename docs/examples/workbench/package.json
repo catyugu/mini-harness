@@ -16,11 +16,22 @@
     "build": "tsc -p tsconfig.json && vite build"
   },
   "exports": {
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "default": "./dist/host.js"
+    },
     "./frontend/browser": {
       "browser": "./dist/browser/browser.js"
+    },
+    "./frontend/workbench": {
+      "browser": "./dist/browser/workbench.js"
     }
   },
   "files": [
+    "dist/host.js",
+    "dist/host.d.ts",
+    "dist/shared.js",
+    "dist/shared.d.ts",
     "dist/browser/"
   ]
 }
