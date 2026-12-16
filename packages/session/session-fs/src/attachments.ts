@@ -1,36 +1,11 @@
-import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { readFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { syncDirectory, writeAtomic } from '@mini-harness/platform/json';
 import { sha256Pattern, type HashedBytes } from '@mini-harness/platform/content-address';
-
-const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
-
-function ownedDirectory(path: string, create: boolean): string | undefined {
-  if (create) {
-    try {
-      mkdirSync(path, { mode: 0o700 });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
-  }
-  try {
-    const info = lstatSync(path);
-    if (
-      !info.isDirectory() ||
-      info.isSymbolicLink() ||
-      relative(join(realpathSync(dirname(path)), basename(path)), realpathSync(path))
-    )
-      throw new Error('Attachment directory outside managed storage');
-    return path;
-  } catch (error) {
-    if (missing(error) && !create) return;
-    throw error;
-  }
-}
+import { storageDirectory, storedFile } from './storage.ts';
 
 export function attachmentDirectory(home: string, id: string, create = false) {
-  const root = ownedDirectory(join(home, 'attachments'), create);
-  return root ? ownedDirectory(join(root, id), create) : undefined;
+  return storageDirectory(home, 'attachments', id, create);
 }
 
 export function deleteAttachments(home: string, id: string) {
@@ -43,20 +18,8 @@ export function deleteAttachments(home: string, id: string) {
 
 export function readAttachmentFile(directory: string, id: string): Buffer | undefined {
   if (!sha256Pattern.test(id)) throw new Error('Invalid attachment path identity');
-  const file = join(directory, id);
-  try {
-    const info = lstatSync(file);
-    if (
-      !info.isFile() ||
-      info.isSymbolicLink() ||
-      info.nlink !== 1 ||
-      relative(join(realpathSync(directory), id), realpathSync(file))
-    )
-      throw new Error('Attachment outside managed storage');
-    return readFileSync(file);
-  } catch (error) {
-    if (!missing(error)) throw error;
-  }
+  const file = storedFile(directory, id);
+  if (file) return readFileSync(file);
 }
 
 export function storeAttachments(home: string, sessionId: string, files: readonly HashedBytes[]) {
@@ -70,6 +33,4 @@ export function storeAttachments(home: string, sessionId: string, files: readonl
     writeAtomic(join(directory, id), bytes);
   }
   syncDirectory(directory);
-  syncDirectory(dirname(directory));
-  syncDirectory(home);
 }

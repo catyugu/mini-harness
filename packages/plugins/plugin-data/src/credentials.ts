@@ -1,9 +1,13 @@
 // Document format and YAML AST editing adapted from deepseek-harness
 // da0d9842537f4ce472691d53ad9467eaa5a0b0a8, packages/credentials/credentials-local/src/index.ts.
 // See THIRD_PARTY_NOTICES.md.
-import { readFileSync, lstatSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
+import { watch, readFileSync, lstatSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
+import { DomainError } from '@mini-harness/platform/errors';
+import { tryLease, acquireLease } from '@mini-harness/platform/lease';
+import { sha256 } from '@mini-harness/platform/content-address';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { writableNode } from '@mini-harness/platform/yaml';
 
@@ -98,8 +102,9 @@ function decode(document: Document) {
 
 /** Owns the shared credential document, independently of declarative Profile configuration. */
 export class CredentialDocument implements CredentialPort {
-  private writes: Promise<void> = Promise.resolve();
+  private readonly writes = new Map<string, Promise<void>>();
   private snapshot: ReturnType<typeof decode>;
+  private revision = '';
   private readonly listeners = new Set<(key: string) => void>();
 
   constructor(private readonly filename: string) {
@@ -119,21 +124,54 @@ export class CredentialDocument implements CredentialPort {
     return { document, data: decode(document) };
   }
 
+  private refresh() {
+    const stat = lstatSync(this.filename, { bigint: true, throwIfNoEntry: false });
+    const revision = stat ? [stat.ino, stat.ctimeNs, stat.size].join(':') : 'absent';
+    if (revision !== this.revision) {
+      const next = this.load().data;
+      this.revision = revision;
+      this.publish(next);
+    }
+    return this.snapshot;
+  }
+
+  watch(report: (error: unknown) => void) {
+    const watcher = watch(dirname(this.filename), { persistent: false }, (_, name) => {
+      if (name && name !== basename(this.filename)) return;
+      try {
+        this.refresh();
+      } catch (error) {
+        report(error);
+      }
+    });
+    watcher.on('error', report);
+    return () => watcher.close();
+  }
+
+  private publish(next: typeof this.snapshot) {
+    const previous = this.snapshot;
+    this.snapshot = next;
+    for (const key of new Set([...previous.records.keys(), ...next.records.keys()])) {
+      if (!isDeepStrictEqual(previous.records.get(key), next.records.get(key)))
+        for (const listener of this.listeners) listener(key);
+    }
+  }
+
   resolve(ref: string) {
-    return this.snapshot.refs.get(ref) ?? process.env[ref];
+    return this.refresh().refs.get(ref) ?? process.env[ref];
   }
 
   records(scope: string): ReadonlyMap<string, CredentialRecord> {
     const prefix = scope + '/';
     return new Map(
-      [...this.snapshot.records].flatMap(([key, record]) =>
+      [...this.refresh().records].flatMap(([key, record]) =>
         key.startsWith(prefix) ? [[key.slice(prefix.length), structuredClone(record)] as const] : [],
       ),
     );
   }
 
   read(key: string): CredentialRecord | undefined {
-    return structuredClone(this.snapshot.records.get(recordKey(key)));
+    return structuredClone(this.refresh().records.get(recordKey(key)));
   }
 
   subscribe(listener: (key: string) => void) {
@@ -144,31 +182,42 @@ export class CredentialDocument implements CredentialPort {
   }
 
   modify(key: string, update: Parameters<CredentialPort['modify']>[1], signal?: AbortSignal) {
-    const pending = this.writes.then(async () => {
+    const pending = (this.writes.get(key) ?? Promise.resolve()).then(async () => {
       signal?.throwIfAborted();
-      const next = await update(this.read(key));
+      // A rotating grant must not be spent twice. Never hold the document lease across network I/O.
+      using claim = tryLease(this.filename + '.' + sha256(Buffer.from(recordKey(key))) + '.lock');
+      if (!claim) throw new DomainError('conflict', 'Credential is being updated by another instance');
+      const before = this.read(key);
+      const next = await update(structuredClone(before));
       signal?.throwIfAborted();
-      this.write(key, next);
-      return this.read(key);
+      let saved;
+      {
+        using lease = await acquireLease(this.filename + '.lock', 2000, signal);
+        if (!lease) throw new DomainError('conflict', 'Credential storage is busy; retry the change');
+        signal?.throwIfAborted();
+        saved = this.write(key, before, next);
+      }
+      this.publish(saved);
+      return structuredClone(this.snapshot.records.get(key));
     });
-    this.writes = pending.then(
-      () => {},
-      () => {},
-    );
+    const release = () => {
+      if (this.writes.get(key) === done) this.writes.delete(key);
+    };
+    const done: Promise<void> = pending.then(release, release);
+    this.writes.set(key, done);
     return pending;
   }
 
-  idle() {
-    return this.writes;
+  async idle() {
+    await Promise.all(this.writes.values());
   }
 
-  private write(key: string, record: CredentialRecord | undefined) {
-    recordKey(key);
+  private write(key: string, before: CredentialRecord | undefined, record: CredentialRecord | undefined) {
     const { document, data } = this.load();
-    if (isDeepStrictEqual(data.records.get(key), record)) {
-      this.snapshot = data;
-      return;
-    }
+    const current = data.records.get(key);
+    if (isDeepStrictEqual(current, record)) return data;
+    if (!isDeepStrictEqual(current, before))
+      throw new DomainError('conflict', 'Credential changed during refresh; reload before saving');
     if (!document.has('version')) document.set('version', version);
     const path = ['records', key];
     writableNode(document, path);
@@ -183,7 +232,6 @@ export class CredentialDocument implements CredentialPort {
     }
     const next = decode(document);
     writeAtomic(this.filename, document.toString());
-    this.snapshot = next;
-    for (const listener of this.listeners) listener(key);
+    return next;
   }
 }

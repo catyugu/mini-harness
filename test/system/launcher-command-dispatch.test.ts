@@ -1,8 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { execFile, fork } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tryLease } from '@mini-harness/platform/lease';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -11,7 +20,7 @@ import { withStartupDiagnostics } from '../support/profile.ts';
 
 const execute = promisify(execFile);
 
-test('launcher dispatches a command before it consults the instance lock', { timeout: 90000 }, async (t) => {
+test('launcher separates instance control from offline maintenance', { timeout: 90000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-command-dispatch-'));
   const home = join(root, 'home');
   const cwd = join(root, 'work');
@@ -24,21 +33,24 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   const usageError = (args: string[], pattern: RegExp) =>
     assert.rejects(run(...args), (error: Error) => {
       assert.match(error.message, pattern);
-      assert.doesNotMatch(error.message, /already running or starting/);
+      assert.doesNotMatch(error.message, /Offline maintenance/);
       return true;
     });
-  const runningPid = async () => /PID (\d+)/.exec(await run('status'))?.[1];
   t.after(async () => {
     await run('stop');
     rmSync(root, { recursive: true, force: true });
   });
 
-  assert.equal(await run(), await run('--help'));
-  assert.doesNotMatch(await run('--help'), /--detached/);
-  assert.match(await run('web', '--help'), /--port <number>/);
-  assert.match(await run('headless', '--help'), /--prompt <text>/);
-  assert.match(await run('web', '--dump-config'), /core:web-server/);
-  assert.match(await run('headless', '--dump-default-config'), /id: headless/);
+  const inspect = async () => {
+    assert.match(await run('web', '--help'), /--port <number>/);
+    assert.match(await run('headless', '--help'), /--prompt <text>/);
+    assert.match(await run('web', '--dump-config'), /core:web-server/);
+    assert.match(await run('headless', '--dump-default-config'), /id: headless/);
+  };
+  const help = await run('--help');
+  assert.equal(await run(), help);
+  assert.doesNotMatch(help, /--detached/);
+  await inspect();
   assert.match(await run('stop'), /not running/);
   await assert.rejects(run('status'), { code: 1 });
   await usageError(['--port', '0'], /explicit Profile/);
@@ -56,13 +68,14 @@ test('launcher dispatches a command before it consults the instance lock', { tim
 
   // Inspection does not activate another runtime or touch the running process.
   const status = await run('status');
-  const credential = readFileSync(join(home, 'instance-control.json'), 'utf8');
+  const webId = /Instance ([a-f0-9-]{36})/.exec(status)?.[1];
+  assert.ok(webId);
+  const record = join(home, 'instances', webId + '.json');
+  const credential = readFileSync(record, 'utf8');
   const file = join(home, 'profiles', 'web', 'cordis.patch.yml');
   const before = readFileSync(file, 'utf8');
   assert.match(await run('web', '--help'), /--detached/);
-  assert.match(await run('headless', '--help'), /--prompt <text>/);
-  assert.match(await run('web', '--dump-config'), /core:web-server/);
-  assert.match(await run('headless', '--dump-default-config'), /id: headless/);
+  await inspect();
   const custom = join(home, 'profiles', 'custom');
   mkdirSync(custom);
   writeFileSync(join(custom, 'package.json'), JSON.stringify({ miniHarness: { profile: { bundles: [] } } }));
@@ -79,23 +92,100 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   await assert.rejects(run('web', '--port', 'invalid'), /Invalid port/);
   await assert.rejects(run('web', '--port', ''), /Invalid port/);
   assert.equal(readFileSync(file, 'utf8'), before);
-  assert.equal(readFileSync(join(home, 'instance-control.json'), 'utf8'), credential);
+  assert.equal(readFileSync(record, 'utf8'), credential);
   assert.equal(await run('status'), status);
-  // #174 appends the instance's openable address to this line, so only the identity is asserted here.
-  assert.match(status, /^mini-harness is running \(Profile web, PID \d+\)(?: at \S+)?\n$/);
-  const pid = /PID (\d+)/.exec(status)?.[1];
-  assert.ok(pid);
-  assert.equal(await runningPid(), pid);
-
-  // The lock still refuses a second instance of the same home and names what holds it.
-  const refusal = await run('web', '--cwd', cwd, '--port', '0').catch((error: Error) => error.message);
-  assert.match(refusal, new RegExp(`already running \\(Profile web, PID ${pid}\\)`));
-  assert.ok(refusal.includes(home));
-  assert.equal(await runningPid(), pid);
-
-  await assert.rejects(run('headless', '--prompt', 'Busy'), /already running/);
-  assert.match(await run('stop'), /^mini-harness stopped\n$/);
+  assert.match(status, /^mini-harness is running \(Profile web, PID \d+\), Instance [a-f0-9-]{36} at \S+\n$/);
+  await assert.rejects(run('status', '../bad-id'), /Invalid instance ID/);
+  await assert.rejects(run('web', 'plugin', 'list'), /Offline maintenance/);
+  await assert.rejects(run('web', '--from-default-profile', 'web', '--dump-config'), /Offline maintenance/);
+  const port = new URL(status.split(' at ')[1]!).port;
+  for (let i = 0; i < 2; i++)
+    await assert.rejects(
+      execute(process.execPath, [cli, 'web', '--port', port], { env, timeout: 6000 }),
+      /HTTP port is already in use/,
+    );
+  assert.equal(await run('status', webId), status);
+  assert.equal(readFileSync(file, 'utf8'), before);
+  const alias = join(root, 'alias');
+  symlinkSync(home, alias, 'junction');
+  const overlay = join(root, 'inspect.yml');
+  writeFileSync(overlay, JSON.stringify([{ insert: [{ id: 'observe', name: './inspect.mjs' }] }]));
+  writeFileSync(
+    join(root, 'inspect.mjs'),
+    `import { runTool } from ${JSON.stringify(new URL('../../packages/tools/src/execution.js', import.meta.url).href)};
+    export const inject = ['harnessTools'];
+    export function apply(ctx) {
+      ctx.on('harness/start', async () => {
+        const tool = ctx.harnessTools.list().find(t => t.name === 'inspect');
+        const result = await runTool(tool, 'inspect', { path:'runtime' });
+        process.send(result.content[0].text);
+      });
+    }`,
+  );
+  // The two foreground processes keep stdin open. No model or provider is needed.
+  const readers = [home, alias].map((dir) => {
+    const child = fork(cli, ['headless', '--cwd', cwd, '--patch', overlay], {
+      env: { ...env, MINI_HARNESS_HOME: dir },
+      silent: true,
+      timeout: 40000,
+    });
+    const exit = once(child, 'exit');
+    const result = Promise.race([once(child, 'message'), exit.then(() => [])]);
+    return { child, exit, result };
+  });
+  try {
+    const ids = await Promise.all(
+      readers.map(async ({ child, result }) => {
+        const [text] = await result;
+        assert.match(text, /^@catyugu\/mini-harness@[^\s]+\nProfile: headless\nInstance: [a-f0-9-]{36}$/);
+        const id = text.split('Instance: ')[1];
+        assert.ok(
+          (await run('status', id)).includes('Profile headless, PID ' + child.pid + '), Instance ' + id),
+        );
+        return id;
+      }),
+    );
+    assert.equal(new Set([webId, ...ids]).size, 3);
+    const all = await run('status');
+    for (const id of [webId, ...ids]) assert.ok(all.includes(id));
+    await assert.rejects(run('stop'), /Specify an instance ID/);
+    await assert.rejects(
+      execute(process.execPath, [cli, 'status'], { env: { ...env, MINI_HARNESS_HOME: cwd } }),
+      { code: 1 },
+    );
+    assert.match(await run('stop', ids[0]), /stopped/);
+    assert.equal((await readers[0]!.exit)[0], 0);
+    assert.match(await run('status', ids[1]), /Profile headless/);
+    readers[1]!.child.kill('SIGKILL');
+    await readers[1]!.exit;
+    assert.equal(await run('status'), status);
+    assert.equal(existsSync(join(home, 'instances', ids[1] + '.json')), false);
+  } finally {
+    for (const { child } of readers) child.kill();
+    await Promise.all(readers.map(({ exit }) => exit));
+  }
+  assert.match(await run('stop'), /stopped/);
   await assert.rejects(run('status'), { code: 1 });
+  // Hold a real maintenance command open, kill its writer, and verify admission reopens.
+  const npmCli = join(root, 'hold.mjs');
+  writeFileSync(npmCli, "process.stdout.write('writing'); process.stdin.resume();");
+  const maintenance = execute(process.execPath, [cli, 'web', 'plugin', 'list'], {
+    env: { ...env, MINI_HARNESS_NPM_CLI: npmCli },
+    timeout: 30000,
+  });
+  const ended = once(maintenance.child, 'exit');
+  const failure = assert.rejects(maintenance);
+  try {
+    await Promise.race([
+      once(maintenance.child.stdout!, 'data'),
+      ended.then(() => assert.fail('Maintenance exited before writing')),
+    ]);
+    await assert.rejects(run('web', '--port', '0'), /Home is busy/);
+  } finally {
+    maintenance.child.kill('SIGKILL');
+    await failure;
+  }
+  assert.match(await run('web', '--from-default-profile', 'web', '--dump-config'), /core:web-server/);
 });
 
 test(
@@ -146,7 +236,10 @@ test(
       join(profile, 'entry.mjs'),
       `import { appendFileSync } from 'node:fs';
 appendFileSync(${JSON.stringify(imported)}, 'entry');
-export const cli = { options: { message: { type: 'string', short: 'm', description: 'Message' } } };
+export const cli = {
+  options: { message: { type: 'string', short: 'm', description: 'Message' } },
+  validate() { appendFileSync(${JSON.stringify(imported)}, 'validated'); }
+};
 export const inject = ['harnessLaunch'];
 export function apply(ctx) {
   appendFileSync(${JSON.stringify(applied)}, 'entry');
@@ -157,7 +250,7 @@ export function apply(ctx) {
   if (!Object.isFrozen(values)) throw new Error('Invocation arguments must be immutable');
   ctx.on('harness/open', () => {
     console.log(JSON.stringify(values));
-    ctx.harnessLaunch.shutdown();
+    process.stdin.once('data', () => ctx.harnessLaunch.shutdown());
   });
 }`,
     );
@@ -223,11 +316,26 @@ export function apply(ctx) {
     assert.equal(existsSync(applied), false);
     assert.equal(readFileSync(file, 'utf8'), source);
     const appArgs = ['--', '-m', 'status', '--quiet', '--dynamic'];
-    assert.equal(
-      (await command(...prefix, ...appArgs)).stdout,
-      JSON.stringify({ message: 'status', quiet: true, dynamic: true }) + '\n',
-    );
+    const launched = command(...prefix, ...appArgs);
+    await Promise.race([
+      once(launched.child.stdout!, 'data'),
+      launched.then(() => assert.fail('Exited before shutdown')),
+    ]);
+    // Shutdown must close this generation even while a concurrent launcher owns admission.
+    const gate = tryLease(join(home, '.admission.lock'));
+    assert.ok(gate);
+    try {
+      launched.child.stdin!.end('shutdown');
+      assert.equal(
+        (await launched).stdout,
+        JSON.stringify({ message: 'status', quiet: true, dynamic: true }) + '\n',
+      );
+    } finally {
+      gate[Symbol.dispose]();
+    }
+    assert.match((await command('stop')).stdout, /not running/);
     assert.equal(readFileSync(applied, 'utf8'), 'entry');
+    assert.equal(readFileSync(imported, 'utf8'), 'entryentryvalidated');
     for (const [name, short, pattern] of [
       ['message', 'q', /Conflicting CLI option --message/],
       ['other', 'm', /Conflicting CLI alias -m/],
@@ -251,29 +359,3 @@ export function apply(ctx) {
     assert.equal(existsSync(join(home, 'sessions')), false);
   },
 );
-
-test('port collisions fail promptly and release the instance lock', { timeout: 20000 }, async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'mini-harness-port-test-'));
-  const listener = createServer();
-  await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
-  t.after(async () => {
-    await new Promise<void>((resolve) => listener.close(() => resolve()));
-    rmSync(root, { recursive: true, force: true });
-  });
-  const address = listener.address();
-  assert.ok(address && typeof address === 'object');
-  const call = () =>
-    execute(
-      process.execPath,
-      [resolve('dist/bin/mini-harness.js'), 'web', '--cwd', root, '--port', String(address.port)],
-      { env: { ...process.env, MINI_HARNESS_HOME: join(root, 'home') }, timeout: 6000 },
-    );
-  await assert.rejects(call(), /HTTP port is already in use/);
-  await assert.rejects(call(), /HTTP port is already in use/);
-  await assert.rejects(
-    execute(process.execPath, [resolve('dist/bin/mini-harness.js'), 'status'], {
-      env: { ...process.env, MINI_HARNESS_HOME: join(root, 'home') },
-    }),
-    { code: 1 },
-  );
-});

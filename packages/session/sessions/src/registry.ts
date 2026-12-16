@@ -28,23 +28,33 @@ import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
-import { validateCatalog } from './catalog.ts';
 import { exportHistory } from './jsonl.ts';
 import { sha256, type HashedBytes } from '@mini-harness/platform/content-address';
-import type { SessionCatalog, SessionIdentity, SessionPersistence } from './persistence.ts';
+import {
+  SessionCommitError,
+  validateOwnership,
+  type SessionPersistence,
+  type SessionReader,
+  type SessionSnapshot,
+} from './persistence.ts';
+
+interface SessionView {
+  snapshot: SessionSnapshot;
+  scope?: ScopeKey;
+  projection?: { revision: string; index: HistoryIndex; history?: SessionHistory };
+  error?: string;
+}
 
 const emptyInitialization: SessionInitialization = { records: [], attachments: [] };
 
 export class SessionRegistry implements Sessions {
-  private state: SessionCatalog;
-  private catalogFailure?: DomainError;
+  private readonly views = new Map<string, SessionView>();
+  private failure?: SessionCommitError;
   private readonly deleting = new Set<string>();
   private readonly resources = new Set<SessionResources>();
   private readonly deletions = new Set<Promise<string[]>>();
-  private readonly histories = new Map<string, SessionHistory>();
-  private readonly runtimeScopes = new Map<string, ScopeKey>();
-  private readonly indexes = new Map<string, HistoryIndex>();
-  private readonly logErrors = new Map<string, string>();
+  private readonly writers = new Map<string, SessionLog>();
+  private readonly recent = new Set<string>();
   private closing = false;
   private resourceTransaction = Promise.resolve();
 
@@ -55,18 +65,70 @@ export class SessionRegistry implements Sessions {
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
     private readonly assertDeletable?: () => void,
   ) {
-    this.state = persistence.loadCatalog();
-    validateCatalog(this.state, this.workspaceService());
-    for (const record of this.state.sessions) {
-      Object.freeze(record.origin);
-      const history = new SessionHistory(record.id);
+    const snapshots = this.snapshots();
+    const workspaces = this.workspaceService();
+    const known = workspaces && new Set(workspaces.list().map(({ id }) => id));
+    for (const { record } of snapshots) {
+      const view = this.views.get(record.id)!;
+      if (record.workspaceId !== null && known && !known.has(record.workspaceId)) {
+        // A concurrent workspace removal may have unpublished this generation since list().
+        if (this.view(record.id)?.snapshot.generation !== view.snapshot.generation) continue;
+        throw new Error('Conversation refers to an unknown workspace');
+      }
       try {
-        persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
-        this.indexes.set(record.id, history.index);
+        using reader = this.persistence.open(view.snapshot);
+        this.load(view, reader);
       } catch (error) {
+        if (error instanceof DomainError && error.code === 'conflict') {
+          if (this.view(record.id)?.snapshot.generation !== view.snapshot.generation) continue;
+          throw error;
+        }
         this.fault(record.id, error);
       }
     }
+  }
+
+  private accept(snapshot: SessionSnapshot) {
+    const { record, generation } = snapshot;
+    const view = this.views.get(record.id);
+    if (view?.snapshot.generation === generation) {
+      view.snapshot = snapshot;
+      return view;
+    }
+    this.release(record.id);
+    const fresh: SessionView = { snapshot };
+    this.views.set(record.id, fresh);
+    return fresh;
+  }
+
+  private view(id: string) {
+    if (this.failure) return this.views.get(id);
+    const snapshot = this.persistence.stat(id);
+    if (snapshot) return this.accept(snapshot);
+    this.release(id);
+    this.views.delete(id);
+  }
+
+  private snapshots() {
+    if (this.failure) return [...this.views.values()].map((view) => view.snapshot);
+    const sessions = this.persistence.list();
+    const records = validateOwnership(sessions.map(({ record }) => record));
+    for (const snapshot of sessions) this.accept(snapshot);
+    for (const id of this.views.keys())
+      if (!records.has(id)) {
+        this.release(id);
+        this.views.delete(id);
+      }
+    return sessions;
+  }
+
+  private load(view: SessionView, reader: SessionReader) {
+    const { id } = view.snapshot.record;
+    const history = new SessionHistory(id);
+    history.loadEntries(reader.read());
+    this.recent.delete(id);
+    view.projection = { revision: reader.revision, index: history.index };
+    return history;
   }
 
   registerResources(resources: SessionResources) {
@@ -80,24 +142,13 @@ export class SessionRegistry implements Sessions {
     return [...this.resources].some((participant) => participant.busy?.(id));
   }
 
-  private assertCatalogValid() {
-    if (this.catalogFailure) throw this.catalogFailure;
+  private assertWritable() {
+    if (this.failure) throw this.failure;
   }
 
-  private commit(state: SessionCatalog) {
-    this.assertCatalogValid();
-    try {
-      this.persistence.commitCatalog(state);
-    } catch (cause) {
-      const error = new DomainError(
-        'unavailable',
-        'Could not commit the conversation catalog. Restart the Profile to reload it.',
-        { cause },
-      );
-      this.catalogFailure = error;
-      throw error;
-    }
-    this.state = state;
+  private rejectMutation(cause: unknown): never {
+    if (cause instanceof SessionCommitError) this.failure = cause;
+    throw cause;
   }
 
   private notify(id: string, commit?: SessionCommit) {
@@ -107,14 +158,14 @@ export class SessionRegistry implements Sessions {
   }
 
   list(workspaceId?: string | null) {
-    return this.state.sessions
-      .filter((entry) => workspaceId === undefined || entry.workspaceId === workspaceId)
-      .map((entry) => ({ ...entry }));
+    return this.snapshots()
+      .filter(({ record }) => workspaceId === undefined || record.workspaceId === workspaceId)
+      .map(({ record }) => ({ ...record }));
   }
 
   get(id: string) {
-    const entry = this.state.sessions.find((entry) => entry.id === id);
-    return entry && { ...entry };
+    const view = this.view(id);
+    if (view) return { ...view.snapshot.record };
   }
 
   private workspaceService(): WorkspacePort | undefined {
@@ -127,27 +178,28 @@ export class SessionRegistry implements Sessions {
   }
 
   scopeDescriptor(id: string) {
-    const record = this.get(id);
-    const key = this.scope(id);
-    if (record && key) {
-      const parent = this.parent(record);
-      return parent === undefined ? { key } : { key, parent };
-    }
+    const view = this.view(id);
+    if (!view) return;
+    const key = scopeParentOf(this.scopeFor(view))!;
+    const parent = this.parent(view.snapshot.record);
+    return parent === undefined ? { key } : { key, parent };
   }
 
   runScope(id: string): ScopeKey | undefined {
-    const record = this.get(id);
-    if (!record) return;
-    let key = this.runtimeScopes.get(id);
-    if (!key) {
-      const { ownerId, workspaceId } = record;
+    const view = this.view(id);
+    if (view) return this.scopeFor(view);
+  }
+
+  private scopeFor(view: SessionView): ScopeKey {
+    if (!view.scope) {
+      const { ownerId, workspaceId } = view.snapshot.record;
       const standing = createScopeKey(() => {
         if (ownerId) return this.runScope(ownerId);
         if (workspaceId) return this.workspaceService()?.scope(workspaceId);
       });
-      this.runtimeScopes.set(id, (key = createScopeKey(() => standing)));
+      view.scope = createScopeKey(() => standing);
     }
-    return key;
+    return view.scope;
   }
 
   scope(id: string) {
@@ -159,14 +211,19 @@ export class SessionRegistry implements Sessions {
     if (this.closing) throw new DomainError('unavailable', 'Agent service is unavailable during shutdown');
   }
 
-  assertAvailable(id: string) {
+  private available(id: string) {
     this.assertOpen();
-    this.assertCatalogValid();
+    this.assertWritable();
     if (this.deleting.has(id)) throw new DomainError('conflict', 'Conversation is being deleted');
-    const record = this.get(id);
-    if (!record) throw new DomainError('not_found', 'Conversation not found');
-    if (record.workspaceId) this.workspaceService()?.assertAvailable(record.workspaceId);
-    return record;
+    const view = this.view(id);
+    if (!view) throw new DomainError('not_found', 'Conversation not found');
+    const { workspaceId } = view.snapshot.record;
+    using _workspace = workspaceId ? this.workspaceService()?.retain(workspaceId) : undefined;
+    return view.snapshot;
+  }
+
+  assertAvailable(id: string) {
+    return { ...this.available(id).record };
   }
 
   /** Stop accepting work; existing writers remain available while runs drain. */
@@ -178,20 +235,23 @@ export class SessionRegistry implements Sessions {
 
   dispose() {
     this.closing = true;
-    for (const history of this.histories.values()) if (history instanceof SessionLog) history.close();
-    this.histories.clear();
+    for (const writer of this.writers.values()) writer.close();
+    this.writers.clear();
+    this.recent.clear();
+    this.views.clear();
   }
 
   private newSession(
     { ownerId = null, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
     id: string = randomUUID(),
-  ): SessionRecord {
+  ) {
     this.assertOpen();
-    this.assertCatalogValid();
+    this.assertWritable();
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
+    const parent = ownerId === null ? undefined : this.available(ownerId);
+    const owner = parent?.record;
     if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
     const requestedWorkspace = owner ? owner.workspaceId : workspaceId;
@@ -200,11 +260,10 @@ export class SessionRegistry implements Sessions {
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
-      if (!owner) workspaces.assertAvailable(targetWorkspace);
       const workspace = workspaces.get(targetWorkspace);
       workspaces.resolveRoot(workspace.path, workspace.id);
     }
-    return {
+    const record: SessionRecord = {
       id,
       title: title?.slice(0, 140) || 'New conversation',
       titleSource: title ? 'manual' : 'auto',
@@ -213,6 +272,7 @@ export class SessionRegistry implements Sessions {
       origin: origin === null ? null : Object.freeze({ ...origin }),
       createdAt: new Date().toISOString(),
     };
+    return { session: Object.freeze(record), owner: parent };
   }
 
   create(input: SessionCreation = {}) {
@@ -233,7 +293,7 @@ export class SessionRegistry implements Sessions {
     initial: SessionInitialization,
   ) {
     return this.transactResources(async () => {
-      await this.cleanResources();
+      await this.recover();
       let id: string | undefined;
       if (initial.key !== undefined) {
         if (typeof initial.key !== 'string' || !initial.key || initial.key.length > 256)
@@ -248,17 +308,19 @@ export class SessionRegistry implements Sessions {
         ].join('-');
         if (this.get(id)) return this.assertAvailable(id);
       }
-      const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
+      const source = origin === null ? undefined : this.available(origin.sessionId);
       let creation = input;
       if (source) {
-        const { title = `Branch · ${source.title}`.slice(0, 140) } = input;
-        creation = { ...input, title, workspaceId: source.workspaceId };
+        const { title = `Branch · ${source.record.title}`.slice(0, 140) } = input;
+        creation = { ...input, title, workspaceId: source.record.workspaceId };
       }
-      const session = Object.freeze(this.newSession(creation, origin, id));
+      const { session, owner } = this.newSession(creation, origin, id);
       initial.validate?.(session);
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
+          if (this.views.get(origin.sessionId)?.snapshot.generation !== source?.generation)
+            throw new DomainError('conflict', 'Conversation changed before forking');
           const branch = log.branch(origin.entryId);
           history.loadEntries(structuredClone(branch).map((entry, index) => ({ ...entry, seq: index + 1 })));
           for (const entry of log.entries()) {
@@ -293,111 +355,99 @@ export class SessionRegistry implements Sessions {
         uploads.set(file.id, file);
       }
 
-      if (!history.entries().length && !uploads.size) return this.publish(session, history);
-      const identity = { id: session.id, workspaceId: session.workspaceId };
-      this.commit({ ...this.state, pendingCleanup: [identity] });
+      for (const id of history.index.attachments) {
+        if (uploads.has(id)) continue;
+        const bytes = source && this.attachmentBytes(source, id);
+        if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+        uploads.set(id, { id, bytes });
+      }
+
+      let saved: SessionSnapshot | undefined;
       try {
-        for (const id of history.index.attachments) {
-          if (uploads.has(id)) continue;
-          const bytes = source && this.attachmentBytes(source, id);
-          if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
-          uploads.set(id, { id, bytes });
-        }
-        this.writeSnapshot(session, history, [...uploads.values()]);
+        using _workspace = session.workspaceId
+          ? this.workspaceService()!.retain(session.workspaceId)
+          : undefined;
+        saved = this.persistence.create({
+          record: session,
+          owner,
+          entries: history.entries(),
+          attachments: [...uploads.values()],
+        });
       } catch (cause) {
-        // The destination was never published, so it has no bound Profile scope to forget.
-        this.removePending([identity]);
+        if (cause instanceof DomainError) this.rejectMutation(cause);
         throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
       }
-      return this.publish(session, history);
+      if (!saved) return this.assertAvailable(session.id);
+      this.accept(saved);
+      this.membership(session.id);
+      return { ...saved.record };
     });
   }
 
-  private writeSnapshot(session: SessionRecord, history: SessionHistory, attachments: HashedBytes[]) {
-    const writer = this.persistence.openWriter(session, (entries) => {
-      if (entries.length) throw new Error('Snapshot destination already has history');
-    });
-    try {
-      for (const entry of history.entries()) writer.append(entry);
-      if (attachments.length) this.persistence.storeAttachments(session, attachments);
-    } finally {
-      writer.close();
-    }
-  }
-
-  private publish(session: SessionRecord, history: SessionHistory) {
-    const state = { ...this.state, sessions: [...this.state.sessions, session] };
-    delete state.pendingCleanup;
-    this.commit(state);
-    this.indexes.set(session.id, history.index);
-    void this.ctx
-      .parallel('session/membership-changed', session.id)
-      .catch((error) => this.ctx.logger.error(error));
-    this.notify(session.id);
-    return { ...session };
-  }
-
-  private replace(item: SessionRecord, patch: Pick<SessionRecord, 'title' | 'titleSource'>) {
-    const { id } = item;
-    const updated = { ...item, ...patch };
-    this.commit({
-      ...this.state,
-      sessions: this.state.sessions.map((entry) => (entry.id === id ? updated : entry)),
-    });
+  private membership(id: string) {
+    void this.ctx.parallel('session/membership-changed', id).catch((error) => this.ctx.logger.error(error));
     this.notify(id);
-    return { ...updated };
   }
 
   rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
-    const record = this.assertAvailable(id);
-    if (source === 'auto' && record.titleSource === 'manual') return record;
-    return this.replace(record, {
-      title: source === 'auto' ? title.slice(0, 72) : title,
-      titleSource: source,
-    });
+    const session = this.available(id);
+    if (source === 'auto') title = title.slice(0, 72);
+    try {
+      const updated = this.persistence.rename(session, { title, titleSource: source });
+      this.accept(updated);
+      this.notify(id);
+      return { ...updated.record };
+    } catch (cause) {
+      return this.rejectMutation(cause);
+    }
   }
 
   storeAttachments(id: string, files: readonly HashedBytes[]) {
-    const record = this.assertAvailable(id);
+    this.assertAvailable(id);
     for (const file of files) this.assertAttachmentIdentity(file);
-    if (files.length) this.persistence.storeAttachments(record, files);
+    if (files.length) this.writer(id).storeAttachments(files);
   }
 
   private assertAttachmentIdentity({ id, bytes }: HashedBytes) {
     if (sha256(bytes) !== id) throw new DomainError('invalid_input', 'Invalid attachment content identity');
   }
 
-  private attachmentBytes(record: SessionRecord, id: string) {
-    const bytes = this.persistence.readAttachment(record, id);
+  private attachmentBytes(session: SessionSnapshot, id: string) {
+    using reader = this.persistence.open(session);
+    const bytes = reader.readAttachment(id);
     if (bytes && sha256(bytes) !== id)
       throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
     return bytes;
   }
 
   localAttachmentDirectory(id: string) {
-    const record = this.assertAvailable(id);
-    return this.persistence.localAttachmentDirectory?.(record);
+    using reader = this.persistence.open(this.available(id));
+    return reader.localAttachmentDirectory;
   }
 
   readAttachment(id: string, contentId: string) {
-    const record = this.assertAvailable(id);
-    this.assertLogReadable(id);
-    if (this.indexes.get(id)?.attachments.has(contentId)) return this.attachmentBytes(record, contentId);
+    const session = this.available(id);
+    if (this.indexed(id, (index) => index.attachments.has(contentId)))
+      return this.attachmentBytes(session, contentId);
   }
 
   logError(id: string) {
-    return this.logErrors.get(id);
+    return this.view(id)?.error;
   }
 
   diagnostics() {
-    return [...this.logErrors].map(([id, message]) => ({ id, message }));
+    this.snapshots();
+    return [...this.views].flatMap(([id, { error }]) => (error ? [{ id, message: error }] : []));
   }
 
   private fault(id: string, error: unknown) {
-    this.histories.delete(id);
+    this.release(id);
+    const view = this.views.get(id);
+    if (!view) return;
+    delete view.projection;
     const detail = error instanceof Error ? error.message : String(error);
-    if (this.logErrors.get(id) === detail) return;
-    this.logErrors.set(id, detail);
+    if (view.error === detail) return;
+    view.error = detail;
     console.error('Conversation log ' + id, error);
     void this.ctx.parallel('session/log-fault', id).catch((error) => this.ctx.logger.error(error));
     this.notify(id);
@@ -407,6 +457,7 @@ export class SessionRegistry implements Sessions {
     try {
       return access();
     } catch (error) {
+      if (error instanceof DomainError && error.code === 'conflict') throw error;
       this.fault(id, error);
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.', {
         cause: error,
@@ -414,73 +465,101 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  private readHistory(record: SessionRecord) {
-    return this.accessHistory(record.id, () => {
-      const history = new SessionHistory(record.id);
-      history.loadEntries(this.persistence.readHistory(record));
-      return history;
-    });
-  }
-
-  private assertLogReadable(id: string) {
-    if (this.logErrors.has(id))
+  /** Full replay and indexed lookups share one generation and revision check. */
+  private history<T>(
+    id: string,
+    read: (history: SessionHistory) => T,
+    indexed?: (index: HistoryIndex, reader: SessionReader) => T,
+  ) {
+    const writer = this.writers.get(id);
+    if (writer) return read(writer);
+    const view = this.view(id);
+    if (!view) return;
+    if (view.error)
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+    return this.accessHistory(id, () => {
+      using reader = this.persistence.open(view.snapshot);
+      const cached = view.projection?.revision === reader.revision ? view.projection : undefined;
+      if (indexed && cached && !cached.history) return indexed(cached.index, reader);
+      const history = cached?.history ?? this.load(view, reader);
+      if (!indexed) {
+        view.projection!.history = history;
+        this.recent.delete(id);
+        this.recent.add(id);
+        if (this.recent.size > 32) {
+          const oldest = this.recent.values().next().value!;
+          this.recent.delete(oldest);
+          const projection = this.views.get(oldest)?.projection;
+          if (projection) delete projection.history;
+        }
+      }
+      return read(history);
+    });
   }
 
-  private readEntry(id: string, entryId: string, index: HistoryIndex) {
-    const log = this.histories.get(id);
-    if (log) return log.entry(entryId);
-    const seq = index.entries.get(entryId)?.seq;
-    if (seq === undefined) return;
-    const record = this.get(id)!;
-    return this.accessHistory(id, () => {
-      const entry = this.persistence.readEntry(record, seq);
-      if (entry.id !== entryId || entry.seq !== seq) throw new Error('Indexed session record has changed');
-      freezeJson(entry);
-      return entry;
-    });
+  private indexed<T>(
+    id: string,
+    read: (index: HistoryIndex, entry: (entryId: string) => ReturnType<SessionHistory['entry']>) => T,
+  ) {
+    return this.history(
+      id,
+      (history) => read(history.index, (key) => history.entry(key)),
+      (index, reader) =>
+        read(index, (key) => {
+          const seq = index.entries.get(key)?.seq;
+          if (seq === undefined) return;
+          const entry = reader.entry(seq);
+          if (entry.id !== key || entry.seq !== seq) throw new Error('Indexed session record has changed');
+          freezeJson(entry);
+          return entry;
+        }),
+    );
   }
 
   historyPosition(id: string): SessionHistoryPosition | undefined {
-    this.assertLogReadable(id);
-    return this.indexes.get(id)?.position;
+    return this.indexed(id, (index) => index.position);
   }
 
   entry(id: string, entryId: string) {
-    this.assertLogReadable(id);
-    const index = this.indexes.get(id);
-    if (index) return this.readEntry(id, entryId, index);
+    return this.indexed(id, (_, entry) => entry(entryId));
   }
 
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[] {
-    this.assertLogReadable(id);
-    const index = this.indexes.get(id);
-    const addresses = index?.records.get(namespace);
-    if (!index || !addresses) return [];
-    const candidates =
-      query && 'key' in query
-        ? [addresses.get(query.key)].filter((entryId) => entryId !== undefined)
-        : Array.from(addresses).flatMap(([key, entryId]) =>
-            !query?.keyPrefix || key.startsWith(query.keyPrefix) ? [entryId] : [],
-          );
-    const limit = query && 'limit' in query ? query.limit : undefined;
-    const after = query && 'after' in query ? (query.after ?? 0) : 0;
-    const ordered = candidates
-      .filter((entryId) => index.entries.get(entryId)!.seq > after)
-      .sort((left, right) => index.entries.get(left)!.seq - index.entries.get(right)!.seq);
-    const selected = ordered.slice(limit === undefined ? 0 : Math.max(0, ordered.length - limit));
-    return selected.map((entryId) => {
-      const entry = recordIn<Data>(this.readEntry(id, entryId, index), namespace);
-      if (!entry) throw new Error('Invalid indexed plugin record');
-      return entry;
-    });
+    return (
+      this.indexed(id, (index, read) => {
+        const addresses = index.records.get(namespace);
+        if (!addresses) return [];
+        const candidates =
+          query && 'key' in query
+            ? [addresses.get(query.key)].filter((entryId) => entryId !== undefined)
+            : Array.from(addresses).flatMap(([key, entryId]) =>
+                !query?.keyPrefix || key.startsWith(query.keyPrefix) ? [entryId] : [],
+              );
+        const limit = query && 'limit' in query ? query.limit : undefined;
+        const after = query && 'after' in query ? (query.after ?? 0) : 0;
+        const ordered = candidates
+          .filter((entryId) => index.entries.get(entryId)!.seq > after)
+          .sort((left, right) => index.entries.get(left)!.seq - index.entries.get(right)!.seq);
+        const selected = ordered.slice(limit === undefined ? 0 : Math.max(0, ordered.length - limit));
+        return selected.map((entryId) => {
+          const entry = recordIn<Data>(read(entryId), namespace);
+          if (!entry) throw new Error('Invalid indexed plugin record');
+          return entry;
+        });
+      }) ?? []
+    );
   }
 
   log(id: string): SessionLogPort {
-    const existing = this.histories.get(id);
-    if (existing instanceof SessionLog) return this.rememberHistory(id, existing);
-    const record = this.assertAvailable(id);
-    if (this.logErrors.has(id) && this.busy(id))
+    return this.writer(id);
+  }
+
+  private writer(id: string): SessionLog {
+    const existing = this.writers.get(id);
+    if (existing) return existing;
+    const record = this.available(id);
+    const view = this.views.get(id)!;
+    if (view.error && this.busy(id))
       throw new DomainError('unavailable', 'The conversation must finish before reopening its log');
     const log = this.accessHistory(
       id,
@@ -489,35 +568,34 @@ export class SessionRegistry implements Sessions {
           record,
           this.persistence,
           (commit) => this.notify(id, commit),
-          (error) => {
-            this.histories.delete(id);
-            this.indexes.delete(id);
-            this.fault(id, error);
-          },
+          (error) => this.fault(id, error),
           (record) => this.ctx.bail('session/display-group', id, record),
         ),
     );
-    this.indexes.set(id, log.index);
-    if (this.logErrors.delete(id)) this.notify(id);
-    return this.rememberHistory(id, log);
+    this.recent.delete(id);
+    delete view.projection;
+    if (view.error) {
+      delete view.error;
+      this.notify(id);
+    }
+    this.writers.set(id, log);
+    for (const key of this.writers.keys()) {
+      if (this.writers.size <= 32) break;
+      if (key !== id && !this.busy(key)) this.release(key);
+    }
+    return log;
   }
 
-  private rememberHistory<History extends SessionHistory>(id: string, history: History): History {
-    this.histories.delete(id);
-    this.histories.set(id, history);
-    for (const [key, candidate] of this.histories) {
-      if (this.histories.size <= 32) break;
-      if (key === id || this.busy(key)) continue;
-      if (candidate instanceof SessionLog) candidate.close();
-      this.histories.delete(key);
-    }
-    return history;
+  private release(id: string) {
+    this.recent.delete(id);
+    this.writers.get(id)?.close();
+    this.writers.delete(id);
   }
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
-    this.assertLogReadable(id);
-    const history = this.histories.get(id) ?? this.readHistory(this.assertAvailable(id));
-    return read(this.rememberHistory(id, history));
+    const history = this.history(id, (value) => value);
+    if (!history) throw new DomainError('not_found', 'Conversation not found');
+    return read(history);
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {
@@ -562,41 +640,60 @@ export class SessionRegistry implements Sessions {
     let record = this.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
     while (record.ownerId !== null) {
-      record = this.get(record.ownerId)!;
+      record = this.get(record.ownerId);
+      if (!record) throw new DomainError('conflict', 'Conversation ancestry changed during lookup');
       records.push(record);
     }
     return records;
   }
 
-  descendants(ids: string[]) {
-    if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !this.get(id)))
-      throw new DomainError('invalid_input', 'Unknown conversation');
-    const children = new Map<string | null, string[]>();
-    for (const { id, ownerId } of this.state.sessions) {
-      const siblings = children.get(ownerId) ?? [];
-      siblings.push(id);
-      children.set(ownerId, siblings);
+  private ownedTree(ids: string[]) {
+    const records = new Map<string, SessionSnapshot>();
+    const children = new Map<string, string[]>();
+    for (const session of this.snapshots()) {
+      const { record } = session;
+      records.set(record.id, session);
+      if (!record.ownerId) continue;
+      const siblings = children.get(record.ownerId) ?? [];
+      siblings.push(record.id);
+      children.set(record.ownerId, siblings);
     }
+    if (!Array.isArray(ids) || ids.some((id) => !records.has(id)))
+      throw new DomainError('invalid_input', 'Unknown conversation');
     const selected = new Set(ids);
     for (const id of selected) for (const child of children.get(id) ?? []) selected.add(child);
-    return [...selected];
+    return [...selected].map((id) => records.get(id)!);
+  }
+
+  descendants(ids: string[]) {
+    return this.ownedTree(ids).map(({ record }) => record.id);
   }
 
   modifiedAt(record: SessionRecord) {
-    const latest = this.indexes.get(record.id)?.modifiedAt;
+    if (this.views.get(record.id)?.error) return record.createdAt;
+    const latest = this.indexed(record.id, (index) => index.modifiedAt);
     return latest && latest > record.createdAt ? latest : record.createdAt;
   }
 
   export(ids: string[]) {
-    return this.descendants(ids).map((id) => {
-      const record = this.assertAvailable(id);
+    return this.ownedTree(ids).map((session) => {
+      const { record } = session;
+      const { id } = record;
+      if (this.available(id).generation !== session.generation)
+        throw new DomainError('conflict', 'Conversation changed during export');
       if (this.busy(id))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
-      this.assertLogReadable(id);
-      const history = this.readHistory(record);
+      if (this.views.get(id)?.error)
+        throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+      const history = this.accessHistory(id, () => {
+        using reader = this.persistence.open(session);
+        const history = new SessionHistory(id);
+        history.loadEntries(reader.read());
+        return history;
+      });
       const attachments: Record<string, string> = {};
       for (const contentId of history.index.attachments) {
-        const bytes = this.attachmentBytes(record, contentId);
+        const bytes = this.attachmentBytes(session, contentId);
         if (!bytes) throw new Error('Missing uploaded attachment: ' + contentId);
         attachments[contentId] = bytes.toString('base64');
       }
@@ -604,75 +701,54 @@ export class SessionRegistry implements Sessions {
     });
   }
 
-  delete(ids: string[]) {
+  async delete(ids: string[]) {
     this.assertOpen();
-    return this.deleteOwnedTree(ids);
+    this.assertWritable();
+    return this.remove(this.ownedTree(ids));
   }
 
-  /** Workspace removal has already reserved its catalog entry. */
   removeWorkspaceSessions(workspaceId: string) {
     this.assertOpen();
-    return this.deleteOwnedTree(this.list(workspaceId).map(({ id }) => id));
+    this.assertWritable();
+    return this.remove(this.snapshots().filter(({ record }) => record.workspaceId === workspaceId));
   }
 
-  private deleteOwnedTree(ids: string[]) {
+  private remove(records: readonly SessionSnapshot[]) {
     this.assertDeletable?.();
-    const operation = this.deleteTree(ids).finally(() => this.deletions.delete(operation));
+    const operation = this.drainAndRemove(records).finally(() => this.deletions.delete(operation));
     this.deletions.add(operation);
     return operation;
   }
 
-  private async deleteTree(ids: string[]) {
-    this.assertCatalogValid();
-    const all = this.descendants(ids);
-    if (all.some((id) => this.deleting.has(id)))
+  private async drainAndRemove(records: readonly SessionSnapshot[]) {
+    const ids = records.map(({ record }) => record.id);
+    if (ids.some((id) => this.deleting.has(id)))
       throw new DomainError('conflict', 'Conversation is being deleted');
-    for (const id of all) this.deleting.add(id);
+    for (const id of ids) this.deleting.add(id);
     try {
-      Object.freeze(all);
+      Object.freeze(ids);
       const settled = await Promise.allSettled(
-        [...this.resources].map(async (participant) => participant.drain(all)),
+        [...this.resources].map(async (participant) => participant.drain(ids)),
       );
       const errors = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
       if (errors.length) throw new AggregateError(errors, 'Session resources could not be drained');
-      await this.transactResources(() => this.deleteRecords(all));
-      return all;
+      await this.transactResources(async () => {
+        await this.recover();
+        for (const id of ids) this.release(id);
+        await this.persistence.remove(records, async (removed) => {
+          for (const id of removed) this.views.delete(id);
+          try {
+            await this.forget(removed);
+          } finally {
+            for (const id of removed) this.membership(id);
+          }
+        });
+      });
+      return ids;
+    } catch (cause) {
+      return this.rejectMutation(cause);
     } finally {
-      for (const id of all) this.deleting.delete(id);
-    }
-  }
-
-  private async deleteRecords(all: string[]) {
-    await this.cleanResources();
-    if (!all.length) return;
-    this.assertCatalogValid();
-    const chosen = new Set(all);
-    const pendingCleanup = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
-    for (const record of pendingCleanup) this.persistence.checkRemoval(record);
-    for (const id of all) {
-      const history = this.histories.get(id);
-      if (history instanceof SessionLog) history.close();
-      this.histories.delete(id);
-    }
-    this.commit({
-      version: this.state.version,
-      sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
-      pendingCleanup,
-    });
-    for (const id of all) {
-      this.logErrors.delete(id);
-      this.indexes.delete(id);
-      this.runtimeScopes.delete(id);
-    }
-    try {
-      await this.cleanResources();
-    } finally {
-      for (const id of all) {
-        void this.ctx
-          .parallel('session/membership-changed', id)
-          .catch((error) => this.ctx.logger.error(error));
-        this.notify(id);
-      }
+      for (const id of ids) this.deleting.delete(id);
     }
   }
 
@@ -686,20 +762,19 @@ export class SessionRegistry implements Sessions {
   }
 
   recoverCleanup() {
-    return this.transactResources(() => this.cleanResources());
+    return this.transactResources(() => this.recover());
   }
 
-  private async cleanResources() {
-    const pending = this.state.pendingCleanup;
-    if (!pending?.length) return;
-    this.assertCatalogValid();
-    await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
-    this.removePending(pending);
+  private async forget(ids: readonly string[]) {
+    await this.forgetScopes?.(ids.map<ScopeAddress>((id) => `session:${id}`));
   }
 
-  private removePending(pending: readonly SessionIdentity[]) {
-    this.assertCatalogValid();
-    for (const entry of pending) this.persistence.remove(entry);
-    this.commit({ version: this.state.version, sessions: this.state.sessions });
+  private async recover() {
+    this.assertWritable();
+    try {
+      await this.persistence.recover((ids) => this.forget(ids));
+    } catch (cause) {
+      this.rejectMutation(cause);
+    }
   }
 }

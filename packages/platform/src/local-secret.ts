@@ -4,7 +4,7 @@ import { writeJson } from './json.ts';
 
 const windows = process.platform === 'win32';
 
-function requirePrivateDirectory(path: string) {
+export function requirePrivateDirectory(path: string) {
   const directory = lstatSync(path);
   if (
     !directory.isDirectory() ||

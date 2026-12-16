@@ -2,18 +2,22 @@
 
 English | [中文](session-log.zh.md)
 
-[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, indexes and writer lifetime. [Session FS](../packages/session/session-fs/README.md) provides the default physical layout. A model adapter receives a projection, not a writable history.
+[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, projections and writer lifetime. [Session FS](../packages/session/session-fs/README.md) owns the default physical layout and file indexes. A model adapter receives a projection, not a writable history.
 
 ## Files under Harness Home
 
-| Path                           | Contents                                                                                             |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `sessions.json`                | Version 3 catalog: identity, workspace, owner, fork origin, title, creation time and pending cleanup |
-| `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound`               |
-| `attachments/<id>/<sha256>`    | Original uploads deduplicated within one conversation                                                |
-| `storages/workspace.json`      | Workspace registry, separate from the conversation catalog                                           |
+| Path                           | Contents                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `sessions.json`                | Version 3 catalog: published conversations and pending cleanup                         |
+| `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
+| `attachments/<id>/<sha256>`    | Original uploads deduplicated within one conversation                                  |
+| `storages/workspace.json`      | Workspace registry, separate from session metadata                                     |
 
-Do not edit a live log. Unsupported catalog or log versions are rejected without conversion. For older data, preserve the entire Home, inspect or export with the corresponding release and use a separate Home for a new format. Replacing a Profile does not isolate session storage.
+The version 3 catalog needs no migration. Its rows retain their order. An existing row without a generation keeps a stable identity until deletion; recreating the same ID gives it a new generation. The generation is private to Session FS, not part of exported conversation records.
+
+Stop all instances before changing versions and back up the entire Home. A Home from an experimental build with `sessions/records/` is rejected, not treated as empty. To retrieve those conversations, run the matching build on a private copy of the Home and export from that copy. Preserve the original, including uploads and any backup. Do not combine the layouts or run different builds on the same Home.
+
+Do not edit live logs. Replacing a Profile does not isolate session storage.
 
 ## Append and recovery
 
@@ -42,10 +46,10 @@ Context splices replace effective messages without changing full history. Displa
 
 ## Delivery and diagnostics
 
-[Conversation](../packages/conversation/conversation/README.md) persists accepted inputs, acknowledgements and pauses independently of the selected branch. Stop pauses automatic delivery across restarts. A new user input can resume it. `runs/history` tracks admission and settlement. Startup marks unfinished Runs interrupted. Retry before delivery reuses the accepted message; after delivery it continues the branch.
+[Conversation](../packages/conversation/conversation/README.md) persists accepted inputs, acknowledgements and pauses independently of the selected branch. Stop pauses automatic delivery across restarts. A new user input can resume it. `runs/history` tracks admission and settlement. At startup an unfinished Run is only a candidate for recovery. The instance that acquires the writer checks the latest log again before marking it interrupted. Live writers and already settled Runs are left alone. Retry before delivery reuses the accepted message; after delivery it continues the branch.
 
 `runs/model-requests` records request settings and `taskId` before streaming, including independent manual compaction. Attempts reference the request and can add timing and provider usage. [Model Audit](../packages/conversation/model-audit/README.md) stores replay data separately, referring to content-addressed tool schemas and message changes.
 
 ## Export and deletion
 
-Export requires idle conversations and includes owned descendants. The version 4 export contains metadata, full JSONL in `log` and base64 originals in `attachments`. Treat it as sensitive. Deletion seals the tree, drains participants, commits catalog removal with `pendingCleanup` and then removes scoped configuration and storage. Startup finishes committed cleanup. There is no archive. Workspace removal does not delete project files.
+Export requires idle conversations and includes owned descendants. The version 4 export contains metadata, full JSONL in `log` and base64 originals in `attachments`. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. There is no archive. Workspace removal does not delete project files.

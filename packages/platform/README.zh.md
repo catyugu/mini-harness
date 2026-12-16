@@ -13,3 +13,5 @@
 - `platform/modules`：解析 ESM 地址，调用 `contributeFrontend(ctx, platform, module)` 为当前激活实例注册前端，不直接导入前端。配置和模块解析都以对应 Loader 条目为准。
 
 `MINI_HARNESS_HOME` 可覆盖 `~/.mini-harness`。[工作区](../workspaces/README.zh.md)负责规范化身份，[会话](../session/sessions/README.zh.md)负责恢复，[文件访问](../files/file-access/README.zh.md)提供有根目录约束的视图。子进程由[进程服务](../system/process/README.zh.md)管理。
+
+`platform/lease` 复用已有的 Koffi，在 Unix 上以 `flock`、在 Windows 上以 `LockFileEx` 锁定持久的私有旁文件。`tryLease` 不等待，释放句柄或进程退出时内核会解锁。`acquireLease` 异步等待，有时限且可以取消。`withLease` 仅用于短时同步修改，争用超过 40 毫秒即停止重试。不能替换使用中的旁文件，不能持有整份文档的租约等待网络，也不能根据文件是否存在判断所有权。

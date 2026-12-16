@@ -16,7 +16,7 @@ Specify a name. A first start of `web` or `headless` creates its template and em
 | `mini-harness rescue --from-default-profile web --dump-config` | **Replace** the named Profile with the Web template and show the result |
 | `mini-harness rescue --patch ./extra.yml --no-open`            | Add a temporary layer for this launch                                   |
 
-**Use an unused name for experiments.** `--from-default-profile` replaces the selected directory, including patches and installed dependencies, even with a dump. Shared credentials and domain data outside it survive. Starts, replacement and package operations require exclusive Home ownership. Use `mini-harness stop` before switching.
+**Use an unused name for experiments.** `--from-default-profile` replaces the selected directory, including patches and installed dependencies, even with a dump. Shared credentials and domain data outside it survive. Multiple instances may share a Profile and Home. Stop all instances in that Home before replacing a template or managing plugin packages. Read-only inspection can run while they are active.
 
 ## Requirements and switches
 

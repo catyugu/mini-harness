@@ -1,14 +1,15 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { closeSync, lstatSync, openSync, realpathSync, rmSync } from 'node:fs';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { closeSync, openSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Paths } from '@mini-harness/platform';
 import { createConnection, createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
-import { readLocalSecret, writeLocalSecret } from '@mini-harness/platform/local-secret';
+import { discover, registerInstance, type Control } from './instances.ts';
 
-export interface InstanceStatus {
+interface InstanceStatus {
+  id: string;
   pid: number;
   profile: string;
   phase: 'starting' | 'running' | 'stopping';
@@ -21,111 +22,69 @@ interface InstanceControl {
 }
 
 type Operation = 'status' | 'stop';
-type LockAddress = { path: string } | { host: string; port: number };
-
 const controlTimeoutMs = 1500;
-const requestLimit = 72;
-const responseLimit = 8192;
-const controlFile = 'instance-control.json';
-const controlFormat = /^(0|1):([a-f0-9]{64})$/;
-const unavailable = ['EACCES', 'EPERM', 'EAFNOSUPPORT', 'EPROTONOSUPPORT'];
+const host = '127.0.0.1';
 
-function lockAddresses(home: string): LockAddress[] {
-  const physicalHome = realpathSync(home);
-  const hash = createHash('sha256')
-    .update(process.platform === 'win32' ? physicalHome.toLowerCase() : physicalHome)
-    .digest('hex');
-  const name = 'mini-harness-' + hash.slice(0, 32);
-  const fallback = { host: '127.0.0.1', port: 49152 + (parseInt(hash.slice(0, 4), 16) % 16384) };
-  if (process.platform === 'win32') return [{ path: '\\\\.\\pipe\\' + name }];
-  return process.platform === 'linux' ? [{ path: '\0' + name }, fallback] : [fallback];
+function sign(key: string, message: string) {
+  return createHmac('sha256', key).update(message).digest('hex');
 }
 
-/** Names the instance that holds a home, and the home itself, in a refusal message. */
-function instanceHolder(home: string, status: InstanceStatus) {
-  const { phase, profile, pid } = status;
-  return `mini-harness is already ${phase} (Profile ${profile}, PID ${pid}) for ${home}`;
-}
-
-async function busyMessage(home: string) {
-  const running = await requestInstance(home, 'status').catch(() => undefined);
-  return running ? instanceHolder(home, running) : `mini-harness is already running or starting for ${home}`;
-}
-
-export async function lockInstance(home: string, control?: InstanceControl): Promise<() => Promise<void>> {
-  const addresses = lockAddresses(home);
-  const keyFile = join(home, controlFile);
-  const key = control && randomBytes(32).toString('hex');
-  const sockets = new Set<Socket>();
-  const lock = createServer((socket) => {
-    if (!control || !key) {
-      socket.destroy();
-      return;
-    }
-    sockets.add(socket);
-    socket.once('close', () => sockets.delete(socket));
-    socket.on('error', () => socket.destroy());
-    socket.setTimeout(controlTimeoutMs, () => socket.destroy());
-    let request = '';
-    socket.on('data', (chunk: Buffer) => {
-      if (request.length + chunk.length > requestLimit) {
-        socket.destroy();
-        return;
-      }
-      request += chunk.toString('ascii');
-      if (!request.endsWith('\n')) return;
-      socket.removeAllListeners('data');
-      const match = /^(status|stop) ([a-f0-9]{64})\n$/.exec(request);
-      if (!match?.[2] || !timingSafeEqual(Buffer.from(match[2]), Buffer.from(key))) {
-        socket.destroy();
-        return;
-      }
-      const status = control.status(match[1] === 'stop' ? 'stop' : 'status');
-      socket.end(JSON.stringify(status), () => {
-        if (match[1] === 'stop') control.shutdown();
-      });
-    });
-  });
-  const close = async () => {
-    for (const socket of sockets) socket.destroy();
-    await new Promise<void>((done) => lock.close(() => done()));
-  };
-  let selected = 0;
-  for (const [index, address] of addresses.entries()) {
-    try {
-      await new Promise<void>((done, reject) => {
-        lock.once('error', reject);
-        lock.listen(address, () => {
-          lock.off('error', reject);
-          done();
+// Do not send the credential to a stale or reused port.
+export async function register<T>(
+  home: string,
+  id: string,
+  control: InstanceControl,
+  prepare: (requireOffline: () => void) => Promise<T | undefined>,
+) {
+  return registerInstance(home, id, prepare, async () => {
+    const key = randomBytes(32).toString('hex');
+    const sockets = new Set<Socket>();
+    const server = createServer((socket) => {
+      sockets.add(socket);
+      socket.once('close', () => sockets.delete(socket));
+      socket.on('error', () => socket.destroy());
+      socket.setTimeout(controlTimeoutMs, () => socket.destroy());
+      let request = '';
+      socket.on('data', (chunk: Buffer) => {
+        if (request.length + chunk.length > 108) return void socket.destroy();
+        request += chunk.toString('ascii');
+        if (!request.endsWith('\n')) return;
+        socket.removeAllListeners('data');
+        const match = /^(status|stop) ([a-f0-9]{32}) ([a-f0-9]{64})\n$/.exec(request);
+        if (
+          !match ||
+          !timingSafeEqual(
+            Buffer.from(match[3]!),
+            Buffer.from(sign(key, id + ' ' + match[1] + ' ' + match[2])),
+          )
+        )
+          return void socket.destroy();
+        const operation = match[1] === 'stop' ? 'stop' : 'status';
+        const response = JSON.stringify(control.status(operation));
+        socket.end(sign(key, match[2] + response) + ' ' + response, () => {
+          if (operation === 'stop') control.shutdown();
         });
       });
-      selected = index;
-      break;
-    } catch (error) {
-      lock.removeAllListeners('error');
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'EADDRINUSE') throw Object.assign(new Error(await busyMessage(home)), { code });
-      if (index === addresses.length - 1 || !unavailable.includes(code ?? '')) throw error;
+    });
+    async function close() {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((done) => server.close(() => done()));
     }
-  }
-  try {
-    if (key) writeLocalSecret(keyFile, `${selected}:${key}`);
-  } catch (error) {
-    await close();
-    throw error;
-  }
-  return async () => {
     try {
-      if (key) rmSync(keyFile, { force: true });
-    } finally {
+      server.listen(0, host);
+      await once(server, 'listening');
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('No local control endpoint');
+      return { port: address.port, key, close };
+    } catch (error) {
       await close();
+      throw error;
     }
-  };
+  });
 }
 
-function readStatus(value: unknown): InstanceStatus | undefined {
-  if (!value || typeof value !== 'object') return;
+function readStatus(value: unknown, id: string): InstanceStatus | undefined {
+  if (!value || typeof value !== 'object' || !('id' in value) || value.id !== id) return;
   const { pid, profile, phase, details } = value as Partial<InstanceStatus>;
   if (
     typeof pid === 'number' &&
@@ -136,60 +95,45 @@ function readStatus(value: unknown): InstanceStatus | undefined {
     Array.isArray(details) &&
     details.every((detail) => typeof detail === 'string')
   )
-    return { pid, profile, phase, details };
+    return { id, pid, profile, phase, details };
 }
 
-function exchange(address: LockAddress, request: string): Promise<InstanceStatus | undefined> {
-  return new Promise((resolve, reject) => {
-    const socket = createConnection(address);
-    const timeout = setTimeout(() => socket.destroy(), controlTimeoutMs);
+async function exchange({ id, key, port }: Control, operation: Operation) {
+  const nonce = randomBytes(16).toString('hex');
+  const request = operation + ' ' + nonce;
+  const socket = createConnection({ host, port });
+  const deadline = setTimeout(() => socket.destroy(new Error('Instance timed out: ' + id)), controlTimeoutMs);
+  try {
+    socket.write(request + ' ' + sign(key, id + ' ' + request) + '\n');
     const chunks: Buffer[] = [];
     let size = 0;
-    socket.once('connect', () => socket.write(request));
-    socket.on('data', (chunk: Buffer) => {
+    for await (const chunk of socket) {
       size += chunk.length;
-      if (size > responseLimit) socket.destroy();
-      else chunks.push(chunk);
-    });
-    socket.once('end', () => {
-      if (!size) return;
-      try {
-        resolve(readStatus(JSON.parse(Buffer.concat(chunks).toString('utf8'))));
-      } catch (error) {
-        reject(error);
-      }
-    });
-    socket.once('error', (error: NodeJS.ErrnoException) => {
-      if (!['ENOENT', 'ECONNREFUSED', 'ECONNRESET', ...unavailable].includes(error.code ?? '')) reject(error);
-    });
-    socket.once('close', () => {
-      clearTimeout(timeout);
-      resolve(undefined);
-    });
-  });
-}
-
-export async function requestInstance(
-  home: string,
-  operation: Operation,
-): Promise<InstanceStatus | undefined> {
-  if (!lstatSync(home, { throwIfNoEntry: false })) return;
-  const credential = readLocalSecret(join(home, controlFile));
-  if (!credential) return;
-  const match = controlFormat.exec(credential);
-  const address = match && lockAddresses(home)[Number(match[1])];
-  if (!match || !address) throw new Error('Invalid instance control key');
-  return exchange(address, operation + ' ' + match[2] + '\n');
+      if (size > 8192) throw new Error('Invalid instance response');
+      chunks.push(chunk);
+    }
+    const response = Buffer.concat(chunks).toString();
+    const body = response.slice(65);
+    if (response.slice(0, 65) !== sign(key, nonce + body) + ' ')
+      throw new Error('Unauthenticated instance: ' + id);
+    const status = readStatus(JSON.parse(body), id);
+    if (!status) throw new Error('Invalid instance status: ' + id);
+    return status;
+  } finally {
+    clearTimeout(deadline);
+    socket.destroy();
+  }
 }
 
 export async function detachProfile(argv: readonly string[], paths: Paths) {
+  const id = randomUUID();
   const log = join(paths.home, 'server.log');
   const output = openSync(log, 'a', 0o600);
   let child;
   try {
     child = spawn(process.execPath, argv, {
       cwd: paths.cwd,
-      env: { ...process.env, MINI_HARNESS_HOME: paths.home, MINI_HARNESS_DETACHED_CHILD: '1' },
+      env: { ...process.env, MINI_HARNESS_HOME: paths.home, MINI_HARNESS_DETACHED_INSTANCE: id },
       detached: true,
       stdio: ['ignore', output, output],
       windowsHide: true,
@@ -201,9 +145,10 @@ export async function detachProfile(argv: readonly string[], paths: Paths) {
     await once(child, 'spawn');
     const deadline = Date.now() + 30000;
     while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) {
-      const status = await requestInstance(paths.home, 'status');
+      const [control] = await discover(paths.home, id);
+      const status = control && (await exchange(control, 'status'));
       if (status && status.pid === child.pid && status.phase === 'running') {
-        console.log('mini-harness started independently (PID ' + child.pid + ')');
+        console.log('mini-harness started independently (PID ' + child.pid + '), Instance ' + id);
         for (const detail of status.details) console.log(detail);
         return;
       }
@@ -219,33 +164,45 @@ export async function detachProfile(argv: readonly string[], paths: Paths) {
   }
 }
 
-export async function controlInstance(home: string, operation: Operation) {
-  const status = await requestInstance(home, operation);
-  if (!status) {
-    console.log('mini-harness is not running');
+function describe(status: InstanceStatus) {
+  return (
+    'mini-harness is ' +
+    status.phase +
+    ' (Profile ' +
+    status.profile +
+    ', PID ' +
+    status.pid +
+    '), Instance ' +
+    status.id
+  );
+}
+
+export async function controlInstance(home: string, operation: Operation, id?: string) {
+  const controls = await discover(home, id);
+  if (!controls.length) {
+    console.log(id ? 'Instance ' + id + ' is not running' : 'mini-harness is not running');
     return operation === 'status' ? 1 : 0;
   }
   if (operation === 'status') {
-    const line = `mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`;
-    console.log([line, ...status.details].join(' '));
+    const statuses = await Promise.all(controls.map((entry) => exchange(entry, 'status')));
+    for (const status of statuses) console.log([describe(status), ...status.details].join(' '));
     return 0;
   }
+  if (controls.length !== 1)
+    throw new Error(
+      'Specify an instance ID with mini-harness stop <instance-id>:\n' +
+        controls.map(({ id }) => id).join('\n'),
+    );
+  const target = controls[0]!;
+  await exchange(target, 'stop');
   const deadline = Date.now() + 10000;
   do {
-    await sleep(100);
-    const current = await requestInstance(home, 'status');
-    if (current?.pid === status.pid) continue;
-    if (!current) {
-      try {
-        const unlock = await lockInstance(home);
-        await unlock();
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') continue;
-        throw error;
-      }
+    await sleep(75);
+    const [current] = await discover(home, target.id);
+    if (!current || current.key !== target.key) {
+      console.log('mini-harness stopped: ' + target.id);
+      return 0;
     }
-    console.log('mini-harness stopped');
-    return 0;
   } while (Date.now() < deadline);
-  throw new Error('mini-harness is still shutting down');
+  throw new Error('Instance is still shutting down: ' + target.id);
 }

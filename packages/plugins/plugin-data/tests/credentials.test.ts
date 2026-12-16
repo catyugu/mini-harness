@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -24,6 +24,14 @@ records:
     kind: 'api-key',
     key: 'first-secret',
   });
+  await assert.rejects(
+    document.modify('llm-pi-ai/openai', () => {
+      writeFileSync(file, readFileSync(file, 'utf8').replace('changed-secret', 'external'));
+      return { kind: 'api-key', key: 'stale' };
+    }),
+    { code: 'conflict' },
+  );
+  assert.deepEqual(document.read('llm-pi-ai/openai'), { kind: 'api-key', key: 'external' });
   writeFileSync(file, 'version: 1\nrecords: [must-not-appear-in-diagnostics\n');
   assert.throws(
     () => new CredentialDocument(file),

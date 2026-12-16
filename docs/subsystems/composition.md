@@ -2,7 +2,7 @@
 
 English | [中文](composition.zh.md)
 
-[Host](../../packages/app/host/README.md) owns the Home lease. [Profile](../../packages/app/profile/README.md) creates the root Context and launches the chosen [YAML composition](../profiles.md). Include and Loader have different jobs: one resolves and writes layers, the other owns the Entry Tree.
+[Host](../../packages/app/host/README.md) registers each instance and keeps offline maintenance separate from active instances. [Profile](../../packages/app/profile/README.md) creates the root Context and launches the chosen [YAML composition](../profiles.md). Include and Loader have different jobs: one resolves and writes layers, the other owns the Entry Tree.
 
 1. The launcher selects a Profile. Plain inspection is read-only; starts, package operations and template replacement need exclusive access. [Cordis](../cordis.md) activates consumers when their dependencies appear.
 2. [Scoped providers](../scoped-providers.md) map domain identities and ancestry into groups. Their Fibers own the resulting children.

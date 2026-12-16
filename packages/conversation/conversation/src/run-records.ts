@@ -49,7 +49,7 @@ export class RunHistory {
 export const runProjection = defineProjection<
   RunHistory,
   { history: RunHistory; branch: Branch },
-  SessionHistoryPosition
+  Pick<SessionHistoryPosition, 'leafId'>
 >({
   source: 'log',
   initial: () => new RunHistory(),

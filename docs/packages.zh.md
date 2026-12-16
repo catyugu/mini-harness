@@ -9,7 +9,7 @@
 ## Profile 与平台
 
 - [profile](../packages/app/profile/README.zh.md): Profile 启动与解析
-- [host](../packages/app/host/README.zh.md): Home 独占权和进程控制
+- [host](../packages/app/host/README.zh.md): 实例身份、启动准入和进程控制
 - [headless](../packages/app/headless/README.zh.md): 单次提示命令行
 - [web-app](../packages/app/web-app/README.zh.md): 监听、浏览器引导和发布
 - [plugins](../packages/plugins/plugins/README.zh.md): 插件目录和控制项

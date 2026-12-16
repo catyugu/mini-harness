@@ -13,6 +13,7 @@ import {
 } from '@mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
+import { withLease } from '@mini-harness/platform/lease';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { resolveModule, resolveProfileModule } from '@mini-harness/platform/modules';
 import {
@@ -714,14 +715,16 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
         const candidateSources = { ...sources, [target]: { ...sources[target], text: source } };
         await accept(composition, { sources: candidateSources, settings }, () => {
           signal?.throwIfAborted();
-          if (!isDeepStrictEqual(readSources(file, patches, false, accepted.sources), sources)) {
-            scheduleReload();
-            throw new DomainError(
-              'conflict',
-              'Profile source changed; reload before saving: ' + destination.file,
-            );
-          }
-          writeAtomic(destination.file, source);
+          return withLease(destination.file + '.lock', () => {
+            if (!isDeepStrictEqual(readSources(file, patches, false, accepted.sources), sources)) {
+              scheduleReload();
+              throw new DomainError(
+                'conflict',
+                'Profile source changed; reload before saving: ' + destination.file,
+              );
+            }
+            writeAtomic(destination.file, source);
+          });
         });
       }),
     );

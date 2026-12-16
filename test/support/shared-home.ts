@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { seedRunningRun } from './runs.ts';
+import { once } from 'node:events';
+import { bootProfile } from '@mini-harness/profile';
+import { sha256 } from '@mini-harness/platform/content-address';
+import { getPaths } from '@mini-harness/platform/paths';
+
+const { ctx } = await bootProfile('headless', getPaths(), { interactive: false, shutdown() {} });
+const { harnessSessions: sessions, harnessCredentials: credentials, harnessProfile: profile } = ctx;
+const report = (value: number | string | { owner: string; child: string }) => {
+  process.send!(value);
+  return once(process, 'message');
+};
+await report(sessions.list().length);
+const owner = await sessions.create({ title: 'Remote' });
+const child = await sessions.create({ ownerId: owner.id });
+const log = sessions.log(child.id);
+log.append({ type: 'plugin-record', namespace: 'probe', data: 'first' });
+await credentials.modify('probe/remote', () => ({ kind: 'grant', payload: 'remote' }));
+await assert.rejects(
+  credentials.modify('probe/same', () => assert.fail('Overlapping refresh')),
+  { code: 'conflict' },
+);
+await profile.editConfig('locale', () => ({ preference: 'zh' }), undefined, {
+  target: 'home',
+  version: profile.configuration('locale', 'home').version,
+});
+await report({ owner: owner.id, child: child.id });
+seedRunningRun(log, child.id);
+await report(sessions.list().length);
+const seed = (data: string) =>
+  sessions.createInitialized(
+    { workspaceId: null },
+    {
+      key: 'same-initialization',
+      records: [{ type: 'plugin-record', category: 'state', namespace: 'generation', key: 'value', data }],
+      attachments: [],
+    },
+  );
+const { id } = await seed('old');
+await report(id);
+await sessions.delete([id]);
+await report((await seed('new')).id);
+const added = await sessions.create({ ownerId: id });
+const bytes = Buffer.from('durable');
+const hash = sha256(bytes);
+sessions.storeAttachments(added.id, [{ id: hash, bytes }]);
+sessions
+  .log(added.id)
+  .append({ type: 'plugin-record', namespace: 'cleanup', data: null, attachments: [hash] });
+await report(added.id);
+ctx.on('profile/scopes-forgotten', () => report('hidden').then(() => {}));
+await sessions.delete([id]);
