@@ -2,17 +2,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/build/assembly';
 import { execFile as exec } from 'node:child_process';
-import {
-  access,
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';

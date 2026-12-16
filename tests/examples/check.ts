@@ -94,10 +94,7 @@ async function checkExamples(installation: InstalledPackage) {
   const firstBuild = await readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8');
   await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
   await bundleClient(providerDirectory, { library: './library.ts', browser: './web.ts' });
-  assert.notEqual(
-    await readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8'),
-    firstBuild,
-  );
+  assert.notEqual(await readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8'), firstBuild);
   await rename(join(providerDirectory, 'dist/browser'), join(providerDirectory, 'published-assets'));
   await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
   await writeFile(
