@@ -9,14 +9,13 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { createHash } from 'node:crypto';
 import { writePlugin } from '../support/plugin-fixture.ts';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { fixture } from '../support/api-fixture.ts';
 import { readProviderConfiguration } from '../support/mock-provider.ts';
 
 const providerFixture = new URL('../support/scoped-providers.js', import.meta.url).href;
 
 function copyGreeting(directory: string) {
-  const source = fileURLToPath(new URL('../../docs/examples/greeting-service/src/', import.meta.url));
+  const source = new URL('../examples/greeting-service/', import.meta.url);
   cpSync(source, join(directory, 'greeting'), { recursive: true });
 }
 test('configured scopes share application resource owners', async (t) => {

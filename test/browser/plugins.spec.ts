@@ -322,7 +322,7 @@ export function apply(ctx) {
 }
 `,
       );
-      cpSync(resolve('dist/docs/examples/workbench/src'), join(paths.plugins, 'browser-panel', 'dist'), {
+      cpSync(resolve('dist/test/examples/workbench'), join(paths.plugins, 'browser-panel', 'dist'), {
         recursive: true,
       });
       installClientFixture(paths, 'replace-new');
