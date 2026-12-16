@@ -4,15 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import type { HashedBytes } from '@mini-harness/platform/content-address';
+import { DomainError } from '@mini-harness/platform/errors';
 import type {
   SessionCatalog,
   SessionIdentity,
   SessionPersistence,
   SessionRecord,
+  SessionReservation,
   SessionEntry,
 } from '@mini-harness/sessions/persistence';
 
 export class MemorySessionPersistence implements SessionPersistence {
+  private readonly held = new Set<string>();
   private catalog: SessionCatalog = { version: 3, sessions: [] };
   private readonly histories = new Map<string, SessionEntry[]>();
   private readonly attachments = new Map<string, Map<string, Buffer>>();
@@ -21,8 +24,38 @@ export class MemorySessionPersistence implements SessionPersistence {
     return change(this.catalog, (next) => this.commitCatalog(next));
   }
 
-  reserve() {
-    return { [Symbol.dispose]() {} };
+  private hold(ids: readonly string[]) {
+    const scope = new Set(ids);
+    if ([...scope].some((id) => this.held.has(id))) return;
+    for (const id of scope) this.held.add(id);
+    return scope;
+  }
+
+  private release(scope: Set<string>) {
+    for (const id of scope) this.held.delete(id);
+    scope.clear();
+  }
+
+  reserve(ids: readonly string[]): SessionReservation | undefined {
+    const scope = this.hold(ids);
+    if (!scope) return;
+    const requireHeld = ({ id }: SessionIdentity) => {
+      if (!scope.has(id)) throw new DomainError('conflict', 'Conversation is not reserved by this handle');
+    };
+    return {
+      [Symbol.dispose]: () => this.release(scope),
+      createHistory: (session, entries) => {
+        requireHeld(session);
+        if (this.histories.has(session.id)) throw new Error('History already exists');
+        this.histories.set(session.id, structuredClone([...entries]));
+      },
+      checkRemoval: requireHeld,
+      remove: (session) => {
+        requireHeld(session);
+        this.histories.delete(session.id);
+        this.attachments.delete(session.id);
+      },
+    };
   }
 
   historyChanged() {
@@ -47,19 +80,27 @@ export class MemorySessionPersistence implements SessionPersistence {
     return structuredClone(entry);
   }
 
-  createHistory(session: SessionRecord, entries: readonly SessionEntry[]) {
-    if (this.histories.has(session.id)) throw new Error('History already exists');
-    this.histories.set(session.id, structuredClone([...entries]));
-  }
-
   openWriter(session: SessionRecord, validate: Parameters<SessionPersistence['openWriter']>[1]) {
-    validate(this.readHistory(session));
-    const entries = this.histories.get(session.id) ?? [];
-    this.histories.set(session.id, entries);
-    return {
-      append: (entry: SessionEntry) => entries.push(structuredClone(entry)),
-      close() {},
-    };
+    const scope = this.hold([session.id]);
+    if (!scope) throw new DomainError('conflict', 'Conversation is open for writing');
+    try {
+      const current = this.catalog.sessions.find(({ id }) => id === session.id);
+      if (current?.createdAt !== session.createdAt)
+        throw new DomainError('conflict', 'Conversation changed before opening its history');
+      validate(this.readHistory(session));
+      const entries = this.histories.get(session.id) ?? [];
+      this.histories.set(session.id, entries);
+      return {
+        append(entry: SessionEntry) {
+          if (!scope.has(session.id)) throw new Error('Session writer is closed');
+          entries.push(structuredClone(entry));
+        },
+        close: () => this.release(scope),
+      };
+    } catch (error) {
+      this.release(scope);
+      throw error;
+    }
   }
 
   storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]) {
@@ -75,13 +116,6 @@ export class MemorySessionPersistence implements SessionPersistence {
   readAttachment(session: SessionIdentity, contentId: string) {
     const bytes = this.attachments.get(session.id)?.get(contentId);
     return bytes && Buffer.from(bytes);
-  }
-
-  checkRemoval() {}
-
-  remove({ id }: SessionIdentity) {
-    this.histories.delete(id);
-    this.attachments.delete(id);
   }
 }
 

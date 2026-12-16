@@ -22,12 +22,21 @@ export interface SessionWriter {
 
 type ValidateHistory = (entries: readonly SessionEntry[]) => void;
 
+/** Snapshot creation and cleanup require a live reservation covering the conversation ID. */
+export interface SessionReservation extends Disposable {
+  /** Persist a reserved, unpublished history once. Never replace an existing history. */
+  createHistory(session: SessionRecord, entries: readonly SessionEntry[]): void;
+  checkRemoval(session: SessionIdentity): void;
+  /** Remove history and attachments. Safe to repeat after partial cleanup. */
+  remove(session: SessionIdentity): void;
+}
+
 /** Application-wide storage. Readers share immutable snapshots. */
 export interface SessionPersistence {
   /** Short synchronous read/modify/commit section. Never await a Session while holding this lease. */
   withCatalog<T>(change: (catalog: SessionCatalog, commit: (next: SessionCatalog) => void) => T): T;
   /** Reserve the entire set without waiting, or return no lease and retain nothing. */
-  reserve(ids: readonly string[]): Disposable | undefined;
+  reserve(ids: readonly string[]): SessionReservation | undefined;
   /** Return the same immutable snapshot until the underlying catalog changes. */
   loadCatalog(): SessionCatalog;
   historyChanged(session: SessionRecord): boolean;
@@ -35,8 +44,6 @@ export interface SessionPersistence {
   /** Index the complete prefix without creating, locking or repairing a history. */
   readHistory(session: SessionRecord): readonly SessionEntry[];
   readEntry(session: SessionRecord, seq: number): SessionEntry;
-  /** Persist a reserved, unpublished history once. Never replace an existing history. */
-  createHistory(session: SessionRecord, entries: readonly SessionEntry[]): void;
   /** Lock and verify a published generation before validating and repairing its complete prefix. */
   openWriter(session: SessionRecord, validate: ValidateHistory): SessionWriter;
 
@@ -45,9 +52,6 @@ export interface SessionPersistence {
   readAttachment(session: SessionIdentity, contentId: string): Buffer | undefined;
   /** Optional native directory with original uploads named by content identity. */
   localAttachmentDirectory?(session: SessionIdentity): string | undefined;
-  checkRemoval(session: SessionIdentity): void;
-  /** Remove history and attachments. Safe to repeat after partial cleanup. */
-  remove(session: SessionIdentity): void;
 }
 
 declare module '@mini-harness/cordis' {

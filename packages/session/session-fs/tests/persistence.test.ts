@@ -20,6 +20,7 @@ import test from 'node:test';
 import { getPaths } from '@mini-harness/platform/paths';
 import type { SessionEntry, SessionRecord } from '@mini-harness/sessions/persistence';
 import { SessionFS } from '../src/persistence.ts';
+import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 
 function fixture(t: test.TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-session-fs-'));
@@ -67,8 +68,8 @@ test('recovery repairs only an unacknowledged tail and rejects damage to the com
   {
     using reserved = persistence.reserve([session.id]);
     assert.ok(reserved);
-    persistence.createHistory(session, [first]);
-    assert.throws(() => persistence.createHistory(session, []), { code: 'EEXIST' });
+    reserved.createHistory(session, [first]);
+    assert.throws(() => reserved.createHistory(session, []), { code: 'EEXIST' });
     persistence.withCatalog((_, commit) => commit(initial));
     assert.throws(open, { code: 'conflict' });
   }
@@ -147,25 +148,74 @@ test('external writes and same-size file replacements are rejected for indexed h
   }
 });
 
+test('both storage providers bind mutations to the reserved IDs and lifetime', (t) => {
+  const { session, persistence } = fixture(t);
+  const earlier = { ...session, id: '11111111-1111-4111-8111-111111111111' };
+  const later = { ...session, id: '22222222-2222-4222-8222-222222222222' };
+  const unreserved = { ...session, id: '33333333-3333-4333-8333-333333333333' };
+  for (const storage of [persistence, new MemorySessionPersistence()]) {
+    const held = storage.reserve([later.id]);
+    assert.ok(held);
+    try {
+      // The failed set must release earlier, even though it was acquired first.
+      assert.equal(storage.reserve([later.id, earlier.id]), undefined);
+      const request = [earlier.id];
+      using available = storage.reserve(request);
+      assert.ok(available);
+      request[0] = later.id;
+      available.createHistory(earlier, [first]);
+      assert.throws(() => available.createHistory(earlier, []));
+      assert.throws(() => available.createHistory(later, []), { code: 'conflict' });
+      assert.throws(() => available.checkRemoval(later), { code: 'conflict' });
+      assert.throws(() => available.remove(later), { code: 'conflict' });
+      assert.deepEqual(storage.readHistory(earlier), [first]);
+      assert.deepEqual(storage.readHistory(later), []);
+    } finally {
+      held[Symbol.dispose]();
+    }
+    assert.throws(() => held.createHistory(later, []), { code: 'conflict' });
+    assert.throws(() => held.checkRemoval(later), { code: 'conflict' });
+    assert.throws(() => held.remove(later), { code: 'conflict' });
+    using fresh = storage.reserve([unreserved.id, later.id]);
+    assert.ok(fresh);
+    // A released handle cannot reuse a reservation opened by another operation.
+    assert.throws(() => held.remove(later), { code: 'conflict' });
+    fresh.checkRemoval(later);
+    fresh.createHistory(later, [first]);
+    fresh.remove(later);
+    fresh.remove(later);
+    assert.deepEqual(storage.readHistory(later), []);
+    assert.deepEqual(storage.readHistory(earlier), [first]);
+  }
+});
+
 test('history and deletion remain absent until written and reject links outside managed storage', (t) => {
   const { file, session, persistence, open } = fixture(t);
   assert.deepEqual(persistence.readHistory(session), []);
-  persistence.checkRemoval(session);
-  persistence.remove(session);
+  {
+    using reserved = persistence.reserve([session.id]);
+    assert.ok(reserved);
+    reserved.checkRemoval(session);
+    reserved.remove(session);
+  }
   assert.equal(existsSync(file), false);
   open().close();
   renameSync(file, file + '.old');
   for (const link of [symlinkSync, linkSync]) {
     link(file + '.old', file);
     assert.throws(() => open(), /outside managed storage/);
-    assert.throws(() => persistence.checkRemoval(session), /outside managed storage/);
-    assert.throws(() => persistence.remove(session), /outside managed storage/);
+    using reserved = persistence.reserve([session.id]);
+    assert.ok(reserved);
+    assert.throws(() => reserved.checkRemoval(session), /outside managed storage/);
+    assert.throws(() => reserved.remove(session), /outside managed storage/);
     rmSync(file);
   }
   assert.ok(existsSync(file + '.old'));
   renameSync(file + '.old', file);
-  persistence.checkRemoval(session);
-  persistence.remove(session);
-  persistence.remove(session);
+  using reserved = persistence.reserve([session.id]);
+  assert.ok(reserved);
+  reserved.checkRemoval(session);
+  reserved.remove(session);
+  reserved.remove(session);
   assert.equal(existsSync(file), false);
 });

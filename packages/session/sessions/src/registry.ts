@@ -31,7 +31,12 @@ import { SessionLog } from './log.ts';
 import { validateCatalog } from './catalog.ts';
 import { exportHistory } from './jsonl.ts';
 import { sha256, type HashedBytes } from '@mini-harness/platform/content-address';
-import type { SessionCatalog, SessionIdentity, SessionPersistence } from './persistence.ts';
+import type {
+  SessionCatalog,
+  SessionIdentity,
+  SessionPersistence,
+  SessionReservation,
+} from './persistence.ts';
 
 const emptyInitialization: SessionInitialization = { records: [], attachments: [] };
 
@@ -340,8 +345,8 @@ export class SessionRegistry implements Sessions {
         this.edit((state, commit) => commit(this.insertRecord(state, session)));
       } else {
         const identity = { id: session.id, workspaceId: session.workspaceId };
-        using lease = this.beginSnapshot(identity);
-        if (!lease) return this.assertAvailable(session.id);
+        using reservation = this.beginSnapshot(identity);
+        if (!reservation) return this.assertAvailable(session.id);
         try {
           for (const id of history.index.attachments) {
             if (uploads.has(id)) continue;
@@ -349,7 +354,7 @@ export class SessionRegistry implements Sessions {
             if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
             uploads.set(id, { id, bytes });
           }
-          this.persistence.createHistory(session, entries);
+          reservation.createHistory(session, entries);
           if (uploads.size) this.persistence.storeAttachments(session, [...uploads.values()]);
           this.edit((state, commit) => {
             const ready = this.withoutPending(state, new Set([session.id]));
@@ -357,7 +362,7 @@ export class SessionRegistry implements Sessions {
           });
         } catch (cause) {
           if (this.catalogFailure) throw this.catalogFailure;
-          this.removePending([identity]);
+          this.removePending(reservation, [identity]);
           if (cause instanceof DomainError) throw cause;
           throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
         }
@@ -371,13 +376,13 @@ export class SessionRegistry implements Sessions {
       if (state.sessions.some(({ id }) => id === identity.id)) return;
       if (state.pendingCleanup?.some(({ id }) => id === identity.id))
         throw new DomainError('conflict', 'Conversation initialization is in progress');
-      const lease = this.persistence.reserve([identity.id]);
-      if (!lease) throw new DomainError('conflict', 'Conversation is reserved by another instance');
+      const reservation = this.persistence.reserve([identity.id]);
+      if (!reservation) throw new DomainError('conflict', 'Conversation is reserved by another instance');
       try {
         commit({ ...state, pendingCleanup: [...(state.pendingCleanup ?? []), identity] });
-        return lease;
+        return reservation;
       } catch (error) {
-        lease[Symbol.dispose]();
+        reservation[Symbol.dispose]();
         throw error;
       }
     });
@@ -728,16 +733,17 @@ export class SessionRegistry implements Sessions {
       if (history instanceof SessionLog) history.close();
       this.histories.delete(id);
     }
-    using lease = this.persistence.reserve(all);
-    if (!lease) throw new DomainError('conflict', 'A conversation is open for writing in another instance');
-    const pendingCleanup = this.unpublish(records);
+    using reservation = this.persistence.reserve(all);
+    if (!reservation)
+      throw new DomainError('conflict', 'A conversation is open for writing in another instance');
+    const pendingCleanup = this.unpublish(reservation, records);
     for (const id of all) {
       this.logErrors.delete(id);
       this.indexes.delete(id);
       this.runtimeScopes.delete(id);
     }
     try {
-      await this.cleanPending(pendingCleanup);
+      await this.cleanPending(reservation, pendingCleanup);
     } finally {
       for (const id of all) {
         void this.ctx
@@ -748,7 +754,7 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  private unpublish(records: SessionRecord[]) {
+  private unpublish(reservation: SessionReservation, records: SessionRecord[]) {
     // An initialization key can be reused after deletion. Never drain one generation
     // and then remove its replacement, even when no descendants changed.
     const chosen = new Map(records.map(({ id, createdAt }) => [id, createdAt]));
@@ -760,7 +766,7 @@ export class SessionRegistry implements Sessions {
         sessions.some(({ ownerId }) => ownerId && chosen.has(ownerId))
       )
         throw new DomainError('conflict', 'The conversation tree changed before deletion');
-      for (const record of pending) this.persistence.checkRemoval(record);
+      for (const record of pending) reservation.checkRemoval(record);
       commit({
         version: state.version,
         sessions,
@@ -788,29 +794,26 @@ export class SessionRegistry implements Sessions {
     if (!this.current().pendingCleanup?.length) return;
     const recovery = this.reservePending();
     if (!recovery) return;
-    try {
-      await this.cleanPending(recovery.pending);
-    } finally {
-      recovery.lease[Symbol.dispose]();
-    }
+    using reservation = recovery.reservation;
+    await this.cleanPending(reservation, recovery.pending);
   }
 
   private reservePending() {
     return this.persistence.withCatalog(({ pendingCleanup: pending }) => {
       if (!pending?.length) return;
-      const lease = this.persistence.reserve(pending.map(({ id }) => id));
-      if (lease) return { lease, pending };
+      const reservation = this.persistence.reserve(pending.map(({ id }) => id));
+      if (reservation) return { reservation, pending };
     });
   }
 
-  private async cleanPending(pending: readonly SessionIdentity[]) {
+  private async cleanPending(reservation: SessionReservation, pending: readonly SessionIdentity[]) {
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
-    this.removePending(pending);
+    this.removePending(reservation, pending);
   }
 
-  private removePending(pending: readonly SessionIdentity[]) {
+  private removePending(reservation: SessionReservation, pending: readonly SessionIdentity[]) {
     this.assertCatalogValid();
-    for (const entry of pending) this.persistence.remove(entry);
+    for (const entry of pending) reservation.remove(entry);
     this.edit((state, commit) => commit(this.withoutPending(state, new Set(pending.map(({ id }) => id)))));
   }
 }

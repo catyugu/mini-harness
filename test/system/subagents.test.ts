@@ -245,11 +245,12 @@ test('child initialization distinguishes uncommitted input from uncertain catalo
   await assert.rejects(spawn(ctx, parent.id, '   '), /Invalid message/);
 
   let failedId: string | undefined;
-  const create = storage.createHistory.bind(storage);
-  const fault = t.mock.method(
-    storage,
-    'createHistory',
-    (...[session, entries]: Parameters<typeof create>) => {
+  const reserve = storage.reserve.bind(storage);
+  const fault = t.mock.method(storage, 'reserve', (...args: Parameters<typeof reserve>) => {
+    const reservation = reserve(...args);
+    if (!reservation) return;
+    const create = reservation.createHistory.bind(reservation);
+    t.mock.method(reservation, 'createHistory', (...[session, entries]: Parameters<typeof create>) => {
       create(session, entries);
       if (
         session.ownerId === parent.id &&
@@ -258,8 +259,9 @@ test('child initialization distinguishes uncommitted input from uncertain catalo
         failedId = session.id;
         throw new Error('Could not persist the initial input');
       }
-    },
-  );
+    });
+    return reservation;
+  });
   try {
     await assert.rejects(spawn(ctx, parent.id, 'Write fails'), /Could not persist the conversation snapshot/);
   } finally {

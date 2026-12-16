@@ -223,7 +223,33 @@ test(
     release();
     assert.equal(value(), 'new');
     assert.throws(() => storage.openWriter(original, () => {}), { code: 'conflict' });
-    await sessions.delete([id]);
+    const cleanupEntered = Promise.withResolvers<void>();
+    const permitCleanup = Promise.withResolvers<void>();
+    const forget = app.ctx.on('profile/scopes-forgotten', async () => {
+      cleanupEntered.resolve();
+      await permitCleanup.promise;
+    });
+    const removing = sessions.delete([id]);
+    try {
+      await Promise.race([
+        cleanupEntered.promise,
+        removing.then(() => {
+          throw new Error('Cleanup did not wait for the participant');
+        }),
+      ]);
+      assert.equal(storage.reserve([id]), undefined);
+      assert.ok(storage.loadCatalog().pendingCleanup?.some((item) => item.id === id));
+      // The reservation survives the async cleanup, but the catalog remains writable.
+      const renamed = once(peer, 'message');
+      peer.send('rename');
+      assert.equal((await renamed)[0], 'Remote during cleanup');
+      assert.equal(sessions.get(owner)?.title, 'Remote during cleanup');
+    } finally {
+      permitCleanup.resolve();
+      forget();
+      await removing;
+    }
+    assert.equal(storage.loadCatalog().pendingCleanup, undefined);
 
     peer.kill('SIGKILL');
     await exited;

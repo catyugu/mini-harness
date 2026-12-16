@@ -8,11 +8,11 @@ import type { HashedBytes } from '@mini-harness/platform/content-address';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import {
   sessionCatalogVersion,
-  type SessionEntry,
   type SessionCatalog,
   type SessionIdentity,
   type SessionPersistence,
   type SessionRecord,
+  type SessionReservation,
 } from '@mini-harness/sessions/persistence';
 import { HistoryFile, readRecordAt, readHistory, type FileIndex } from './history.ts';
 import { missing, nativeFile } from './storage.ts';
@@ -49,22 +49,65 @@ export class SessionFS implements SessionPersistence {
     });
   }
 
-  reserve(ids: readonly string[]) {
-    const leases: Disposable[] = [];
+  private lock(id: string) {
+    if (!/^[a-f0-9-]{36}$/i.test(id)) throw new Error('Invalid conversation ID');
+    return tryLease(join(this.paths.home, '.session-locks', id));
+  }
+
+  reserve(ids: readonly string[]): SessionReservation | undefined {
+    const ordered = [...new Set(ids)].sort();
+    const held = new Map<string, Disposable>();
     const release = () => {
+      const leases = [...held.values()];
+      held.clear();
       for (const lease of leases.reverse()) lease[Symbol.dispose]();
     };
+    const requireHeld = ({ id }: SessionIdentity) => {
+      if (!held.has(id)) throw new DomainError('conflict', 'Conversation is not reserved by this handle');
+    };
     try {
-      for (const id of [...ids].sort()) {
-        if (!/^[a-f0-9-]{36}$/i.test(id)) throw new Error('Invalid conversation ID');
-        const lease = tryLease(join(this.paths.home, '.session-locks', id));
+      for (const id of ordered) {
+        const lease = this.lock(id);
         if (!lease) return;
-        leases.push(lease);
+        held.set(id, lease);
       }
-      return { [Symbol.dispose]: release };
     } finally {
-      if (leases.length !== ids.length) release();
+      if (held.size !== ordered.length) release();
     }
+    return {
+      [Symbol.dispose]: release,
+      createHistory: (session, entries) => {
+        requireHeld(session);
+        const file = nativeFile(this.paths, session);
+        writeFileSync(file, exportHistory(session, entries), { flag: 'wx', mode: 0o600, flush: true });
+        syncDirectory(dirname(file));
+      },
+      checkRemoval: (session) => {
+        requireHeld(session);
+        this.localAttachmentDirectory(session);
+        try {
+          nativeFile(this.paths, session, false);
+        } catch (error) {
+          if (!missing(error)) throw error;
+        }
+      },
+      remove: (session) => {
+        requireHeld(session);
+        try {
+          const file = nativeFile(this.paths, session, false);
+          try {
+            unlinkSync(file);
+          } catch (error) {
+            if (!missing(error)) throw error;
+          }
+          syncDirectory(dirname(file));
+        } catch (error) {
+          if (!missing(error)) throw error;
+        }
+        this.histories.delete(session.id);
+        deleteAttachments(this.paths.home, session.id);
+      },
+    };
   }
 
   loadCatalog() {
@@ -115,15 +158,9 @@ export class SessionFS implements SessionPersistence {
     return readRecordAt(nativeFile(this.paths, session, false), index, seq);
   }
 
-  createHistory(session: SessionRecord, entries: readonly SessionEntry[]) {
-    const file = nativeFile(this.paths, session);
-    writeFileSync(file, exportHistory(session, entries), { flag: 'wx', mode: 0o600, flush: true });
-    syncDirectory(dirname(file));
-  }
-
   openWriter(session: SessionRecord, validate: Parameters<SessionPersistence['openWriter']>[1]) {
     const previous = this.index(session);
-    const lease = this.reserve([session.id]);
+    const lease = this.lock(session.id);
     if (!lease) throw new DomainError('conflict', 'Conversation is open for writing in another instance');
     try {
       const current = this.loadCatalog().sessions.find(({ id }) => id === session.id);
@@ -159,30 +196,5 @@ export class SessionFS implements SessionPersistence {
   readAttachment(session: SessionIdentity, contentId: string) {
     const directory = this.localAttachmentDirectory(session);
     return directory ? readAttachmentFile(directory, contentId) : undefined;
-  }
-
-  checkRemoval(session: SessionIdentity) {
-    this.localAttachmentDirectory(session);
-    try {
-      nativeFile(this.paths, session, false);
-    } catch (error) {
-      if (!missing(error)) throw error;
-    }
-  }
-
-  remove(session: SessionIdentity) {
-    try {
-      const file = nativeFile(this.paths, session, false);
-      try {
-        unlinkSync(file);
-      } catch (error) {
-        if (!missing(error)) throw error;
-      }
-      syncDirectory(dirname(file));
-    } catch (error) {
-      if (!missing(error)) throw error;
-    }
-    this.histories.delete(session.id);
-    deleteAttachments(this.paths.home, session.id);
   }
 }

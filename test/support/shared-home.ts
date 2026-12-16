@@ -56,4 +56,6 @@ process.send!(old.id);
 await once(process, 'message');
 await sessions.delete([old.id]);
 process.send!((await initialize('new')).id);
+await once(process, 'message');
+process.send!(sessions.rename(owner.id, 'Remote during cleanup').title);
 await once(process, 'disconnect');

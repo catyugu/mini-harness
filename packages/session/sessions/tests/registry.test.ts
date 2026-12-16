@@ -53,12 +53,19 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   const parent = record(null, { id: ownerId });
   let interrupted = false;
   class InterruptedRemoval extends MemorySessionPersistence {
-    override remove(session: SessionIdentity) {
-      if (session.id === child.id && !interrupted) {
-        interrupted = true;
-        throw new Error('Interrupted cleanup');
-      }
-      super.remove(session);
+    override reserve(ids: readonly string[]) {
+      const reservation = super.reserve(ids);
+      if (!reservation) return;
+      return {
+        ...reservation,
+        remove(session: Parameters<typeof reservation.remove>[0]) {
+          if (session.id === child.id && !interrupted) {
+            interrupted = true;
+            throw new Error('Interrupted cleanup');
+          }
+          reservation.remove(session);
+        },
+      };
     }
   }
   const persistence = new InterruptedRemoval();
@@ -267,11 +274,18 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   class InterruptedSnapshot extends MemorySessionPersistence {
     failWrite = false;
     failPublication = false;
-    override createHistory(...args: Parameters<MemorySessionPersistence['createHistory']>) {
-      super.createHistory(...args);
-      if (!this.failWrite) return;
-      destination = args[0];
-      throw new Error('Interrupted snapshot write');
+    override reserve(ids: readonly string[]) {
+      const reservation = super.reserve(ids);
+      if (!reservation) return;
+      return {
+        ...reservation,
+        createHistory: (...args: Parameters<typeof reservation.createHistory>) => {
+          reservation.createHistory(...args);
+          if (!this.failWrite) return;
+          destination = args[0];
+          throw new Error('Interrupted snapshot write');
+        },
+      };
     }
     override commitCatalog(catalog: SessionCatalog) {
       super.commitCatalog(catalog);
