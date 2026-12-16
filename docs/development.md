@@ -14,16 +14,17 @@ Use a separate `MINI_HARNESS_HOME` for experiments that should not touch your no
 
 ## Verification
 
-| Command                 | Purpose                                                              |
-| ----------------------- | -------------------------------------------------------------------- |
-| `pnpm run format`       | Apply repository formatting                                          |
-| `pnpm run format:check` | Check formatting                                                     |
-| `pnpm run typecheck`    | Strict compile-only check                                            |
-| `pnpm test`             | Build and execute Node tests                                         |
-| `pnpm run check:deps`   | Build and check package boundaries                                   |
-| `pnpm run test:browser` | Build and run Playwright tests                                       |
-| `pnpm run pack:check`   | Build and verify the published tarball and external plugin consumers |
-| `pnpm run check`        | Formatting check, build and Node tests                               |
+| Command                  | Purpose                                                        |
+| ------------------------ | -------------------------------------------------------------- |
+| `pnpm run format`        | Apply repository formatting                                    |
+| `pnpm run format:check`  | Check formatting                                               |
+| `pnpm run typecheck`     | Strict compile-only check                                      |
+| `pnpm test`              | Build and execute Node tests                                   |
+| `pnpm run check:deps`    | Build and check package boundaries                             |
+| `pnpm run test:browser`  | Build and run Playwright tests                                 |
+| `pnpm run pack:check`    | Build and verify the package tarball and installed application |
+| `pnpm run test:examples` | Verify examples as local plugins against an installed tarball  |
+| `pnpm run check`         | Formatting check, build and Node tests                         |
 
 Choose the suite according to [test ownership](code-style/testing.md) and follow [module import boundaries](code-style/module-imports.md). After building, run a focused test with `node --test dist/packages/tasks/tests/runtime.test.js` (substitute the relevant compiled test file). The Node test runner also covers [framework](../test/framework/), [plugin integration](../test/plugins/) and [system](../test/system/) suites. The runner executes four test files concurrently, and the [browser suites](../test/browser/) run four Playwright workers; each browser test still launches an isolated application and provider. For browser tests, first run `pnpm exec playwright install chromium --only-shell`; the browser suites cover desktop, tablet, and mobile workflows.
 
@@ -35,7 +36,9 @@ One Vite build compiles each workspace’s `./frontend/browser` activation names
 
 A plugin that publishes on its own can use TypeScript and Vite directly. Multi-package authors who stage one npm distribution can import `workspacePackages`, `installedAddress`, and `resolveImports` from `@catyugu/mini-harness/build/assembly`. Use the declared workspace exports to form the distribution manifest and call `resolveImports(output, packageName, workspace)` on the emitted tree before packing. See the [authoring examples](plugins.md#browser-entries).
 
-Run `npm pack ./dist` to create a local tarball. Package verification checks the ordinary tarball inventory and measures its size. It relocates emitted Node modules, declarations, and browser resources without changing public export keys, packs that copy, and installs it in a clean npm project. The same integration exercises external plugins, the Headless CLI and Web application against a local mock model; `--browser` includes Chromium. The ordinary (not relocated) tarball remains the release artifact.
+Run `npm pack ./dist` to create a local tarball. Package verification checks the ordinary tarball inventory and measures its size. It relocates emitted Node modules, declarations, and browser resources without changing public export keys, packs that copy, and installs it in a clean npm project. The checks exercise the installed Headless CLI and Web application against a local mock model. The ordinary (not relocated) tarball remains the release artifact.
+
+After `pnpm run build` and `pnpm exec playwright install chromium --only-shell`, use `pnpm run test:examples` to build, install, run, disable and remove the four examples as local Profile plugins. This suite reuses the package verification and runs against the same installed tarball in one pass. It is separate from the Node and Playwright suites.
 
 ### Release
 
@@ -49,6 +52,6 @@ Review and approve the staged version on npmjs.com with 2FA. Edit the GitHub Rel
 
 ## CI
 
-The [CI workflow](../.github/workflows/ci.yml) runs `format:check` in its `format` job before the Node, browser and installed-plugin jobs. A formatting failure blocks those jobs. The independent [Autofix workflow](../.github/workflows/autofix.yml) runs alongside CI on same-repository pull requests (except Dependabot). It formats the exact PR head, verifies the result, and pushes a formatting-only commit to the PR branch only when tracked files change. A clean tree produces no commit, so the subsequent PR event does not cause a push loop. Fork PRs and pushes to `main` are check-only. A concurrent push is not overwritten.
+The [CI workflow](../.github/workflows/ci.yml) runs `format:check` in its `format` job before the Node, browser and examples jobs. A formatting failure blocks those jobs. The independent [Autofix workflow](../.github/workflows/autofix.yml) runs alongside CI on same-repository pull requests (except Dependabot). It formats the exact PR head, verifies the result, and pushes a formatting-only commit to the PR branch only when tracked files change. A clean tree produces no commit, so the subsequent PR event does not cause a push loop. Fork PRs and pushes to `main` are check-only. A concurrent push is not overwritten.
 
 For repository administrators: require the `format` status check in the `main` branch rules to enforce this gate at merge time. Configure the Actions secret `FORMAT_AUTOFIX_TOKEN` with a fine-grained personal access token with Contents write access (and Workflows write access if formatting changes workflow files). This allows the autofix push to trigger CI automatically on the new PR head. A missing or invalid token fails writeback rather than falling back to the built-in token.

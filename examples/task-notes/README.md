@@ -22,7 +22,7 @@ Keep the Entry ID `task-notes` for this example because its server records use t
 
 ## Try the server capabilities
 
-These authenticated endpoints are relative to `/api/extensions/task-notes`. [Transport](../../../packages/transport/README.md) documents the request contract.
+These authenticated endpoints are relative to `/api/extensions/task-notes`. [Transport](../../packages/transport/README.md) documents the request contract.
 
 | Method and path          | Input and effect                                                                                                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -31,7 +31,7 @@ These authenticated endpoints are relative to `/api/extensions/task-notes`. [Tra
 | `POST /follow-up`        | Accepts `parentId` and `message`. Resolves the parent's committed model, creates a child and waits for its result. Returns `childId`, `runId`, Run state and text. |
 | `POST /cancel-follow-up` | Accepts `runId`. Cancels an active follow-up started by this plugin while its request is waiting. Reports whether cancellation was requested.                      |
 
-The follow-up route passes its request signal to Tasks. Closing that request ends the wait. The child Run continues in its own conversation. The [child-run cookbook](../../cookbook/adding-a-subagent-provider.md) explains how to select the required lifetime.
+The follow-up route passes its request signal to Tasks. Closing that request ends the wait. The child Run continues in its own conversation. The [child-run cookbook](../../docs/cookbook/adding-a-subagent-provider.md) explains how to select the required lifetime.
 
 Disable the plugin to release its tool, routes and browser contributions. Previously committed records remain in the conversation; the history view falls back to their saved display metadata after the custom renderer is removed. Stop the example with `mini-harness stop`.
 
@@ -39,4 +39,4 @@ Disable the plugin to release its tool, routes and browser contributions. Previo
 
 [plugin.ts](src/plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.tsx](src/web.tsx) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
 
-The existing package verification builds this example against the installed package, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../development.md) for the `pack:check` command and [plugin packaging](../../plugins.md) when adapting the example.
+The examples suite builds this project against the installed package, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../docs/development.md#distribution) for `test:examples` and [plugin packaging](../../docs/plugins.md) when adapting the example.

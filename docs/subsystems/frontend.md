@@ -27,7 +27,7 @@ Right Tabs owns workspace panel visibility, ordered resource descriptors and sel
 
 Files owns browsing, search and path completion. Git Diff contributes change views. File Preview renders workspace files, session-owned attachments and draft resources. The server selects the scoped File Access provider; the browser opens typed resources in workspace-owned tabs or media dialogs. Sessions retains original attachment bytes. The raw user text and history preserve the resource reference; presentation is a projection.
 
-See [transport](transport.md), [UI cookbook](../cookbook/adding-a-ui-component.md) and [browser examples](../examples/README.md).
+See [transport](transport.md), [UI cookbook](../cookbook/adding-a-ui-component.md) and [browser examples](../../examples/README.md).
 
 ## Client state and localization
 

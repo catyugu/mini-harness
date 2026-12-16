@@ -209,7 +209,7 @@ export function writeProviderConfiguration(home: string, configuration: FixtureP
   writeAtomic(file, stringify(profile));
 }
 
-export function createFixturePaths(mockUrl: string) {
+export function createFixturePaths(mockUrl: string, distribution = resolve('dist')) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
   const cwd = join(root, 'workspace');
   mkdirSync(cwd);
@@ -261,7 +261,7 @@ export function createFixturePaths(mockUrl: string) {
   ]) {
     const scope = join(directory, 'node_modules', '@catyugu');
     mkdirSync(scope, { recursive: true });
-    symlinkSync(resolve('dist'), join(scope, 'mini-harness'), 'junction');
+    symlinkSync(distribution, join(scope, 'mini-harness'), 'junction');
   }
   return { root, paths };
 }

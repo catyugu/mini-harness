@@ -22,7 +22,7 @@ Configure a provider in Settings → Model, register a workspace and start a con
 - [Documentation index](docs/README.md)
 - [Configuration and Profiles](docs/configuration.md)
 - [Architecture](docs/architecture.md) and [package index](docs/packages.md)
-- [Plugin development](docs/cookbook/creating-a-plugin.md), [plugin packaging](docs/plugins.md) and [examples](docs/examples/README.md)
+- [Plugin development](docs/cookbook/creating-a-plugin.md), [plugin packaging](docs/plugins.md) and [examples](examples/README.md)
 - [Development](docs/development.md) and [contributing](CONTRIBUTING.md)
 - [Security and trust model](SECURITY.md)
 

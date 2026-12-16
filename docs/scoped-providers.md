@@ -50,7 +50,7 @@ export async function resolveModel(
 }
 ```
 
-The caller must inject `harnessProfileScopes`; the selected composition must supply the requested domain service. Resolve the Context again after configuration changes instead of caching a removed provider. The [Task notes follow-up](examples/task-notes/src/plugin.ts) demonstrates this sequence in an authenticated route.
+The caller must inject `harnessProfileScopes`; the selected composition must supply the requested domain service. Resolve the Context again after configuration changes instead of caching a removed provider. The [Task notes follow-up](../examples/task-notes/src/plugin.ts) demonstrates this sequence in an authenticated route.
 
 Preparing configuration is a runtime operation, not a plugin-setup dependency substitute. Tools, prompt sections, model catalogs and LLM adapters use the calling Cordis Context and their capability-specific contribution rules. Pass a runtime scope key explicitly only when an API needs to select another resource's contributions.
 
@@ -64,4 +64,4 @@ The built-in workspace catalog, session registry and model store are application
 
 Runtime scope keys are opaque objects. Sessions exposes standing and execution identities through `scope(id)` and `runScope(id)`; workspace ancestry follows the optional Workspace provider's lifetime. The Web plugin editor manages top-level entries only. These are contribution-routing mechanisms, not access boundaries: read-only conversation policy and File Access retain their own contracts; the Process provider controls where commands run.
 
-See [composition](subsystems/composition.md), [Plugins](../packages/plugins/plugins/README.md) and the [scoped example](examples/greeting-service/src/tool.ts) for the cooperating owners.
+See [composition](subsystems/composition.md), [Plugins](../packages/plugins/plugins/README.md) and the [scoped example](../examples/greeting-service/src/tool.ts) for the cooperating owners.

@@ -36,4 +36,4 @@
 - [Run a child agent with a selected provider](cookbook/adding-a-subagent-provider.md)
 - [Add a UI component](cookbook/adding-a-ui-component.md)
 - [Add a settings page](cookbook/adding-a-settings-page.md)
-- [Runnable examples](examples/README.md)
+- [Runnable examples](../examples/README.md)

@@ -20,7 +20,7 @@ Add both Entries to the Profile patch:
 
 Start `mini-harness docs-example`. An authenticated `GET /api/greeting/hello/Harness` returns `{"greeting":"Hello, Harness"}`. Disable the [service](src/index.ts) and the [route](src/route.ts) disappears; restore it and Cordis remounts the consumer. A browser plugin can import `greetingRemote` from `mini-harness-example-greeting-service/remote` and inject `remote.example/greeting` using the [shared contract](src/remote.ts).
 
-To add the [scoped tool](src/tool.ts), put this Entry in an existing session group's `config` under [scoped composition](../../scoped-providers.md):
+To add the [scoped tool](src/tool.ts), put this Entry in an existing session group's `config` under [scoped composition](../../docs/scoped-providers.md):
 
 ```yaml
 - id: scoped-tool

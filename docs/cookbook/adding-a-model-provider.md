@@ -1,6 +1,6 @@
 # Add a model provider
 
-A provider pairs model discovery with a streaming adapter. The complete [local echo example](../examples/model-provider/) uses ordinary package imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
+A provider pairs model discovery with a streaming adapter. The complete [local echo example](../../examples/model-provider/) uses ordinary package imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
 
 ## 1. Define discovery and capabilities
 
@@ -29,7 +29,7 @@ export function registerProvider(ctx: Context, source: ModelSource, adapter: Llm
 }
 ```
 
-Build and install the [provider package](../examples/model-provider/), then add this Entry to the Web Profile patch:
+Build and install the [provider package](../../examples/model-provider/), then add this Entry to the Web Profile patch:
 
 ```yaml
 - insert:

@@ -29,4 +29,4 @@ Run the project's `plugin add` command, append its YAML to `~/.mini-harness/prof
 
 ## Repository checks
 
-`pnpm run build` compiles the staged sources against public declarations. [Composition tests](../../test/plugins/composition.test.ts) exercise service ownership and scope inheritance; [browser tests](../../test/browser/plugins.spec.ts) exercise panel teardown and draft preservation. [Package verification](../../scripts/check-package.ts) builds and packs all four projects from the installed distribution and exercises them through the CLI and Web Profile. See [development](../development.md) for commands.
+The product build ships the example projects as source. [`pnpm run test:examples`](../scripts/check-package.ts) builds and packs all four from the installed distribution and checks that they work as local Web Profile plugins. It covers Profile CLI installation and removal, as well as Workbench panel teardown and draft preservation. See [development](../docs/development.md#distribution) for setup.
