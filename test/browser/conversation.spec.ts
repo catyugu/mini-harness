@@ -227,8 +227,10 @@ test('workspace references and uploaded files preserve draft identity and previe
     { id: 'inspect', disabled: true },
   ]);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
-  await videoChooser.setFiles({ name: 'second.webm', mimeType: 'video/webm', buffer: video });
-  await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeVisible();
+  const secondName = 'second-video-with-a-long-name-for-the-upload-card.webm';
+  await videoChooser.setFiles({ name: secondName, mimeType: 'video/webm', buffer: video });
+  const secondCard = page.getByRole('button', { name: 'Preview ' + secondName });
+  await expect(secondCard).toBeVisible();
   await expect(card).toBeVisible();
   const slowPayload = Buffer.alloc(1024 * 1024, 0x6b);
   const firstChunk = slowPayload.subarray(0, 128 * 1024);
@@ -264,6 +266,7 @@ test('workspace references and uploaded files preserve draft identity and previe
         buffer: slowPayload,
       });
       await expect.poll(stagedSizes).toContain(firstChunk.length);
+      await expect(page.getByRole('progressbar', { name: 'Upload progress for ' + name })).toBeVisible();
       if (operation === 'cancel') {
         await page.getByRole('button', { name: 'Cancel upload of ' + name }).click();
         await expect(page.getByRole('button', { name: 'Retry upload of ' + name })).toBeVisible();
@@ -282,8 +285,30 @@ test('workspace references and uploaded files preserve draft identity and previe
     for (const request of upstream) request.destroy();
     await page.context().unroute(uploads);
   }
-  await expect(card).toBeInViewport({ ratio: 0.99 });
-  await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeInViewport({ ratio: 0.99 });
+  await expect(send).toBeEnabled();
+  await expect(page.getByText('Uploaded', { exact: true })).toHaveCount(0);
+  const removeSecond = page.getByRole('button', { name: 'Remove ' + secondName });
+  await expect(removeSecond).toHaveAttribute('title', 'Remove ' + secondName);
+  for (const [width, colorScheme] of [
+    [1440, 'light'],
+    [390, 'dark'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.emulateMedia({ colorScheme });
+    await expect(card).toBeInViewport({ ratio: 0.99 });
+    await expect(secondCard).toBeInViewport({ ratio: 0.99 });
+    const [bubble, remove, filename] = await Promise.all([
+      secondCard.boundingBox(),
+      removeSecond.boundingBox(),
+      secondCard.getByText(secondName, { exact: true }).boundingBox(),
+    ]);
+    if (!bubble || !remove || !filename) throw new Error('File bubble controls are not visible');
+    expect(remove.x).toBeGreaterThanOrEqual(filename.x + filename.width);
+    expect(remove.x + remove.width).toBeLessThan(bubble.x + bubble.width);
+    expect(remove.y - bubble.y).toBeGreaterThanOrEqual(0);
+    expect(remove.y - bubble.y).toBeLessThan(8);
+    expect(remove.width).toBeGreaterThanOrEqual(24);
+  }
   await page.screenshot({ path: testInfo.outputPath('uploads-enabled.png') });
 
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');

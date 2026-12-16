@@ -606,7 +606,7 @@ async function checkExamples(installation: InstalledPackage) {
       });
       const attachment = page.getByRole('button', { name: 'Remove notes.txt' });
       await expect(attachment).toBeVisible();
-      await expect(page.getByRole('status').filter({ hasText: /^Uploaded$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
       const panelButton = page.getByRole('button', { name: 'Example panel', exact: true });
       await panelButton.click();
       await expect(page.getByText('Example panel is ready.')).toBeVisible();

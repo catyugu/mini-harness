@@ -314,56 +314,27 @@ function DraftCard({
   const disabled = draft.awaitingAcceptance || phase.state === 'removing';
   return (
     <div className={css.entry!}>
-      {resource?.kind === 'attachment' ? (
-        <StoredCard
-          resource={resource}
-          workspace={draft.workspaceId ?? undefined}
-          signal={item.lifetime.signal}
-          target={target}
-          open={open}
-          t={t}
-        />
-      ) : (
-        <FileAttachment
-          file={file}
-          data={thumbnail}
-          popup={preview && preview !== 'tab' ? 'dialog' : undefined}
-          open={resource && preview ? () => open(resource, draft.workspaceId ?? undefined) : undefined}
-          t={t}
-        />
-      )}
-      <div className={css.actions!}>
-        {phase.state === 'sending' && (
-          <progress
-            aria-label={t('progress', { name: file.name })}
-            value={phase.sent}
-            max={Math.max(file.size ?? 0, 1)}
+      <div className={css['draft-file']!}>
+        {resource?.kind === 'attachment' ? (
+          <StoredCard
+            resource={resource}
+            workspace={draft.workspaceId ?? undefined}
+            signal={item.lifetime.signal}
+            target={target}
+            open={open}
+            t={t}
+          />
+        ) : (
+          <FileAttachment
+            file={file}
+            data={thumbnail}
+            popup={preview && preview !== 'tab' ? 'dialog' : undefined}
+            open={resource && preview ? () => open(resource, draft.workspaceId ?? undefined) : undefined}
+            t={t}
           />
         )}
-        <span role="status" title={details}>
-          {t(phase.state)}
-        </span>
-        {waiting && (
-          <Button
-            size="sm"
-            disabled={disabled}
-            aria-label={t('cancelFile', { name: file.name })}
-            onClick={() => change('cancel')}
-          >
-            {t('cancel')}
-          </Button>
-        )}
-        {retry && (
-          <Button
-            size="sm"
-            disabled={disabled}
-            aria-label={t('retryFile', { name: file.name })}
-            onClick={() => change('retry')}
-          >
-            {t('retry')}
-          </Button>
-        )}
         <Button
+          className={css['remove-file']!}
           size="sm"
           icon="close"
           disabled={disabled}
@@ -371,6 +342,40 @@ function DraftCard({
           onClick={() => change('remove')}
         />
       </div>
+      {phase.state !== 'ready' && (
+        <div className={css.actions!}>
+          {phase.state === 'sending' && (
+            <progress
+              aria-label={t('progress', { name: file.name })}
+              value={phase.sent}
+              max={Math.max(file.size, 1)}
+            />
+          )}
+          <span role="status" title={details}>
+            {t(phase.state)}
+          </span>
+          {waiting && (
+            <Button
+              size="sm"
+              disabled={disabled}
+              aria-label={t('cancelFile', { name: file.name })}
+              onClick={() => change('cancel')}
+            >
+              {t('cancel')}
+            </Button>
+          )}
+          {retry && (
+            <Button
+              size="sm"
+              disabled={disabled}
+              aria-label={t('retryFile', { name: file.name })}
+              onClick={() => change('retry')}
+            >
+              {t('retry')}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

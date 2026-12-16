@@ -1,4 +1,4 @@
-.message-image-trigger {
+.message-image-card {
   display: grid;
   place-items: center;
   min-width: 42px;
@@ -8,6 +8,8 @@
   border: 0.5px solid var(--border);
   border-radius: 9px;
   background: var(--surface);
+}
+button.message-image-card {
   cursor: zoom-in;
 }
 .message-image {
@@ -18,7 +20,7 @@
   border-radius: inherit;
 }
 @media (hover: hover) {
-  .message-image-trigger:hover {
+  button.message-image-card:hover {
     box-shadow: 0 0 0 1px var(--focus);
   }
 }
@@ -33,10 +35,6 @@
 }
 .message-attachments:last-child {
   margin-bottom: 0;
-}
-.message-attachments > img {
-  max-width: min(100%, 220px);
-  max-height: 128px;
 }
 .file-card {
   display: flex;
@@ -109,6 +107,49 @@
   gap: 3px;
   width: min(180px, calc(50% - 3px));
   min-width: 0;
+}
+.draft-file {
+  --remove-size: var(--control-compact);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.draft-file .file-card,
+.draft-file .message-image-card {
+  width: 100%;
+  max-width: 100%;
+}
+.draft-file .file-card {
+  gap: 6px;
+  padding-inline-end: calc(var(--remove-size) + 4px);
+}
+.draft-file .message-image-card {
+  min-height: 52px;
+}
+.remove-file {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  inline-size: var(--remove-size);
+  block-size: var(--remove-size);
+  background: var(--surface);
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .remove-file:hover:enabled {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .draft-file {
+    --remove-size: var(--control-touch);
+  }
+  .remove-file {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding-block-start: 7px;
+    padding-inline-end: 8px;
+  }
 }
 .actions {
   display: flex;

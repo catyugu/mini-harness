@@ -60,7 +60,7 @@ export function FileAttachment({
     return open ? (
       <button
         type="button"
-        className={css['message-image-trigger']!}
+        className={css['message-image-card']!}
         title={file.name}
         aria-label={label}
         aria-haspopup={popup}
@@ -69,7 +69,7 @@ export function FileAttachment({
         {image}
       </button>
     ) : (
-      image
+      <div className={css['message-image-card']!}>{image}</div>
     );
   }
   const detail = attachmentCardLabel(file, t('file'));
