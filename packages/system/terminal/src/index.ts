@@ -10,8 +10,6 @@ import type { ApprovalRequest } from '@mini-harness/approval';
 
 export const shellIds = ['sh', 'bash', 'zsh', 'pwsh', 'powershell', 'cmd'] as const;
 export type ShellDialect = (typeof shellIds)[number];
-export const defaultShell = 'auto';
-export type ShellSetting = ShellDialect | typeof defaultShell;
 
 /** Facts of a proposed operation, before approval or process admission. */
 export type TerminalOperation = {
@@ -44,7 +42,7 @@ export const shellLimits = {
 export const ConfigSchema = publicConfigSchema(
   Type.Object(
     {
-      shell: Type.Enum([defaultShell, ...shellIds], { type: 'string', default: defaultShell }),
+      shell: Type.Optional(Type.Enum(shellIds)),
       executables: Type.Optional(
         Type.Partial(
           Type.Object(Object.fromEntries(shellIds.map((id) => [id, Type.String({ minLength: 1 })]))),
@@ -66,6 +64,7 @@ export const terminalRemote = defineRemoteService('remote.terminal', {
       Type.Object({
         id: Type.Enum(shellIds),
         title: Type.String(),
+        native: Type.Boolean(),
         executable: Type.Optional(Type.String()),
       }),
     ),

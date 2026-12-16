@@ -12,6 +12,7 @@ import {
   expectInViewport,
   openApp,
   patchSettings,
+  settingsSection,
 } from '../support/browser.ts';
 
 test('workspace references and uploaded files preserve draft identity and preview ownership', async ({
@@ -334,10 +335,10 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toHaveText('');
   const approval = page.getByRole('listbox', { name: 'Approval' });
   await page.getByRole('button', { name: 'Approval: Ask when needed' }).click();
-  await approval.getByRole('option', { name: 'Auto-approve' }).click();
+  await approval.getByRole('option', { name: 'Full trust' }).click();
   await expect(approval).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Approval: Auto-approve' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Approval: Auto-approve' }).click();
+  await expect(page.getByRole('button', { name: 'Approval: Full trust' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Approval: Full trust' }).click();
   await approval.getByRole('option', { name: 'Ask when needed' }).click();
   await expect(approval).toBeHidden();
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
@@ -347,7 +348,15 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await patchSettings(host, [{ id: 'approval', disabled: false }]);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
-  await patchSettings(host, [{ id: 'terminal', disabled: true }]);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Built-in plugins').click();
+  const terminal = page.getByRole('switch', { name: 'Terminal', exact: true });
+  await expect(page.getByRole('switch', { name: 'Approval', exact: true })).toHaveCount(0);
+  await terminal.click();
+  await expect(terminal).not.toBeChecked();
+  await terminal.click();
+  await expect(terminal).toBeChecked();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
@@ -386,7 +395,10 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(page.getByRole('button', { name: 'Tool access: Normal' })).toHaveCount(0);
   await page.unroute(permission);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
-  await page.getByRole('button', { name: 'Approval settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+  const interpreter = page.getByRole('combobox', { name: 'Default interpreter', exact: true });
+  await expect(interpreter).toHaveValue(process.platform === 'win32' ? 'cmd' : 'sh');
+  await expect(interpreter.getByRole('option', { name: 'Platform default' })).toHaveCount(0);
   const defaultMode = page.getByRole('combobox', { name: 'Default approval mode', exact: true });
   await expect(defaultMode).toHaveValue('standard');
   await defaultMode.selectOption('automatic');
@@ -395,7 +407,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),
   );
-  await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
+  await page.getByRole('button', { name: 'Save approval settings', exact: true }).click();
   expect((await saved).ok()).toBe(true);
 });
 
@@ -436,18 +448,9 @@ test('the optional continuation menu follows the active session', async ({ page,
   await expect(button).toHaveAccessibleName(/Autonomous loop/);
   await button.click();
   await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
-  await page.getByRole('menuitem', { name: 'Pause', exact: true }).click();
-  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
-  await button.click();
-  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
-  await page.keyboard.press('Enter');
-  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
-  await expect(button).toBeFocused();
-  await button.click();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Tab');
-  await expect(button).not.toHaveAccessibleName(/Paused/);
-  await expect(button).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: 'Pause', exact: true })).toHaveCount(0);
+  await page.getByRole('menuitemradio', { name: 'Off', exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Off/);
   await patchSettings(host, [{ id: 'auto-continue', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(draft).toBeVisible();

@@ -13,9 +13,14 @@ test('configured executables take precedence and a missing path disables its int
   const configured = Object.fromEntries(
     shellIds.map((id) => [id, id === 'bash' ? process.execPath : missing]),
   );
-  const shells = discoverShells('auto', configured);
+  const shells = discoverShells(undefined, configured);
   assert.deepEqual(shells.available, ['bash']);
   const options = shells.info();
+  assert.deepEqual(
+    options.map(({ id }) => id),
+    shellIds,
+  );
+  assert.equal(options.find((shell) => shell.native)?.id, process.platform === 'win32' ? 'cmd' : 'sh');
   assert.deepEqual(
     options.filter(({ executable }) => executable).map(({ id }) => id),
     ['bash'],

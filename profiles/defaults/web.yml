@@ -21,3 +21,4 @@ toggles:
   - subagents
   - background
   - auto-continue
+  - terminal

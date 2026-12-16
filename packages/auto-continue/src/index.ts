@@ -35,7 +35,7 @@ export const ConfigSchema = publicConfigSchema(
   ),
 );
 const path = '/api/sessions/:id/auto-continue';
-const output = Type.Object({ mode, paused: Type.Boolean(), pending: Type.Boolean() });
+const output = Type.Object({ mode, pending: Type.Boolean() });
 export const continuation = defineRemoteService('remote.continuation', {
   read: endpoint({ method: 'GET', path, input: Type.Object({ id: Type.String() }), output }),
   change: endpoint({
@@ -43,7 +43,7 @@ export const continuation = defineRemoteService('remote.continuation', {
     path,
     input: Type.Object({
       id: Type.String(),
-      action: Type.Enum([...modes, 'pause', 'resume'] as const),
+      action: mode,
     }),
     output,
   }),

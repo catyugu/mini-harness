@@ -2,7 +2,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, normalize } from 'node:path';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
-import { defaultShell, shellIds, type ShellDialect, type ShellSetting } from '../index.ts';
+import { shellIds, type ShellDialect } from '../index.ts';
 
 export type Shells = ReturnType<typeof discoverShells>;
 
@@ -90,7 +90,7 @@ function findExecutable(candidates: (string | undefined)[]) {
 }
 
 export function discoverShells(
-  setting: ShellSetting,
+  setting: ShellDialect | undefined,
   configured: Partial<Record<ShellDialect, string>> = {},
 ) {
   const launchers = definitions();
@@ -100,11 +100,14 @@ export function discoverShells(
     return { id, ...launcher, file: findExecutable(override ? [override] : candidates) };
   });
   const native = windows ? 'cmd' : 'sh';
-  const defaultId = setting === defaultShell ? native : setting;
+  const defaultId = setting ?? native;
   return {
     defaultTitle: launchers[defaultId].title,
     available: catalog.filter(({ file }) => file).map(({ id }) => id),
-    info: () => catalog.map(({ id, title, file }) => ({ id, title, executable: file })),
+    info: () =>
+      catalog
+        .filter(({ id, file }) => file || configured[id] || id === setting)
+        .map(({ id, title, file }) => ({ id, title, native: id === native, executable: file })),
     select(id = defaultId) {
       const shell = catalog.find((entry) => entry.id === id);
       if (!shell?.file)

@@ -13,8 +13,7 @@
     "./host": "./src/approval.ts",
     "./web": "./src/web.ts",
     "./frontend/browser": "./src/browser/approval.tsx",
-    "./frontend/browser/configuration": "./src/browser/configuration.tsx",
-    "./icon": "./icon.svg"
+    "./frontend/browser/configuration": "./src/browser/configuration.tsx"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

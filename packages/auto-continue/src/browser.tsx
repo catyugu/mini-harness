@@ -2,7 +2,7 @@ import type {} from '@mini-harness/settings/client';
 import { useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { SelectionPort } from '@mini-harness/conversation/client';
-import { Button, Menu, MenuItemButton, ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
+import { Button, Menu, ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
 import {
   clientConfig,
   SettingsFormModel,
@@ -19,9 +19,6 @@ const en = {
   off: 'Off',
   recovery: 'Recovery only',
   loop: 'Autonomous loop',
-  pause: 'Pause',
-  resume: 'Resume',
-  paused: 'Paused',
   pending: 'Scheduled',
   defaultMode: 'Default mode',
   graceMs: 'Grace period (ms)',
@@ -44,9 +41,6 @@ const zh: Record<keyof typeof en, string> = {
   off: '关闭',
   recovery: '仅故障恢复',
   loop: '自主循环',
-  pause: '暂停',
-  resume: '恢复',
-  paused: '已暂停',
   pending: '等待继续',
   defaultMode: '默认模式',
   graceMs: '宽限期（毫秒）',
@@ -162,12 +156,12 @@ function setup(ctx: Context) {
         locale,
         inject: (id) => ({
           hooks: { policy: resources.source(id), draft, config },
-          change: (action: Parameters<typeof remote.change>[0]['action']) => {
+          change: (action: Mode) => {
             if (id)
               void remote
                 .change({ id, action }, ctx.fiber.signal)
                 .catch((error) => ctx.emit('conversation/feedback', error));
-            else if (selection.selectedWorkspace && action !== 'pause' && action !== 'resume') {
+            else if (selection.selectedWorkspace) {
               drafts.set(selection.selectedWorkspace, action);
               notify();
             }
@@ -181,12 +175,7 @@ function setup(ctx: Context) {
         const defaultMode = useConfig((value) => value.config.defaultMode);
         const mode = scopeId === undefined ? (selected ?? defaultMode) : policy?.mode;
         if (!mode) return null;
-        const action = policy?.paused ? 'resume' : 'pause';
-        const label =
-          t('title') +
-          ' · ' +
-          t(mode) +
-          (policy?.paused ? ' · ' + t('paused') : policy?.pending ? ' · ' + t('pending') : '');
+        const label = t('title') + ' · ' + t(mode) + (policy?.pending ? ' · ' + t('pending') : '');
         return (
           <Menu
             open={open}
@@ -203,22 +192,11 @@ function setup(ctx: Context) {
                 label={label}
                 aria-expanded={open}
                 aria-haspopup="menu"
-                aria-pressed={Boolean(policy?.pending || (!policy?.paused && mode === 'loop'))}
+                aria-pressed={Boolean(policy?.pending || mode === 'loop')}
                 onClick={() => setOpen(!open)}
               />
             }
-          >
-            {scopeId !== undefined && (
-              <MenuItemButton
-                onClick={() => {
-                  change(action);
-                  setOpen(false);
-                }}
-              >
-                {t(action)}
-              </MenuItemButton>
-            )}
-          </Menu>
+          />
         );
       },
     ),
