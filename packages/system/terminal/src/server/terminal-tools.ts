@@ -22,17 +22,17 @@ const timeoutMs = Type.Optional(
   }),
 );
 
-export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputBytes: number) {
+export function registerTerminalTools(
+  ctx: Context,
+  current: () => { shells: Shells; maxOutputBytes: number },
+) {
   const sessions = ctx.harnessSessions;
-  const terminals = manageTerminals(ctx, maxOutputBytes);
+  const terminals = manageTerminals(ctx);
 
-  const canOpen = (_id: string, caller: Context) => Boolean(caller.get('harnessProcess')?.startTerminal);
+  const canOpen = (_id: string, caller: Context) =>
+    current().shells.available.length > 0 && Boolean(caller.get('harnessProcess')?.startTerminal);
 
-  function register<Schema extends TSchema>({
-    visible,
-    execute,
-    ...definition
-  }: {
+  function register<Schema extends TSchema>(definition: {
     name: string;
     description: string;
     access: ToolAccess;
@@ -42,13 +42,16 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
   }) {
     ctx.harnessTools.register({
       name: definition.name,
-      visible,
+      visible: definition.visible,
       resolve: (id, caller) =>
         defineTool({
-          ...definition,
+          name: definition.name,
+          description: definition.description,
+          access: definition.access,
+          parameters: definition.parameters,
           async execute(args, invocation) {
             sessions.assertAvailable(id);
-            const result = await execute(args, invocation, id, caller);
+            const result = await definition.execute(args, invocation, id, caller);
             return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
           },
         }),
@@ -59,10 +62,16 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     name: 'terminal_open',
     access: 'normal',
     description: 'Open a persistent interactive terminal in this conversation.',
-    parameters: Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
+    get parameters() {
+      return Type.Object(
+        { shell: shellArgument(current().shells.available) },
+        { additionalProperties: false },
+      );
+    },
     visible: canOpen,
     async execute(args, invocation, id, caller) {
       const cwd = sessions.workingDirectory(id);
+      const { shells, maxOutputBytes } = current();
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
       const provider = caller.get('harnessProcess');
@@ -71,7 +80,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
       const start = provider.startTerminal.bind(provider);
       const open = (grant: TerminalAccess) => {
         invocation.assertAllowed();
-        return { ...terminals.open(id, dialect.id, command, grant, start), revision: 0 };
+        return { ...terminals.open(id, dialect.id, command, grant, start, maxOutputBytes), revision: 0 };
       };
       const approvals: ApprovalService | undefined = caller.get('harnessApprovals');
       const policy = caller.get('harnessTerminalApprovalPolicy');
