@@ -1,3 +1,5 @@
 # Model preference
 
-Tracks the recent explicit accepted user model choice in the plugin's native Config. Implements the preference contract from [Model Selection](../model-selection/README.md); the catalog and conversation history are not preference stores.
+English | [中文](README.zh.md)
+
+`harnessModelPreference` observes `conversation/input-delivered`. It persists the effective model in the plugin’s Config only for an accepted, explicit user selection. Inherited choices and programmatic messages do not overwrite it. The saved choice survives catalog changes; [Model selection](../model-selection/README.md) resolves it in the caller’s scope.

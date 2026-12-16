@@ -1,18 +1,10 @@
 # Input
 
-Input defines user-message and attachment contracts and validates submitted content before it becomes model input. It owns conversion and validation, while [Sessions](../../session/sessions/README.md) owns original-byte storage and [Conversation](../conversation/README.md) owns admission and durable delivery.
+English | [中文](README.zh.md)
 
-## Public contracts and usage
+The browser-safe `@catyugu/mini-harness/input` contract validates user text and attachments. [Conversation](../conversation/README.md) owns draft state, the file chooser and `/file`. [Sessions](../../session/sessions/README.md) stores the original bytes.
 
-The browser-safe `@catyugu/mini-harness/input` export exposes the data contracts and their schemas in [index.ts](src/index.ts):
-
-- `Attachment`: a name, MIME type and canonical base64 payload submitted by a client.
-- `StoredAttachment`: the original name, normalized MIME type, SHA-256 identity and byte count of a stored upload.
-- `PreparedMessage`: original user text and stored upload metadata.
-- `InputSource`: identifies user, agent, plugin and task input for preparation hooks.
-- `DeliveredInput`: the `conversation/input-delivered` event carries the logical Message ID, committed Entry ID, source, requested model and effective model.
-
-For example, a caller can supply a UTF-8 attachment in a conversation input:
+## Submit an attachment
 
 ```ts
 import type { Attachment } from '@catyugu/mini-harness/input';
@@ -20,18 +12,10 @@ import type { Attachment } from '@catyugu/mini-harness/input';
 const attachments: Attachment[] = [{ name: 'note.txt', mimeType: 'text/plain', data: 'aGVsbG8=' }];
 ```
 
-Pass this array with the message to the [Conversation](../conversation/README.md). Conversation prepares the input and stores the originals through Sessions. [Conversation client](../conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
+Send `attachments` with the message. A submitted `Attachment` carries a name, MIME type and canonical base64. A `StoredAttachment` keeps the original name, normalized MIME type, SHA-256 identity and byte count. `PreparedMessage` preserves user text separately from model input. `InputSource` distinguishes user, agent, plugin and task submissions.
 
-## Preparation behavior
+## Validate before storing
 
-[prepare.ts](src/prepare.ts) validates the entire input and returns model-visible text, image blocks, original presentation metadata and original bytes keyed by a SHA-256 content identity. The function itself does not create files. Sessions persists those validated bytes and returns the model/presentation portion to its caller.
+A message permits 200,000 characters and up to eight attachments, at most 6 MiB each and 12 MiB total. Empty text needs an attachment. Verify names and encoding. Detect PNG, JPEG, GIF and WebP from bytes; an invalid claim for a supported image fails with `invalid_input`.
 
-The current contract accepts at most eight attachments, up to 6 MiB each and 12 MiB combined. Text is bounded to 200,000 characters; an empty message requires an attachment. Attachment names and base64 encoding are validated. PNG, JPEG, GIF and WebP are recognized from their bytes and use the detected MIME type; an invalid claimed supported image is rejected. Validation failures use the shared `invalid_input` operational error.
-
-Model text includes an ordered index of all attachments. Supported images additionally become image blocks in upload order. Other files are never inlined. Model requests identify the current session's upload directory; each index ID names an actual file in that directory. The byte and type checks in the source are authoritative; this package does not decode documents or execute attachment content.
-
-Preparation preserves the submitted user text for display independently from augmented model input. It does not select a model or decide whether that model accepts images. The execution strategy applies the selected model's capabilities and persists the accepted input through Sessions.
-
-## Testing
-
-[Input tests](tests/prepare.test.ts) cover encoding, image signatures and attachment limits. [Run execution tests](../conversation/tests/agent-execution.test.ts) cover model-capability handling. [API feature tests](../../../test/system/api-features.test.ts) cover original upload storage and retrieval, including conversations without a workspace. [Session log tests](../../session/sessions/tests/log.test.ts) cover the separation of model input and original presentation.
+Preparation writes no files. It returns validated bytes, presentation data and an ordered index for the model. Supported images also become image blocks; other files are not inlined or executed. Each ID names an upload in the session directory. Execution checks model capabilities. `conversation/input-delivered` carries the logical message ID, committed entry ID, source and requested and effective models.

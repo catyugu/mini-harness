@@ -1,0 +1,88 @@
+# Profile
+
+[English](profiles.md) | 中文
+
+Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 下的私有 npm 工程。默认 Home 是 `~/.mini-harness`。`package.json` 选择组合和依赖，`cordis.patch.yml` 存储用户补丁。启动器链接自身安装，确保插件共享同一份 Cordis。受管环境之外的模块需要自行解析到相同的对等依赖。
+
+## 选择与检查
+
+必须指定名称。首次启动 `web` 或 `headless` 会建立对应模板和空补丁。普通帮助与配置输出不会初始化 Profile。先写启动器选项，再写插件选项，也可用 `--` 显式分隔。帮助命令可导入受信任模块以读取命令行声明；输出配置不会挂载模块或应用模式默认值。
+
+| 命令                                                           | 效果                                       |
+| -------------------------------------------------------------- | ------------------------------------------ |
+| `mini-harness web --dump-config`                               | 查看组合后的声明                           |
+| `mini-harness web --dump-default-config`                       | 仅查看组合包                               |
+| `mini-harness --dump-config-schema`                            | 输出补丁列表模式                           |
+| `mini-harness rescue --from-default-profile web --dump-config` | 用 Web 模板**替换**指定 Profile 并输出结果 |
+| `mini-harness rescue --patch ./extra.yml --no-open`            | 仅此次启动增加一个临时层                   |
+
+**试验请使用未占用的名称。** 即使同时要求输出配置，`--from-default-profile` 也会替换所选目录，包括补丁和已安装的依赖。目录外的共享凭据及领域数据不变。启动、替换和包操作需要独占 Home。切换前使用 `mini-harness stop`。
+
+## 必需项和开关
+
+随包提供的 `profiles/defaults/web.yml` 与 `profiles/defaults/headless.yml` 均先选取 `profiles/base.patch.yml`，再添加各自的补丁。自定义清单可以选用更小的策略：
+
+```json
+{
+  "name": "my-profile",
+  "private": true,
+  "type": "module",
+  "miniHarness": {
+    "profile": {
+      "bundles": [
+        "@catyugu/mini-harness/profiles/base.patch.yml",
+        "@catyugu/mini-harness/profiles/web.patch.yml"
+      ],
+      "requires": {
+        "services": ["harnessWeb"],
+        "entries": []
+      },
+      "toggles": ["subagents"]
+    }
+  }
+}
+```
+
+- `bundles` 按顺序列出补丁资源的导出地址。条目从声明它的组合包解析。覆盖层中的裸模块名使用所选 Profile 环境，相对路径以声明文件为基准。解析失败时不换环境重试。
+- `requires.services` 要求根上下文具备相应能力，不限定具体提供者。`requires.entries` 要求承担非服务行为的指定 Host 条目已激活。替换必需提供者时应在同一事务内禁用原提供者并启用兼容实现。缺少必需项会拒绝启动或候选修改。
+- `toggles` 选择设置中显示开关的内置条目 ID。它不授予修改权限，也不代表服务可选。省略列表时不显示开关。外部条目的开关在插件页。YAML 和界面修改使用同一校验。更改清单需要重启。
+
+## 补丁组合
+
+后面的层优先：先组合包，再 Profile 补丁、Home 补丁，最后按参数顺序应用多次 `--patch` 指定的文件。每个文档都是列表。下例假定相关包和本地文件已就绪：
+
+```yaml
+- id: subagents
+  disabled: true
+- insert:
+    - id: greeting
+      name: '@example/greeting'
+      config:
+        prefix: Hello
+    - id: local-worker
+      name: ./plugins/worker.mjs
+    - id: indicator
+      name: '@example/indicator/frontend/browser'
+      runtime: browser
+- id: greeting
+  name: '@example/greeting'
+  config:
+    prefix: Welcome
+```
+
+`insert` 向根或 `id` 选中的分组添加条目。指定的 `name` 必须匹配原模块，否则跳过该覆盖。显式 `config` 整体替换原值。省略表示继承，`config: {}` 表示采用原生默认值。删除本层覆盖即可恢复继承。要关闭继承的条目，例如文档插件，请保留声明并禁用：
+
+```yaml
+- id: documentation
+  disabled: true
+```
+
+`runtime: browser` 选择浏览器条目，其自身配置为公开数据。分组拥有 `config` 中的子条目。额外依赖用 `inject`，独立服务槽用 `isolate`，拦截用 `intercept`。参见[作用域提供者](scoped-providers.zh.md)和[插件打包](plugins.zh.md)。受信任本地 YAML 可用 `!!js`，HTTP 设置只接收数据。
+
+## 安装与重载
+
+实例停止后，使用 `mini-harness rescue plugin add ./plugin.tgz`。安装不会自动激活插件。插入它导出的模块，再启动 Profile。先移除声明，再运行 `mini-harness rescue plugin remove <package>`。npm 生命周期脚本默认禁用。
+
+保存 Profile、Home、组合包或命令行补丁文件会触发协调。无效保存会保留上次接受的运行图，不改写外部编辑的文件。修正后再次保存即可。未变条目保留身份。配置更新没有处理函数接手时重启受影响的激活。更改 JavaScript、依赖、清单策略、启动参数或共享浏览器库需要重启；导入映射变化后还要刷新页面。
+
+[设置](../packages/settings/README.zh.md)在 Loader 事务中核实条目版本，写入所选层前再次核实 YAML 修订号。不会写入命令行层。更高层覆盖或冲突会拒绝编辑。这不是跨进程锁。浏览器激活和发布错误与已提交的 Host 改动分别报告。

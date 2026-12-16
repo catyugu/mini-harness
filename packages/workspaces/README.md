@@ -1,10 +1,8 @@
 # Workspaces
 
-Workspaces owns registered project roots, stable workspace identities, labels and ordering. It supplies workspace scopes and publishes the `workspaces/changed` event after catalog commits. [Conversation](../conversation/conversation/README.md) owns browser navigation and selected conversations; [Sessions](../session/sessions/README.md) owns conversations attached to a workspace.
+English | [中文](README.zh.md)
 
-## Public API and usage
-
-The `@catyugu/mini-harness/workspaces` export declares `WorkspacePort`, `harnessWorkspaces`, workspace records and Endpoints, and shared path contracts. A consumer injects that service and uses the catalog rather than deriving its own workspace IDs:
+Import `@catyugu/mini-harness/workspaces` and inject `harnessWorkspaces`. Use the returned identity rather than hashing a path. Registration canonicalizes an existing absolute directory and reuses its ID.
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -15,32 +13,12 @@ export function registerProject(ctx: Context, absolutePath: string) {
 }
 ```
 
-Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
+## Catalog and scope
 
-The [server API](src/index.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and calls its current `harnessWorkspaceSessionRemoval` provider before updating the catalog.
+The `workspace` Entry persists labels, order and roots in `storages/workspace.json` under Harness Home, not in Profile settings. An empty catalog starts with `default-workspace`. The first saved workspace is the default. Supply each ID exactly once to `reorder`. Committed edits emit `workspaces/changed`. The `workspace-web` adapter supplies routes and the `miniWorkspaces` browser projection.
 
-## Activation and projections
+Before starting work, use `assertAvailable` to check removal and `resolveRoot` to verify physical identity. The `workspace:<id>` scope selects providers. `harnessWorkspaces.files` verifies session membership and resolves [File Access](../files/file-access/README.md). Browser paths use slash-separated relative components and `.` for the root. Lexical normalization does not establish physical containment.
 
-The base bundle loads `@catyugu/mini-harness/workspaces/host` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It owns HTTP routes, revision notices, and a browser companion providing [`miniWorkspaces`](../client/workspaces/src/index.ts). The companion follows the adapter's activation. The browser service owns the catalog projection and directory browsing; mutations go through the Host API.
+## Removal
 
-The adapter maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
-
-There is no plugin-specific Config schema. The registry persists its domain unit at `storages/workspace.json` under the application home, following the DSH single-unit storage layout (unit identity, global order, and keyed workspace records). It is domain data, not plugin configuration. Sessions retain ownership of conversation membership. When no workspace is registered it creates and registers `<application home>/default-workspace`; later starts preserve the saved catalog. `defaultId` is the first saved workspace.
-
-## Removal and lifetime
-
-Removing a workspace marks it unavailable, awaits registered domain participants, forgets its Profile scope and persists the shortened catalog. Sessions provides the removal capability, draining and permanently deleting the workspace's conversation trees. When the authority is unavailable, removal fails without changing the workspace catalog, rather than orphaning persisted conversations. Removal from a Profile lifecycle callback fails with a conflict before it reserves the workspace. The actual project directory and its files stay on disk.
-
-A disconnected HTTP client stops waiting for removal; the catalog still owns settlement of the admitted operation. Shutdown rejects new removals and drains admitted removals. Runtime scope keys stay stable for the resource's application lifetime across service reactivation and are released when the resource is removed.
-
-## File views
-
-File-facing features call `harnessWorkspaces.files` on the current Workspace provider: it verifies a requested session belongs to the workspace, prepares the selected resource scope and resolves the current File Access provider. [File Access](../files/file-access/README.md) owns that view; individual features own their content limits and presentation.
-
-The [File Preview capability](../files/file-preview/src/index.ts) and Workspaces' [file link navigation](src/shared/navigation.ts) let conversation views and file browsers use a replaceable preview provider without importing its implementation. File Preview owns its resource descriptors and presentation selection.
-
-Browser file views use [workspace-relative paths](src/shared/path.ts). The canonical form uses slash-separated components, removes redundant separators and dot segments, and represents the root as `.`. Unmatched parent components are retained for File Access to resolve; case, backslashes, and percent escapes are not rewritten. This is lexical identity, not physical file identity: symbolic links, hard links and filesystem-specific case aliases are not merged. Native absolute paths are outside the browser resource contract. Each file-view plugin normalizes its paths before opening tabs and rejects noncanonical stored paths on restoration.
-
-## Testing
-
-[Workspace API tests](../../test/system/workspace-api.test.ts) cover identity, registration, ordering, persistence and cleanup. [Scoped-provider tests](../../test/plugins/composition.test.ts) cover provider resolution, and [session registry tests](../session/sessions/tests/registry.test.ts) cover dependent conversation deletion. See [configuration](../../docs/configuration.md) and [session coordination](../../docs/subsystems/sessions.md) for the surrounding flow.
+`remove` reserves the workspace, then calls `harnessWorkspaceSessionRemoval`. Without that provider it fails without shortening the catalog. [Sessions](../session/sessions/README.md) drains and permanently deletes conversation trees. The workspace loses its scope and catalog entry, **not its project files**. Do not initiate removal in a Profile lifecycle callback. A client disconnect stops waiting, not an admitted operation; shutdown waits for it.

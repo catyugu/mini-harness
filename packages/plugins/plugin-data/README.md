@@ -1,5 +1,7 @@
 # Plugin data
 
-Import `@catyugu/mini-harness/plugin-data` for the data and secret service contracts.
+English | [中文](README.zh.md)
 
-The base bundle loads [`@catyugu/mini-harness/plugin-data/host`](src/data.ts), which provides `harnessPluginData` and `harnessPluginSecrets`. Data is namespaced by Entry ID and persistent scope under `plugin-data/` in the application home. Secrets are namespaced records in the single `.credentials.yaml` document. Secret writes and removals are asynchronous and serialized by `harnessCredentials` (`CredentialPort`); observers see only accepted writes. The local YAML document is private to this implementation. Disabling an Entry retains its data. Forgetting a scope removes its data. Private names must start with a lowercase letter and may contain lowercase letters, digits and hyphens, up to 64 characters. Secret values are limited to 16 KiB of UTF-8 and stored in the owner-only credential document on Unix. On Windows, restrict access to the application home with filesystem permissions.
+Import contracts from `@catyugu/mini-harness/plugin-data`. The base bundle loads `@catyugu/mini-harness/plugin-data/host` and supplies `harnessPluginData` and `harnessPluginSecrets`. Persistent scope and entry ID separate owners under `plugin-data/` in Home. Disabling an entry retains data. Forgetting a scope removes its data.
+
+Private names begin with a lowercase letter and allow lowercase letters, digits and hyphens, up to 64 characters. Each secret is limited to 16 KiB of UTF-8. `harnessCredentials` serializes asynchronous changes to namespaced records in `.credentials.yaml`. Observers see accepted writes only. Use the service, not the private file format. Restrict Home to the owner on Windows; Unix uses owner-only access for the credential file.

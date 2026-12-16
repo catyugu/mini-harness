@@ -1,10 +1,8 @@
 # File Access
 
-File Access supplies filesystem operations to plugins. It offers both native Node access and a directory view for paths supplied to a feature. Workspace policy, content limits and user-facing tools belong to the consuming package.
+English | [中文](README.zh.md)
 
-## Public API and usage
-
-Import `@catyugu/mini-harness/file-access` for `FileAccessPort`, `FileView`, `FileReader`, `fileView`, `explicitFileReader`, `FileTypeError` and the `harnessFileAccess` service declaration. Declare `harnessFileAccess` as an injected dependency:
+Import `@catyugu/mini-harness/file-access` and inject `harnessFileAccess`. The base `file-access` Entry provides Node-compatible operations using the Host's permissions. Resolve the provider in the prepared scope, not when advertising a tool.
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -16,26 +14,10 @@ export async function readProjectFile(ctx: Context, canonicalRoot: string, path:
 }
 ```
 
-`fileView(provider, root)` returns a view over the provider with `root` as its base directory. Relative paths resolve against the base directory and directory listing defaults to it; absolute paths are accepted anywhere else. Validation happens when the view performs an operation.
+## A base directory is not a sandbox
 
-The [API](src/index.ts) supports file reads, binary or text writes, streaming chunks, recursive directory creation, metadata, sorted directory entries and path checks. `writeFile(path, content, create, signal)` can create a missing file when `create` is true; use false when an existing file is required. Create parent directories explicitly with `mkdir`.
+`fileView` resolves relative paths from its root and accepts absolute paths. Symbolic links and junctions can point outside it; regular hard-linked files are accepted. Directory enumeration skips links. `FileTypeError.kind` distinguishes directories, non-directory components and unsupported special files. `resolvePath` permits missing paths; read or inspect the target to check existence. See [security](../../../SECURITY.md).
 
-## Filesystem behavior
+Use `explicitFileReader` for streamed reads and listings. `chunks` closes on completion or abort. The caller supplies byte limits and cancellation. Create parents with `mkdir`. In `writeFile(path, content, create, signal)`, pass false for an existing file only. Writes sync a temporary file, recheck the target and publish atomically; a conflicting creation is not overwritten.
 
-The view resolves each path and checks its type; it applies no workspace confinement. It follows symbolic links and junctions to any target and accepts regular hard-linked files. Directory enumeration skips links to avoid recursion cycles. Special files are not supported. `FileTypeError.kind` distinguishes a directory, a non-directory path component and an unsupported file type. Ordinary filesystem failures propagate.
-
-Writes prepare and sync a temporary file, recheck the destination, then publish it atomically. A failed, aborted or superseded write removes its temporary file and preserves the existing destination. Existing-file replacement checks for an intervening filesystem change; creation does not overwrite a concurrently created file.
-
-`chunks` reads until EOF and closes its handle when iteration ends or aborts. The view itself imposes no workspace-preview byte limit. Callers must choose appropriate read limits and pass cancellation signals for long operations. `resolvePath` returns the resolved location, permitting missing targets; use `access`, `stat` or a read when the target's existence or type matters.
-
-`harnessFileAccess` exposes the Node-compatible filesystem operations used by both interfaces, with the host process's permissions in the default implementation. `explicitFileReader(provider, cwd)` uses those operations for streamed reads and directory listings. It resolves relative paths from `cwd` and accepts absolute paths. The view is a consumer-selected interface that adds a base directory; it is not a sandbox for trusted plugin code. See [SECURITY.md](../../../SECURITY.md).
-
-## Activation and extension
-
-The base Profile activates `@catyugu/mini-harness/file-access/host` as `file-access`. The shipped provider has no Config schema and owns no workspace registry. Other providers implement only the underlying operations in `FileAccessPort`, not the directory view, and replace `harnessFileAccess` through native [scoped composition](../../../docs/scoped-providers.md). Consumers should resolve the service in the request's prepared scope.
-
-[Files](../files/README.md), [File Preview](../file-preview/README.md) and [Git Diff](../../git-diff/README.md) apply their own content policy and presentation. The current Workspace provider's `harnessWorkspaces.files` method selects the scoped File Access provider.
-
-## Testing
-
-[View tests](tests/view.test.ts) exercise failed atomic writes, binary data, streaming beyond preview limits and absolute paths outside the base directory. [File-policy tests](../files/tests/policy.test.ts) exercise the native read path and the view through the tools. [Workspace API tests](../../../test/system/workspace-api.test.ts) exercise root identity and scope selection. Implementation details live in [view.ts](src/view.ts).
+Replace `FileAccessPort` through [scoped providers](../../../docs/scoped-providers.md). [Files](../files/README.md) and [File Preview](../file-preview/README.md) own their content and presentation limits.
