@@ -43,12 +43,18 @@ function registerConfiguration(ctx: Context) {
     status = value;
     notifications.notify();
   };
-  void remote
-    .dialects({})
-    .then((shells) => publish({ shells }))
-    .catch((error: unknown) => {
-      if (!ctx.fiber.signal.aborted) publish({ error });
-    });
+  let revision = 0;
+  async function refresh() {
+    const request = ++revision;
+    try {
+      const shells = await remote.dialects({});
+      if (request === revision && !ctx.fiber.signal.aborted) publish({ shells });
+    } catch (error) {
+      if (request === revision && !ctx.fiber.signal.aborted) publish({ error });
+    }
+  }
+  ctx.effect(() => ctx.miniConfig.resolve(configuration.id).subscribe(refresh));
+  void refresh();
 
   const form = new SettingsFormModel(
     configuration,

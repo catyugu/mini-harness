@@ -9,7 +9,7 @@ const maxTerminals = 8;
 /** A terminal's output collapses into at most one workspace refresh per window. */
 const refreshWindowMs = 250;
 
-export function manageTerminals(ctx: Context, maxOutputBytes: number) {
+export function manageTerminals(ctx: Context) {
   const sessions = ctx.harnessSessions;
   const terminals = new Map<string, Terminal>();
   const owner = ctx.fiber.signal;
@@ -101,6 +101,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       command: ProcessLaunch,
       access: TerminalAccess,
       start: NonNullable<ProcessPort['startTerminal']>,
+      maxOutputBytes: number,
     ) {
       owner.throwIfAborted();
       if (mine(id).length >= maxTerminals)

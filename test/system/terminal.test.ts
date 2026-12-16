@@ -444,6 +444,7 @@ test(
     const terminal = await run('Open a terminal');
     assert.equal(terminal.status, 'running');
     assert.equal(await realpath(terminal.cwd), await realpath(root));
+    await app.runtime.configuration.editConfig('terminal', (current) => ({ ...current, timeoutMs: 90000 }));
     assert.deepEqual(await run('List terminals'), [
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
