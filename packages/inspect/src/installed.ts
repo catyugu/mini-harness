@@ -121,7 +121,6 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
         ', local declarations',
       'runtime — installed version and running Profile',
       'plugins — declared instances; follow plugins/<id>/config for active public schemas',
-      'tools — currently visible tools; e.g. tools/inspect',
     ].join('\n');
 
   const query = path.slice('packages/'.length);

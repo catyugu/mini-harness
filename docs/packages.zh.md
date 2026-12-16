@@ -18,7 +18,7 @@
 - [platform](../packages/platform/README.zh.md): 路径、存储和 Host 机制
 - [settings](../packages/settings/README.zh.md): 版本化编辑和设置视图
 - [documentation](../packages/documentation/README.zh.md): 安装版本的指南和声明
-- [inspect](../packages/inspect/README.zh.md): 已安装包、运行中的条目和可见工具
+- [inspect](../packages/inspect/README.zh.md): 已安装包、条目状态及公开配置结构
 
 ## 执行
 

@@ -1,5 +1,4 @@
 import { Context } from '@mini-harness/cordis';
-import { createScopeKey, tagScope, type ScopeKey } from '@mini-harness/scopes';
 import { startTestProfile } from '../support/profile.ts';
 import { EntryTree } from '@mini-harness/cordis-loader';
 import include from '@mini-harness/cordis-include';
@@ -29,10 +28,8 @@ import { waitUntil } from '../support/api-fixture.ts';
 
 const launch = { interactive: false as const, shutdown() {} };
 
-function inspector(ctx: Context, resourceId: string, scope?: ScopeKey) {
-  const tool = ctx.harnessTools
-    .list({ resourceId, ...(scope && { scope }) })
-    .find(({ name }) => name === 'inspect');
+function inspector(ctx: Context, resourceId: string) {
+  const tool = ctx.harnessTools.list({ resourceId }).find(({ name }) => name === 'inspect');
   assert.ok(tool);
   return async (path: string, expected = 'finished') => {
     const {
@@ -48,8 +45,8 @@ function inspector(ctx: Context, resourceId: string, scope?: ScopeKey) {
 test('Web runs with management disabled and persists edits to the sole user layer', async (t) => {
   const mock = await createMockProvider(({ messages }) => {
     const last = messages.at(-1);
-    if (last?.content === 'Inspect available tools')
-      return { tool: 'inspect', args: { path: 'tools/inspect' } };
+    if (last?.content === 'Inspect locale settings')
+      return { tool: 'inspect', args: { path: 'plugins/locale/config' } };
     return last?.role === 'tool' ? last.content : 'Mock response';
   });
   const { paths, root } = createFixturePaths(mock.url);
@@ -120,18 +117,11 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const parent = await ctx.harnessSessions.create();
     const child = await ctx.harnessSessions.create({ ownerId: parent.id });
     const inspect = inspector(ctx, parent.id);
-    const restricted = inspector(ctx, child.id);
-    assert.ok(!ctx.harnessTools.list().some(({ name }) => name === 'inspect'));
     assert.match(await inspect('plugins/ui-files'), /browser · unobserved/);
     assert.match(await inspect('plugins/plugins'), /disabled/);
     assert.match(await inspect('plugins/core%3Atasks'), /active/);
-    assert.match(await inspect('plugins/locale/config'), /"enum":\["en","zh"\]/);
     ctx.harnessConversationPermissions.set(child.id, 'readOnly');
-    assert.match(await inspect('tools'), /tools\/shell\b/);
-    assert.match(await inspect('tools/shell'), /"properties"/);
-    assert.doesNotMatch(await restricted('tools'), /tools\/shell\b/);
-    assert.equal(await restricted('tools/shell', 'error'), await restricted('tools/missing', 'error'));
-    assert.match(await sendRun(ctx, child.id, 'Inspect available tools'), /Visible now: inspect/);
+    assert.match(await sendRun(ctx, child.id, 'Inspect locale settings'), /"enum":\["en","zh"\]/);
     await profile.update([{ id: 'inspect', disabled: true }]);
     assert.equal(docs().length, 1);
     await assert.rejects(inspect('runtime'), /no longer available/);
@@ -193,7 +183,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
   }
 });
 
-test('Inspect checks direct installations, source grants and exact caller scope without import or activation', async (t) => {
+test('Inspect checks direct installations and source grants without import or activation', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-inspect-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
@@ -211,21 +201,7 @@ test('Inspect checks direct installations, source grants and exact caller scope 
   const cancellable = ctx.harnessTools.list({ resourceId: 'test' }).find((t) => t.name === 'inspect');
   assert.ok(cancellable);
   await assert.rejects(runTool(cancellable, 'cancel', { path: 'packages' }, { signal: AbortSignal.abort() }));
-  const witness = {
-    name: 'sample',
-    access: 'always' as const,
-    parameters: { type: 'object' },
-    metadata: { internal: 'private' },
-    async execute(): Promise<never> {
-      throw new Error('Inspect must never invoke this tool');
-    },
-  };
-  ctx.harnessTools.register({ ...witness, description: 'root-only' });
-  const scope = createScopeKey();
-  tagScope(ctx.extend({}), scope).harnessTools.register({ ...witness, description: 'scoped-only' });
-  const read = inspector(ctx, 'same-id', scope);
-  assert.match(await read('tools'), /tools\/sample/);
-  assert.equal(await read('tools/sample'), 'Visible now: sample\nscoped-only\n{"type":"object"}');
+  const read = inspector(ctx, 'test');
 
   const a = join(paths.home, 'profiles', 'a');
   const b = initializeProfile('b', paths);

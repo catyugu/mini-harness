@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-可选的 Host 插件 `@catyugu/mini-harness/inspect` 为默认的 Web 和 Headless Profile 提供一个只读工具。它沿用[工具服务](../tools/README.zh.md)选定的调用方。没有资源 ID 时不提供该工具。停用条目会撤销工具。[文档工具](../documentation/README.zh.md)独立运行，负责解释当前发行版的 SDK。
+可选的 Host 插件 `@catyugu/mini-harness/inspect` 为默认的 Web 和 Headless Profile 提供一个只读工具。停用条目会撤销工具。[文档工具](../documentation/README.zh.md)独立运行，负责解释当前发行版的 SDK。
 
 ## 从安装包查到公开契约
 
@@ -28,5 +28,7 @@
 
 ## 查看运行实例
 
-- `runtime` 返回运行版本和 Profile，`plugins` 列出条目声明。复制返回的地址，例如 `plugins/agent`，再沿 `plugins/agent/config` 查看公开字段的类型、枚举选项和可编辑性，不返回实际值。声明浏览器模块不代表某个标签页已挂载该模块。
-- `tools` 和 `tools/inspect` 反映当前调用方在查询时能看到什么。它们不重放历史模型请求，不调用其他工具，也不授予执行权限。
+- `runtime` 返回运行版本和 Profile。
+- `plugins` 列出条目声明。复制返回的地址，例如 `plugins/agent`，再沿 `plugins/agent/config` 查看公开字段的类型、枚举选项和可编辑性，不返回实际值。声明浏览器模块不代表某个标签页已挂载该模块。
+
+模型请求已经包含本轮可用的工具及其参数结构。Inspect 不重复列举工具，也不改变权限。

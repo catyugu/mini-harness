@@ -67,8 +67,7 @@ export interface ResolvedTool extends ToolDefinition {
 
 export interface ToolFactory {
   name: string;
-  /** The selected scope may differ from the caller's inherited scope. */
-  resolve(resourceId: string, caller: Context, scope: ScopeKey | undefined): ToolDefinition;
+  resolve(resourceId: string, caller: Context): ToolDefinition;
   visible?(resourceId: string, caller: Context): boolean;
 }
 

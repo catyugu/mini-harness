@@ -18,7 +18,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [platform](../packages/platform/README.md): Paths, storage and host mechanisms
 - [settings](../packages/settings/README.md): Versioned edits and settings views
 - [documentation](../packages/documentation/README.md): Installed guides and declarations
-- [inspect](../packages/inspect/README.md): Installed packages, live Entries and visible tools
+- [inspect](../packages/inspect/README.md): Installed packages, Entry status and public configuration schemas
 
 ## Execution
 

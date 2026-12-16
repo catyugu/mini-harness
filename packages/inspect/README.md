@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The optional Host plugin `@catyugu/mini-harness/inspect` adds one read-only tool to the default Web and Headless Profiles. It uses the caller selected by [Tools](../tools/README.md). Without a resource ID it is absent. Disabling its Entry withdraws the tool. [Documentation](../documentation/README.md) works independently and explains the installed release’s SDK.
+The optional Host plugin `@catyugu/mini-harness/inspect` adds one read-only tool to the default Web and Headless Profiles. Disabling its Entry withdraws the tool. [Documentation](../documentation/README.md) works independently and explains the installed release’s SDK.
 
 ## Follow a package
 
@@ -28,5 +28,7 @@ This grants all Inspect callers in the current Profile access to those public co
 
 ## Check the running instance
 
-- `runtime` returns the running version and Profile. `plugins` lists declarations. Copy an address such as `plugins/agent`, then follow `plugins/agent/config` to read public field types, choices and editability, never values. A declared browser module does not prove that a tab mounted it.
-- `tools` and `tools/inspect` describe what this caller can see at query time. They do not replay a previous model request, invoke another tool or grant permission.
+- `runtime` returns the running version and Profile.
+- `plugins` lists declarations. Copy an address such as `plugins/agent`, then follow `plugins/agent/config` to read public field types, choices and editability, never values. A declared browser module does not prove that a tab mounted it.
+
+The model request already includes the available tools and their parameter schemas. Inspect does not list them again or change permissions.
