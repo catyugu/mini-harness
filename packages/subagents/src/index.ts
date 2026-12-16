@@ -1,3 +1,4 @@
+import { ModelChoiceSchema } from '@mini-harness/llm';
 import { Type } from 'typebox';
 import { publicConfigSchema } from '@mini-harness/platform/config';
 
@@ -11,19 +12,8 @@ export const ConfigSchema = publicConfigSchema(
     {
       maxDepth: Type.Integer(childLimits.maxDepth),
       maxParallel: Type.Integer(childLimits.maxParallel),
-      model: Type.Union(
-        [
-          Type.Null(),
-          Type.Object(
-            {
-              provider: Type.String({ minLength: 1, maxLength: 160 }),
-              id: Type.String({ minLength: 1, maxLength: 160 }),
-            },
-            { additionalProperties: false },
-          ),
-        ],
-        { default: null },
-      ),
+      allowModelSelection: Type.Boolean({ default: false }),
+      allowedModels: Type.Array(ModelChoiceSchema, { default: [], uniqueItems: true }),
     },
     { additionalProperties: false },
   ),
