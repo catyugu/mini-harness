@@ -92,7 +92,16 @@ for (const path of [
   'examples',
   'profiles',
 ]) {
-  cpSync(path, join('dist', path), { recursive: true });
+  cpSync(path, join('dist', path), {
+    recursive: true,
+    filter: (file) => !file.endsWith('.i18n.yaml') && !/[/\\](?:node_modules|dist)$/.test(file),
+  });
+}
+
+for (const { directory } of workspace.values()) {
+  if (directory.startsWith('vendor/') || !existsSync(join(directory, 'README.zh.md'))) continue;
+  for (const file of ['README.md', 'README.zh.md'])
+    cpSync(join(directory, file), join('dist/docs', directory, file));
 }
 
 const manifest = {

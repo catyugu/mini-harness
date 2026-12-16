@@ -1,0 +1,65 @@
+# 添加工具
+
+[English](adding-a-tool.md) | 中文
+
+把[问候服务](../../examples/greeting-service/README.zh.md)复制到仓库外。工程已经配置了 TypeScript 和 `./tool` 出口。用下面的模块替换 `src/tool.ts`。这个简化版工具不依赖问候服务，也不需要挂在会话分组下。
+
+## 注册工具
+
+```ts
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { ToolDefinition } from '@catyugu/mini-harness/tools';
+
+export const inject = ['harnessTools'];
+
+const hello: ToolDefinition<{ name: string }> = {
+  name: 'hello',
+  access: 'always',
+  description: 'Return a greeting for a name.',
+  parameters: {
+    type: 'object',
+    properties: { name: { type: 'string', minLength: 1 } },
+    required: ['name'],
+    additionalProperties: false,
+  },
+  isConcurrencySafe: () => true,
+  async execute({ name }, { signal }) {
+    signal.throwIfAborted();
+    return { state: 'finished', content: [{ type: 'text', text: 'Hello, ' + name }] };
+  },
+};
+
+export function apply(ctx: Context) {
+  ctx.harnessTools.register(hello);
+}
+```
+
+`ToolDefinition` 描述 TypeScript 参数，执行器会在调用前按 JSON Schema 校验。使用 TypeBox 时，`defineTool` 可以推导参数类型。返回原生文本或图像块和终态，不要返回模型供应商的响应对象。
+
+## 构建、启用和调用
+
+使用 Node.js 22.19 或更新版本、配套的 CLI 和未使用过的 Profile 名。**初始化命令会覆盖同名 Profile 目录。** 在副本中运行：
+
+```sh
+npm install
+npm run build
+npm pack
+mini-harness docs-example --from-default-profile web --dump-config
+mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
+```
+
+如果目标版本尚未发布，请安装同一版本的发行包，不要依赖 npm 自动解析对等依赖。将下列条目追加到 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`：
+
+```yaml
+- insert:
+    - id: hello
+      name: mini-harness-example-greeting-service/tool
+```
+
+启动 `mini-harness docs-example`。配置支持工具调用的模型，请它以 `{"name":"Ada"}` 为参数调用 `hello`。结果应为 `Hello, Ada`。删除条目，下一轮模型请求就不应再提供这个工具。运行 `mini-harness stop` 停止实例，再执行 `mini-harness docs-example plugin remove mini-harness-example-greeting-service` 卸载包。
+
+## 遵守生命周期约束
+
+仅当两种权限模式都安全时才用 `access: 'always'`。写操作需要 `access: 'normal'`。异步准备结束后，先调用 `context.assertAllowed()` 再产生副作用。将 `context.signal` 传给可取消的 I/O。移除工具会拒绝后续调用并请求取消在途操作，但不会回滚已完成的操作。只有彼此独立的调用才应允许并发。
+
+关于工厂解析和释放，请看[工具契约](../../packages/tools/README.zh.md)。在 `documentation` 中先打开 `services/harnessTools`，再打开 `modules/tools`，查看已安装版本的 `ToolPort.register` 声明。可以把[原来的会话工具](../../examples/greeting-service/src/tool.ts)与上面的替代实现对照阅读。
