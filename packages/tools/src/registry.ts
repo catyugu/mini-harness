@@ -71,7 +71,10 @@ class ToolRegistry implements ToolPort {
       const selected = this.selected(name, selection, caller);
       if (!selected) continue;
       const { definition, fiber, signal } = selected;
-      const tool = 'resolve' in definition ? definition.resolve(selection.resourceId!, caller) : definition;
+      const tool =
+        'resolve' in definition
+          ? definition.resolve(selection.resourceId!, caller, selection.scope)
+          : definition;
       if ('resolve' in definition) assertAccess(tool);
       if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
       const allowed = () =>

@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-`@catyugu/mini-harness/tools` owns scoped registration, selection and the tool contract. Inject `harnessTools` and call `ToolPort.register` from the calling plugin, as in [Add a tool](../../docs/cookbook/adding-a-tool.md). Use a `ToolFactory` if the implementation depends on the caller’s resource ID. Never infer a session from the UI.
+`@catyugu/mini-harness/tools` owns scoped registration, selection and the tool contract. Inject `harnessTools` and call `ToolPort.register` from the calling plugin, as in [Add a tool](../../docs/cookbook/adding-a-tool.md). Use a `ToolFactory` if the implementation depends on the caller’s resource ID. Never infer a session from the UI. If a factory needs to list tools again during execution, pass the original resource ID and the scope supplied to `resolve` through the same caller. An explicit scope can differ from the caller’s inherited scope.
 
 ## Selection and disposal
 

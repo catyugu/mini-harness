@@ -59,6 +59,8 @@
       name: '@catyugu/mini-harness/files/host'
     - id: documentation
       name: '@catyugu/mini-harness/documentation'
+    - id: inspect
+      name: '@catyugu/mini-harness/inspect'
     - id: skills
       name: '@catyugu/mini-harness/skills/host'
     - id: background

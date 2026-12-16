@@ -17,6 +17,7 @@ import {
 } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -312,6 +313,10 @@ async function checkExamples(installation: InstalledPackage) {
   const fixturePatches = parse(
     await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
   );
+  const webManifest = join(paths.home, 'profiles', 'web', 'package.json');
+  const web = JSON.parse(await readFile(webManifest, 'utf8'));
+  web.miniHarness.inspect = { profiles: ['headless'] };
+  await writeFile(webManifest, JSON.stringify(web));
   await cli(
     'web',
     'plugin',
@@ -322,10 +327,79 @@ async function checkExamples(installation: InstalledPackage) {
   );
   const profileDirectory = join(paths.home, 'profiles', 'web');
   const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
+  assert.deepEqual(profileManifest.miniHarness.inspect, web.miniHarness.inspect);
   for (const plugin of plugins) assert.ok(profileManifest.dependencies[plugin.name]);
   assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
   assert.equal(await realpath(join(paths.home, 'node_modules', name)), await realpath(published));
   await access(join(profileDirectory, 'node_modules', notesPack.name, 'dist/plugin.js'));
+  // Exercise the relocated package through its own Profile and tool implementations.
+  const require = createRequire(join(installed, 'package.json'));
+  const { bootProfile, ensureProfile }: typeof import('@mini-harness/profile') = await import(
+    pathToFileURL(require.resolve(name + '/profile')).href
+  );
+  const { runTool }: typeof import('@mini-harness/tools/execution') = await import(
+    pathToFileURL(require.resolve(name + '/tools/execution')).href
+  );
+  const headless = join(ensureProfile('headless', paths), 'package.json');
+  const config = JSON.parse(await readFile(headless, 'utf8'));
+  config.miniHarness.inspect = { profiles: ['web'] };
+  await writeFile(headless, JSON.stringify(config));
+  const expected = JSON.parse(await readFile(join(examples, 'workbench/package.json'), 'utf8'));
+  const address = 'packages/profile:web/' + workbenchPack.name + '@' + expected.version;
+  async function inspect(profile: string, removed = false) {
+    const app = await bootProfile(profile, paths, { interactive: false, shutdown() {} });
+    try {
+      const { ctx } = app;
+      const { id } = await ctx.harnessSessions.create();
+      const caller = await ctx.harnessProfileScopes.resolve(`session:${id}`);
+      const tool = caller.harnessTools.list({ resourceId: id }).find((t) => t.name === 'inspect');
+      assert.ok(tool);
+      const read = async (path: string, expected = 'finished') => {
+        const {
+          state,
+          content: [part],
+        } = await runTool(tool, 'inspect', { path });
+        assert.ok(part?.type === 'text');
+        assert.equal(state, expected, path + ': ' + part.text);
+        return part.text;
+      };
+      assert.equal(await read('runtime'), name + '@' + version + '\nProfile: ' + profile);
+      assert.ok(!(await read('plugins')).includes(workbenchPack.name));
+      assert.equal((await read('packages')).includes(address), !removed);
+      if (removed) {
+        await read(address, 'error');
+        return;
+      }
+      const details = await read(address);
+      assert.ok(details.includes(workbenchPack.name + '/host · types: '));
+      for (const subpath of ['/frontend/browser', '/frontend/workbench'])
+        assert.ok(details.includes(workbenchPack.name + subpath + ' · browser · no types'));
+      const types = /\/host · types: (\S+)/.exec(details);
+      assert.ok(types);
+      assert.match(await read(types[1]!), /function apply\(/);
+      const release = await read('packages/' + name);
+      assert.match(release, /\/agent\/host · types: \S+ · default/);
+      assert.match(release, /\/agent\/frontend\/browser · types: \S+ · browser/);
+      await read('packages/release/' + name + '@' + version + '/docs/reference/index.json', 'error');
+      if (profile === 'web') {
+        const entry = 'plugins/probe';
+        await ctx.harnessProfile.update([{ insert: [{ id: 'probe', name: workbenchPack.name + '/host' }] }]);
+        try {
+          for (const disabled of [true, false]) {
+            await ctx.harnessProfile.update([{ id: 'probe', disabled }]);
+            assert.ok((await read(entry)).includes(disabled ? 'disabled' : 'active'));
+            assert.equal(await read(address), details);
+          }
+        } finally {
+          await ctx.harnessProfile.remove(['probe']);
+        }
+      }
+      return details;
+    } finally {
+      await app.close();
+    }
+  }
+  assert.equal(await inspect('headless'), await inspect('web'));
   const profileFile = join(profileDirectory, 'cordis.patch.yml');
   await writeFile(
     profileFile,
@@ -581,8 +655,11 @@ async function checkExamples(installation: InstalledPackage) {
     ]);
     assert.equal((await get(panel.browser)).status, 404);
   });
+  await writeFile(profileFile, stringify(fixturePatches));
   await cli('web', 'plugin', 'remove', ...plugins.map(({ name }) => name), '--no-audit', '--no-fund');
   const afterRemoval = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
+  assert.deepEqual(afterRemoval.miniHarness.inspect, web.miniHarness.inspect);
+  await inspect('web', true);
   for (const { name } of plugins) {
     assert.ok(!afterRemoval.dependencies?.[name]);
     await assert.rejects(access(join(profileDirectory, 'node_modules', name)));
@@ -627,13 +704,13 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       const port = await lookup('zh/modules/tools/ToolPort');
       assert.ok(port.includes('register(tool:') && port.includes('requests cancellation'));
       assert.ok((await lookup('en/events')).includes('en/events/harness/ready'));
-      assert.ok((await lookup('en/events/harness/ready')).includes('Host'));
+      assert.ok((await lookup('en/events/harness/ready')).includes('types → default'));
       assert.ok((await lookup('en/slots')).includes('en/slots/sidebar.actions'));
-      assert.ok((await lookup('en/slots/sidebar.actions')).includes('Browser only'));
+      assert.ok((await lookup('en/slots/sidebar.actions')).includes('types → browser'));
       assert.ok((await lookup('en/slots/app.root')).includes('app.root'));
       assert.ok((await lookup('en/modules/settings/client')).includes('en/slots/settings.plugin'));
       assert.ok((await lookup('en/slots/settings.plugin')).includes('Browser slot'));
-      assert.ok((await lookup('en/modules/ui-layout')).includes('Browser only'));
+      assert.ok((await lookup('en/modules/ui-layout')).includes('types → browser'));
       assert.ok((await lookup('en/modules/profile/bootProfile')).includes('function bootProfile('));
       assert.ok((await lookup('en/modules/documentation')).includes('Plugin activation entry'));
       process.stdout.write(JSON.stringify(responses));

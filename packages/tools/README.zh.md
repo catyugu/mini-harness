@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-`@catyugu/mini-harness/tools` 负责按作用域注册和选择工具，并定义调用契约。像[添加工具](../../docs/cookbook/adding-a-tool.zh.md)中那样，在调用方插件注入 `harnessTools` 并调用 `ToolPort.register`。若实现依赖调用方的资源 ID，使用 `ToolFactory`，不要从界面推断所在会话。
+`@catyugu/mini-harness/tools` 负责按作用域注册和选择工具，并定义调用契约。像[添加工具](../../docs/cookbook/adding-a-tool.zh.md)中那样，在调用方插件注入 `harnessTools` 并调用 `ToolPort.register`。若实现依赖调用方的资源 ID，使用 `ToolFactory`，不要从界面推断所在会话。若工厂需要在执行时重新列出工具，请通过同一调用方传入原资源 ID 和 `resolve` 接收到的作用域。显式指定的作用域可能与调用方继承的作用域不同。
 
 ## 选择和释放
 

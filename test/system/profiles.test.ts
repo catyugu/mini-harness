@@ -1,4 +1,6 @@
 import { Context } from '@mini-harness/cordis';
+import { createScopeKey, tagScope, type ScopeKey } from '@mini-harness/scopes';
+import { startTestProfile } from '../support/profile.ts';
 import { EntryTree } from '@mini-harness/cordis-loader';
 import include from '@mini-harness/cordis-include';
 import { sendRun } from '../support/runs.ts';
@@ -27,8 +29,29 @@ import { waitUntil } from '../support/api-fixture.ts';
 
 const launch = { interactive: false as const, shutdown() {} };
 
+function inspector(ctx: Context, resourceId: string, scope?: ScopeKey) {
+  const tool = ctx.harnessTools
+    .list({ resourceId, ...(scope && { scope }) })
+    .find(({ name }) => name === 'inspect');
+  assert.ok(tool);
+  return async (path: string, expected = 'finished') => {
+    const {
+      state,
+      content: [part],
+    } = await runTool(tool, 'query', path ? { path } : {});
+    assert.ok(part?.type === 'text');
+    assert.equal(state, expected, path + ': ' + part.text);
+    return part.text;
+  };
+}
+
 test('Web runs with management disabled and persists edits to the sole user layer', async (t) => {
-  const mock = await createMockProvider();
+  const mock = await createMockProvider(({ messages }) => {
+    const last = messages.at(-1);
+    if (last?.content === 'Inspect available tools')
+      return { tool: 'inspect', args: { path: 'tools/inspect' } };
+    return last?.role === 'tool' ? last.content : 'Mock response';
+  });
   const { paths, root } = createFixturePaths(mock.url);
   t.after(async () => {
     await mock.close();
@@ -93,6 +116,26 @@ test('Web runs with management disabled and persists edits to the sole user laye
 
     const docs = () => app.ctx.harnessTools.list().filter(({ name }) => name === 'documentation');
     assert.equal(docs().length, 1);
+    const { ctx } = app;
+    const parent = await ctx.harnessSessions.create();
+    const child = await ctx.harnessSessions.create({ ownerId: parent.id });
+    const inspect = inspector(ctx, parent.id);
+    const restricted = inspector(ctx, child.id);
+    assert.ok(!ctx.harnessTools.list().some(({ name }) => name === 'inspect'));
+    assert.match(await inspect('plugins/ui-files'), /browser · unobserved/);
+    assert.match(await inspect('plugins/plugins'), /disabled/);
+    assert.match(await inspect('plugins/core%3Atasks'), /active/);
+    assert.match(await inspect('plugins/locale/config'), /"enum":\["en","zh"\]/);
+    ctx.harnessConversationPermissions.set(child.id, 'readOnly');
+    assert.match(await inspect('tools'), /tools\/shell\b/);
+    assert.match(await inspect('tools/shell'), /"properties"/);
+    assert.doesNotMatch(await restricted('tools'), /tools\/shell\b/);
+    assert.equal(await restricted('tools/shell', 'error'), await restricted('tools/missing', 'error'));
+    assert.match(await sendRun(ctx, child.id, 'Inspect available tools'), /Visible now: inspect/);
+    await profile.update([{ id: 'inspect', disabled: true }]);
+    assert.equal(docs().length, 1);
+    await assert.rejects(inspect('runtime'), /no longer available/);
+    await profile.update([{ id: 'inspect', disabled: false }]);
     const [tool] = docs();
     assert.ok(tool);
     const lookup = (path: string) => runTool(tool, 'reference', { path });
@@ -133,6 +176,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal((await lookup('en/profiles#' + (page + 1))).state, 'error');
     await profile.update([{ id: 'documentation', disabled: true }]);
     assert.equal(docs().length, 0);
+    assert.match(await inspector(ctx, parent.id)('plugins/documentation'), /disabled/);
     assert.equal(tool.binding.available(), false);
     await profile.update([{ id: 'documentation', disabled: false }]);
     assert.equal(docs().length, 1);
@@ -149,6 +193,179 @@ test('Web runs with management disabled and persists edits to the sole user laye
   }
 });
 
+test('Inspect checks direct installations, source grants and exact caller scope without import or activation', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-inspect-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
+  ensurePaths(paths);
+  const app = await startTestProfile(paths, 'a', [
+    { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
+    { id: 'inspect', name: '@catyugu/mini-harness/inspect' },
+  ]);
+  t.after(() => app.close());
+  const { ctx } = app;
+  ctx.provide('harnessToolPolicy', () => true);
+  const cancellable = ctx.harnessTools.list({ resourceId: 'test' }).find((t) => t.name === 'inspect');
+  assert.ok(cancellable);
+  await assert.rejects(runTool(cancellable, 'cancel', { path: 'packages' }, { signal: AbortSignal.abort() }));
+  const witness = {
+    name: 'sample',
+    access: 'always' as const,
+    parameters: { type: 'object' },
+    metadata: { internal: 'private' },
+    async execute(): Promise<never> {
+      throw new Error('Inspect must never invoke this tool');
+    },
+  };
+  ctx.harnessTools.register({ ...witness, description: 'root-only' });
+  const scope = createScopeKey();
+  tagScope(ctx.extend({}), scope).harnessTools.register({ ...witness, description: 'scoped-only' });
+  const read = inspector(ctx, 'same-id', scope);
+  assert.match(await read('tools'), /tools\/sample/);
+  assert.equal(await read('tools/sample'), 'Visible now: sample\nscoped-only\n{"type":"object"}');
+
+  const a = join(paths.home, 'profiles', 'a');
+  const b = initializeProfile('b', paths);
+  const manifest = (directory: string) => join(directory, 'package.json');
+  const aProject = JSON.parse(readFileSync(manifest(a), 'utf8'));
+  const bProject = JSON.parse(readFileSync(manifest(b), 'utf8'));
+  const name = '@fixture/contract';
+  const trace = join(root, 'imported');
+  const local = join(root, 'linked');
+  const foreign = join(b, 'node_modules', name);
+  writeJson(manifest(local), {
+    name,
+    version: '1.0.0',
+    exports: {
+      '.': { import: { types: './ok.d.mts', default: './marker.mjs' } },
+      './src/*': './src/*.js',
+      './guide': './guide.md',
+      './secret': './.credentials.yaml',
+      './escape': './external/private.md',
+      './missing': { types: './missing.d.ts' },
+      './large': './large.md',
+    },
+  });
+  writeAtomic(
+    join(local, 'marker.mjs'),
+    "import {writeFileSync} from 'node:fs'; writeFileSync(" + JSON.stringify(trace) + ",'loaded');",
+  );
+  writeAtomic(join(local, 'ok.d.mts'), 'export type Answer = 42;');
+  writeAtomic(join(local, 'guide.md'), 'Public guide');
+  writeAtomic(join(local, 'README.md'), 'x'.repeat(5999) + '🌐 tail');
+  writeAtomic(join(local, '.credentials.yaml'), 'private');
+  writeAtomic(join(local, 'large.md'), 'x'.repeat(512 * 1024 + 1));
+  writeAtomic(join(root, 'private.md'), 'private');
+  symlinkSync(root, join(local, 'external'), 'junction');
+  symlinkSync(local, join(a, 'node_modules', 'linked'), 'junction');
+  writeJson(manifest(foreign), { name, version: '2.0.0', exports: { './front': { browser: './front.js' } } });
+  writeAtomic(join(foreign, 'README.md'), 'Foreign reference');
+  writeJson(manifest(join(paths.home, 'node_modules', 'missing')), { name: 'missing', version: '3.0.0' });
+  writeJson(manifest(join(a, 'node_modules', 'wrong')), { name: 'other', version: '4.0.0' });
+  writeJson(manifest(join(a, 'node_modules', 'alias')), { name: 'real', version: '5.0.0' });
+  mkdirSync(join(a, 'node_modules', '@fixture'), { recursive: true });
+  symlinkSync(local, join(a, 'node_modules', name), 'junction');
+  Object.assign(aProject.dependencies, {
+    [name]: 'file:' + local,
+    missing: '*',
+    wrong: '*',
+    alias: 'npm:real@5',
+  });
+  bProject.dependencies[name] = '*';
+  writeJson(manifest(a), aProject);
+  writeJson(manifest(b), bProject);
+  const first = 'packages/profile:a/' + name + '@1.0.0';
+  const second = 'packages/profile:b/' + name + '@2.0.0';
+  const list = await read('packages');
+  assert.ok(list.includes(first));
+  assert.match(list, /alias=real@5.0.0/);
+  assert.match(list, /missing \(declared, unavailable\)/);
+  assert.match(list, /wrong \(declared, unavailable\)/);
+  assert.doesNotMatch(list, /profile:b|3\.0\.0|4\.0\.0|linked/);
+  assert.equal(await read(second, 'error'), await read('packages/profile:unknown/hidden@1.0.0', 'error'));
+  assert.equal(await read('packages/' + name), await read(first));
+  assert.match(await read(first), /import → types: .*import → default/);
+  assert.match(await read(first), /\/src\/\*/);
+  assert.equal(await read(first + '/root/import/types'), 'export type Answer = 42;');
+  assert.equal(await read(first + '/export/guide'), 'Public guide');
+  const page = await read(first + '/README.md');
+  const next = /\n\nNext: (\S+)$/.exec(page);
+  assert.ok(next);
+  assert.equal(page.slice(0, next.index) + (await read(next[1]!)), 'x'.repeat(5999) + '🌐 tail');
+  await read(first + '/README.md#3', 'error');
+  for (const suffix of [
+    '/export/escape',
+    '/export/missing/types',
+    '/export/large',
+    '/export/secret',
+    '/root/import/default',
+    '/../private.md',
+    '/.credentials.yaml',
+    '/package.json',
+  ])
+    await read(first + suffix, 'error');
+  aProject.miniHarness.inspect = { profiles: ['b', '../escape', 'file:/tmp', 'node_modules'] };
+  writeJson(manifest(a), aProject);
+  assert.doesNotMatch(await read(''), /escape|file:\/|node_modules/);
+  assert.equal(await read('packages/' + name), first + '\n' + second);
+  assert.match(await read(second), /\/front · browser · no types/);
+  assert.equal(await read(second + '/README.md'), 'Foreign reference');
+  delete aProject.miniHarness.inspect;
+  writeJson(manifest(a), aProject);
+  assert.equal(await read('packages'), list);
+  await read(second + '/README.md', 'error');
+  writeJson(manifest(local), { name, version: '1.0.1' });
+  await read(first, 'error');
+  const module = join(a, 'fixture.mjs');
+  writeAtomic(
+    module,
+    'export const Config = { jsonSchema: ' +
+      JSON.stringify({
+        type: 'object',
+        required: ['secret'],
+        properties: {
+          secret: { type: 'string', default: 'never' },
+          publicOnly: { 'x-public': true, type: 'string', enum: ['a', 'b'], default: 'never' },
+          nested: {
+            'x-public': true,
+            'x-editable': true,
+            type: 'object',
+            properties: { secret: { type: 'string' } },
+            examples: ['never'],
+          },
+          ref: { 'x-public': true, $ref: '#/secret' },
+        },
+      }) +
+      ', "~standard": {validate(value){return {value}}} }; export function apply(){}',
+  );
+  writeAtomic(
+    join(a, 'waiting.mjs'),
+    "export const inject = ['late']; export function apply(){throw new Error('private details')}",
+  );
+  await ctx.harnessProfile.update([
+    {
+      insert: [
+        { id: 'probe', name: './fixture.mjs', config: { secret: 'private', publicOnly: 'a' } },
+        { id: 'waiting', name: './waiting.mjs' },
+        { id: 'other', name: './fixture.mjs', disabled: true },
+      ],
+    },
+  ]);
+  assert.deepEqual(JSON.parse(await read('plugins/probe/config')), {
+    publicOnly: { type: 'string', enum: ['a', 'b'], editable: false },
+    nested: { type: 'object', editable: true },
+    ref: { schema: 'unavailable', editable: false },
+  });
+  assert.match(await read('plugins/other/config'), /disabled/);
+  assert.match(await read('plugins/waiting'), /waiting$/m);
+  ctx.provide('late', true);
+  await waitUntil(() => ctx.harnessLoader.get('waiting')?.error, Boolean);
+  const failed = await read('plugins/waiting');
+  assert.match(failed, /failed/);
+  assert.doesNotMatch(failed, /private details/);
+  assert.equal(existsSync(trace), false);
+});
+
 test('bundle and home patches use declaration paths while CLI overrides stay temporary', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-profile-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -160,6 +377,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   const fragment = join(bundle, 'provider.patch.yml');
   writeJson(join(bundle, 'package.json'), {
     name: 'profile-bundle',
+    version: '1.0.0',
     type: 'module',
     exports: { './consumer': './consumer.js', './patch': './provider.patch.yml' },
   });
@@ -181,7 +399,12 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   ] as const) {
     const installed = join(environment, 'node_modules', dependency);
     mkdirSync(installed, { recursive: true });
-    writeJson(join(installed, 'package.json'), { name: dependency, type: 'module', exports: './index.js' });
+    writeJson(join(installed, 'package.json'), {
+      name: dependency,
+      version: value === 'profile' ? '1.0.0' : '2.0.0',
+      type: 'module',
+      exports: './index.js',
+    });
     writeAtomic(
       join(installed, 'index.js'),
       `export function apply(ctx, config) { ctx.provide(config.service, '${value}'); }`,
@@ -206,6 +429,8 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   writeJson(fragment, [
     {
       insert: [
+        { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
+        { id: 'inspect', name: '@catyugu/mini-harness/inspect' },
         { id: 'pending', name: './pending.mjs' },
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
         { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
@@ -290,6 +515,11 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     const loader = app.ctx.harnessLoader;
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
+    app.ctx.provide('harnessToolPolicy', () => true);
+    const inspect = inspector(app.ctx, 'fixture');
+    assert.match(await inspect('packages'), /entry:bundle-dependency\/profile-dependency@2\.0\.0/);
+    assert.match(await inspect('plugins/group%2Fnested%2Fnested-consumer'), /active/);
+    assert.match(await inspect('plugins/disabled'), /disabled/);
     assert.equal(existsSync(disabledTrace), false);
     assert.equal(loader.get('other-runtime'), undefined);
     assert.equal(loader.get('pending')?.active, false);
@@ -321,6 +551,8 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       { insert: [{ id: 'replacement-provider', name: './replacement.mjs' }] },
     ]);
     assert.equal(app.ctx.get('profileResult'), 'replacement?');
+    assert.match(await inspect('plugins/provider'), /disabled/);
+    assert.match(await inspect('plugins/replacement-provider'), /active/);
     const swapped = readFileSync(file, 'utf8');
     assert.match(swapped, /replacement-provider/);
     await assert.rejects(profile.update([{ id: 'provider', disabled: false }]));
@@ -331,6 +563,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       { id: 'replacement-provider', disabled: true },
     ]);
     await profile.remove(['replacement-provider']);
+    await inspect('plugins/replacement-provider', 'error');
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update([{ id: 'group-provider', config: { value: 'changed' } }]);
     assert.equal(nested(), 'changed.');
