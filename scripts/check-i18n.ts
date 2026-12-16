@@ -41,7 +41,7 @@ for (const file of files('{packages,examples}/**/package.json')) {
 // Dictionary modules contain only string literals and type declarations. Never load a plugin.
 for (const file of [
   ...files('packages/**/src/browser/*locale.ts'),
-  ...files('examples/*/src/locale.ts'),
+  ...files('examples/*/src/*locale.ts'),
   'packages/client/ui-slots/src/browser/common.ts',
 ]) {
   const { en, zh } = await import(pathToFileURL(file).href);

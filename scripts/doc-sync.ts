@@ -203,6 +203,6 @@ for (const file of chosen ? [chosen] : [...pairs].sort()) {
     if (list || chosen) console.log(file + ': ' + (write ? 'recorded' : 'ok'));
   } catch (error) {
     console.error(file + ': ' + (error instanceof Error ? error.message : String(error)));
-    if (!list) process.exitCode = 1;
+    process.exitCode = 1;
   }
 }
