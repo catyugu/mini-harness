@@ -37,7 +37,10 @@ export function startPosix(
     try {
       return process.kill(-pid, signal);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false;
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'ESRCH') return false;
+      // A denied existence probe still needs the process table check below.
+      if (process.platform === 'darwin' && signal === 0 && code === 'EPERM') return true;
       throw error;
     }
   }

@@ -229,7 +229,9 @@ test(
       });
       await output.ready;
       const pid = [...output.pids][0]!;
-      const denied = Object.assign(new Error('Cannot ' + operation + ' process group'), { code: 'EPERM' });
+      const denied = Object.assign(new Error('Cannot ' + operation + ' process group'), {
+        code: operation === 'signal' ? 'EPERM' : 'EIO',
+      });
       const mock = t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
         if (
           target === -pid &&
