@@ -664,29 +664,40 @@ test(
     const { id, workspaceId } = await sessions.create();
     ctx.harnessApprovals.setMode(id, 'automatic');
     const call = (name: string, args = {}) => terminalResult(ctx, id, name, args);
-    const read = (terminalId: string, accept: (output: string) => boolean) =>
-      readUntil(ctx, id, terminalId, ({ output }) => accept(output));
+    const read = (terminalId: string, phase: string, accept: (output: string) => boolean, revision = 0) =>
+      readUntil(ctx, id, terminalId, ({ output }) => accept(output), revision).catch((cause: unknown) => {
+        throw new Error('Terminal did not reach ' + phase, { cause });
+      });
 
-    const scripts = {
-      bash: `export MH_PTY_TEST='中文'; printf 'SCOPE-%s\\n' "$MH_PTY_TEST"`,
-      pwsh: "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)",
+    const posixPrompt = /[$#%] *$/;
+    const bash = {
+      prompt: posixPrompt,
+      command: `export MH_PTY_TEST='中文'; printf 'SCOPE-%s\\n' "$MH_PTY_TEST"`,
     };
-    const commands: Record<string, string> = {
-      ...scripts,
-      zsh: scripts.bash,
-      powershell: scripts.pwsh,
+    const pwsh = {
+      prompt: /PS [^>]*> *$/,
+      command: "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)",
     };
+    const probes: Record<string, typeof bash> = { bash, zsh: bash, pwsh, powershell: pwsh };
     for (const { id: shell, executable } of await shellCatalog(request)) {
-      const script = commands[shell];
-      if (!executable || !script) continue;
+      const probe = probes[shell];
+      if (!executable || !probe) continue;
       const { id } = await call('terminal_open', { shell });
-      if (shell === 'pwsh' || shell === 'powershell') await read(id, (output) => /PS [^>]*> *$/.test(output));
-      await call('terminal_send', { id, input: script + '\r', timeoutMs: 0 });
-      await read(id, (output) => output.includes('SCOPE-中文'));
+      try {
+        // A started PTY can emit control sequences before the shell accepts the command.
+        const ready = await read(id, shell + ' prompt', (output) => probe.prompt.test(output));
+        await call('terminal_send', { id, input: probe.command + '\r', timeoutMs: 0 });
+        await read(id, shell + ' Unicode output', (output) => output.includes('SCOPE-中文'), ready.revision);
+      } catch (error) {
+        await call('terminal_close', { id }).catch(() => {});
+        throw error;
+      }
       await call('terminal_close', { id });
     }
 
     const terminal = await call('terminal_open', {});
+    const nativePrompt = process.platform === 'win32' ? /> *$/ : posixPrompt;
+    const ready = await read(terminal.id, 'native shell prompt', (output) => nativePrompt.test(output));
     const nodeJob = (name: string) =>
       `node -e "console.log('JOB-' + '${name}:' + process.pid); setInterval(()=>{},1000)"`;
     const background = nodeJob('BACK');
@@ -706,7 +717,7 @@ test(
       if (fore) jobs.add(Number(fore));
       return back !== undefined && fore !== undefined;
     };
-    const { output: running } = await read(terminal.id, track);
+    const { output: running } = await read(terminal.id, 'both job PID markers', track, ready.revision);
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
     const opening = tool(ctx, id, 'terminal_open');
     const log = sessions.log(id);
@@ -733,5 +744,6 @@ test(
       Boolean,
     );
     assert.equal(stopped, true);
+    jobs.clear();
   },
 );
