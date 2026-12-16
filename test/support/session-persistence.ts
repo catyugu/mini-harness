@@ -47,6 +47,11 @@ export class MemorySessionPersistence implements SessionPersistence {
     return structuredClone(entry);
   }
 
+  createHistory(session: SessionRecord, entries: readonly SessionEntry[]) {
+    if (this.histories.has(session.id)) throw new Error('History already exists');
+    this.histories.set(session.id, structuredClone([...entries]));
+  }
+
   openWriter(session: SessionRecord, validate: Parameters<SessionPersistence['openWriter']>[1]) {
     validate(this.readHistory(session));
     const entries = this.histories.get(session.id) ?? [];

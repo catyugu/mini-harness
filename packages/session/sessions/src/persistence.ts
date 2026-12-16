@@ -35,8 +35,10 @@ export interface SessionPersistence {
   /** Index the complete prefix without creating, locking or repairing a history. */
   readHistory(session: SessionRecord): readonly SessionEntry[];
   readEntry(session: SessionRecord, seq: number): SessionEntry;
-  /** Open the sole writer, validating the recovered prefix before accepting any writes. */
-  openWriter(session: SessionRecord, validate: ValidateHistory, mode: 'snapshot' | 'append'): SessionWriter;
+  /** Persist a reserved, unpublished history once. Never replace an existing history. */
+  createHistory(session: SessionRecord, entries: readonly SessionEntry[]): void;
+  /** Lock and verify a published generation before validating and repairing its complete prefix. */
+  openWriter(session: SessionRecord, validate: ValidateHistory): SessionWriter;
 
   /** Store original bytes durably before publication. Existing content cannot be overwritten. */
   storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]): void;

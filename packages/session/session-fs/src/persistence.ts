@@ -1,12 +1,14 @@
-import { constants, lstatSync, unlinkSync } from 'node:fs';
+import { constants, lstatSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { withLease, tryLease } from '@mini-harness/platform/lease';
 import { DomainError } from '@mini-harness/platform/errors';
 import { readJson, writeJson, syncDirectory, freezeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
 import type { HashedBytes } from '@mini-harness/platform/content-address';
+import { exportHistory } from '@mini-harness/sessions/jsonl';
 import {
   sessionCatalogVersion,
+  type SessionEntry,
   type SessionCatalog,
   type SessionIdentity,
   type SessionPersistence,
@@ -113,23 +115,20 @@ export class SessionFS implements SessionPersistence {
     return readRecordAt(nativeFile(this.paths, session, false), index, seq);
   }
 
-  openWriter(
-    session: SessionRecord,
-    validate: Parameters<SessionPersistence['openWriter']>[1],
-    mode: 'snapshot' | 'append',
-  ) {
+  createHistory(session: SessionRecord, entries: readonly SessionEntry[]) {
+    const file = nativeFile(this.paths, session);
+    writeFileSync(file, exportHistory(session, entries), { flag: 'wx', mode: 0o600, flush: true });
+    syncDirectory(dirname(file));
+  }
+
+  openWriter(session: SessionRecord, validate: Parameters<SessionPersistence['openWriter']>[1]) {
     const previous = this.index(session);
     const lease = this.reserve([session.id]);
     if (!lease) throw new DomainError('conflict', 'Conversation is open for writing in another instance');
     try {
-      const catalog = this.loadCatalog();
-      const present =
-        mode === 'snapshot'
-          ? catalog.pendingCleanup?.some(({ id }) => id === session.id)
-          : catalog.sessions.some(
-              (record) => record.id === session.id && record.createdAt === session.createdAt,
-            );
-      if (!present) throw new DomainError('conflict', 'Conversation was removed before opening its history');
+      const current = this.loadCatalog().sessions.find(({ id }) => id === session.id);
+      if (current?.createdAt !== session.createdAt)
+        throw new DomainError('conflict', 'Conversation changed before opening its history');
       const file = nativeFile(this.paths, session, !previous);
       const log = new HistoryFile(file, session, previous ? 0 : constants.O_CREAT, validate, previous);
       this.histories.set(session.id, log.index);

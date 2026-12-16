@@ -267,19 +267,11 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   class InterruptedSnapshot extends MemorySessionPersistence {
     failWrite = false;
     failPublication = false;
-    override openWriter(
-      session: SessionRecord,
-      validate: Parameters<MemorySessionPersistence['openWriter']>[1],
-    ) {
-      const writer = super.openWriter(session, validate);
-      if (!this.failWrite) return writer;
-      destination = session;
-      return {
-        ...writer,
-        append() {
-          throw new Error('Interrupted snapshot write');
-        },
-      };
+    override createHistory(...args: Parameters<MemorySessionPersistence['createHistory']>) {
+      super.createHistory(...args);
+      if (!this.failWrite) return;
+      destination = args[0];
+      throw new Error('Interrupted snapshot write');
     }
     override commitCatalog(catalog: SessionCatalog) {
       super.commitCatalog(catalog);

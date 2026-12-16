@@ -222,7 +222,7 @@ test(
     await assert.rejects(sessions.delete([id]), { code: 'conflict' });
     release();
     assert.equal(value(), 'new');
-    assert.throws(() => storage.openWriter(original, () => {}, 'append'), { code: 'conflict' });
+    assert.throws(() => storage.openWriter(original, () => {}), { code: 'conflict' });
     await sessions.delete([id]);
 
     peer.kill('SIGKILL');
@@ -236,7 +236,7 @@ test(
       'openWriter',
       (...args: Parameters<typeof open>) => {
         if (args[0].id === child) {
-          const writer = open(args[0], () => {}, 'append');
+          const writer = open(args[0], () => {});
           writer.append({
             ...candidate,
             seq: candidate.seq + 1,

@@ -245,22 +245,19 @@ test('child initialization distinguishes uncommitted input from uncertain catalo
   await assert.rejects(spawn(ctx, parent.id, '   '), /Invalid message/);
 
   let failedId: string | undefined;
-  const open = storage.openWriter.bind(storage);
+  const create = storage.createHistory.bind(storage);
   const fault = t.mock.method(
     storage,
-    'openWriter',
-    (...[session, validate, mode]: Parameters<typeof open>) => {
-      const writer = open(session, validate, mode);
-      if (session.ownerId !== parent.id) return writer;
-      failedId = session.id;
-      return {
-        close: () => writer.close(),
-        append(entry: Parameters<typeof writer.append>[0]) {
-          if (entry.type === 'plugin-record' && entry.namespace === 'runs/inbox')
-            throw new Error('Could not persist the initial input');
-          writer.append(entry);
-        },
-      };
+    'createHistory',
+    (...[session, entries]: Parameters<typeof create>) => {
+      create(session, entries);
+      if (
+        session.ownerId === parent.id &&
+        entries.some((entry) => entry.type === 'plugin-record' && entry.namespace === 'runs/inbox')
+      ) {
+        failedId = session.id;
+        throw new Error('Could not persist the initial input');
+      }
     },
   );
   try {
@@ -331,32 +328,28 @@ test('reopening a log after a failed settlement does not replay accepted input',
   const parent = await createParent(app.runtime);
   seedInboxPause(sessions.log(parent.id));
   const open = storage.openWriter.bind(storage);
-  const fault = t.mock.method(
-    storage,
-    'openWriter',
-    (...[session, validate, mode]: Parameters<typeof open>) => {
-      const writer = open(session, validate, mode);
-      if (session.ownerId !== parent.id) return writer;
-      return {
-        close: () => writer.close(),
-        append(entry: Parameters<typeof writer.append>[0]) {
-          if (
-            entry.type === 'plugin-record' &&
-            entry.namespace === 'runs/history' &&
-            typeof entry.data === 'object' &&
-            entry.data !== null &&
-            'state' in entry.data &&
-            (entry.data.state === 'completed' ||
-              entry.data.state === 'failed' ||
-              entry.data.state === 'cancelled' ||
-              entry.data.state === 'interrupted')
-          )
-            throw new Error('Could not save settlement');
-          writer.append(entry);
-        },
-      };
-    },
-  );
+  const fault = t.mock.method(storage, 'openWriter', (...[session, validate]: Parameters<typeof open>) => {
+    const writer = open(session, validate);
+    if (session.ownerId !== parent.id) return writer;
+    return {
+      close: () => writer.close(),
+      append(entry: Parameters<typeof writer.append>[0]) {
+        if (
+          entry.type === 'plugin-record' &&
+          entry.namespace === 'runs/history' &&
+          typeof entry.data === 'object' &&
+          entry.data !== null &&
+          'state' in entry.data &&
+          (entry.data.state === 'completed' ||
+            entry.data.state === 'failed' ||
+            entry.data.state === 'cancelled' ||
+            entry.data.state === 'interrupted')
+        )
+          throw new Error('Could not save settlement');
+        writer.append(entry);
+      },
+    };
+  });
   try {
     const child = await spawn(ctx, parent.id, 'Run exactly once');
     await entered.promise;

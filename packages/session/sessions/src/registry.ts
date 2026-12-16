@@ -102,6 +102,8 @@ export class SessionRegistry implements Sessions {
     ids: Set<string>,
   ): SessionCatalog {
     const pending = pendingCleanup?.filter(({ id }) => !ids.has(id));
+    if (!pendingCleanup || pendingCleanup.length !== (pending?.length ?? 0) + ids.size)
+      throw new DomainError('conflict', 'Conversation cleanup journal changed');
     return pending?.length ? { version, sessions, pendingCleanup: pending } : { version, sessions };
   }
 
@@ -333,65 +335,63 @@ export class SessionRegistry implements Sessions {
         uploads.set(file.id, file);
       }
 
-      if (!history.entries().length && !uploads.size) {
-        this.publishRecord(session, 'empty');
-        return this.published(session, history);
-      }
-      const identity = { id: session.id, workspaceId: session.workspaceId };
-      const writer = this.beginSnapshot(session, identity);
-      if (!writer) return this.assertAvailable(session.id);
-      try {
-        for (const id of history.index.attachments) {
-          if (uploads.has(id)) continue;
-          const bytes = source && this.attachmentBytes(source, id);
-          if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
-          uploads.set(id, { id, bytes });
-        }
-        for (const entry of history.entries()) writer.append(entry);
-        if (uploads.size) this.persistence.storeAttachments(session, [...uploads.values()]);
-        this.publishRecord(session, 'snapshot');
-      } catch (cause) {
-        writer.close();
-        if (this.catalogFailure) throw this.catalogFailure;
-        // A failed publication is still in the journal. Another recovery may already own it.
-        using lease = this.persistence.reserve([session.id]);
-        if (lease && this.current().pendingCleanup?.some(({ id }) => id === session.id))
+      const entries = history.entries();
+      if (!entries.length && !uploads.size) {
+        this.edit((state, commit) => commit(this.insertRecord(state, session)));
+      } else {
+        const identity = { id: session.id, workspaceId: session.workspaceId };
+        using lease = this.beginSnapshot(identity);
+        if (!lease) return this.assertAvailable(session.id);
+        try {
+          for (const id of history.index.attachments) {
+            if (uploads.has(id)) continue;
+            const bytes = source && this.attachmentBytes(source, id);
+            if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+            uploads.set(id, { id, bytes });
+          }
+          this.persistence.createHistory(session, entries);
+          if (uploads.size) this.persistence.storeAttachments(session, [...uploads.values()]);
+          this.edit((state, commit) => {
+            const ready = this.withoutPending(state, new Set([session.id]));
+            commit(this.insertRecord(ready, session));
+          });
+        } catch (cause) {
+          if (this.catalogFailure) throw this.catalogFailure;
           this.removePending([identity]);
-        if (cause instanceof DomainError) throw cause;
-        throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
+          if (cause instanceof DomainError) throw cause;
+          throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
+        }
       }
-      writer.close();
       return this.published(session, history);
     });
   }
 
-  private beginSnapshot(session: SessionRecord, identity: SessionIdentity) {
+  private beginSnapshot(identity: SessionIdentity) {
     return this.edit((state, commit) => {
-      if (this.get(session.id)) return;
-      if (state.pendingCleanup?.some(({ id }) => id === session.id))
+      if (state.sessions.some(({ id }) => id === identity.id)) return;
+      if (state.pendingCleanup?.some(({ id }) => id === identity.id))
         throw new DomainError('conflict', 'Conversation initialization is in progress');
-      commit({ ...state, pendingCleanup: [...(state.pendingCleanup ?? []), identity] });
-      return this.persistence.openWriter(
-        session,
-        (entries) => {
-          if (entries.length) throw new Error('Snapshot destination already has history');
-        },
-        'snapshot',
-      );
+      const lease = this.persistence.reserve([identity.id]);
+      if (!lease) throw new DomainError('conflict', 'Conversation is reserved by another instance');
+      try {
+        commit({ ...state, pendingCleanup: [...(state.pendingCleanup ?? []), identity] });
+        return lease;
+      } catch (error) {
+        lease[Symbol.dispose]();
+        throw error;
+      }
     });
   }
 
-  private publishRecord(session: SessionRecord, mode: 'empty' | 'snapshot') {
-    return this.edit((current, commit) => {
-      if (current.sessions.some(({ id }) => id === session.id))
-        throw new DomainError('conflict', 'Conversation already initialized');
-      if (!!current.pendingCleanup?.some(({ id }) => id === session.id) !== (mode === 'snapshot'))
-        throw new DomainError('conflict', 'Conversation initialization changed');
-      if (session.ownerId) this.assertAvailable(session.ownerId);
-      if (session.workspaceId) this.workspaceService()?.assertAvailable(session.workspaceId);
-      const state = this.withoutPending(current, new Set([session.id]));
-      commit({ ...state, sessions: [...state.sessions, session] });
-    });
+  private insertRecord(state: SessionCatalog, session: SessionRecord) {
+    if (
+      state.sessions.some(({ id }) => id === session.id) ||
+      state.pendingCleanup?.some(({ id }) => id === session.id)
+    )
+      throw new DomainError('conflict', 'Conversation initialization changed');
+    if (session.ownerId) this.assertAvailable(session.ownerId);
+    if (session.workspaceId) this.workspaceService()?.assertAvailable(session.workspaceId);
+    return { ...state, sessions: [...state.sessions, session] };
   }
 
   private published(session: SessionRecord, history: SessionHistory) {

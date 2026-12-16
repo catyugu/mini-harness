@@ -38,7 +38,7 @@ function fixture(t: test.TestContext) {
   const file = join(paths.home, 'sessions', 'unbound', session.id + '.jsonl');
   const persistence = new SessionFS(paths);
   persistence.withCatalog((catalog, commit) => commit({ ...catalog, sessions: [session] }));
-  const open = () => persistence.openWriter(session, () => {}, 'append');
+  const open = () => persistence.openWriter(session, () => {});
   return { paths, file, session, persistence, open };
 }
 
@@ -59,9 +59,19 @@ test('recovery repairs only an unacknowledged tail and rejects damage to the com
     escaped = commit;
   });
   assert.throws(() => escaped({ version: 3, sessions: [] }), /transaction has ended/);
-  const writer = open();
-  writer.append(first);
-  writer.close();
+  const initial = persistence.loadCatalog();
+  const identity = { id: session.id, workspaceId: session.workspaceId };
+  persistence.withCatalog((_, commit) => commit({ ...initial, sessions: [], pendingCleanup: [identity] }));
+  assert.throws(open, { code: 'conflict' });
+  assert.equal(existsSync(file), false);
+  {
+    using reserved = persistence.reserve([session.id]);
+    assert.ok(reserved);
+    persistence.createHistory(session, [first]);
+    assert.throws(() => persistence.createHistory(session, []), { code: 'EEXIST' });
+    persistence.withCatalog((_, commit) => commit(initial));
+    assert.throws(open, { code: 'conflict' });
+  }
   const original = readFileSync(file);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
   appendFileSync(file, '{"seq":2,"type":"plug');
@@ -71,23 +81,19 @@ test('recovery repairs only an unacknowledged tail and rejects damage to the com
   assert.deepEqual(readFileSync(file), torn);
   assert.throws(
     () =>
-      restored.openWriter(
-        session,
-        () => {
-          throw new Error('Invalid session ancestry');
-        },
-        'append',
-      ),
+      restored.openWriter(session, () => {
+        throw new Error('Invalid session ancestry');
+      }),
     /Invalid session ancestry/,
   );
   assert.deepEqual(readFileSync(file), torn);
-  restored.openWriter(session, (entries) => assert.deepEqual(entries, [first]), 'append').close();
+  restored.openWriter(session, (entries) => assert.deepEqual(entries, [first])).close();
   assert.deepEqual(readFileSync(file), original);
   assert.deepEqual(restored.readEntry(session, first.seq), first);
   const second = { ...first, seq: 2, id: '22222222', parentId: first.id };
   const checksum = createHash('sha256').update(JSON.stringify(second)).digest('hex');
   appendFileSync(file, JSON.stringify({ ...second, checksum }) + '\n' + '{"seq":3');
-  persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second]), 'append').close();
+  persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second])).close();
   assert.deepEqual(persistence.readHistory(session), [first, second]);
   const committed = readFileSync(file);
   const headerLength = committed.indexOf(10) + 1;
