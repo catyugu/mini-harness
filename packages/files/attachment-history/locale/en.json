@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/attachment-history": {
+      "title": "Saved attachments",
+      "description": "Preview and download files referenced by messages."
+    }
+  }
+}

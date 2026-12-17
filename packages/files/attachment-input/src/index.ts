@@ -1,3 +1,6 @@
+import type {} from '@mini-harness/attachments';
+import type {} from '@mini-harness/sessions';
+import type {} from '@mini-harness/conversation-submission';
 import { imageMimeType } from '@mini-harness/image-format';
 import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
@@ -8,22 +11,11 @@ import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { sha256 } from '@mini-harness/content-digest';
 import { HttpError, requestClient, type RouteRequest } from '@mini-harness/transport';
-import { Check, Type, type Static } from '@mini-harness/transport/endpoint';
-import { draftBase, contentKey, storedFiles, type StoredFile } from './shared.ts';
+import { Check, Type } from '@mini-harness/transport/endpoint';
+import { draftBase, uuidSchema, targetSchema, type AttachmentTarget } from './shared.ts';
+import { contentKey, storedFiles, type StoredFile } from '@mini-harness/attachment-references/shared';
 
 const endpoint = `/api${draftBase}/:draft` as const;
-const identity = Type.String({ pattern: '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' });
-const entryId = Type.String({ pattern: '^[a-f0-9]{32}$' });
-const targetSchema = Type.Object(
-  {
-    workspaceId: Type.Union([Type.String({ maxLength: 128 }), Type.Null()]),
-    sessionId: Type.Optional(identity),
-    sourceEntryId: Type.Optional(entryId),
-  },
-  { additionalProperties: false },
-);
-export type AttachmentTarget = Static<typeof targetSchema>;
-
 const uploadSchema = Type.Object(
   {
     name: Type.String({ minLength: 1, maxLength: 200, pattern: '^[^\\x00-\\x1f\\x7f/\\\\]+$' }),
@@ -51,7 +43,7 @@ interface Draft {
 }
 
 function validId(id: string) {
-  if (!Check(identity, id)) throw new HttpError('invalid_input', 'Invalid draft or item ID');
+  if (!Check(uuidSchema, id)) throw new HttpError('invalid_input', 'Invalid draft or item ID');
   return id;
 }
 function metadata({ request }: RouteRequest) {
@@ -76,7 +68,7 @@ function sameTarget(a: AttachmentTarget, b: AttachmentTarget) {
   );
 }
 function mountDrafts(ctx: Context) {
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/attachments/frontend/browser/input');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/attachment-input/frontend/browser');
   const sessions = ctx.harnessSessions;
   const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   const routes = ctx.harnessRoutes;

@@ -1,0 +1,18 @@
+{
+  "name": "@mini-harness/attachment-references",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/conversation-inbox": "workspace:*",
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/session-projection": "workspace:*"
+  }
+}

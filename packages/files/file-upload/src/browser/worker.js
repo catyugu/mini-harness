@@ -1,18 +1,11 @@
-export interface TransferRequest {
-  readonly url: string;
-  readonly headers: ReadonlyArray<readonly [string, string]>;
-  readonly file: File;
-}
-
-export type TransferUpdate =
-  | { type: 'progress'; sent: number }
-  | { type: 'ready' }
-  | { type: 'failed'; error: string };
-
+// @ts-check
+/** @import { TransferRequest, TransferUpdate } from '../client.ts' */
 self.addEventListener(
   'message',
-  ({ data }: MessageEvent<TransferRequest>) => {
-    const send = (update: TransferUpdate) => self.postMessage(update);
+  /** @param {MessageEvent<TransferRequest>} event */
+  ({ data }) => {
+    /** @param {TransferUpdate} update */
+    const send = (update) => self.postMessage(update);
     const { url, headers, file } = data;
     const request = new XMLHttpRequest();
     request.open('PUT', url);

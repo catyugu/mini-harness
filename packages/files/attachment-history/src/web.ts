@@ -1,8 +1,8 @@
 import { pipeline } from 'node:stream/promises';
 import type { Context } from '@mini-harness/cordis';
 import { HttpError } from '@mini-harness/transport';
-import { downloadRoute } from './shared.ts';
-import { attachmentReferences } from './references.ts';
+import { downloadRoute } from '@mini-harness/attachment-references/shared';
+import { attachmentReferences } from '@mini-harness/attachment-references';
 
 export function mountRoutes(ctx: Context) {
   const sessions = ctx.harnessSessions;

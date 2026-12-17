@@ -3,11 +3,9 @@ import css from './style.module.css';
 import { useState, useEffect } from 'react';
 import { api } from '@mini-harness/transport/client';
 import type { FilePreviewPort } from '@mini-harness/file-preview';
-import type { UploadResource } from './drafts.ts';
+import type { PreviewResource } from '@mini-harness/file-preview';
 import type { Translate } from '@mini-harness/ui-slots';
-import { attachmentUrl, storedFiles } from '../shared.ts';
 import type { Context } from '@mini-harness/cordis';
-import { en, zh } from './locale.ts';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
@@ -17,7 +15,7 @@ function sizeLabel(size: number) {
   return Number(value.toFixed(value < 10 ? 1 : 0)) + ' ' + unit;
 }
 
-function attachmentCardLabel({ name, mimeType, size }: UploadResource, fileLabel: string) {
+function attachmentCardLabel({ name, mimeType, size }: AttachmentCardFile, fileLabel: string) {
   const pdf = mimeType === 'application/pdf';
   const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
   return (pdf ? 'PDF' : (extension ?? fileLabel)) + ' · ' + sizeLabel(size);
@@ -28,9 +26,9 @@ function Thumbnail({
   signal,
   t,
 }: {
-  file: UploadResource;
+  file: AttachmentCardFile;
   signal: AbortSignal;
-  t: Translate<keyof typeof en>;
+  t: Translate<keyof typeof cardLabels.en>;
 }) {
   const source = file.kind === 'memory' ? file.blob : file.path;
   const { mimeType, name } = file;
@@ -73,11 +71,11 @@ function Thumbnail({
 }
 
 export function bindAttachmentCard(
-  t: Translate<keyof typeof en>,
+  t: Translate<keyof typeof cardLabels.en>,
   preview: FilePreviewPort | undefined,
   workspace: string | undefined,
 ) {
-  return (file: UploadResource, signal: AbortSignal, key?: string) => {
+  return (file: AttachmentCardFile, signal: AbortSignal, key?: string) => {
     const image = imageMimeType.test(file.mimeType);
     const className = image ? css['message-image-card']! : css['file-card']!;
     const Element = preview ? 'button' : 'div';
@@ -116,38 +114,24 @@ export function previewSource(ctx: Context) {
   };
 }
 
-function setup(ctx: Context) {
-  ctx.locale.register('attachments', { en, zh });
-  ctx.on('conversation/summary', (parts) => storedFiles(parts)[0]?.name);
-  const slots = ctx.miniSlots;
-  const preview = previewSource(ctx);
-  slots.inject('conversation.user-content', () =>
-    slots.register(
-      {
-        name: 'conversation.user-content',
-        id: 'attachment-history',
-        locale: 'attachments',
-        inject: () => ({ hooks: { preview } }),
-      },
-      ({ parts, scopeId: sessionId, signal, t, usePreview }) => {
-        const files = storedFiles(parts);
-        const workspace = ctx.miniSessions.find(sessionId)?.workspaceId ?? undefined;
-        const provider = usePreview((value) => value);
-        const card = bindAttachmentCard(t, provider, workspace);
-        return files.length ? (
-          <div className={css['message-attachments']!} role="group" aria-label={t('files')}>
-            {files.map((file, index) =>
-              card(
-                { ...file, kind: 'remote', path: attachmentUrl(sessionId, file.id) },
-                signal,
-                file.id + ':' + index,
-              ),
-            )}
-          </div>
-        ) : null;
-      },
-    ),
-  );
-}
+export type AttachmentCardFile = { size: number } & (
+  | Extract<PreviewResource, { kind: 'remote' }>
+  | (Extract<PreviewResource, { kind: 'memory' }> & { blob: File })
+);
 
-export default { inject: ['locale', 'miniSlots', 'miniSessions'], apply: setup };
+export const cardLabels = {
+  en: {
+    files: 'Attachments',
+    file: 'FILE',
+    previewFile: 'Preview {name}',
+    loading: 'Loading file',
+    loadFileFailed: 'Could not load {name}',
+  },
+  zh: {
+    files: '附件',
+    file: '文件',
+    previewFile: '预览 {name}',
+    loading: '正在加载文件',
+    loadFileFailed: '无法加载 {name}',
+  },
+};

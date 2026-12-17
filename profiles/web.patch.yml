@@ -73,7 +73,7 @@
     - id: plugins
       name: '@catyugu/mini-harness/plugins/ui-plugins'
     - id: attachment-input
-      name: '@catyugu/mini-harness/attachments/input'
+      name: '@catyugu/mini-harness/attachment-input'
     - id: file-preview
       name: '@catyugu/mini-harness/file-preview/host'
     - id: git-diff

@@ -7,7 +7,7 @@ import { syncDirectory } from '@mini-harness/atomic-file';
 import { requirePrivateDirectory } from '@mini-harness/local-secret';
 import { detectImageMimeType } from '@mini-harness/image-format';
 import { receive } from '@mini-harness/file-upload';
-import type { Attachments } from './index.ts';
+import type { Attachments } from '@mini-harness/attachments';
 
 function directory(parent: string, name: string) {
   const path = join(parent, name);

@@ -7,11 +7,6 @@ export interface StoredFile {
   readonly size: number;
 }
 
-export interface DraftFile {
-  readonly itemId: string;
-  readonly file: StoredFile;
-}
-
 export function storedFiles(parts: Readonly<Record<string, unknown>>): readonly StoredFile[] {
   const files = parts[contentKey];
   if (files === undefined) return [];
@@ -35,8 +30,4 @@ export function storedFiles(parts: Readonly<Record<string, unknown>>): readonly 
 export const downloadRoute = '/api/sessions/:id/attachments/:attachment';
 export function attachmentUrl(sessionId: string, id: string) {
   return '/sessions/' + encodeURIComponent(sessionId) + '/attachments/' + encodeURIComponent(id);
-}
-export const draftBase = '/attachment-drafts';
-export function draftRoute(id: string, item?: string) {
-  return draftBase + '/' + id + (item === undefined ? '' : '/' + item);
 }

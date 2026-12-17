@@ -1,11 +1,8 @@
+import { cardLabels } from '@mini-harness/attachment-card/frontend/browser';
 export const en = {
+  ...cardLabels.en,
   attachFiles: 'Attach files',
-  files: 'Attachments',
-  file: 'FILE',
   dropFiles: 'Drop files to upload',
-  previewFile: 'Preview {name}',
-  loading: 'Loading file',
-  loadFileFailed: 'Could not load {name}',
   removeFile: 'Remove {name}',
   cancelFile: 'Cancel upload of {name}',
   retryFile: 'Retry upload of {name}',
@@ -16,14 +13,10 @@ export const en = {
   removing: 'Removing',
   removeFailed: 'Could not remove; try again',
 };
-export const zh: typeof en = {
+export const zh = {
+  ...cardLabels.zh,
   attachFiles: '添加文件',
-  files: '附件',
-  file: '文件',
   dropFiles: '拖入文件即可上传',
-  previewFile: '预览 {name}',
-  loading: '正在加载文件',
-  loadFileFailed: '无法加载 {name}',
   removeFile: '移除 {name}',
   cancelFile: '取消上传 {name}',
   retryFile: '重试上传 {name}',
@@ -37,7 +30,6 @@ export const zh: typeof en = {
 
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
-    attachments: keyof typeof en;
     'attachment-input': keyof typeof en;
   }
 }

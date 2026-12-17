@@ -1,10 +1,11 @@
 import type { Context } from '@mini-harness/cordis';
-import type { PreviewResource } from '@mini-harness/file-preview';
+import type { AttachmentCardFile } from '@mini-harness/attachment-card/frontend/browser';
 import { transferQueue } from '@mini-harness/file-upload/client';
-import type { AttachmentTarget } from '../drafts.ts';
+
 import { api, authorizedHeaders } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { attachmentUrl, draftRoute, type DraftFile } from '../shared.ts';
+import { attachmentUrl } from '@mini-harness/attachment-references/shared';
+import { draftRoute, type DraftFile, type AttachmentTarget } from './shared.ts';
 
 type Phase =
   | { state: 'queued' | 'cancelled' | 'removing' }
@@ -12,13 +13,8 @@ type Phase =
   | { state: 'ready' }
   | { state: 'failed' | 'removeFailed'; error: unknown };
 
-export type UploadResource = { size: number } & (
-  | Extract<PreviewResource, { kind: 'remote' }>
-  | (Extract<PreviewResource, { kind: 'memory' }> & { blob: File })
-);
-
 interface DraftItem {
-  readonly file: UploadResource;
+  readonly file: AttachmentCardFile;
   readonly key: string;
   readonly order: number;
   readonly lifetime: AbortController;

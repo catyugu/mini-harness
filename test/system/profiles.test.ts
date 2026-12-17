@@ -137,9 +137,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal(await inspect(uploadAddress), installedUpload);
     assert.ok(!(await readBootstrap()).ui.some(({ id }) => id === 'attachment-input'));
     const uploadEntry = 'upload-fixture';
-    await profile.update([
-      { insert: [{ id: uploadEntry, name: '@catyugu/mini-harness/attachments/input' }] },
-    ]);
+    await profile.update([{ insert: [{ id: uploadEntry, name: '@catyugu/mini-harness/attachment-input' }] }]);
     assert.match(await inspect('plugins/' + uploadEntry), /active/);
     await profile.remove([uploadEntry]);
     await inspect('plugins/' + uploadEntry, 'error');

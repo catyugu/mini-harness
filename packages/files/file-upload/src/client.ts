@@ -1,5 +1,15 @@
-import type { TransferRequest, TransferUpdate } from './worker.ts';
+export interface TransferRequest {
+  readonly url: string;
+  readonly headers: ReadonlyArray<readonly [string, string]>;
+  readonly file: File;
+}
 
+export type TransferUpdate =
+  | { type: 'progress'; sent: number }
+  | { type: 'ready' }
+  | { type: 'failed'; error: string };
+
+const transferWorker = new URL('./browser/worker.js', import.meta.url);
 const concurrency = 3;
 type Update = TransferUpdate | { type: 'sending' };
 
@@ -35,7 +45,7 @@ export function transferQueue(owner: AbortSignal) {
     }
     function start() {
       try {
-        worker = new Worker(import.meta.resolve('@catyugu/mini-harness/file-upload/worker'), {
+        worker = new Worker(transferWorker, {
           type: 'module',
         });
         active.add(worker);

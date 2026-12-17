@@ -1,3 +1,4 @@
+import type {} from '@mini-harness/environment';
 import type { Plugin } from '@mini-harness/cordis';
 import { AttachmentStore } from './storage.ts';
 

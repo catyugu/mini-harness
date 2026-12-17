@@ -9,9 +9,9 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/attachments": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/session-jsonl": "workspace:*"
+    "@mini-harness/session-jsonl": "workspace:*",
+    "@mini-harness/attachment-references": "workspace:*"
   }
 }

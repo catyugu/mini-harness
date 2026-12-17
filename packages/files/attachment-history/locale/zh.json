@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/attachment-history": {
+      "title": "历史附件",
+      "description": "预览和下载消息中引用的附件。"
+    }
+  }
+}
