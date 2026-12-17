@@ -20,7 +20,7 @@ import {
 } from '@mini-harness/model-context';
 import type { SessionLogPort } from '@mini-harness/session-log';
 import { defineProjection } from '@mini-harness/session-projection';
-import type { ContextSettings } from '@mini-harness/context-management';
+import type { ContextSettings } from '@mini-harness/context-management/shared';
 import {
   checkpoint,
   checkpointMessage,

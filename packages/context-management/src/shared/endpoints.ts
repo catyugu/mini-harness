@@ -1,7 +1,7 @@
 import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
 import { ModelChoiceSchema } from '@mini-harness/llm';
-import { ConfigSchema } from './state.ts';
+import { ConfigSchema } from '../shared.ts';
 const tokens = Type.Object({
   input: Type.Number(),
   cacheRead: Type.Number(),

@@ -1,7 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel } from '@mini-harness/plugin-configuration/client';
 import { SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema, ratioIssue } from '@mini-harness/context-management';
+import { ConfigSchema, ratioIssue } from '@mini-harness/context-management/shared';
 import {
   contextFields,
   contextValues,

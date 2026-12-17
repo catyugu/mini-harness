@@ -16,13 +16,13 @@ import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
+import { contextRemote } from '@mini-harness/context-management';
 import {
-  contextRemote,
   ConfigSchema,
   type ContextSettings,
   type ContextState,
   type TokenTotals,
-} from '@mini-harness/context-management';
+} from '@mini-harness/context-management/shared';
 import { Check } from 'typebox/value';
 import { en, zh } from './locale.ts';
 import { ContextSettingsForm } from '@mini-harness/context-controls/frontend/browser';

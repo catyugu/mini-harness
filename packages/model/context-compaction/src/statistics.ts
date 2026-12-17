@@ -5,7 +5,7 @@ import { transcriptMessage } from '@mini-harness/session-transcript';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/session-log';
 import { defineProjection } from '@mini-harness/session-projection';
-import type { ContextState, TokenTotals } from '@mini-harness/context-management';
+import type { ContextState, TokenTotals } from '@mini-harness/context-management/shared';
 
 type Observation = { id: string; parentId: string | null } & (
   | { type: 'model-request' | 'context-replace'; occupancy?: NonNullable<ContextState['occupancy']> }

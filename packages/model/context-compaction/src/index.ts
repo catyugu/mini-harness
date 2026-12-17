@@ -13,7 +13,7 @@ import { prepareModelMessages } from '@mini-harness/llm';
 import { defineTool } from '@mini-harness/tools';
 import { DomainError } from '@mini-harness/operation-error';
 import { Type } from 'typebox';
-import type { ContextSettings, ContextState } from '@mini-harness/context-management';
+import type { ContextSettings, ContextState } from '@mini-harness/context-management/shared';
 import { Config, validateSettings } from './config.ts';
 import { configuration, ContextManagement, withCompaction } from './management.ts';
 import { statistics } from './statistics.ts';
