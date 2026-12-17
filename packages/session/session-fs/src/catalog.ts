@@ -54,7 +54,10 @@ function decode({ version, sessions, pendingCleanup = [] }: Catalog) {
 
 export type State = ReturnType<typeof decode>;
 
-export function current({ published }: State, { record, generation }: SessionSnapshot) {
+export function current(
+  published: ReadonlyMap<string, SessionSnapshot>,
+  { record, generation }: SessionSnapshot,
+) {
   const stored = published.get(record.id);
   if (!stored || stored.generation !== generation)
     throw new DomainError('conflict', 'Conversation changed before the operation');
@@ -89,6 +92,12 @@ export class SessionDirectory {
     return this.cached.state;
   }
 
+  /** An atomic replacement publishes a complete version. No lease is needed to observe it. */
+  get published(): ReadonlyMap<string, SessionSnapshot> {
+    return this.load().published;
+  }
+
+  /** Pin membership only when it must remain stable while acquiring another resource. */
   read<T>(inspect: (state: State) => T): T {
     return withLease(this.file + '.lock', () => inspect(this.load()), 'shared');
   }

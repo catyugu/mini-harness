@@ -1,3 +1,4 @@
+import { tryLease } from '@mini-harness/platform/lease';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import { transferSizes, saveFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
@@ -262,6 +263,12 @@ test(
     await credentials.modify('probe/local', () => ({ kind: 'grant', payload: 'local' }));
     const [{ owner, child }] = await other;
     await pending;
+    {
+      using held = tryLease(join(paths.home, 'sessions.json.lock'));
+      assert.ok(held);
+      assert.equal(storage.stat(local.id)?.record.title, 'Local');
+      assert.equal(storage.list().length, 3);
+    }
     assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
     assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'rotated' });
     await assert.rejects(

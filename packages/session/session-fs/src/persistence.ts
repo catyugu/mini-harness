@@ -31,11 +31,11 @@ export class SessionFS implements SessionPersistence {
   }
 
   list(): readonly SessionSnapshot[] {
-    return this.directory.read(({ published }) => [...published.values()]);
+    return [...this.directory.published.values()];
   }
 
   stat(id: string): SessionSnapshot | undefined {
-    return this.directory.read(({ published }) => published.get(id));
+    return this.directory.published.get(id);
   }
 
   private hold(ids: readonly string[]) {
@@ -63,10 +63,10 @@ export class SessionFS implements SessionPersistence {
     if (!lease) throw new DomainError('conflict', 'Conversation is in use');
     const snapshot = { record, generation: randomUUID() };
     const publish = (state: State) => {
-      if (source) current(state, source);
+      if (source) current(state.published, source);
       if (
         record.ownerId !== (owner?.record.id ?? null) ||
-        (owner && current(state, owner).record.workspaceId !== workspaceId)
+        (owner && current(state.published, owner).record.workspaceId !== workspaceId)
       )
         throw new DomainError('conflict', 'Conversation owner changed before publication');
       state.unpublished.delete(id);
@@ -91,7 +91,7 @@ export class SessionFS implements SessionPersistence {
 
   rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot {
     return this.directory.update((state) => {
-      const before = current(state, session);
+      const before = current(state.published, session);
       if (title.titleSource === 'auto' && before.record.titleSource === 'manual') return before;
       const next = {
         ...before,
@@ -104,7 +104,7 @@ export class SessionFS implements SessionPersistence {
 
   open(session: SessionSnapshot): SessionReader {
     return this.directory.read((state) => {
-      const stored = current(state, session);
+      const stored = current(state.published, session);
       return new HistoryReader(nativeFile(this.paths.home, stored.record), stored, this.histories);
     });
   }
@@ -116,7 +116,8 @@ export class SessionFS implements SessionPersistence {
     const lease = this.hold([session.record.id]);
     if (!lease) throw new DomainError('conflict', 'Conversation is open for writing in another instance');
     try {
-      const stored = this.directory.read((state) => current(state, session));
+      // The ID lease already prevents deletion or replacement of this generation.
+      const stored = current(this.directory.published, session);
       const { record } = stored;
       const previous = fileIndex(this.histories, stored);
       const file = nativeFile(this.paths.home, record, !previous);
@@ -172,7 +173,7 @@ export class SessionFS implements SessionPersistence {
         if (record.ownerId && ids.has(record.ownerId) && !ids.has(record.id))
           throw new DomainError('conflict', 'The conversation tree changed before deletion');
       return sessions.map((session) => {
-        const { record } = current(state, session);
+        const { record } = current(state.published, session);
         nativeFile(this.paths.home, record);
         const identity = { id: record.id, workspaceId: record.workspaceId };
         state.published.delete(record.id);
