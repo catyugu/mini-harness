@@ -2,11 +2,13 @@
 
 [English](adding-a-settings-page.md) | 中文
 
-以[任务笔记工程](../../examples/task-notes/README.zh.md)为例。Host 校验、公开字段和客户端类型共用一份 Schema。页面编辑的是 Profile 中的条目，不另外维护配置文件。
+以[任务笔记工程](../../examples/task-notes/README.zh.md)为例。只与客户端共享公开字段。页面编辑的是 Profile 中的条目，不另外维护配置文件。
 
-## 只开放应由用户编辑的字段
+## 区分可见与可编辑
 
-[共享 Schema](../../examples/task-notes/src/shared.ts)使用 `@catyugu/mini-harness/platform/config` 的 `publicConfigSchema` 包装 TypeBox 对象，再交由 Host 的 `defineConfig` 处理。若有私有或只读字段，逐个标注。不要公开凭据。`apply(ctx, config)` 收到的是已验证的值。原地更新处理函数可以读取 `ctx.fiber.effectiveConfig`。
+[共享 Schema](../../examples/task-notes/src/shared.ts) 中的 `author` 只标了 `x-public: true`，因此公开但只读。`label` 还标了 `x-editable: true`，所以允许编辑。两个标记都作用于整个顶层字段。缺少 `x-public: true` 时，即使标了可编辑，字段也不会公开。
+
+[Host](../../examples/task-notes/src/plugin.ts) 先补上私有的 `credentialKey`，再调用 `@catyugu/mini-harness/platform/config` 的 `defineConfig`。私有默认值不能打进浏览器包，凭据应交给插件密钥服务保存。参见 `modules/platform/config/defineConfig`。只有所有字段都公开且可编辑时才用 `publicConfigSchema`。通过 `apply(ctx, config)` 或 `ctx.fiber.effectiveConfig` 读取已接受的值。
 
 ## 只建立一次表单绑定
 

@@ -255,17 +255,16 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
       }
       const entry = ctx.harnessLoader.get(id);
       if (!entry?.active || !entry.module) continue;
-      const schema = entry.module.plugin.Config;
-      const jsonSchema = schema && 'jsonSchema' in schema ? schema.jsonSchema : undefined;
-      const fields = configurationFields(jsonSchema);
-      const target = record(jsonSchema)['x-config-target'] === 'home' ? 'home' : 'profile';
-      if (fields.length) {
+      const fields = configurationFields(entry.module.plugin.Config);
+      if (fields?.publicFields.size) {
         const config = Object.fromEntries(
-          Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
+          Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) =>
+            fields.publicFields.has(key),
+          ),
         );
         settings[id] = {
           config: JSON.parse(JSON.stringify(config)),
-          version: ctx.harnessProfile.configuration(declaration.id, target).version,
+          version: ctx.harnessProfile.configuration(declaration.id, fields.target ?? 'profile').version,
         };
       }
       const contribution = ctx.bail('runtime/frontend', entry, 'browser');

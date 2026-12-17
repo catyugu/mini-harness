@@ -1,10 +1,16 @@
 import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
-import { publicConfigSchema } from '@catyugu/mini-harness/platform/config';
-export const ConfigSchema = publicConfigSchema(
-  Type.Object(
-    { label: Type.String({ minLength: 1, pattern: '\\S', default: 'Task progress' }) },
-    { additionalProperties: false },
-  ),
+export const ConfigSchema = Type.Object(
+  {
+    author: Type.String({ default: 'Local', 'x-public': true }),
+    label: Type.String({
+      minLength: 1,
+      pattern: '\\S',
+      default: 'Task progress',
+      'x-public': true,
+      'x-editable': true,
+    }),
+  },
+  { additionalProperties: false },
 );
 export const endpoints = {
   cancel: endpoint({

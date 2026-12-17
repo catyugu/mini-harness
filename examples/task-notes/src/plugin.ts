@@ -1,5 +1,6 @@
 import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
 import { ConfigSchema, endpoints } from './shared.ts';
+import { Type, type Static } from '@catyugu/mini-harness/transport/endpoint';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const provide = ['taskNotes'];
@@ -27,7 +28,15 @@ declare module '@catyugu/mini-harness/cordis' {
     taskNotes: { label(): string };
   }
 }
-export const Config = defineConfig(ConfigSchema);
+export const Config = defineConfig(
+  Type.Object(
+    {
+      ...ConfigSchema.properties,
+      credentialKey: Type.String({ default: 'service-token', pattern: '^[a-z][a-z0-9-]*$' }),
+    },
+    { additionalProperties: false },
+  ),
+);
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', 'mini-harness-task-notes/frontend/browser');
   const sessions: Sessions = ctx.harnessSessions;
@@ -37,13 +46,12 @@ export function apply(ctx: Context) {
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
   const prompt: PromptPort = ctx.harnessPrompt;
   const routes = ctx.harnessRoutes;
-  let { label } = ctx.fiber.effectiveConfig as { label: string };
-  ctx.on('internal/update', (config: { label: string }) => {
-    label = config.label;
-  });
-  ctx.provide('taskNotes', { label: () => label });
+  const config = () => ctx.fiber.effectiveConfig as Static<typeof Config.jsonSchema>;
+  ctx.on('internal/update', () => {});
+  const label = () => config().label;
+  ctx.provide('taskNotes', { label });
   data.write('seen', true);
-  const hasCredential = () => secrets.read('service-token') !== undefined;
+  const hasCredential = () => secrets.read(config().credentialKey) !== undefined;
   prompt.register({ id: 'task-notes', render: () => 'Task notes are available.' });
   ctx.harnessTools.register({
     name: 'save_task_note',
@@ -63,7 +71,10 @@ export function apply(ctx: Context) {
             pluginId: 'task-notes',
             instanceId: 'task-notes',
           });
-          await records.append({ note }, { kind: 'note', title: label, source: ['data', 'note'] });
+          await records.append(
+            { note, author: config().author },
+            { kind: 'note', title: label(), source: ['data', 'note'] },
+          );
           return { state: 'finished', content: [{ type: 'text', text: 'Task note saved.' }] };
         },
       };
@@ -75,12 +86,12 @@ export function apply(ctx: Context) {
     };
   });
   routes.register(endpoints.smoke, () => ({
-    label: label,
+    label: label(),
     ready: data.read('seen', false),
     credential: hasCredential(),
   }));
   routes.register(endpoints.credential, async ({ token }) => {
-    await secrets.write('service-token', token);
+    await secrets.write(config().credentialKey, token);
     return { credential: hasCredential() };
   });
   routes.register(endpoints.followUp, async ({ parentId, message }, { signal }) => {

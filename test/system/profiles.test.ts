@@ -335,6 +335,7 @@ test('Inspect checks direct installations and source grants without import or ac
         required: ['secret'],
         properties: {
           secret: { type: 'string', default: 'never' },
+          notPublic: { 'x-editable': true, type: 'string', default: 'never' },
           publicOnly: { 'x-public': true, type: 'string', enum: ['a', 'b'], default: 'never' },
           nested: {
             'x-public': true,

@@ -70,7 +70,7 @@ function plugins(ctx: Context, key: string) {
       if (status !== 'active') return status + ': no active schema';
       const schema = entry?.module?.plugin.Config;
       if (!schema) return 'No configuration schema.';
-      return publicSchema('jsonSchema' in schema ? schema.jsonSchema : undefined);
+      return publicSchema(configurationFields(schema));
     }
     const name = declaration.name ?? '';
     const label = packageName(name) || name === 'cordis:group' ? name : 'local module';
@@ -80,20 +80,16 @@ function plugins(ctx: Context, key: string) {
   if (key === 'plugins') return rows.join('\n') || 'No plugin declarations.';
 }
 
-function publicSchema(schema: unknown) {
-  if (!schema || typeof schema !== 'object' || !('properties' in schema))
-    return 'Schema cannot be projected.';
-  const fields = configurationFields(schema);
-  if (!fields.length) return 'No public configuration fields.';
-  const editable = new Set(configurationFields(schema, true));
-  const properties = schema.properties as Record<string, Record<string, unknown>>;
+function publicSchema(fields: ReturnType<typeof configurationFields>) {
+  if (!fields) return 'Schema cannot be projected.';
+  const { publicFields, editableFields } = fields;
+  if (!publicFields.size) return 'No public configuration fields.';
   return JSON.stringify(
     Object.fromEntries(
-      fields.map((name) => {
-        const { type, enum: choices, anyOf } = properties[name]!;
+      Array.from(publicFields, ([name, { type, enum: choices, anyOf }]) => {
         const values = Array.isArray(choices) ? choices : undefined;
         const alternatives = values ?? (Array.isArray(anyOf) ? anyOf.map((field) => field?.const) : []);
-        const info: Record<string, unknown> = { editable: editable.has(name) };
+        const info: Record<string, unknown> = { editable: editableFields.has(name) };
         if (typeof type === 'string' && /^(boolean|integer|number|string|object|array|null)$/.test(type))
           info.type = type;
         if (
