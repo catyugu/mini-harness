@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { DisclosureRow, CodeBlock, ImagePreview } from '@mini-harness/ui-primitives';
-import type { PropsLocale } from '@mini-harness/ui-slots';
+import type { PropsLocale, SlotComponentPropsOf } from '@mini-harness/ui-slots';
 import { imageMimeType } from '@mini-harness/image-format';
 import css from './browser/style.module.css';
 import type { ToolDisplay } from './shared.ts';
@@ -111,7 +111,6 @@ export function ToolCard({
 }
 
 import type { Context } from '@mini-harness/cordis';
-import type { SlotComponentPropsOf } from '@mini-harness/ui-slots';
 import { toolRecordOwner } from './shared.ts';
 
 export default {

@@ -1,3 +1,4 @@
+import { draftOption } from '@mini-harness/conversation-composer/client';
 import type {} from '@mini-harness/settings/client';
 import { useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
@@ -83,17 +84,10 @@ function setup(ctx: Context) {
   const config = clientConfig(ctx, ConfigSchema);
   settings(ctx, config);
   const selection: SelectionPort = ctx.miniSelection;
-  const drafts = new Map<string, Mode>();
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const drafts = draftOption<Mode>(ctx, locale, notify);
   const draft = { getSnapshot: () => drafts.get(selection.selectedWorkspace ?? ''), subscribe };
   ctx.effect(() => selection.subscribe(notify));
-  ctx.on('conversation/draft-options', (workspace, options) => {
-    const mode = drafts.get(workspace);
-    if (mode !== undefined) options[locale] = mode;
-  });
-  ctx.on('conversation/created', (workspace, options) => {
-    if (options[locale] === drafts.get(workspace) && drafts.delete(workspace)) notify();
-  });
   const remote = ctx['remote.continuation'];
   const resources = createResourceProvider(
     { key: (id: string) => id, load: (id, signal) => remote.read({ id }, signal) },
@@ -119,7 +113,6 @@ function setup(ctx: Context) {
                 .catch((error) => ctx.emit('conversation/feedback', error));
             else if (selection.selectedWorkspace) {
               drafts.set(selection.selectedWorkspace, action);
-              notify();
             }
           },
         }),

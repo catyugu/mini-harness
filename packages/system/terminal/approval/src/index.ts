@@ -1,7 +1,7 @@
 import type { LocalizedText } from '@mini-harness/localized-text';
 import type { ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
-import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type OutputOf, type Remote } from '@mini-harness/transport/shared';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 
 export interface ApprovalRequest {
@@ -60,7 +60,7 @@ export type ApprovalConfig = Static<typeof ConfigSchema>;
 export type ApprovalMode = ApprovalConfig['defaultMode'];
 
 export const approvalRemote = defineRemoteService('remote.approval', {
-  list: endpoint({
+  list: {
     method: 'GET',
     path: '/api/approvals',
     input: Type.Object({}),
@@ -78,25 +78,25 @@ export const approvalRemote = defineRemoteService('remote.approval', {
         remainingMs: Type.Integer({ minimum: 0 }),
       }),
     ),
-  }),
-  decide: endpoint({
+  },
+  decide: {
     method: 'POST',
     path: '/api/approvals',
     input: Type.Object({ id: Type.String(), choice: Type.Enum(approvalChoices) }),
     output: Type.Object({ ok: Type.Literal(true) }),
-  }),
-  readMode: endpoint({
+  },
+  readMode: {
     method: 'GET',
     path: '/api/sessions/:id/approval-mode',
     input: Type.Object({ id: Type.String() }),
     output: ApprovalModeSchema,
-  }),
-  writeMode: endpoint({
+  },
+  writeMode: {
     method: 'PATCH',
     path: '/api/sessions/:id/approval-mode',
     input: Type.Object({ id: Type.String(), mode: ApprovalModeSchema }),
     output: ApprovalModeSchema,
-  }),
+  },
 });
 
 export type PendingApproval = OutputOf<typeof approvalRemote.endpoints.list>[number];

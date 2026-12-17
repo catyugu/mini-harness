@@ -6,7 +6,13 @@ import { modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '@mini-harness/model-request-history';
 import { isViewMessage } from '@mini-harness/transcript-view';
-import type { ThinkingLevel } from '@mini-harness/llm';
+import type {
+  ThinkingLevel,
+  ImagePart,
+  LlmAdapter,
+  NativeAssistantMessage,
+  ToolCallPart,
+} from '@mini-harness/llm';
 import { expectPresent } from '../../../../test/support/required.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,14 +24,12 @@ import { postEvent } from '@mini-harness/session-event-delivery';
 import { withExecutionInput } from '../src/execution-input.ts';
 import { SessionReplay } from '../src/events.ts';
 import type { InputPart } from '@mini-harness/input/shared';
-import type { ImagePart } from '@mini-harness/llm';
 import type { AssistantStreamEvent } from '@mini-harness/conversation-stream';
 import type { RunExecution } from '@mini-harness/run-execution';
 import { scheduleTools, type ToolScheduler } from '@mini-harness/tool-execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
-import type { LlmAdapter, NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
 import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
 
 const model = { provider: 'fixture', id: 'native' };

@@ -9,8 +9,7 @@ import {
   runProfileLifecycle,
   isScopeAddress,
 } from '@mini-harness/cordis-include/profile';
-import { applicationResources, tagScope } from '@mini-harness/scopes';
-import { scopeEntryPath } from '@mini-harness/scopes';
+import { applicationResources, tagScope, scopeEntryPath } from '@mini-harness/scopes';
 
 const sourcePrefix = 'scope-source:';
 

@@ -1,12 +1,12 @@
-import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type OutputOf, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
 export const skillsRemote = defineRemoteService('remote.skills', {
-  list: endpoint({
+  list: {
     method: 'GET',
     path: '/api/workspaces/:id/skills',
     input: Type.Object({ id: Type.String(), sessionId: Type.Optional(Type.String()) }),
     output: Type.Array(Type.Object({ name: Type.String(), description: Type.String() })),
-  }),
+  },
 });
 
 export interface Skills {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { expectStatus, fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { historicalMessage, sendRun, toolRecords, sessionTools } from '../support/runs.ts';
 import { deliveredMessage, isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
@@ -55,7 +55,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   assert.equal((await request(path)).body.batches[0].state, 'waiting');
   const valid = { runId: batch.runId, callId: batch.callId, answers: [{ options: [1] }, null] };
   const invalid = { ...valid, answers: [{ options: [0, 1] }, null] };
-  assert.equal((await request(path, 'POST', invalid)).status, 400);
+  await expectStatus(request(path, 'POST', invalid), 400);
   const submitted = await Promise.all([request(path, 'POST', valid), request(path, 'POST', valid)]);
   assert.deepEqual(submitted.map(({ status }) => status).sort(), [200, 409]);
   await run.result;
@@ -167,13 +167,13 @@ test(
     };
     const leafId = expectPresent(sessions.historyPosition(id)?.leafId, 'question branch');
     execution.selectBranch(id, { leafId: null, expectedLeafId: leafId });
-    assert.equal((await request(path, 'POST', valid)).status, 409);
+    await expectStatus(request(path, 'POST', valid), 409);
     assert.deepEqual((await request(path)).body.batches, []);
     execution.selectBranch(id, { leafId, expectedLeafId: null });
     const fork = await sessions.fork({ sessionId: id, entryId: leafId });
     const forkPath = '/sessions/' + fork.id + '/questions';
     assert.equal((await request(forkPath)).body.batches[0].state, 'closed');
-    assert.equal((await request(forkPath, 'POST', valid)).status, 409);
+    await expectStatus(request(forkPath, 'POST', valid), 409);
 
     execution.send(id, { message: 'Ask', origin: { source: 'user' } });
     const stopped = expectPresent(execution.currentRun(id), 'second question Run');
@@ -185,9 +185,9 @@ test(
             batch.runId === stopped.id && batch.state === 'waiting',
         ),
     );
-    assert.equal((await request(path, 'POST', valid)).status, 200);
+    await expectStatus(request(path, 'POST', valid));
     assert.equal((await request(path)).body.batches[0].state, 'answered');
-    assert.equal((await request(path, 'POST', valid)).status, 409);
+    await expectStatus(request(path, 'POST', valid), 409);
     assert.deepEqual(execution.snapshot(id).inputs, []);
     execution.stop(id, stopped.id);
     await assert.rejects(stopped.result);

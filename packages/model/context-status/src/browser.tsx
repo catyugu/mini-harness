@@ -1,3 +1,4 @@
+import { draftOption } from '@mini-harness/conversation-composer/client';
 import css from './style.module.css';
 import {
   Fragment,
@@ -14,13 +15,16 @@ import type { ComposerCommand } from '@mini-harness/conversation-composer/client
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
-import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { createNotifier } from '@mini-harness/ui-runtime';
-import { contextRemote } from '@mini-harness/context-management';
+import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
+import {
+  contextRemote,
+  ConfigSchema,
+  type ContextSettings,
+  type ContextState,
+  type TokenTotals,
+} from '@mini-harness/context-management';
 import { Check } from 'typebox/value';
-import { ConfigSchema } from '@mini-harness/context-management';
 import { en, zh } from './locale.ts';
-import { type ContextSettings, type ContextState, type TokenTotals } from '@mini-harness/context-management';
 import { ContextSettingsForm } from '@mini-harness/context-controls/frontend/browser';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
@@ -132,8 +136,8 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('context');
   const signal = ctx.fiber.signal;
-  const drafts = new Map<string, ContextSettings>();
   const { subscribe, notify: publish } = createNotifier(signal, (error) => ctx.logger.error(error));
+  const drafts = draftOption<ContextSettings>(ctx, 'context', publish);
   const resources = createResourceProvider(
     {
       key: (id: string) => id,
@@ -146,13 +150,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 
   const workspace = () => selection.selectedWorkspace;
   const readDraft = () => drafts.get(workspace() ?? '');
-  ctx.on('conversation/draft-options', (workspaceId, options) => {
-    const settings = drafts.get(workspaceId);
-    if (settings) options.context = settings;
-  });
-  ctx.on('conversation/created', (workspaceId, options) => {
-    if (options.context === drafts.get(workspaceId) && drafts.delete(workspaceId)) publish();
-  });
   ctx.miniProjections.register('context-management', {
     sync(_revision, reconnect, id) {
       return resources.invalidate((key) => reconnect || !id || key === id);
@@ -166,9 +163,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   ) => {
     if (!id) {
       if (!workspaceId) throw new Error(t('chooseWorkspace'));
-      if (values) drafts.set(workspaceId, values);
-      else drafts.delete(workspaceId);
-      publish();
+      drafts.set(workspaceId, values ?? undefined);
       return drafts.get(workspaceId) ?? defaults();
     }
     const operation = new AbortController();

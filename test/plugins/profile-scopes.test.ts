@@ -9,8 +9,14 @@ import { getPaths } from '@mini-harness/environment';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
 import { defineConfig } from '@mini-harness/plugin-config';
-import { type ScopeResolver } from '@mini-harness/scopes';
-import { createScopeKey, scopeChainOf, scopeOf, scopeTarget, tagScope } from '@mini-harness/scopes';
+import {
+  type ScopeResolver,
+  createScopeKey,
+  scopeChainOf,
+  scopeOf,
+  scopeTarget,
+  tagScope,
+} from '@mini-harness/scopes';
 
 const scopePlugin: EntryOptions = {
   id: 'profile-scopes',

@@ -1,8 +1,8 @@
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
 import { WorkspaceFileInput } from '@mini-harness/workspaces';
 export const gitRemote = defineRemoteService('remote.git-diff', {
-  changes: endpoint({
+  changes: {
     method: 'GET',
     path: '/api/workspaces/:id/files/changes',
     input: Type.Object(WorkspaceFileInput),
@@ -12,8 +12,8 @@ export const gitRemote = defineRemoteService('remote.git-diff', {
       reason: Type.Optional(Type.String()),
       truncated: Type.Optional(Type.Boolean()),
     }),
-  }),
-  diff: endpoint({
+  },
+  diff: {
     method: 'GET',
     path: '/api/workspaces/:id/files/diff',
     input: Type.Object(WorkspaceFileInput),
@@ -22,7 +22,7 @@ export const gitRemote = defineRemoteService('remote.git-diff', {
       content: Type.String(),
       truncated: Type.Optional(Type.Boolean()),
     }),
-  }),
+  },
 });
 
 declare module '@mini-harness/cordis' {

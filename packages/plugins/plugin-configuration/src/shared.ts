@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 
 const fields = Type.Record(Type.String(), Type.Unknown());
 export const ConfigSnapshotSchema = Type.Object(
@@ -24,13 +24,13 @@ export type ConfigTarget = Static<typeof ConfigTargetSchema>;
 
 const owner = { id: Type.String(), target: ConfigTargetSchema };
 export const configurationRemote = defineRemoteService('remote.configuration', {
-  read: endpoint({
+  read: {
     method: 'GET',
     path: '/api/settings/plugins/:id',
     input: Type.Object(owner),
     output: ConfigSnapshotSchema,
-  }),
-  write: endpoint({
+  },
+  write: {
     method: 'PUT',
     path: '/api/settings/plugins/:id',
     input: Type.Object({
@@ -39,13 +39,13 @@ export const configurationRemote = defineRemoteService('remote.configuration', {
       config: Type.Record(Type.String(), Type.Unknown()),
     }),
     output: ConfigSnapshotSchema,
-  }),
-  restore: endpoint({
+  },
+  restore: {
     method: 'DELETE',
     path: '/api/settings/plugins/:id',
     input: Type.Object({ ...owner, version: Type.String() }),
     output: ConfigSnapshotSchema,
-  }),
+  },
 });
 
 declare module '@mini-harness/cordis' {

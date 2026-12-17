@@ -19,8 +19,7 @@ import {
   SettingsFormModel,
   settingsNumberField,
 } from '@mini-harness/plugin-configuration/client';
-import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { createNotifier } from '@mini-harness/ui-runtime';
+import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import { QuestionPane, type Draft } from './browser/pane.tsx';
 
 function registerSettings(ctx: Context) {

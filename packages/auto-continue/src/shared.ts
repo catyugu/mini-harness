@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 
 export const modes = ['off', 'recovery', 'loop'] as const;
@@ -32,8 +32,8 @@ export const ConfigSchema = publicConfigSchema(
 const path = '/api/sessions/:id/auto-continue';
 const output = Type.Object({ mode, pending: Type.Boolean() });
 export const continuation = defineRemoteService('remote.continuation', {
-  read: endpoint({ method: 'GET', path, input: Type.Object({ id: Type.String() }), output }),
-  change: endpoint({
+  read: { method: 'GET', path, input: Type.Object({ id: Type.String() }), output },
+  change: {
     method: 'POST',
     path,
     input: Type.Object({
@@ -41,7 +41,7 @@ export const continuation = defineRemoteService('remote.continuation', {
       action: mode,
     }),
     output,
-  }),
+  },
 });
 declare module '@mini-harness/cordis' {
   interface Context {

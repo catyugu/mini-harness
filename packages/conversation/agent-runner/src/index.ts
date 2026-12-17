@@ -11,16 +11,28 @@ import type {
 } from '@mini-harness/llm';
 import type { AgentEvent, AgentTurn } from '@mini-harness/agent';
 import { presentTool, type ToolPresentationActivity } from '@mini-harness/tool-display';
-import { type InputContext, type ProjectedMessage, type StepContext } from '@mini-harness/run-hooks';
 import { DomainError } from '@mini-harness/operation-error';
 import type { Sessions } from '@mini-harness/sessions';
-import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
+import {
+  validateNativeMessage,
+  type NativeMessage,
+  type NativeUserMessage,
+  prepareModelMessages,
+  imageInputError,
+  modelOptions,
+} from '@mini-harness/llm';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import { observeModel, recordModelRequests } from '@mini-harness/model-request-history';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/model-request';
-import { applyTransforms, recoverRequest, type Transform } from '@mini-harness/run-hooks';
+import {
+  type InputContext,
+  type ProjectedMessage,
+  type StepContext,
+  applyTransforms,
+  recoverRequest,
+  type Transform,
+} from '@mini-harness/run-hooks';
 import type { PrepareDelivery, RunExecutionInput } from '@mini-harness/run-execution';
-import { prepareModelMessages, imageInputError, modelOptions } from '@mini-harness/llm';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */
 export interface RequestPreparation extends StepContext {

@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type OutputOf, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 import type { ApprovalRequest } from '@mini-harness/approval';
@@ -51,7 +51,7 @@ export const ConfigSchema = publicConfigSchema(
 );
 
 export const terminalRemote = defineRemoteService('remote.terminal', {
-  dialects: endpoint({
+  dialects: {
     method: 'GET',
     path: '/api/shell/dialects',
     input: Type.Object({}),
@@ -63,7 +63,7 @@ export const terminalRemote = defineRemoteService('remote.terminal', {
         executable: Type.Optional(Type.String()),
       }),
     ),
-  }),
+  },
 });
 
 /** Interpreter discovery result shown in Settings. */

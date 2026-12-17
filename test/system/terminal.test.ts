@@ -7,7 +7,7 @@ import { pendingApproval, decideApproval } from '../support/approval.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
+import { expectStatus, fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -202,7 +202,7 @@ test('independent shell calls use one task, retain output channels and do not du
   );
   assert.doesNotMatch(JSON.stringify(result), /task-output/);
   await ctx.harnessSessions.delete([session.id]);
-  assert.equal((await request(base)).status, 404);
+  await expectStatus(request(base), 404);
 });
 
 test(
@@ -309,7 +309,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.message, command);
   assert.deepEqual(first.title, { en: 'Dangerous command: recursive removal', zh: '危险命令：递归删除' });
-  assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'automatic' })).status, 400);
+  await expectStatus(request('/approvals', 'POST', { id: first.id, choice: 'automatic' }), 400);
   await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);

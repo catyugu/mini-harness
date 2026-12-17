@@ -4,7 +4,7 @@ import { readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fixture } from '../support/api-fixture.ts';
+import { expectStatus, fixture } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
@@ -17,11 +17,13 @@ test('conversation edits branch the native session instead of appending and enfo
   const session = (await request('/sessions', 'POST', {})).body;
   const send = async (message: string) => {
     const { body: history } = await request('/sessions/' + session.id + '/history');
-    const started = await request('/sessions/' + session.id + '/runs', 'POST', {
-      message,
-      target: { leafId: history.leafId },
-    });
-    assert.equal(started.status, 202);
+    await expectStatus(
+      request('/sessions/' + session.id + '/runs', 'POST', {
+        message,
+        target: { leafId: history.leafId },
+      }),
+      202,
+    );
     const done = await finish(session.id);
     assert.equal(done.body.run.state, 'completed');
   };
@@ -90,12 +92,14 @@ test('conversation edits branch the native session instead of appending and enfo
     data: { ...priorRun, id: 'discarded-run', state: 'cancelled' },
   });
   assert.equal(execution.history(session.id, before.leafId)?.timeline.at(-1)?.id, 'discarded-run');
-  const revision = await request('/sessions/' + session.id + '/revise', 'POST', {
-    sourceEntryId: first.id,
-    expectedLeafId: before.leafId,
-    message: 'Revised first',
-  });
-  assert.equal(revision.status, 202, JSON.stringify(revision.body));
+  const revision = await expectStatus(
+    request('/sessions/' + session.id + '/revise', 'POST', {
+      sourceEntryId: first.id,
+      expectedLeafId: before.leafId,
+      message: 'Revised first',
+    }),
+    202,
+  );
   assert.ok(revision.body.messageId, 'Revision receipt acknowledges durable message acceptance');
   const finished = await finish(session.id);
   assert.equal(finished.body.run.state, 'completed');
@@ -160,14 +164,12 @@ test('conversation edits branch the native session instead of appending and enfo
   const exportFile = exportHistory(exported.record, exported.log.entries());
   for (const message of ['Original first', 'Original second', 'Revised first'])
     assert.ok(exportFile.includes(message));
-  assert.equal(
-    (
-      await request('/sessions/' + session.id + '/revise', 'POST', {
-        sourceEntryId: first.id,
-        expectedLeafId: before.leafId,
-        message: 'Stale overwrite',
-      })
-    ).status,
+  await expectStatus(
+    request('/sessions/' + session.id + '/revise', 'POST', {
+      sourceEntryId: first.id,
+      expectedLeafId: before.leafId,
+      message: 'Stale overwrite',
+    }),
     409,
   );
 });

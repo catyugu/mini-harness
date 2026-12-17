@@ -8,16 +8,18 @@ import {
   type EndpointHandler,
   type RouteHandler,
   type RoutePort,
+  json,
 } from '@mini-harness/transport';
-import { json } from '@mini-harness/transport';
 import {
   RemoteProviderSchema,
   remoteSignature,
   readRemoteSignature,
   type RemoteProvider,
+  queryInput,
+  type Endpoint,
+  type Remote,
 } from '@mini-harness/transport/shared';
 import { Check } from 'typebox/value';
-import { queryInput, type Endpoint, type Remote } from '@mini-harness/transport/shared';
 
 function eventStream(res: ServerResponse) {
   function start() {

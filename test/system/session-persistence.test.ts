@@ -21,7 +21,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { expectStatus, fixture, waitUntil } from '../support/api-fixture.ts';
 import { sendRun } from '../support/runs.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
@@ -49,17 +49,19 @@ test('the web Profile runs end to end with a replacement session backend', async
   const { references } = await uploads.attach({ sessionId: id, workspaceId: sessions.get(id)!.workspaceId }, [
     { name: 'bytes.bin', mimeType: 'application/octet-stream', bytes },
   ]);
-  const delivery = await request(
-    '/sessions/' + id + '/runs',
-    'POST',
-    {
-      target: { leafId: null },
-      message: 'Read the original upload',
-      references,
-    },
-    uploads.credential,
+  await expectStatus(
+    request(
+      '/sessions/' + id + '/runs',
+      'POST',
+      {
+        target: { leafId: null },
+        message: 'Read the original upload',
+        references,
+      },
+      uploads.credential,
+    ),
+    202,
   );
-  assert.equal(delivery.status, 202);
   assert.equal((await finish(id)).body.run.state, 'completed');
   const log = sessions.log(id);
   const original = log.leafId;
@@ -113,10 +115,9 @@ test('the web Profile runs end to end with a replacement session backend', async
   );
   await app.runtime.configuration.update([{ id: 'attachments', disabled: true }]);
   assert.equal(ctx.get('harnessAttachments'), undefined);
-  assert.equal((await request('/sessions/export', 'POST', { ids: [id] })).status, 503);
+  await expectStatus(request('/sessions/export', 'POST', { ids: [id] }), 503);
   await sendRun(ctx, child.id, 'Plain text without attachment plugins');
-  const textExport = await request('/sessions/export', 'POST', { ids: [child.id] });
-  assert.equal(textExport.status, 200);
+  const textExport = await expectStatus(request('/sessions/export', 'POST', { ids: [child.id] }));
   assert.match(textExport.body.sessions[0].log, /Plain text without attachment plugins/);
   assert.deepEqual(textExport.body.attachments, {});
   const branch = await sessions.fork({ sessionId: id, entryId: original });
@@ -135,8 +136,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   const copy = await sessions.fork({ sessionId: branch.id, entryId: original }, { ownerId: branch.id });
   const store = ctx.harnessAttachments;
   const open = t.mock.method(store, 'open');
-  const shared = await request('/sessions/export', 'POST', { ids: [branch.id] });
-  assert.equal(shared.status, 200);
+  const shared = await expectStatus(request('/sessions/export', 'POST', { ids: [branch.id] }));
   assert.deepEqual(
     shared.body.sessions.map((session: { id: string }) => session.id),
     [branch.id, copy.id],

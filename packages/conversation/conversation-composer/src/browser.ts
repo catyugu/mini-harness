@@ -4,10 +4,9 @@ import type {} from '@mini-harness/session-selection/client';
 import { hasPluginTask } from '@mini-harness/conversation-stream';
 import { Service, type Context } from '@mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { RevisionTarget } from '@mini-harness/conversation-submission';
+import type { RevisionTarget, DraftSubmission } from '@mini-harness/conversation-submission';
 import { RemoteError } from '@mini-harness/transport/client';
 import type { Completer, ComposerCommand, ComposerDraft, ComposerModel } from './client.ts';
-import type { DraftSubmission } from '@mini-harness/conversation-submission';
 
 interface DraftContent {
   text: string;

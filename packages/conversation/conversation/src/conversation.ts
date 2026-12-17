@@ -1,16 +1,27 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Check } from 'typebox/value';
-import { SubmissionTarget } from '@mini-harness/conversation-stream';
+import {
+  defaultMessageMode,
+  isRunning,
+  type SessionEvent as ConversationEvent,
+  type SessionSnapshot,
+  type RunInfo,
+} from '@mini-harness/conversation-stream';
+import { SubmissionTarget } from '@mini-harness/conversation-stream/shared';
 import { branchEntry } from '@mini-harness/session-projection';
 import { hasEvent, pendingEvents, postEvent } from '@mini-harness/session-event-delivery';
 import { type SessionEvent } from '@mini-harness/session-event';
-import type { SessionCreation } from '@mini-harness/sessions';
+import type { SessionCreation, Sessions } from '@mini-harness/sessions';
 import type { ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from '@mini-harness/run-execution';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
-import type { SessionCommit, SessionHistoryPosition } from '@mini-harness/session-log';
-import type { Sessions } from '@mini-harness/sessions';
+import type {
+  SessionCommit,
+  SessionHistoryPosition,
+  SessionLogReader,
+  SessionLogPort,
+} from '@mini-harness/session-log';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import {
   terminal,
@@ -20,7 +31,6 @@ import {
   type TaskSnapshot,
 } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
-import type { SessionLogReader, SessionLogPort } from '@mini-harness/session-log';
 import {
   toolCall,
   transcriptMessage,
@@ -42,13 +52,7 @@ import {
   recoverInbox,
   replayedSubmission,
 } from '@mini-harness/conversation-inbox';
-import {
-  defaultMessageMode,
-  isRunning,
-  type SessionEvent as ConversationEvent,
-  type SessionSnapshot,
-  type RunInfo,
-} from '@mini-harness/conversation-stream';
+
 import { ActiveRun, SessionReplay } from './events.ts';
 import { recordOwner } from '@mini-harness/record-source';
 import { createTimelineProjection } from './history.ts';

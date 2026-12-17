@@ -11,7 +11,7 @@ import {
   HistoryPositionSchema,
   InboxEntrySchema,
   MessageModeSchema,
-} from '@mini-harness/conversation-stream';
+} from '@mini-harness/conversation-stream/shared';
 const MessageInputProperties = {
   message: Type.String(),
   messageId: Type.Optional(Type.String()),

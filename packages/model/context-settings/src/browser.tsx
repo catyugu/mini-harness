@@ -1,10 +1,14 @@
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel } from '@mini-harness/plugin-configuration/client';
 import { SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema } from '@mini-harness/context-management';
-import { ratioIssue } from '@mini-harness/context-management';
-import { contextFields, contextValues, ContextFields } from '@mini-harness/context-controls/frontend/browser';
-import { contextControlLabels } from '@mini-harness/context-controls/frontend/browser';
+import { ConfigSchema, ratioIssue } from '@mini-harness/context-management';
+import {
+  contextFields,
+  contextValues,
+  ContextFields,
+  contextControlLabels,
+} from '@mini-harness/context-controls/frontend/browser';
+
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'context-settings': keyof typeof contextControlLabels.en;

@@ -1,12 +1,15 @@
-import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
+import {
+  scopeComposition,
+  scopeDeclarations,
+  storedProfile,
+  MiniHarnessRuntime,
+} from '../support/profile.ts';
 import { conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/transcript-view';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { storedProfile } from '../support/profile.ts';
-import { MiniHarnessRuntime } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 test('plugin settings update without interrupting a running session', async (t) => {

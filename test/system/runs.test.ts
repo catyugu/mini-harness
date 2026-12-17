@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import fs, { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
-import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
+import { expectStatus, fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { applySessionEvent, type SessionEvent } from '@mini-harness/conversation-stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
@@ -385,27 +385,28 @@ test('the configured sending mode applies when a user submission omits its mode'
     assert.equal(settings.status, 200);
     const { body: session } = await request('/sessions', 'POST', {});
     const runs = '/sessions/' + session.id + '/runs';
-    assert.equal(
-      (await request(runs, 'POST', { message: 'Start a run', target: { leafId: null } })).status,
-      202,
-    );
+    await expectStatus(request(runs, 'POST', { message: 'Start a run', target: { leafId: null } }), 202);
     await entered.promise;
     const {
       body: { run },
     } = await request('/sessions/' + session.id + '/history');
-    const next = await request(runs, 'POST', {
-      message: 'Wait for the active run',
-      target: { runId: run.id },
-    });
-    assert.equal(next.status, 202);
+    const next = await expectStatus(
+      request(runs, 'POST', {
+        message: 'Wait for the active run',
+        target: { runId: run.id },
+      }),
+      202,
+    );
     const {
       body: { inputs },
     } = await request('/sessions/' + session.id + '/history');
     const queued = inputs.find(({ id }: { id: string }) => id === next.body.messageId);
     assert.equal(queued?.mode, 'queue');
     assert.equal((await editConfiguration(request, 'sending-mode', { messageMode: 'steer' })).status, 200);
-    const steer = await request(runs, 'POST', { message: 'Steering input', target: { runId: run.id } });
-    assert.equal(steer.status, 202);
+    const steer = await expectStatus(
+      request(runs, 'POST', { message: 'Steering input', target: { runId: run.id } }),
+      202,
+    );
     const endpoint = '/sessions/' + session.id + '/queue';
     const remaining = await request(endpoint, 'DELETE');
     assert.deepEqual(
@@ -417,10 +418,7 @@ test('the configured sending mode applies when a user submission omits its mode'
       pending.map(({ id, text }: { id: string; text: string }) => ({ id, text })),
       [{ id: steer.body.messageId, text: 'Steering input' }],
     );
-    assert.equal(
-      (await request('/sessions/' + session.id + '/tasks/' + run.id + '/cancel', 'POST', {})).status,
-      200,
-    );
+    await expectStatus(request('/sessions/' + session.id + '/tasks/' + run.id + '/cancel', 'POST', {}));
     const stopped = (await request('/sessions/' + session.id + '/history')).body;
     assert.deepEqual(stopped.inputs, []);
   } finally {
@@ -757,16 +755,13 @@ test('uncertain session deletion rejects new input and lets an existing run stop
       }),
     { times: 1 },
   );
-  assert.equal((await request('/sessions/delete', 'POST', { ids: [deleted.id] })).status, 503);
+  await expectStatus(request('/sessions/delete', 'POST', { ids: [deleted.id] }), 503);
   assert.equal(storage.stat(deleted.id), undefined);
   const send = (id: string) =>
     request('/sessions/' + id + '/runs', 'POST', { message: 'New input', target: { leafId: null } });
   assert.equal((await send(deleted.id)).status, 503);
   assert.equal((await send(survivor.id)).status, 503);
-  assert.equal(
-    (await request('/sessions/' + survivor.id + '/context', 'PUT', { settings: null })).status,
-    503,
-  );
+  await expectStatus(request('/sessions/' + survivor.id + '/context', 'PUT', { settings: null }), 503);
   assert.throws(() => sessions.log(deleted.id), /Restart the Profile/);
   assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.equal(readFileSync(file, 'utf8').trim().split('\n').length, 2);

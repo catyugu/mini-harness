@@ -6,8 +6,7 @@ import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { Work } from '../index.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { createNotifier } from '@mini-harness/ui-runtime';
+import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 const statusDot = {

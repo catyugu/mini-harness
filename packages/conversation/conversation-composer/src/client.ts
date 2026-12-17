@@ -1,3 +1,4 @@
+import type { Context } from '@mini-harness/cordis';
 import type { LocalizedText } from '@mini-harness/localized-text';
 import type { ViewMessage } from '@mini-harness/transcript-view';
 import type { ModelOptions } from '@mini-harness/llm';
@@ -93,4 +94,24 @@ declare module '@mini-harness/cordis' {
     'composer/focus'(): void;
     'conversation/feedback'(message: unknown): void;
   }
+}
+
+/** A plugin's unsubmitted option is scoped to the workspace. A receipt may clear only the value it sent. */
+export function draftOption<T>(ctx: Context, key: string, changed: () => void) {
+  const values = new Map<string, T>();
+  ctx.on('conversation/draft-options', (workspace, options) => {
+    const value = values.get(workspace);
+    if (value !== undefined) options[key] = value;
+  });
+  ctx.on('conversation/created', (workspace, options) => {
+    if (options[key] === values.get(workspace) && values.delete(workspace)) changed();
+  });
+  return {
+    get: (workspace: string) => values.get(workspace),
+    set(workspace: string, value: T | undefined) {
+      if (value === undefined) values.delete(workspace);
+      else values.set(workspace, value);
+      changed();
+    },
+  };
 }

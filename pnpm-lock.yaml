@@ -630,6 +630,9 @@ importers:
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation/conversation-stream
+      '@mini-harness/conversation-composer':
+        specifier: workspace:*
+        version: link:../conversation/conversation-composer
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
@@ -1694,6 +1697,9 @@ importers:
 
   packages/conversation/tool-policy:
     dependencies:
+      '@mini-harness/conversation-composer':
+        specifier: workspace:*
+        version: link:../conversation-composer
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis

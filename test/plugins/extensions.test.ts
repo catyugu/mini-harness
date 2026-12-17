@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { expectStatus, fixture, waitUntil } from '../support/api-fixture.ts';
 import { defineTool } from '@mini-harness/tools';
 import type { StreamEvent } from '@mini-harness/conversation-stream';
 
@@ -64,18 +64,19 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.ctx, id, input);
     return expectPresent(prompts.get(input), 'system message');
   }
-  const configured = await request('/settings', 'PATCH', {
-    patches: [
-      { insert: [{ id: 'app-prompt', name: '../../plugins/app-prompt/plugin.js', disabled: false }] },
-      { insert: [{ id: 'more-prompt', name: '../../plugins/more-prompt/plugin.js', disabled: false }] },
-      scopeComposition({
-        ['session:' + parent.id]: {
-          config: [{ id: 'child-prompt', name: '../../plugins/child-prompt/plugin.js', disabled: false }],
-        },
-      }),
-    ],
-  });
-  assert.equal(configured.status, 200, JSON.stringify(configured.body));
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        { insert: [{ id: 'app-prompt', name: '../../plugins/app-prompt/plugin.js', disabled: false }] },
+        { insert: [{ id: 'more-prompt', name: '../../plugins/more-prompt/plugin.js', disabled: false }] },
+        scopeComposition({
+          ['session:' + parent.id]: {
+            config: [{ id: 'child-prompt', name: '../../plugins/child-prompt/plugin.js', disabled: false }],
+          },
+        }),
+      ],
+    }),
+  );
   const contributions = (text: string) =>
     text.split('\n').filter((line) => /^\[(Plan|Extra|Child status|App status)\]$/.test(line));
   assert.deepEqual(contributions(await prompt(child.id)), ['[Plan]', '[Extra]', '[Child status]']);
@@ -83,16 +84,10 @@ export const apply = (ctx) => {
   assert.deepEqual(contributions(siblingPrompt), ['[Plan]', '[Extra]', '[App status]']);
   assert.match(siblingPrompt, /^\[Custom base\]/);
   assert.doesNotMatch(siblingPrompt, /You are mini-harness/);
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          { id: 'more-prompt', disabled: true },
-          scopeComposition({ ['session:' + parent.id]: null }),
-        ],
-      })
-    ).status,
-    200,
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [{ id: 'more-prompt', disabled: true }, scopeComposition({ ['session:' + parent.id]: null })],
+    }),
   );
   assert.deepEqual(contributions(await prompt(child.id)), ['[Plan]', '[App status]']);
 });
@@ -130,16 +125,13 @@ export const apply = (ctx) => {
     };
 `,
   );
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          { insert: [{ id: 'input-z', name: '../../plugins/input-z/plugin.js', disabled: false }] },
-          { insert: [{ id: 'input-a', name: '../../plugins/input-a/plugin.js', disabled: false }] },
-        ],
-      })
-    ).status,
-    200,
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        { insert: [{ id: 'input-z', name: '../../plugins/input-z/plugin.js', disabled: false }] },
+        { insert: [{ id: 'input-a', name: '../../plugins/input-a/plugin.js', disabled: false }] },
+      ],
+    }),
   );
   const { ctx } = app.runtime;
   const registry = ctx.harnessSessions;
@@ -253,13 +245,14 @@ export const apply = (ctx) => {
 `,
   );
   const { harnessModels: models, harnessProviderAdministration: adapter } = app.runtime.ctx;
-  const configured = await request('/settings', 'PATCH', {
-    patches: [
-      { insert: [{ id: 'transport', name: '../../plugins/transport/plugin.js', disabled: false }] },
-      { insert: [{ id: 'pipeline', name: '../../plugins/pipeline/plugin.js', disabled: false }] },
-    ],
-  });
-  assert.equal(configured.status, 200, JSON.stringify(configured.body));
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        { insert: [{ id: 'transport', name: '../../plugins/transport/plugin.js', disabled: false }] },
+        { insert: [{ id: 'pipeline', name: '../../plugins/pipeline/plugin.js', disabled: false }] },
+      ],
+    }),
+  );
   assert.deepEqual(app.runtime.ctx.harnessModels.list(), models.list());
   assert.equal(app.runtime.ctx.harnessProviderAdministration, adapter);
   const session = await app.runtime.ctx.harnessSessions.create();
@@ -321,13 +314,14 @@ export const apply = (ctx) => {
     (event) => projectionEvents.push(event),
   );
   t.after(detachProjection);
-  const removed = await request('/settings', 'PATCH', {
-    patches: [
-      { id: 'transport', disabled: true },
-      { id: 'pipeline', disabled: true },
-    ],
-  });
-  assert.equal(removed.status, 200);
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        { id: 'transport', disabled: true },
+        { id: 'pipeline', disabled: true },
+      ],
+    }),
+  );
   const reset = projectionEvents.find((event) => event.type === 'snapshot');
   assert.ok(reset?.type === 'snapshot');
   assert.match(JSON.stringify(reset.timeline), /Value transformed/);
@@ -434,15 +428,12 @@ export const apply = (ctx) => {
   };
 `,
   );
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          { insert: [{ id: 'redaction', name: '../../plugins/redaction/plugin.js', disabled: false }] },
-        ],
-      })
-    ).status,
-    200,
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        { insert: [{ id: 'redaction', name: '../../plugins/redaction/plugin.js', disabled: false }] },
+      ],
+    }),
   );
   const session = await app.runtime.ctx.harnessSessions.create();
   const events: unknown[] = [];
@@ -479,19 +470,16 @@ export const apply = (ctx) => {
   };
 `,
   );
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          {
-            insert: [
-              { id: 'invalid-request', name: '../../plugins/invalid-request/plugin.js', disabled: false },
-            ],
-          },
-        ],
-      })
-    ).status,
-    200,
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        {
+          insert: [
+            { id: 'invalid-request', name: '../../plugins/invalid-request/plugin.js', disabled: false },
+          ],
+        },
+      ],
+    }),
   );
   const session = await app.runtime.ctx.harnessSessions.create();
   await assert.rejects(
@@ -550,19 +538,14 @@ export const apply = (ctx) => {
   };
 `,
   );
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          {
-            insert: [
-              { id: 'slow-transform', name: '../../plugins/slow-transform/plugin.js', disabled: false },
-            ],
-          },
-        ],
-      })
-    ).status,
-    200,
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        {
+          insert: [{ id: 'slow-transform', name: '../../plugins/slow-transform/plugin.js', disabled: false }],
+        },
+      ],
+    }),
   );
   const session = await app.runtime.ctx.harnessSessions.create();
   const run = assert.rejects(
@@ -607,25 +590,25 @@ export function apply(ctx) {
 }
 `,
   );
-  const configured = await request('/settings', 'PATCH', {
-    patches: [
-      { id: 'pi', disabled: true },
-      { id: 'recent-model', disabled: true },
-      {
-        insert: [
-          { id: 'core:fixture-model', name: '../../plugins/independent-model/plugin.js', disabled: false },
-        ],
-      },
-    ],
-  });
-  assert.equal(configured.status, 200, JSON.stringify(configured.body));
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        { id: 'pi', disabled: true },
+        { id: 'recent-model', disabled: true },
+        {
+          insert: [
+            { id: 'core:fixture-model', name: '../../plugins/independent-model/plugin.js', disabled: false },
+          ],
+        },
+      ],
+    }),
+  );
   assert.equal(app.runtime.ctx.get('harnessProviderAdministration'), undefined);
-  const models = await request('/models');
-  assert.equal(models.status, 200);
+  const models = await expectStatus(request('/models'));
   assert.equal(Object.hasOwn(models.body, 'providers'), false);
   assert.equal(Object.hasOwn(models.body, 'protocols'), false);
-  assert.equal((await request('/providers')).status, 404);
-  assert.equal((await request('/providers', 'PUT', { id: 'missing' })).status, 404);
+  await expectStatus(request('/providers'), 404);
+  await expectStatus(request('/providers', 'PUT', { id: 'missing' }), 404);
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
   const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(
@@ -672,14 +655,15 @@ export function apply(ctx) {
   plugin('model-high', 1, ['text', 'image']);
   plugin('model-tie', 1, ['text']);
   const toggle = async (name: string, disabled: boolean) => {
-    const response = await request('/settings', 'PATCH', {
-      patches: [
-        disabled
-          ? { id: name, disabled }
-          : { insert: [{ id: name, name: '../../plugins/' + name + '/plugin.js' }] },
-      ],
-    });
-    assert.equal(response.status, 200, JSON.stringify(response.body));
+    await expectStatus(
+      request('/settings', 'PATCH', {
+        patches: [
+          disabled
+            ? { id: name, disabled }
+            : { insert: [{ id: name, name: '../../plugins/' + name + '/plugin.js' }] },
+        ],
+      }),
+    );
   };
   const list = () =>
     ctx.harnessModels.list().filter(({ provider, id }) => provider === model.provider && id === model.id);
@@ -770,16 +754,22 @@ export async function apply(ctx) {
 }
 `,
   );
-  const rejected = await request('/settings', 'PATCH', {
-    patches: [
-      {
-        insert: [
-          { id: 'reject-model-update', name: '../../plugins/reject-model-update/plugin.js', disabled: false },
-        ],
-      },
-    ],
-  });
-  assert.equal(rejected.status, 409);
+  const rejected = await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        {
+          insert: [
+            {
+              id: 'reject-model-update',
+              name: '../../plugins/reject-model-update/plugin.js',
+              disabled: false,
+            },
+          ],
+        },
+      ],
+    }),
+    409,
+  );
   assert.match(
     JSON.stringify(rejected.body),
     /cannot (?:wait for its own Profile update|change the Profile during setup or cleanup)/,

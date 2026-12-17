@@ -1,7 +1,17 @@
+import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import { createMiniHarnessServer } from './profile.ts';
 import { createFixturePaths, createMockProvider } from './mock-provider.ts';
+
+export async function expectStatus<T extends { status: number; body: unknown }>(
+  reply: Promise<T>,
+  status = 200,
+) {
+  const response = await reply;
+  assert.equal(response.status, status, JSON.stringify(response.body));
+  return response;
+}
 
 export async function waitUntil<T>(read: () => T | Promise<T>, accept: (value: T) => boolean) {
   for (let attempt = 0; attempt < 300; attempt++) {

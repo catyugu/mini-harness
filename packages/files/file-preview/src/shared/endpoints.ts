@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
 import { WorkspaceFileInput } from '@mini-harness/workspaces';
 export const PreviewContentSchema = Type.Union([
@@ -8,18 +8,18 @@ export const PreviewContentSchema = Type.Union([
   Type.Object({ kind: Type.Literal('directory') }),
 ]);
 export const previewRemote = defineRemoteService('remote.file-preview', {
-  preview: endpoint({
+  preview: {
     method: 'GET',
     path: '/api/workspaces/:id/files/preview',
     input: Type.Object(WorkspaceFileInput),
     output: PreviewContentSchema,
-  }),
-  download: endpoint({
+  },
+  download: {
     method: 'GET',
     path: '/api/workspaces/:id/files/download',
     input: Type.Object(WorkspaceFileInput),
     output: Type.Object({ data: Type.String() }),
-  }),
+  },
 });
 
 declare module '@mini-harness/cordis' {

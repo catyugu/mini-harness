@@ -1,20 +1,20 @@
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
 import { ProviderModelSchema, ProviderDirectorySchema } from '@mini-harness/pi-administration/shared';
 export const providerRemote = defineRemoteService('remote.provider-pi', {
-  directory: endpoint({
+  directory: {
     method: 'GET',
     path: '/api/providers',
     input: Type.Object({}),
     output: ProviderDirectorySchema,
-  }),
-  defaults: endpoint({
+  },
+  defaults: {
     method: 'GET',
     path: '/api/providers/:id/default-models',
     input: Type.Object({ id: Type.String() }),
     output: Type.Array(ProviderModelSchema),
-  }),
-  discover: endpoint({
+  },
+  discover: {
     method: 'POST',
     path: '/api/providers/discovery',
     input: Type.Object({
@@ -24,8 +24,8 @@ export const providerRemote = defineRemoteService('remote.provider-pi', {
       id: Type.Optional(Type.String()),
     }),
     output: Type.Array(ProviderModelSchema),
-  }),
-  save: endpoint({
+  },
+  save: {
     method: 'PUT',
     path: '/api/providers',
     input: Type.Object(
@@ -42,13 +42,13 @@ export const providerRemote = defineRemoteService('remote.provider-pi', {
       { additionalProperties: false },
     ),
     output: Type.Object({ id: Type.String() }),
-  }),
-  remove: endpoint({
+  },
+  remove: {
     method: 'DELETE',
     path: '/api/providers',
     input: Type.Object({ id: Type.String(), version: Type.String() }),
     output: Type.Object({ id: Type.String() }),
-  }),
+  },
 });
 
 declare module '@mini-harness/cordis' {

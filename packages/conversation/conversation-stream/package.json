@@ -7,6 +7,10 @@
     ".": {
       "browser": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
     }
   },
   "dependencies": {

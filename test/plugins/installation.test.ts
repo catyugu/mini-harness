@@ -1,5 +1,5 @@
 import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
-import { fixture, editConfiguration } from '../support/api-fixture.ts';
+import { expectStatus, fixture, editConfiguration } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -257,26 +257,18 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       await (await asset(entry.browser.replace(/main\.js$/, 'chunks/feature.mjs'))).text(),
       files['dist/browser/chunks/feature.mjs'],
     );
-    assert.equal(
-      (await request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] })).status,
-      200,
-    );
+    await expectStatus(request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] }));
     assert.equal((await asset(entry.browser)).status, 404);
     assert.equal((await asset(entry.styles[0])).status, 404);
     const standalone = 'npm-client';
-    assert.equal(
-      (
-        await request('/settings', 'PATCH', {
-          patches: [
-            {
-              insert: [
-                { id: standalone, name: name + '/standalone', config: { label: 'independent client' } },
-              ],
-            },
-          ],
-        })
-      ).status,
-      200,
+    await expectStatus(
+      request('/settings', 'PATCH', {
+        patches: [
+          {
+            insert: [{ id: standalone, name: name + '/standalone', config: { label: 'independent client' } }],
+          },
+        ],
+      }),
     );
     const clientMetadata = (await (await request('/plugins')).json()).find(
       (plugin: { id: string }) => plugin.id === standalone,
@@ -287,7 +279,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     const independent = independentProfile.ui.find((item: { id: string }) => item.id === standalone);
     assert.deepEqual(independentProfile.settings[standalone].config, { label: 'independent client' });
     assert.equal((await asset(independent.browser)).status, 200);
-    assert.equal((await request('/extensions/' + id + '/label')).status, 404);
+    await expectStatus(request('/extensions/' + id + '/label'), 404);
     await app.close();
     app = undefined;
     await run('remove', name, '--no-audit', '--no-fund');
@@ -324,35 +316,34 @@ export function apply(ctx, config) {
   installClientFixture(paths, 'local-module');
   const route = '/extensions/local-module/echo';
   const id = 'local-module';
-  assert.equal((await request(route, 'POST', { value: 1 })).status, 404);
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          {
-            insert: [
-              {
-                id,
-                name: 'local-module',
-              },
-            ],
-          },
-        ],
-      })
-    ).status,
-    200,
+  await expectStatus(request(route, 'POST', { value: 1 }), 404);
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        {
+          insert: [
+            {
+              id,
+              name: 'local-module',
+            },
+          ],
+        },
+      ],
+    }),
   );
   const browser = (await request('/bootstrap')).body.ui.find(
     (entry: { id: string }) => entry.id === id,
   ).browser;
   assert.equal((await fetch(base + browser)).status, 200);
   assert.deepEqual((await request(route, 'POST', { value: 1 })).body, { echo: { value: 1 } });
-  const failure = await request('/settings', 'PATCH', { patches: [{ id: id, config: { fail: true } }] });
-  assert.equal(failure.status, 400);
+  const failure = await expectStatus(
+    request('/settings', 'PATCH', { patches: [{ id: id, config: { fail: true } }] }),
+    400,
+  );
   assert.match(failure.body.error, /Setup failed after registering a route/);
   assert.deepEqual((await request(route, 'POST', { value: 2 })).body, { echo: { value: 2 } });
-  assert.equal((await request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] })).status, 200);
-  assert.equal((await request(route, 'POST', { value: 2 })).status, 404);
+  await expectStatus(request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] }));
+  await expectStatus(request(route, 'POST', { value: 2 }), 404);
   assert.equal((await fetch(base + browser)).status, 404);
   assert.ok(existsSync(folder));
 });
@@ -377,30 +368,28 @@ test('browser entries receive and edit only their public configuration', async (
     }),
   );
   installClientFixture(paths, 'config-visibility');
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          {
-            insert: [
-              {
-                id: 'config-visibility',
-                name: 'config-visibility',
-              },
-            ],
-          },
-        ],
-      })
-    ).status,
-    200,
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [
+        {
+          insert: [
+            {
+              id: 'config-visibility',
+              name: 'config-visibility',
+            },
+          ],
+        },
+      ],
+    }),
   );
   const entry = async () => (await request('/bootstrap')).body.settings['config-visibility'];
   assert.deepEqual((await entry()).config, { label: 'Visible' });
-  assert.equal((await request('/settings')).status, 404);
-  const update = await request('/settings', 'PATCH', {
-    patches: [{ id: 'config-visibility', config: { detail: 'Host-only data' } }],
-  });
-  assert.equal(update.status, 200);
+  await expectStatus(request('/settings'), 404);
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: [{ id: 'config-visibility', config: { detail: 'Host-only data' } }],
+    }),
+  );
   assert.doesNotMatch(JSON.stringify((await request('/bootstrap')).body), /Host-only data/);
   assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal((await editConfiguration(request, 'config-visibility', { detail: 'Updated' })).status, 400);

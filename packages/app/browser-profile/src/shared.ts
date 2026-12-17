@@ -1,6 +1,6 @@
 import { Type, type Static } from 'typebox';
-import { endpoint } from '@mini-harness/transport/shared';
-import { RemoteProviderSchema } from '@mini-harness/transport/shared';
+import { endpoint, RemoteProviderSchema } from '@mini-harness/transport/shared';
+
 /** Browser publication is a wire contract, independent of either runtime. */
 const BrowserEntrySchema = Type.Object({
   id: Type.String(),

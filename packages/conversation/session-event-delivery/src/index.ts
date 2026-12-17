@@ -18,8 +18,7 @@ import {
   type SessionLogReader,
   type SessionLogPort,
 } from '@mini-harness/session-log';
-import type { NativeUserMessage } from '@mini-harness/llm';
-import type { ResolvedModelOptions } from '@mini-harness/llm';
+import type { NativeUserMessage, ResolvedModelOptions } from '@mini-harness/llm';
 
 declare module '@mini-harness/cordis' {
   interface Events {

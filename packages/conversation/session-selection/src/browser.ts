@@ -2,9 +2,8 @@ import type {} from '@mini-harness/workspaces/client';
 import type {} from '@mini-harness/ui-layout';
 import { selectedSession } from './current.ts';
 import { syncWorkspaceTabs } from './tabs.ts';
-import type { CurrentSession } from './client.ts';
+import type { CurrentSession, SelectionPort, SelectionState } from './client.ts';
 import type { Context } from '@mini-harness/cordis';
-import type { SelectionPort, SelectionState } from './client.ts';
 
 const workspaceKey = 'mini-harness-workspace';
 const sessionKey = 'mini-harness-active';

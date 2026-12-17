@@ -1,5 +1,5 @@
 import { Check } from 'typebox/value';
-import { LiveRecordSchema } from '@mini-harness/conversation-stream';
+import { LiveRecordSchema } from '@mini-harness/conversation-stream/shared';
 import { validateRecordPresentation } from '@mini-harness/session-record-view';
 import type { LiveRecord, RecordOwner } from '@mini-harness/record-presentation';
 

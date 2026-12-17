@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fixture } from '../support/api-fixture.ts';
+import { expectStatus, fixture } from '../support/api-fixture.ts';
 import { setWebRequirements } from '../support/profile.ts';
 import { toolRecords } from '../support/runs.ts';
 
@@ -104,12 +104,10 @@ test('workspace registration, session navigation and scoped tools leave an activ
         (await request(first + '/sessions')).body.map(({ id }: { id: string }) => id),
         [session.id],
       );
-      assert.equal(
-        (await request(second + '/files/preview?path=note.txt&sessionId=' + session.id)).status,
-        404,
+      await expectStatus(request(second + '/files/preview?path=note.txt&sessionId=' + session.id), 404);
+      const preview = await expectStatus(
+        request(second + '/files/preview?path=note.txt&sessionId=' + other.id),
       );
-      const preview = await request(second + '/files/preview?path=note.txt&sessionId=' + other.id);
-      assert.equal(preview.status, 200, JSON.stringify(preview.body));
       assert.equal(preview.body.text, 'only in second');
       await request('/sessions/' + other.id + '/runs', 'POST', {
         message: 'Write a file',
@@ -141,8 +139,8 @@ test('workspace registration, session navigation and scoped tools leave an activ
       unlisten();
       assert.equal(removal.status, 200);
       assert.ok(removal.body.deleted.includes(session.id));
-      assert.equal((await request(first + '/files/tree')).status, 404);
-      assert.equal((await request('/sessions/' + session.id)).status, 404);
+      await expectStatus(request(first + '/files/tree'), 404);
+      await expectStatus(request('/sessions/' + session.id), 404);
       assert.ok(existsSync(defaultPath), 'Delete never removes user workspace files');
       assert.equal(
         (await request('/workspaces', 'POST', { path: defaultPath })).body.id,

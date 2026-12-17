@@ -1,20 +1,20 @@
 import type { FileView } from '@mini-harness/file-access';
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
 import { WorkspaceFileInput } from '@mini-harness/workspaces';
 export const filesRemote = defineRemoteService('remote.files', {
-  tree: endpoint({
+  tree: {
     method: 'GET',
     path: '/api/workspaces/:id/files/tree',
     input: Type.Object(WorkspaceFileInput),
     output: Type.Array(Type.Object({ name: Type.String(), directory: Type.Boolean() })),
-  }),
-  search: endpoint({
+  },
+  search: {
     method: 'GET',
     path: '/api/workspaces/:id/files/search',
     input: Type.Object({ ...WorkspaceFileInput, q: Type.Optional(Type.String({ maxLength: 200 })) }),
     output: Type.Array(Type.String()),
-  }),
+  },
 });
 
 export interface DirectoryScope {

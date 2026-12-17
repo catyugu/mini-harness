@@ -1,5 +1,6 @@
 import type { Static } from 'typebox';
-import type { MessageMode, SubmissionTarget } from '@mini-harness/conversation-stream';
+import type { MessageMode } from '@mini-harness/conversation-stream';
+import type { SubmissionTarget } from '@mini-harness/conversation-stream/shared';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { InputPart, MessageOrigin } from '@mini-harness/input/shared';
 

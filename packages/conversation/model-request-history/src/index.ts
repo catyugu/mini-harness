@@ -8,8 +8,8 @@ import type {
   ModelRequestMetadata,
   ModelRequestSnapshot,
   NativeAssistantMessage,
+  ToolSchema,
 } from '@mini-harness/llm';
-import type { ToolSchema } from '@mini-harness/llm';
 import {
   recordIn,
   type SessionEntry,

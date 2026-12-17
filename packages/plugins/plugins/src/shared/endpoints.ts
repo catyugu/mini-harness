@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type, type Static } from 'typebox';
 const text = Type.Union([
   Type.String(),
@@ -16,13 +16,13 @@ export const PluginMetadataSchema = Type.Object({
   icon: Type.Optional(Type.String()),
 });
 export const pluginRemote = defineRemoteService('remote.plugins', {
-  list: endpoint({
+  list: {
     method: 'GET',
     path: '/api/plugins',
     input: Type.Object({}),
     output: Type.Array(PluginMetadataSchema),
-  }),
-  diagnostics: endpoint({
+  },
+  diagnostics: {
     method: 'GET',
     path: '/api/plugins/diagnostics',
     input: Type.Object({}),
@@ -35,7 +35,7 @@ export const pluginRemote = defineRemoteService('remote.plugins', {
         source: Type.String(),
       }),
     ),
-  }),
+  },
 });
 
 export type PluginMetadata = Static<typeof PluginMetadataSchema>;

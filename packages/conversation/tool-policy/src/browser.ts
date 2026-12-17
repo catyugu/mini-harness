@@ -1,17 +1,17 @@
+import { draftOption } from '@mini-harness/conversation-composer/client';
 import { registerPermissionsView } from './browser/permissions-view.tsx';
 import type { Context } from '@mini-harness/cordis';
 import type { ConversationPermission } from './index.ts';
 import { permissionRemote } from './index.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { createNotifier } from '@mini-harness/ui-runtime';
+import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import { en, zh } from './browser/locale.ts';
 
 function setup(ctx: Context) {
   const remote = ctx['remote.tool-policy'];
   ctx.locale.register('permissions', { en, zh });
   const selection = ctx.miniSelection;
-  const drafts = new Map<string, ConversationPermission>();
   const { subscribe, notify: publish } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const drafts = draftOption<ConversationPermission>(ctx, 'permissions', publish);
   const provider = createResourceProvider(
     {
       key: (id: string) => id,
@@ -27,13 +27,6 @@ function setup(ctx: Context) {
       return provider.invalidate((key) => reconnect || !id || key === id);
     },
   });
-  ctx.on('conversation/draft-options', (workspace, options) => {
-    const mode = drafts.get(workspace);
-    if (mode !== undefined) options.permissions = mode;
-  });
-  ctx.on('conversation/created', (workspace, options) => {
-    if (options.permissions === drafts.get(workspace) && drafts.delete(workspace)) publish();
-  });
   ctx.provide('miniPermissions', {
     source: provider.source,
     draft: { getSnapshot: () => drafts.get(selection.selectedWorkspace ?? '') ?? 'normal', subscribe },
@@ -43,7 +36,6 @@ function setup(ctx: Context) {
         await provider.invalidate((key) => key === id);
       } else if (selection.selectedWorkspace) {
         drafts.set(selection.selectedWorkspace, mode);
-        publish();
       }
     },
   });

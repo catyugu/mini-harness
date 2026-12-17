@@ -1,6 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { expectStatus, fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { toolRecords, sessionTools } from '../support/runs.ts';
 import { pendingApproval, decideApproval } from '../support/approval.ts';
@@ -64,7 +64,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   };
   const denied = invoke();
   const pending = await pendingApproval(request);
-  assert.equal((await request('/approvals', 'POST', { id: pending.id, choice: 'automatic' })).status, 400);
+  await expectStatus(request('/approvals', 'POST', { id: pending.id, choice: 'automatic' }), 400);
   await decideApproval(request, pending.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.match(JSON.stringify((await denied).content), /Do not retry or circumvent/i);
@@ -172,13 +172,14 @@ test('approval modes inherit from their owner and defaults apply only to new con
       });
     }),
   );
-  const invalid = await request('/sessions', 'POST', { options: { permissions: 'always' } });
-  assert.equal(invalid.status, 400);
+  await expectStatus(request('/sessions', 'POST', { options: { permissions: 'always' } }), 400);
   assert.deepEqual(published, []);
-  const created = await request('/sessions', 'POST', {
-    options: { 'approval-mode': 'standard', permissions: 'readOnly' },
-  });
-  assert.equal(created.status, 201);
+  const created = await expectStatus(
+    request('/sessions', 'POST', {
+      options: { 'approval-mode': 'standard', permissions: 'readOnly' },
+    }),
+    201,
+  );
   assert.deepEqual(published, [{ id: created.body.id, mode: 'standard', access: 'readOnly' }]);
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(oldFork.id), 'standard');
@@ -238,14 +239,12 @@ test(
         () => execution.send(id, { message: 'Rejected input', mode, origin: { source: 'user' } }),
         /approval is pending/,
       );
-    assert.equal(
-      (
-        await request('/sessions/' + id + '/questions', 'POST', {
-          runId: run.id,
-          callId: 'unknown',
-          answers: [],
-        })
-      ).status,
+    await expectStatus(
+      request('/sessions/' + id + '/questions', 'POST', {
+        runId: run.id,
+        callId: 'unknown',
+        answers: [],
+      }),
       409,
     );
     const taskNotice = execution.send(id, {

@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type, type Static } from 'typebox';
 
 export const ConversationPermissionSchema = Type.Enum(['normal', 'readOnly']);
@@ -28,16 +28,16 @@ declare module '@mini-harness/cordis' {
 }
 
 export const permissionRemote = defineRemoteService('remote.tool-policy', {
-  read: endpoint({
+  read: {
     method: 'GET',
     path: '/api/sessions/:id/permissions',
     input: Type.Object({ id: Type.String() }),
     output: EffectivePermissionSchema,
-  }),
-  write: endpoint({
+  },
+  write: {
     method: 'PATCH',
     path: '/api/sessions/:id/permissions',
     input: Type.Object({ id: Type.String(), mode: ConversationPermissionSchema }),
     output: EffectivePermissionSchema,
-  }),
+  },
 });

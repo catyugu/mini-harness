@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type, type Static } from 'typebox';
 import type { ToolUpdate } from '@mini-harness/tools';
 import { taskStates } from '@mini-harness/tasks';
@@ -38,13 +38,13 @@ export const WorkOutputSchema = Type.Object({
   ),
 });
 export const backgroundRemote = defineRemoteService('remote.background', {
-  list: endpoint({
+  list: {
     method: 'GET',
     path: '/api/sessions/:id/background',
     input: Type.Object({ id: Type.String() }),
     output: Type.Array(WorkSchema),
-  }),
-  output: endpoint({
+  },
+  output: {
     method: 'GET',
     path: '/api/sessions/:id/background/:work/output',
     input: Type.Object({
@@ -53,13 +53,13 @@ export const backgroundRemote = defineRemoteService('remote.background', {
       after: Type.Optional(Type.Integer({ minimum: 0 })),
     }),
     output: WorkOutputSchema,
-  }),
-  cancel: endpoint({
+  },
+  cancel: {
     method: 'DELETE',
     path: '/api/sessions/:id/background/:work',
     input: Type.Object({ id: Type.String(), work: Type.String() }),
     output: Type.Object({ cancelled: Type.Boolean() }),
-  }),
+  },
 });
 
 export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: ToolUpdate };

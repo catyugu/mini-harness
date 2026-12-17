@@ -3,7 +3,6 @@ import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/transcript-view';
 import { type LiveRecord } from '@mini-harness/record-presentation';
-import { type RunTermination, type InboxEntry } from '@mini-harness/conversation-stream';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 import {
   DisclosureRow,
@@ -20,7 +19,7 @@ import type { MessageFooterTarget } from '../../client.ts';
 import type { RenderSlot, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
-import { terminalResult } from '@mini-harness/conversation-stream';
+import { type RunTermination, type InboxEntry, terminalResult } from '@mini-harness/conversation-stream';
 import { createTimeline, recordIdentity, type ExecutionPart, type TurnPart } from './timeline.ts';
 
 interface Visit {
