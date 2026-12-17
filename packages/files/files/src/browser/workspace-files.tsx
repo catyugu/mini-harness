@@ -1,5 +1,5 @@
 import type { DirectorySnapshot } from '../client.ts';
-import type { WorkspaceFileScope } from '@mini-harness/workspace-links/shared';
+import type { WorkspaceFileScope, WorkspaceFilePath } from '@mini-harness/workspace-links/shared';
 import type { FileTreePort } from '@mini-harness/workspace-links/client';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import type { WorkspacesData } from '@mini-harness/workspaces/client';
@@ -7,7 +7,7 @@ import { openWorkspaceFile, previewSource } from '@mini-harness/file-preview/cli
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import type { Context } from '@mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
-import { createDirectory, readDirectory, type Directory, type DirectoryResource } from './data.ts';
+import { createDirectory, readDirectory, type Directory } from './data.ts';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
@@ -20,9 +20,9 @@ export function setup(ctx: Context) {
   ctx.locale.register('files', { en, zh });
   const directories = createResourceProvider(
     {
-      key: ({ workspaceId, sessionId, path }: DirectoryResource) =>
+      key: ({ workspaceId, sessionId, path }: WorkspaceFilePath) =>
         JSON.stringify([workspaceId, sessionId, path]),
-      load: (resource: DirectoryResource, signal) => readDirectory(files, resource, resource.path, signal),
+      load: (resource, signal) => readDirectory(files, resource, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),
@@ -61,10 +61,10 @@ export function setup(ctx: Context) {
         inject: () => ({
           hooks: { workspaces, preview: previewSource(ctx) },
           keyedHooks: { directory: (directory: Directory | undefined) => directory ?? absentDirectory },
-          refresh: (scope: string, directory: Directory) =>
+          refresh: (directory: Directory) =>
             directories.invalidate(
               ({ workspaceId, sessionId, path }) =>
-                workspaceId === scope &&
+                workspaceId === directory.scope.workspaceId &&
                 sessionId === directory.scope.sessionId &&
                 (directory.path === '.' || path === directory.path || path.startsWith(directory.path + '/')),
             ),
@@ -100,7 +100,7 @@ export function setup(ctx: Context) {
           <FileTree
             path={path}
             name={name}
-            refresh={() => refresh(scope, directory)}
+            refresh={() => refresh(directory)}
             open={(path) => open(path, directory.scope)}
             t={t}
           >

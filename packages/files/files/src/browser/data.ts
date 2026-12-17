@@ -1,23 +1,20 @@
 import type { DirectorySnapshot, FileEntry } from '../client.ts';
 import type { Context } from '@mini-harness/cordis';
-import type { WorkspaceFileScope } from '@mini-harness/workspace-links/shared';
+import {
+  workspaceFileInput,
+  type WorkspaceFilePath,
+  type WorkspaceFileScope,
+} from '@mini-harness/workspace-links/shared';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';
 
 export async function readDirectory(
   files: Context['remote.files'],
-  scope: WorkspaceFileScope,
-  path: string,
+  resource: WorkspaceFilePath,
   signal: AbortSignal,
 ): Promise<FileEntry[]> {
-  const entries = await files.tree(
-    {
-      id: scope.workspaceId,
-      ...(scope.sessionId === undefined ? {} : { sessionId: scope.sessionId }),
-      path,
-    },
-    signal,
-  );
+  const { path } = resource;
+  const entries = await files.tree(workspaceFileInput(resource), signal);
   return entries
     .sort((a, b) => Number(b.directory) - Number(a.directory))
     .map(({ name, directory }) => ({
@@ -26,15 +23,12 @@ export async function readDirectory(
       path: path === '.' ? name : path + '/' + name,
     }));
 }
-export interface DirectoryResource extends WorkspaceFileScope {
-  path: string;
-}
 /** The tab owns expansion; active readers retain only visible directory listings. */
 export function createDirectory(
   ctx: Context,
   scope: WorkspaceFileScope,
   path: string,
-  directories: ResourceProvider<DirectoryResource, FileEntry[]>,
+  directories: ResourceProvider<WorkspaceFilePath, FileEntry[]>,
 ) {
   let snapshot: DirectorySnapshot = { expanded: new Set(), listings: new Map() };
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));

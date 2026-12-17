@@ -3,6 +3,14 @@ export interface WorkspaceFileScope {
   workspaceId: string;
   sessionId?: string | undefined;
 }
+export interface WorkspaceFilePath extends WorkspaceFileScope {
+  path: string;
+}
+
+/** Route inputs omit the optional session only when the path was originally unscoped. */
+export function workspaceFileInput({ workspaceId: id, sessionId, path }: WorkspaceFilePath) {
+  return { id, path, ...(sessionId === undefined ? {} : { sessionId }) };
+}
 export const workspaceLinkGuidance = {
   id: 'workspace-file-links',
   render: () =>

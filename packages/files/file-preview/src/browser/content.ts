@@ -7,6 +7,7 @@ import {
   type previewRemote,
   type PreviewContent as RemoteContent,
 } from '../shared.ts';
+import { workspaceFileInput } from '@mini-harness/workspace-links/shared';
 import type { PreviewResource } from '../client.ts';
 
 export type PreviewContent =
@@ -28,11 +29,6 @@ export function blobUrl(data: string | Blob, mimeType: string, signal: AbortSign
   const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([bytes(data)], { type: mimeType }));
   signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true });
   return url;
-}
-
-function workspaceInput(resource: Extract<PreviewResource, { kind: 'workspace' }>) {
-  const { workspaceId: id, sessionId, path } = resource;
-  return { id, path, ...(sessionId === undefined ? {} : { sessionId }) };
 }
 
 function originalResponse(resource: Extract<PreviewResource, { kind: 'remote' }>, signal: AbortSignal) {
@@ -68,7 +64,7 @@ async function readOriginal(
   if (resource.kind === 'memory') return resource.blob;
   if (resource.kind === 'workspace') {
     if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
-    return new Blob([bytes((await workspace.download(workspaceInput(resource), signal)).data)]);
+    return new Blob([bytes((await workspace.download(workspaceFileInput(resource), signal)).data)]);
   }
   return (await originalResponse(resource, signal)).blob();
 }
@@ -80,7 +76,7 @@ export async function fetchContent(
 ): Promise<PreviewContent> {
   if (resource.kind === 'workspace') {
     if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
-    return workspace.preview(workspaceInput(resource), signal);
+    return workspace.preview(workspaceFileInput(resource), signal);
   }
   const mimeType = mediaType(resource.name, resource.mimeType);
   if (mimeType) {

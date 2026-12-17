@@ -65,19 +65,18 @@ function FileActions({
   copy?: boolean;
   report(message: unknown): void;
 }) {
-  const [state, setState] = useState<'idle' | 'download' | 'copy' | 'copied'>('idle');
+  const [state, setState] = useState<'idle' | 'pending' | 'copied'>('idle');
   useEffect(() => {
     if (state !== 'copied') return;
     const timer = setTimeout(() => setState('idle'), 1000);
     return () => clearTimeout(timer);
   }, [state]);
-  async function run(action: 'download' | 'copy') {
-    setState(action);
+  async function run(action: typeof download, success: 'idle' | 'copied') {
+    setState('pending');
     report('');
     try {
-      if (action === 'download') await download(resource, signal);
-      else await copyFile(resource, signal);
-      if (!signal.aborted) setState(action === 'copy' ? 'copied' : 'idle');
+      await action(resource, signal);
+      if (!signal.aborted) setState(success);
     } catch (error) {
       if (!signal.aborted) {
         report(error);
@@ -85,16 +84,21 @@ function FileActions({
       }
     }
   }
-  const pending = state === 'download' || state === 'copy';
+  const pending = state === 'pending';
   return (
     <>
-      <Button label={t('downloadFile')} icon="download" disabled={pending} onClick={() => run('download')} />
+      <Button
+        label={t('downloadFile')}
+        icon="download"
+        disabled={pending}
+        onClick={() => run(download, 'idle')}
+      />
       {copy && (
         <Button
           label={state === 'copied' ? t('copied') : t('copyFile')}
           icon={state === 'copied' ? 'check' : 'copy'}
           disabled={pending || state === 'copied'}
-          onClick={() => run('copy')}
+          onClick={() => run(copyFile, 'copied')}
         />
       )}
     </>
@@ -112,31 +116,31 @@ function Media({
   signal: AbortSignal;
   fail(): void;
 }) {
-  const image = useRef<HTMLImageElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+  const node = useRef<HTMLImageElement | HTMLVideoElement | null>(null);
   useLayoutEffect(() => {
     if (signal.aborted) return;
-    const node = image.current ?? video.current!;
+    const element = node.current!;
     const controller = new AbortController();
-    node.src = blobUrl(data, mimeType, AbortSignal.any([signal, controller.signal]));
+    const video = element instanceof HTMLVideoElement ? element : undefined;
+    element.src = blobUrl(data, mimeType, AbortSignal.any([signal, controller.signal]));
     return () => {
-      if (node instanceof HTMLVideoElement) node.pause();
-      node.removeAttribute('src');
-      if (node instanceof HTMLVideoElement) node.load();
+      video?.pause();
+      element.removeAttribute('src');
+      video?.load();
       controller.abort();
     };
   }, [data, mimeType, signal]);
+  const presentation = {
+    ref: (element: HTMLImageElement | HTMLVideoElement | null) => {
+      node.current = element;
+    },
+    className: css['file-preview-media']!,
+    onError: fail,
+  };
   return imageMime.test(mimeType) ? (
-    <img ref={image} className={css['file-preview-media']!} alt={name} onError={fail} />
+    <img {...presentation} alt={name} />
   ) : (
-    <video
-      ref={video}
-      className={css['file-preview-media']!}
-      aria-label={name}
-      controls
-      playsInline
-      onError={fail}
-    />
+    <video {...presentation} aria-label={name} controls playsInline />
   );
 }
 
@@ -455,28 +459,21 @@ export function setup(ctx: Context) {
         const { t } = props;
         const current = useModal((value) => value);
         if (!current) return null;
-        if (current.kind === 'dialog')
-          return (
-            <Modal
-              open
-              key={current.id}
-              title={nameOf(current.resource)}
-              closeLabel={t('closePreview')}
-              className={css['file-preview-dialog']!}
-              onClose={current.close}
-            >
-              <SidebarView {...props} resource={current.resource} signal={current.signal} active />
-            </Modal>
-          );
-        return (
-          <MediaDialogView
-            {...props}
-            key={current.id}
-            resource={current.resource}
-            signal={current.signal}
-            active
-            close={current.close}
-          />
+        const { id, resource, signal, close } = current;
+        const view = { ...props, resource, signal, active: true };
+        return current.kind === 'media' ? (
+          <MediaDialogView {...view} key={id} close={close} />
+        ) : (
+          <Modal
+            open
+            key={id}
+            title={nameOf(resource)}
+            closeLabel={t('closePreview')}
+            className={css['file-preview-dialog']!}
+            onClose={close}
+          >
+            <SidebarView {...view} />
+          </Modal>
         );
       },
     ),

@@ -72,7 +72,7 @@ export function fileCompletion(ctx: Context) {
     const expand = async (path: string) => {
       loading.add(path);
       try {
-        if (!listing.has(path)) listing.set(path, await readDirectory(files, scope, path, signal));
+        if (!listing.has(path)) listing.set(path, await readDirectory(files, { ...scope, path }, signal));
         open.add(path);
         draw();
       } finally {

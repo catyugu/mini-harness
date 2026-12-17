@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import type { WorkspaceFileScope } from '@mini-harness/workspace-links/shared';
+import type { WorkspaceFilePath, WorkspaceFileScope } from '@mini-harness/workspace-links/shared';
 import { observeOpener } from '@mini-harness/workspace-links/client';
 
 export const previewSource = (ctx: Context) => observeOpener(ctx, 'miniFilePreview');
@@ -18,7 +18,7 @@ interface FileLabel {
 }
 
 export type PreviewResource =
-  | ({ kind: 'workspace'; path: string } & WorkspaceFileScope)
+  | ({ kind: 'workspace' } & WorkspaceFilePath)
   | ({ kind: 'remote'; path: string } & FileLabel)
   | ({
       kind: 'memory';
