@@ -7,8 +7,6 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./runtime": "./src/conversation.ts",
-    "./run-execution": "./src/session-run.ts",
     "./frontend/browser": "./src/browser/conversation/conversation.tsx",
     "./frontend/browser/services": {
       "types": "./src/browser/services.ts",
@@ -17,12 +15,10 @@
     "./client": "./src/browser/client.ts"
   },
   "dependencies": {
-    "@mini-harness/agent": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
-    "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "react": "19.3.1",
@@ -32,7 +28,6 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/abort-wait": "workspace:*",
     "@mini-harness/immutable-json": "workspace:*",
     "@mini-harness/localized-text": "workspace:*",
@@ -43,8 +38,6 @@
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/session-projection": "workspace:*",
     "@mini-harness/session-record-view": "workspace:*",
-    "@mini-harness/model-context": "workspace:*",
-    "@mini-harness/model-request-history": "workspace:*",
     "@mini-harness/record-source": "workspace:*",
     "@mini-harness/session-event": "workspace:*",
     "@mini-harness/session-event-delivery": "workspace:*",
@@ -55,10 +48,15 @@
     "@mini-harness/conversation-stream": "workspace:*",
     "@mini-harness/run-execution": "workspace:*",
     "@mini-harness/transcript-view": "workspace:*",
-    "@mini-harness/conversation-submission": "workspace:*"
+    "@mini-harness/conversation-submission": "workspace:*",
+    "@mini-harness/live-record": "workspace:*",
+    "@mini-harness/tool-display": "workspace:*"
   },
   "devDependencies": {
     "@mini-harness/model-audit": "workspace:*",
-    "@mini-harness/session-jsonl": "workspace:*"
+    "@mini-harness/session-jsonl": "workspace:*",
+    "@mini-harness/model-context": "workspace:*",
+    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/tools": "workspace:*"
   }
 }

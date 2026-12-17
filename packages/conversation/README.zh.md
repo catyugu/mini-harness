@@ -27,3 +27,7 @@
 | `conversation-inbox`                                  | 管理排队输入、引导、恢复和重复提交检查。             |
 | `conversation-http`                                   | 会话 HTTP 传输与会话搜索，不持有收件箱。             |
 | `conversation-submission`                             | 提交身份、修订和已接受输入的数据形状，是纯类型契约。 |
+| `agent-runner`                                        | 默认模型与工具执行循环；替换它不需要更换收件箱。     |
+| `run-hooks`                                           | 按作用域转换输入、工具结果与模型消息。               |
+| `tool-display`                                        | 选择并调用对应作用域的工具展示提供者。               |
+| `live-record`                                         | 验证实时展示内容并绑定到产生记录的身份。             |

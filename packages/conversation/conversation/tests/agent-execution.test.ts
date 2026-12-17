@@ -69,7 +69,7 @@ async function fixture(
     { id: 'model-selection', name: '@catyugu/mini-harness/model-selection' },
     { id: 'model-audit', name: '@catyugu/mini-harness/model-audit' },
     { id: 'agent', name: '@catyugu/mini-harness/agent/host', config: { maxTurns: 8 } },
-    { id: 'run-execution', name: '@catyugu/mini-harness/conversation/run-execution' },
+    { id: 'run-execution', name: '@catyugu/mini-harness/agent-runner' },
   ]);
   t.after(async () => {
     await app.close();

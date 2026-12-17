@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/agent-runner": {
+      "title": "运行执行",
+      "description": "为一次对话运行执行智能体。"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import { transcriptMessage } from '@mini-harness/session-transcript';
-import { type ProjectedMessage } from '@mini-harness/conversation';
+import { type ProjectedMessage } from '@mini-harness/run-hooks';
 import {
   assistantFailed,
   validateRequestSnapshot,
@@ -9,7 +9,7 @@ import {
   type LlmRequest,
 } from '@mini-harness/llm';
 import type { ModelCatalogPort } from '@mini-harness/llm';
-import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
+import type { RequestPreparation } from '@mini-harness/agent-runner';
 import { requestModel, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { DomainError } from '@mini-harness/operation-error';
 import {

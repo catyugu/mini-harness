@@ -15,7 +15,6 @@
     "./frontend/browser": "./src/frontend.ts"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/prompt": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
@@ -26,6 +25,7 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/tool-presentation": "workspace:*",
-    "@mini-harness/operation-error": "workspace:*"
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/run-hooks": "workspace:*"
   }
 }

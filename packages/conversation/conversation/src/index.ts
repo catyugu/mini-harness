@@ -6,12 +6,6 @@ import type {
   BranchSelectionInput,
 } from '@mini-harness/conversation-submission';
 import type { SessionEvent } from '@mini-harness/session-event';
-export type {
-  StepContext,
-  InputContext,
-  ProjectedMessage,
-  ToolPresentationActivity,
-} from './execution-events.ts';
 import type { SessionCreation } from '@mini-harness/sessions';
 import type { LogRecord } from '@mini-harness/session-log';
 import type { InputPart } from '@mini-harness/input';
@@ -81,6 +75,8 @@ declare module '@mini-harness/cordis' {
     harnessConversation: ConversationPort;
   }
   interface Events {
+    /** Select the default mode of a user submission without an explicit mode. */
+    'runs/default-message-mode'(this: Context): MessageMode | undefined;
     /** Resolve a named, bounded reference in the authenticated submission, not on replay. */
     'conversation/compose'(key: string, reference: string, target: InputTarget): InputPart | undefined;
     'conversation/execution-changed'(id: string): void;
@@ -95,3 +91,5 @@ declare module '@mini-harness/cordis' {
     'runs/policy'(sessionId: string): Pick<TaskOptions, 'pool'> | undefined;
   }
 }
+
+export { default } from './conversation.ts';

@@ -7,7 +7,7 @@ import { toolCall, transcriptMessage, transcriptSelection } from '@mini-harness/
 import { eventDelivery } from '@mini-harness/session-event-delivery';
 import { defineProjection } from '@mini-harness/session-projection';
 import { displayRecords } from '@mini-harness/session-record-view';
-import type { ToolPresentationActivity } from './execution-events.ts';
+import type { ToolPresentationActivity } from '@mini-harness/tool-display';
 import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
 
 type ProjectTool = (

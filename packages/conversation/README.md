@@ -27,3 +27,7 @@ Conversation decides when accepted input reaches a Run. Its neighboring plugins 
 | `conversation-inbox`                               | Own queued inputs, steering, recovery and duplicate delivery checks.             |
 | `conversation-http`                                | Conversation HTTP transport and session search; does not own the Inbox.          |
 | `conversation-submission`                          | Submission identities, revisions and accepted input shape; a type-only contract. |
+| `agent-runner`                                     | Default model/tool execution loop; replacing it does not replace the Inbox.      |
+| `run-hooks`                                        | Scoped input, tool-result and model-message transforms.                          |
+| `tool-display`                                     | Select and invoke a scoped tool presentation provider.                           |
+| `live-record`                                      | Validate and bind a live display to the producer identity.                       |

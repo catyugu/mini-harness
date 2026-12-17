@@ -26,6 +26,7 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/image-format": "workspace:*",
-    "@mini-harness/record-presentation": "workspace:*"
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/tool-display": "workspace:*"
   }
 }

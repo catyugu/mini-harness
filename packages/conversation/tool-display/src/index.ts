@@ -1,56 +1,10 @@
-import { ownedRecord } from './events.ts';
-import { recordOwner } from '@mini-harness/record-source';
 import type { Context } from '@mini-harness/cordis';
 import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
-import type { ModelChoice } from '@mini-harness/llm';
-import type { InputSource, PreparedMessage } from '@mini-harness/input';
-import type {
-  NativeUserMessage,
-  NativeToolMessage,
-  NativeMessage,
-  LlmRequest,
-  ToolCallPart,
-} from '@mini-harness/llm';
-
-import type { MessageMode } from '@mini-harness/conversation-stream';
-
-export interface StepContext {
-  readonly model: LlmRequest['model'];
-  readonly turn: number;
-  readonly signal: AbortSignal;
-  readonly sessionId: string;
-  readonly cwd: string;
-}
-
-import type { Transform } from './transforms.ts';
-
-export interface ProjectedMessage {
-  readonly message: NativeMessage;
-  /** Keep the source when rewriting a message; omit it for synthetic input. */
-  readonly entryId?: string;
-}
-
-type MessageProjection = Transform<readonly ProjectedMessage[], StepContext>;
-
-export interface InputContext {
-  readonly sessionId: string;
-  readonly cwd: string;
-  readonly model: Readonly<ModelChoice>;
-  readonly source: InputSource;
-  readonly original: PreparedMessage;
-  readonly signal: AbortSignal;
-}
-
-type InputPreparation = Transform<NativeUserMessage['content'], InputContext>;
-
-interface ToolResultContext extends StepContext {
-  readonly callId: string;
-  readonly tool: string;
-}
-
-type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
+import type { NativeToolMessage, ToolCallPart } from '@mini-harness/llm';
+import { ownedRecord } from '@mini-harness/live-record';
+import { recordOwner } from '@mini-harness/record-source';
 
 export type ToolPresentationActivity =
   | { type: 'progress'; call: ToolCallPart; content?: NativeToolMessage['content'] }
@@ -85,17 +39,11 @@ export function presentTool(
 
 declare module '@mini-harness/cordis' {
   interface Events {
-    'runs/tool-result': ToolResultTransform;
     /** Pure history projection or live record publication, selected by conversation scope. */
     'conversation/tool-display'(
       this: Context,
       source: ToolPresentationSource,
       activity: ToolPresentationActivity,
     ): Omit<SessionDisplayRecord, 'type' | 'plugin' | 'instanceId'> | void;
-    'runs/prepare-input': InputPreparation;
-    /** Repeatable message projection, including ephemeral message contributions. */
-    'runs/project-messages': MessageProjection;
-    /** Select the default mode of a user submission without an explicit mode. */
-    'runs/default-message-mode'(this: Context): MessageMode | undefined;
   }
 }

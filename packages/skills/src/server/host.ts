@@ -1,6 +1,6 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { PromptSection } from '@mini-harness/prompt';
-import type { InputContext } from '@mini-harness/conversation';
+import type { InputContext } from '@mini-harness/run-hooks';
 import type { Sessions } from '@mini-harness/sessions';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools';

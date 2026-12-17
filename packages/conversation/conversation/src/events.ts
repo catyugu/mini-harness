@@ -1,15 +1,9 @@
+import { ownedRecord } from '@mini-harness/live-record';
 import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/session-log';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/immutable-json';
 import { validateRecordPresentation } from '@mini-harness/session-record-view';
-import type {
-  LiveRecord,
-  RecordOwner,
-  RecordPresentation,
-  RecordPublisher,
-} from '@mini-harness/record-presentation';
-import { Check } from 'typebox/value';
-import { LiveRecordSchema } from '@mini-harness/conversation-stream';
+import type { RecordOwner, RecordPresentation, RecordPublisher } from '@mini-harness/record-presentation';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import {
   applyActivity,
@@ -17,28 +11,6 @@ import {
   type SessionEvent,
   type StreamEvent,
 } from '@mini-harness/conversation-stream';
-
-export function ownedRecord(
-  owner: RecordOwner,
-  draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>,
-): LiveRecord {
-  const { id, kind, title, content, activity } = draft;
-  const record = JSON.parse(
-    JSON.stringify({
-      type: 'record',
-      id,
-      kind,
-      title,
-      content,
-      activity,
-      plugin: owner.pluginId,
-      instanceId: owner.instanceId,
-    }),
-  ) as LiveRecord;
-  if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
-  validateRecordPresentation({}, { ...record, owner });
-  return record;
-}
 
 interface ReplayListener {
   emit(event: SessionEvent): void;

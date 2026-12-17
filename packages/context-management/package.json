@@ -40,6 +40,8 @@
     "@mini-harness/model-context": "workspace:*",
     "@mini-harness/model-request-history": "workspace:*",
     "@mini-harness/session-transcript": "workspace:*",
-    "@mini-harness/tool-journal": "workspace:*"
+    "@mini-harness/tool-journal": "workspace:*",
+    "@mini-harness/agent-runner": "workspace:*",
+    "@mini-harness/run-hooks": "workspace:*"
   }
 }

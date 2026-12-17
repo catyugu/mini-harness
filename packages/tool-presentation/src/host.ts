@@ -2,7 +2,7 @@ import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { Context } from '@mini-harness/cordis';
 import { isTextImageContent } from '@mini-harness/llm';
 import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
-import type { ToolPresentationActivity } from '@mini-harness/conversation';
+import type { ToolPresentationActivity } from '@mini-harness/tool-display';
 import { toolRecordId, type ToolDisplay, type ToolProjection } from './index.ts';
 
 function projectTool(target: Context, projection: ToolProjection) {

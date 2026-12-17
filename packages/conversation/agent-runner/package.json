@@ -1,0 +1,26 @@
+{
+  "name": "@mini-harness/agent-runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/agent": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/model-context": "workspace:*",
+    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/run-execution": "workspace:*",
+    "@mini-harness/run-hooks": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/tool-display": "workspace:*"
+  }
+}

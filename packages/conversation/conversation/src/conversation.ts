@@ -52,7 +52,7 @@ import {
 import { ActiveRun, SessionReplay } from './events.ts';
 import { recordOwner } from '@mini-harness/record-source';
 import { createTimelineProjection } from './history.ts';
-import { presentTool } from './execution-events.ts';
+import { presentTool } from '@mini-harness/tool-display';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
 import { type LogRecord, entryIdPattern } from '@mini-harness/session-log';

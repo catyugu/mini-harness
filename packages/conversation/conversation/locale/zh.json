@@ -1,12 +1,8 @@
 {
   "meta": {
-    "@catyugu/mini-harness/conversation/runtime": {
+    "@catyugu/mini-harness/conversation": {
       "title": "对话执行",
       "description": "协调对话运行与排队输入。"
-    },
-    "@catyugu/mini-harness/conversation/run-execution": {
-      "title": "运行执行",
-      "description": "为一次对话运行执行智能体。"
     },
     "conversation": {
       "title": "对话",

@@ -40,11 +40,11 @@
     - id: model-selection
       name: '@catyugu/mini-harness/model-selection'
     - id: conversation-runtime
-      name: '@catyugu/mini-harness/conversation/runtime'
+      name: '@catyugu/mini-harness/conversation'
     - id: auto-continue
       name: '@catyugu/mini-harness/auto-continue/host'
     - id: run-execution
-      name: '@catyugu/mini-harness/conversation/run-execution'
+      name: '@catyugu/mini-harness/agent-runner'
     - id: model-audit
       name: '@catyugu/mini-harness/model-audit'
     - id: tool-presentation
