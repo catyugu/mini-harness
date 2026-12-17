@@ -720,7 +720,7 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       plugin: pluginModule(await import('@catyugu/mini-harness/' + name)),
     }));
     try {
-      await loader.update([{ id: 'tools', name: 'tools/host' }, { id: 'documentation', name: 'documentation' }]);
+      await loader.update([{ id: 'tools', name: 'tool-registry' }, { id: 'documentation', name: 'documentation' }]);
       const [tool] = ctx.harnessTools.list();
       assert.equal(tool.name, 'documentation');
       const responses = [];
