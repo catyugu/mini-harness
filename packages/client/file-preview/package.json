@@ -13,7 +13,8 @@
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/files": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/workspace-links": "workspace:*"
   },
   "exports": {
     "./frontend/browser": "./src/index.ts"

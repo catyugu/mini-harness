@@ -1,0 +1,23 @@
+{
+  "name": "@mini-harness/shell-terminal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./icon": "./icon.svg",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/approval": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/plugin-config": "workspace:*",
+    "@mini-harness/process": "workspace:*",
+    "@mini-harness/terminal": "workspace:*",
+    "@mini-harness/tool-policy": "workspace:*",
+    "@mini-harness/tools": "workspace:*"
+  }
+}

@@ -13,7 +13,7 @@ import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview'
 import type { FileTreePort } from '@mini-harness/files';
 import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
-import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
+import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 
 type PreviewProps = PropsLocale<'preview'> &
   InjectFace<ReturnType<typeof previewInjection>> & {

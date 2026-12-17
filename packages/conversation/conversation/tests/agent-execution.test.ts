@@ -59,12 +59,12 @@ async function fixture(
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
   const app = await startTestProfile(paths, 'execution', [
     { id: 'profile-scopes', name: '@catyugu/mini-harness/profile-scopes' },
-    { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
+    { id: 'workspaces', name: '@catyugu/mini-harness/workspace-catalog' },
     { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
     { id: 'sessions', name: '@catyugu/mini-harness/sessions' },
     { id: 'tasks', name: '@catyugu/mini-harness/task-runtime' },
     { id: 'tools', name: '@catyugu/mini-harness/tool-registry' },
-    { id: 'tool-policy', name: '@catyugu/mini-harness/tool-policy/host' },
+    { id: 'tool-policy', name: '@catyugu/mini-harness/session-tool-policy' },
     { id: 'llm', name: '@catyugu/mini-harness/model-catalog' },
     { id: 'model-selection', name: '@catyugu/mini-harness/model-selection' },
     { id: 'model-audit', name: '@catyugu/mini-harness/model-audit' },

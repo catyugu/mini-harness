@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/terminal-command-policy": {
+      "title": "Terminal approval policy",
+      "description": "Classify dangerous commands and interactive terminal openings for approval."
+    }
+  }
+}

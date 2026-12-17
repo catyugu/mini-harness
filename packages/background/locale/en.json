@@ -1,9 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/background/host": {
-      "title": "Background work",
-      "description": "Run eligible tools independently and manage their output."
-    },
     "ui-background": {
       "title": "Background work UI",
       "description": "Inspect and manage background work in the browser."

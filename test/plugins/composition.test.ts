@@ -24,7 +24,7 @@ test('configured scopes share application resource owners', async (t) => {
 
   for (const [name, service] of [
     ['@catyugu/mini-harness/sessions', 'harnessSessions'],
-    ['@catyugu/mini-harness/workspaces/host', 'harnessWorkspaces'],
+    ['@catyugu/mini-harness/workspace-catalog', 'harnessWorkspaces'],
   ] as const) {
     const slot = expectPresent(root[Context.isolate][service], service + ' application slot');
     const owner = expectPresent(root.reflect.store[slot], service + ' application owner').uid;

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/context-compaction": {
+      "title": "上下文管理",
+      "description": "准备模型上下文、压缩历史并跟踪对话用量。"
+    }
+  }
+}

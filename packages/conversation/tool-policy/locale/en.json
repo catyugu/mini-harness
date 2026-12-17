@@ -1,9 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/tool-policy/host": {
-      "title": "Tool access",
-      "description": "Restrict tools that require normal access"
-    },
     "ui-tool-policy": {
       "title": "Tool access UI",
       "description": "Expose conversation tool policy controls to the browser."

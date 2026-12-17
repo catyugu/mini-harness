@@ -1,9 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/approval/host": {
-      "title": "审批",
-      "description": "确认危险命令和交互式终端请求。关闭此插件将取消审批提示。"
-    },
     "ui-approval": {
       "title": "审批界面",
       "description": "审查工具请求并选择审批模式。"

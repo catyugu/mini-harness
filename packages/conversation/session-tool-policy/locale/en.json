@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/session-tool-policy": {
+      "title": "Tool access",
+      "description": "Restrict tools that require normal access"
+    }
+  }
+}

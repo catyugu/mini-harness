@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/skill-discovery": {
+      "title": "技能",
+      "description": "从用户目录和工作区发现智能体技能。"
+    }
+  }
+}

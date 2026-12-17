@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/workspaces/host": {
-      "title": "Workspaces",
-      "description": "Workspace identity and registry"
-    }
-  }
-}

@@ -1,9 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/context-management/host": {
-      "title": "Context Management",
-      "description": "Prepare model context, compact history and track conversation usage"
-    },
     "ui-context-management": {
       "title": "Context management UI",
       "description": "Expose context statistics and compaction controls to the browser."

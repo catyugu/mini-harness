@@ -4,7 +4,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/transcript-view';
 import { type LiveRecord } from '@mini-harness/record-presentation';
 import { type RunTermination, type InboxEntry } from '@mini-harness/conversation-stream';
-import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
+import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 import {
   DisclosureRow,
   FileTypeIcon,

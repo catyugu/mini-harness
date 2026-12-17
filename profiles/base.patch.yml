@@ -8,11 +8,11 @@
     - id: locale
       name: '@catyugu/mini-harness/locale-preference'
     - id: workspace
-      name: '@catyugu/mini-harness/workspaces/host'
+      name: '@catyugu/mini-harness/workspace-catalog'
     - id: tool-policy
-      name: '@catyugu/mini-harness/tool-policy/host'
+      name: '@catyugu/mini-harness/session-tool-policy'
     - id: approval
-      name: '@catyugu/mini-harness/approval/host'
+      name: '@catyugu/mini-harness/session-approval'
     - id: session-fs
       name: '@catyugu/mini-harness/session-fs'
     - id: sessions
@@ -28,7 +28,7 @@
     - id: tool-scheduler
       name: '@catyugu/mini-harness/tool-execution'
     - id: context-management
-      name: '@catyugu/mini-harness/context-management/host'
+      name: '@catyugu/mini-harness/context-compaction'
     - id: prompt
       name: '@catyugu/mini-harness/scoped-prompt'
     - id: prompt-defaults
@@ -60,21 +60,21 @@
     - id: file-access
       name: '@catyugu/mini-harness/native-file-access'
     - id: files
-      name: '@catyugu/mini-harness/files/host'
+      name: '@catyugu/mini-harness/workspace-files'
     - id: documentation
       name: '@catyugu/mini-harness/documentation'
     - id: inspect
       name: '@catyugu/mini-harness/inspect'
     - id: skills
-      name: '@catyugu/mini-harness/skills/host'
+      name: '@catyugu/mini-harness/skill-discovery'
     - id: background
-      name: '@catyugu/mini-harness/background/host'
+      name: '@catyugu/mini-harness/background-jobs'
     - id: subagents
       name: '@catyugu/mini-harness/subagents'
     - id: terminal-approval-policy
-      name: '@catyugu/mini-harness/terminal/approval-policy'
+      name: '@catyugu/mini-harness/terminal-command-policy'
     - id: terminal
-      name: '@catyugu/mini-harness/terminal/host'
+      name: '@catyugu/mini-harness/shell-terminal'
     - id: process
       name: '@catyugu/mini-harness/native-process'
     - id: tools

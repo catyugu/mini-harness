@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/session-approval": {
+      "title": "审批",
+      "description": "确认危险命令和交互式终端请求。关闭此插件将取消审批提示。"
+    }
+  }
+}

@@ -1,9 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/files/host": {
-      "title": "工作区文件",
-      "description": "读取、搜索和编辑工作区内的文件。"
-    },
     "ui-files": {
       "title": "工作区文件界面",
       "description": "在浏览器中浏览和管理工作区文件。"

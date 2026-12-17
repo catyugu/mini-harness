@@ -1,9 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/files/host": {
-      "title": "Workspace files",
-      "description": "Read, search and edit files within the workspace."
-    },
     "ui-files": {
       "title": "Workspace files UI",
       "description": "Browse and manage workspace files in the browser."

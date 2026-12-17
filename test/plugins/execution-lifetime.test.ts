@@ -11,7 +11,7 @@ import { expectPresent } from '../support/required.ts';
 
 const base = [
   { id: 'profile-scopes', name: '@catyugu/mini-harness/profile-scopes' },
-  { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
+  { id: 'workspaces', name: '@catyugu/mini-harness/workspace-catalog' },
   { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
   { id: 'sessions', name: '@catyugu/mini-harness/sessions' },
   { id: 'tasks', name: '@catyugu/mini-harness/task-runtime' },
