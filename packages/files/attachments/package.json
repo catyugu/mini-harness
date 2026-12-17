@@ -33,7 +33,6 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
     "react": "19.3.1",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/atomic-file": "workspace:*",
     "@mini-harness/content-digest": "workspace:*",
@@ -43,6 +42,8 @@
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/session-projection": "workspace:*",
-    "@mini-harness/session-transcript": "workspace:*"
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/conversation-inbox": "workspace:*",
+    "@mini-harness/conversation-submission": "workspace:*"
   }
 }

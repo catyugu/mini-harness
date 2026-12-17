@@ -5,16 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./stream": {
-      "browser": "./src/shared/stream.ts",
-      "default": "./src/shared/stream.ts"
-    },
-    "./message": "./src/shared/message.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./runtime": "./src/conversation.ts",
     "./run-execution": "./src/session-run.ts",
-    "./services": "./src/conversation-web.ts",
     "./frontend/browser": "./src/browser/conversation/conversation.tsx",
     "./frontend/browser/services": {
       "types": "./src/browser/services.ts",
@@ -40,8 +34,6 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/abort-wait": "workspace:*",
-    "@mini-harness/content-digest": "workspace:*",
-    "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/immutable-json": "workspace:*",
     "@mini-harness/localized-text": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
@@ -57,6 +49,16 @@
     "@mini-harness/session-event": "workspace:*",
     "@mini-harness/session-event-delivery": "workspace:*",
     "@mini-harness/session-transcript": "workspace:*",
-    "@mini-harness/tool-journal": "workspace:*"
+    "@mini-harness/tool-journal": "workspace:*",
+    "@mini-harness/conversation-http": "workspace:*",
+    "@mini-harness/conversation-inbox": "workspace:*",
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/run-execution": "workspace:*",
+    "@mini-harness/transcript-view": "workspace:*",
+    "@mini-harness/conversation-submission": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/model-audit": "workspace:*",
+    "@mini-harness/session-jsonl": "workspace:*"
   }
 }

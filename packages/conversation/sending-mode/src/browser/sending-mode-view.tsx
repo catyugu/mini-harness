@@ -1,6 +1,6 @@
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
 import { ConfigSchema } from '../index.ts';
-import { messageModes } from '@mini-harness/conversation/stream';
+import { messageModes } from '@mini-harness/conversation-stream';
 import { ChoiceField } from '@mini-harness/ui-primitives';
 import { useEffect } from 'react';
 import type { Context } from '@mini-harness/cordis';

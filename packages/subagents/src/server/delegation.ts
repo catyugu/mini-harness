@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { defineConfig } from '@mini-harness/plugin-config';
-import { isRunning } from '@mini-harness/conversation';
+import { isRunning } from '@mini-harness/conversation-stream';
 import { transcriptSelection } from '@mini-harness/session-transcript';
 import type { ModelChoice } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/operation-error';

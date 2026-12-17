@@ -9,12 +9,17 @@ import {
   type SessionLogReader,
   type SessionEntry,
 } from '@mini-harness/session-log';
-import { defaultMessageMode, messageModes, type MessageMode, type InboxEntry } from './shared/stream.ts';
+import {
+  defaultMessageMode,
+  messageModes,
+  type MessageMode,
+  type InboxEntry,
+} from '@mini-harness/conversation-stream';
 
 import { DomainError } from '@mini-harness/operation-error';
 import type { ModelOptions } from '@mini-harness/llm';
 import { presentationParts, type MessageOrigin } from '@mini-harness/input';
-import type { PreparedInput } from './execution-api.ts';
+import type { PreparedInput } from '@mini-harness/run-execution';
 
 export interface InboxItem extends PreparedInput {
   id: string;

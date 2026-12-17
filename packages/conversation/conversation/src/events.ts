@@ -9,9 +9,14 @@ import type {
   RecordPublisher,
 } from '@mini-harness/record-presentation';
 import { Check } from 'typebox/value';
-import { LiveRecordSchema } from './shared/wire.ts';
+import { LiveRecordSchema } from '@mini-harness/conversation-stream';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
-import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
+import {
+  applyActivity,
+  type SessionActivity,
+  type SessionEvent,
+  type StreamEvent,
+} from '@mini-harness/conversation-stream';
 
 export function ownedRecord(
   owner: RecordOwner,

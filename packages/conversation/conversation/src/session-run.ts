@@ -24,7 +24,7 @@ import type { RecordPublisher } from '@mini-harness/record-presentation';
 import { observeModel, recordModelRequests } from '@mini-harness/model-request-history';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
-import type { PrepareDelivery, RunExecutionInput } from './execution-api.ts';
+import type { PrepareDelivery, RunExecutionInput } from '@mini-harness/run-execution';
 import { prepareModelMessages, imageInputError, modelOptions } from '@mini-harness/llm';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */

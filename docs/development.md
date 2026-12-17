@@ -31,7 +31,7 @@ After building, target a compiled file with `node --test dist/packages/tasks/tes
 
 ## Distribution
 
-TypeScript emits Node ESM and declarations. Assembly projects each workspace export into the single installed package and rewrites imports and module augmentations. For example, `@mini-harness/conversation/stream` becomes `@catyugu/mini-harness/conversation/stream`. Resolution uses the declaring environment as described in [Profiles](profiles.md), not a filesystem search.
+TypeScript emits Node ESM and declarations. Assembly projects each workspace export into the single installed package and rewrites imports and module augmentations. For example, `@mini-harness/conversation-stream` becomes `@catyugu/mini-harness/conversation-stream`. Resolution uses the declaring environment as described in [Profiles](profiles.md), not a filesystem search.
 
 One Vite build consumes browser activation exports and browser conditions. Web App publishes the HTML template as a resource and its bootstrap as a browser module. Browser-only exports have no Node target. Independent plugins use their own TypeScript and Vite builds. Multi-workspace distributions can reuse `@catyugu/mini-harness/build/assembly`. See [packaging](plugins.md).
 

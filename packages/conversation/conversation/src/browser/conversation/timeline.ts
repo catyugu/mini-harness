@@ -1,5 +1,6 @@
-import { isRunning, type InboxEntry, type LiveRecord, type RunHistoryEntry } from '../../shared/stream.ts';
-import { assistantTextParts, deliveredAnswer } from '../../shared/message.ts';
+import { isRunning, type InboxEntry, type RunHistoryEntry } from '@mini-harness/conversation-stream';
+import { type LiveRecord } from '@mini-harness/record-presentation';
+import { assistantTextParts, deliveredAnswer } from '@mini-harness/transcript-view';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { MessageFooterTarget, RecordPlacement, SessionState } from '../client.ts';
 

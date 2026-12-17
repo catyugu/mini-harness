@@ -89,7 +89,11 @@
     "@mini-harness/model-request-history": "workspace:*",
     "@mini-harness/session-event": "workspace:*",
     "@mini-harness/session-transcript": "workspace:*",
-    "@mini-harness/tool-journal": "workspace:*"
+    "@mini-harness/tool-journal": "workspace:*",
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/run-execution": "workspace:*",
+    "@mini-harness/transcript-view": "workspace:*",
+    "@mini-harness/conversation-submission": "workspace:*"
   },
   "repository": {
     "type": "git",

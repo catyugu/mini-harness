@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/conversation-http": {
+      "title": "Conversation services",
+      "description": "Expose conversation history, state and updates to the browser."
+    }
+  }
+}

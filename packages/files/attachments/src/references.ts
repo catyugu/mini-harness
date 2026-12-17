@@ -1,5 +1,5 @@
 import type { SessionEntry } from '@mini-harness/session-log';
-import { inputPresentation } from '@mini-harness/conversation';
+import { inputPresentation } from '@mini-harness/conversation-inbox';
 import { defineProjection } from '@mini-harness/session-projection';
 import { storedFiles } from './shared.ts';
 

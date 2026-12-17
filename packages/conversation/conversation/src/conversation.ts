@@ -1,12 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Check } from 'typebox/value';
-import { SubmissionTarget } from './shared/wire.ts';
+import { SubmissionTarget } from '@mini-harness/conversation-stream';
 import { branchEntry } from '@mini-harness/session-projection';
 import { hasEvent, pendingEvents, postEvent } from '@mini-harness/session-event-delivery';
 import { type SessionEvent } from '@mini-harness/session-event';
 import type { SessionCreation } from '@mini-harness/sessions';
 import type { ResolvedModelOptions } from '@mini-harness/llm';
-import type { PreparedInput } from './execution-api.ts';
+import type { PreparedInput } from '@mini-harness/run-execution';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
 import type { SessionCommit, SessionHistoryPosition } from '@mini-harness/session-log';
@@ -41,14 +41,14 @@ import {
   inboxProjection,
   recoverInbox,
   replayedSubmission,
-} from './inbox.ts';
+} from '@mini-harness/conversation-inbox';
 import {
   defaultMessageMode,
   isRunning,
   type SessionEvent as ConversationEvent,
   type SessionSnapshot,
   type RunInfo,
-} from './shared/stream.ts';
+} from '@mini-harness/conversation-stream';
 import { ActiveRun, SessionReplay } from './events.ts';
 import { recordOwner } from '@mini-harness/record-source';
 import { createTimelineProjection } from './history.ts';
@@ -58,11 +58,11 @@ import { withExecutionInput } from './execution-input.ts';
 import { type LogRecord, entryIdPattern } from '@mini-harness/session-log';
 import type {
   BranchSelectionInput,
-  ConversationPort,
   RevisionInput,
   RunSubmission,
   UserRetry,
-} from './index.ts';
+} from '@mini-harness/conversation-submission';
+import type { ConversationPort } from './index.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');

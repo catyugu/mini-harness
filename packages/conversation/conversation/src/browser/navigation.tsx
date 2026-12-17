@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/session-data';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
-import type { SessionSummary } from '../shared/stream.ts';
+import type { SessionSummary } from '@mini-harness/conversation-stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { ClientSessions } from './client.ts';
 import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';

@@ -1,4 +1,4 @@
-import type { RunInfo } from '../../shared/stream.ts';
+import type { RunInfo } from '@mini-harness/conversation-stream';
 import type { Context } from '@mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime';
 

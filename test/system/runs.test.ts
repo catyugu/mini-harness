@@ -12,7 +12,7 @@ import {
   seedRunningRun,
   readEventsUntil,
 } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/conversation/message';
+import { isViewMessage } from '@mini-harness/transcript-view';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { applySessionEvent, type SessionEvent } from '@mini-harness/conversation/stream';
+import { applySessionEvent, type SessionEvent } from '@mini-harness/conversation-stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 function sessionLogFile(home: string, id: string) {

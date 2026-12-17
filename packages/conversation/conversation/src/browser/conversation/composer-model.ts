@@ -1,6 +1,6 @@
 import { Service, type Context } from '@mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { RevisionTarget } from '../../index.ts';
+import type { RevisionTarget } from '@mini-harness/conversation-submission';
 import { RemoteError } from '@mini-harness/transport/client';
 import { en, zh } from '../locale.ts';
 import type {

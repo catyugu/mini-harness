@@ -31,7 +31,7 @@ pnpm run test:playwright
 
 ## 发行物
 
-TypeScript 输出 Node ESM 和声明。组装过程将每个工作区导出投影到单一安装包，并改写导入和模块增补。例如 `@mini-harness/conversation/stream` 变成 `@catyugu/mini-harness/conversation/stream`。解析使用 [Profile](profiles.zh.md) 规定的声明环境，不搜索文件系统。
+TypeScript 输出 Node ESM 和声明。组装过程将每个工作区导出投影到单一安装包，并改写导入和模块增补。例如 `@mini-harness/conversation-stream` 变成 `@catyugu/mini-harness/conversation-stream`。解析使用 [Profile](profiles.zh.md) 规定的声明环境，不搜索文件系统。
 
 一次 Vite 构建消费浏览器激活导出和浏览器条件。Web 应用把 HTML 模板作为资源发布，把引导程序作为浏览器模块发布。纯浏览器导出没有 Node 目标。独立插件自行运行 TypeScript 和 Vite 构建。多工作区发行物可以复用 `@catyugu/mini-harness/build/assembly`。参见[打包](plugins.zh.md)。
 

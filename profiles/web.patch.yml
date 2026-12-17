@@ -20,7 +20,7 @@
     - id: session-export
       name: '@catyugu/mini-harness/session-export'
     - id: conversation-services
-      name: '@catyugu/mini-harness/conversation/services'
+      name: '@catyugu/mini-harness/conversation-http'
     - id: tool-policy-web
       name: '@catyugu/mini-harness/tool-policy/web'
     - id: ui-tool-policy

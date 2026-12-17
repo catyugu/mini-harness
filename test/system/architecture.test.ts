@@ -112,7 +112,9 @@ test('workspace entry points belong to their owning package', () => {
     const entry = entries['.'];
     if (entry !== undefined)
       assert.equal(
-        entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'),
+        entryTarget(entry, 'node') ??
+          entryTarget(entry, 'browser') ??
+          (typeof entry !== 'string' && entry.types),
         './src/index.ts',
         name + ' root',
       );

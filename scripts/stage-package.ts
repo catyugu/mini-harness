@@ -24,7 +24,9 @@ for (const { name: owner, directory, exports = {} } of workspace.values()) {
     const address = name + specifier.slice(1);
     const frontend = key === './frontend/browser';
     const browserTarget = entryTarget(entry, 'browser');
-    const target = frontend ? browserTarget : (entryTarget(entry, 'node') ?? browserTarget);
+    const target = frontend
+      ? browserTarget
+      : (entryTarget(entry, 'node') ?? browserTarget ?? (typeof entry !== 'string' && entry.types));
     if (!target) throw new Error('Missing workspace target: ' + address);
     if (frontend || (typeof entry !== 'string' && entry.browser)) {
       if (!browserTarget) throw new Error('Missing browser target: ' + address);

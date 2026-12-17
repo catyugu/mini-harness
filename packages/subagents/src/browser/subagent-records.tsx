@@ -6,7 +6,7 @@ import type { SlotComponentPropsOf, PropsLocale, InjectFace, TranslateNS } from 
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from '@mini-harness/cordis';
-import { isRunning, type RunSummary } from '@mini-harness/conversation/stream';
+import { isRunning, type RunSummary } from '@mini-harness/conversation-stream';
 import { Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {

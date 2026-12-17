@@ -1,6 +1,6 @@
 import css from '../style.module.css';
 import { Button } from '@mini-harness/ui-primitives';
-import type { InboxEntry } from '../../shared/stream.ts';
+import type { InboxEntry } from '@mini-harness/conversation-stream';
 import { notificationLabel } from './notification.ts';
 
 import type { TranslateNS } from '@mini-harness/ui-slots';

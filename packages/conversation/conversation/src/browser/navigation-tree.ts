@@ -1,4 +1,4 @@
-import type { SessionSummary } from '../shared/stream.ts';
+import type { SessionSummary } from '@mini-harness/conversation-stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces';
 
 function workspacePath(path: string) {

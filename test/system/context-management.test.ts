@@ -17,7 +17,7 @@ import {
 import { fixture } from '../support/api-fixture.ts';
 import { historicalMessage, conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { isViewMessage } from '@mini-harness/conversation/message';
+import { isViewMessage } from '@mini-harness/transcript-view';
 import type { SessionLogPort } from '@mini-harness/session-log';
 import type { InputTokenCounts } from '@mini-harness/llm';
 

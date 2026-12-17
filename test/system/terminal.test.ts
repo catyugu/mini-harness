@@ -11,7 +11,7 @@ import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts
 import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import type { StreamEvent } from '@mini-harness/conversation/stream';
+import type { StreamEvent } from '@mini-harness/conversation-stream';
 import { realpath } from 'node:fs/promises';
 
 type Request = Awaited<ReturnType<typeof fixture>>['request'];

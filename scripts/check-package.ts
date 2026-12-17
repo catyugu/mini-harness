@@ -25,7 +25,7 @@ import { parse, stringify } from 'yaml';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { readEventsUntil } from '../test/support/runs.ts';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
-import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
+import { isRunning, type SessionSnapshot } from '@mini-harness/conversation-stream';
 import {
   createFixturePaths,
   createMockProvider,
@@ -541,7 +541,7 @@ async function checkExamples(installation: InstalledPackage) {
     const mockModel = { provider: 'local-mock', id: 'mock-model' };
     assert.match(await runIn(sessionId, { message: 'Pack smoke test', model: mockModel }), /Mock response/);
     const conversation: {
-      timeline: import('@mini-harness/conversation/stream').RunHistoryEntry[];
+      timeline: import('@mini-harness/conversation-stream').RunHistoryEntry[];
     } = await (await get('/api/sessions/' + sessionId + '/history')).json();
     assert.deepEqual(
       conversation.timeline.flatMap((entry) =>

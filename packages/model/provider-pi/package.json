@@ -26,5 +26,8 @@
     "@mini-harness/abort-wait": "workspace:*",
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/operation-error": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/environment": "workspace:*"
   }
 }

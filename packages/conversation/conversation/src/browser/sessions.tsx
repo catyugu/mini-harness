@@ -2,7 +2,7 @@ import css from './style.module.css';
 import type { SessionSearchResult } from '@mini-harness/session-data';
 import { Button, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import type { SessionSummary } from '../shared/stream.ts';
+import type { SessionSummary } from '@mini-harness/conversation-stream';
 import { terminalResult } from './session-data/receipts.ts';
 
 function highlight(text: string, start: number, end: number) {

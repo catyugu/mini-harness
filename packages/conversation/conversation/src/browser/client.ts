@@ -1,8 +1,9 @@
 import type { LocalizedText } from '@mini-harness/localized-text';
-import type { ViewMessage } from '../shared/message.ts';
+import type { ViewMessage } from '@mini-harness/transcript-view';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { RevisionTarget, RunSubmission } from '../index.ts';
-import type { LiveRecord, SessionSummary, SessionSnapshot } from '../shared/stream.ts';
+import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation-submission';
+import type { LiveRecord } from '@mini-harness/record-presentation';
+import type { SessionSummary, SessionSnapshot } from '@mini-harness/conversation-stream';
 import type { Observable } from '@mini-harness/ui-runtime';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/session-data';
 

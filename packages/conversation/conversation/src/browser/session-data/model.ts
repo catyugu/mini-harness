@@ -4,11 +4,11 @@ import {
   isRunning,
   type SessionEvent,
   type SessionSnapshot,
-} from '../../shared/stream.ts';
+} from '@mini-harness/conversation-stream';
 import { remoteCall, stream, RemoteError, wait } from '@mini-harness/transport/client';
-import { executionEndpoints as execution } from '../../shared/endpoints.ts';
-import { conversationEndpoints as conversation } from '../../shared/endpoints.ts';
-import type { RevisionTarget } from '../../index.ts';
+import { executionEndpoints as execution } from '@mini-harness/conversation-http/shared';
+import { conversationEndpoints as conversation } from '@mini-harness/conversation-http/shared';
+import type { RevisionTarget } from '@mini-harness/conversation-submission';
 import type { DraftSubmission } from '../client.ts';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { ClientSession, SessionState } from '../client.ts';

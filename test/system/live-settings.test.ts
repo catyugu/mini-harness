@@ -1,6 +1,6 @@
 import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
 import { conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/conversation/message';
+import { isViewMessage } from '@mini-harness/transcript-view';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';

@@ -14,7 +14,7 @@ import type {
   ToolCallPart,
 } from '@mini-harness/llm';
 
-import type { MessageMode } from './shared/stream.ts';
+import type { MessageMode } from '@mini-harness/conversation-stream';
 
 export interface StepContext {
   readonly model: LlmRequest['model'];

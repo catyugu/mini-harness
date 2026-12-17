@@ -1,8 +1,8 @@
 import { api, remoteCall } from '@mini-harness/transport/client';
 import { sessionEndpoints } from '@mini-harness/session-http/shared';
-import { conversationEndpoints } from '../../shared/endpoints.ts';
+import { conversationEndpoints } from '@mini-harness/conversation-http/shared';
 import type { Context } from '@mini-harness/cordis';
-import type { SessionSummary } from '../../shared/stream.ts';
+import type { SessionSummary } from '@mini-harness/conversation-stream';
 import type { ClientSessions } from '../client.ts';
 import { createSession } from './model.ts';
 import { selectedSession } from './current.ts';

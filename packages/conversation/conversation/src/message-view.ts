@@ -1,7 +1,7 @@
 import { presentationParts } from '@mini-harness/input';
 import type { NativeMessage } from '@mini-harness/llm';
 import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
-import type { ViewMessage } from './shared/message.ts';
+import type { ViewMessage } from '@mini-harness/transcript-view';
 import type { SessionEntry } from '@mini-harness/session-log';
 
 export function displayMessage(

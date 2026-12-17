@@ -8,11 +8,20 @@ import {
   RunHistorySchema,
   SessionEventSchema,
   HistoryPositionSchema,
-  BranchesSchema,
-  MessageInputProperties,
   InboxEntrySchema,
   MessageModeSchema,
-} from './wire.ts';
+} from '@mini-harness/conversation-stream';
+const MessageInputProperties = {
+  message: Type.String(),
+  messageId: Type.Optional(Type.String()),
+  references: Type.Optional(Type.Record(Type.String(), Type.String({ maxLength: 256 }))),
+  ...ModelOptionsProperties,
+};
+const BranchesSchema = Type.Object({
+  leafId: HistoryPositionSchema,
+  heads: Type.Array(Type.String()),
+});
+
 const id = { id: Type.String() };
 const run = { ...id, run: Type.String() };
 const inputs = Type.Array(InboxEntrySchema);

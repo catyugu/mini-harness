@@ -4,7 +4,7 @@ import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { SessionEvent } from '@mini-harness/session-event';
-import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
+import type { AssistantStreamEvent, MessageMode } from '@mini-harness/conversation-stream';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
 
 export interface PreparedInput extends ModelOptions {

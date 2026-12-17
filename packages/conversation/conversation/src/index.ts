@@ -1,14 +1,11 @@
-import type { Static } from 'typebox';
-import type { SubmissionTarget } from './shared/wire.ts';
+import type {
+  InputTarget,
+  RunSubmission,
+  UserRetry,
+  RevisionInput,
+  BranchSelectionInput,
+} from '@mini-harness/conversation-submission';
 import type { SessionEvent } from '@mini-harness/session-event';
-export { inputPresentation } from './inbox.ts';
-export type {
-  PreparedInput,
-  PreparedDelivery,
-  PrepareDelivery,
-  RunExecutionInput,
-  RunExecution,
-} from './execution-api.ts';
 export type {
   StepContext,
   InputContext,
@@ -17,8 +14,7 @@ export type {
 } from './execution-events.ts';
 import type { SessionCreation } from '@mini-harness/sessions';
 import type { LogRecord } from '@mini-harness/session-log';
-import type { ModelOptions } from '@mini-harness/llm';
-import type { InputPart, MessageOrigin } from '@mini-harness/input';
+import type { InputPart } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
@@ -30,50 +26,7 @@ import type {
   SessionSummary,
   RunHistory,
   RunInfo,
-} from './shared/stream.ts';
-
-export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
-export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
-
-export interface InputTarget {
-  readonly messageId: string;
-  readonly workspaceId: string | null;
-  readonly sessionId?: string;
-  readonly sourceEntryId?: string;
-  readonly client: string;
-}
-export interface RunSubmission extends ModelOptions {
-  message: string;
-  /** Admitted exactly once, after the idempotency check. */
-  compose?: (messageId: string) => readonly InputPart[];
-  /** Exact submitted content for replay comparison, before resolving transient references. */
-  fingerprint?: string;
-  mode?: MessageMode;
-  origin?: MessageOrigin;
-  messageId?: string;
-  /** HTTP input requires a displayed history position or a live Run; native delivery may omit it. */
-  target?: Static<typeof SubmissionTarget>;
-}
-
-/** Only user requests may reopen a failed delivery. Plugins submit follow-ups through send. */
-export interface UserRetry extends ModelOptions {
-  origin: { source: 'user' };
-  message: string;
-}
-
-export interface RevisionTarget {
-  sourceEntryId: string;
-  expectedLeafId: string | null;
-}
-
-export type RevisionInput = Pick<RunSubmission, 'message' | 'compose' | 'messageId' | 'fingerprint'> &
-  ModelOptions &
-  RevisionTarget;
-
-export interface BranchSelectionInput {
-  leafId: string | null;
-  expectedLeafId: string | null;
-}
+} from '@mini-harness/conversation-stream';
 
 export interface ConversationPort {
   /** Live Task handle, available after the admitted Run launches. */

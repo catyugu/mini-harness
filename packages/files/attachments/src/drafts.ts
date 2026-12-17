@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
-import { type InputTarget } from '@mini-harness/conversation';
+import type { InputTarget } from '@mini-harness/conversation-submission';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { sha256 } from '@mini-harness/content-digest';

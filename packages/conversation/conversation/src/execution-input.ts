@@ -8,9 +8,14 @@ import type { SessionLogPort } from '@mini-harness/session-log';
 import { deliverEvents, toolAcknowledgements } from '@mini-harness/session-event-delivery';
 import { messageRecord, toolCall } from '@mini-harness/session-transcript';
 import type { TaskContext } from '@mini-harness/tasks';
-import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
-import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
-import type { MessageMode } from './shared/stream.ts';
+import type {
+  PrepareDelivery,
+  PreparedDelivery,
+  PreparedInput,
+  RunExecutionInput,
+} from '@mini-harness/run-execution';
+import { assertNoPendingInput, Inbox, type InboxItem } from '@mini-harness/conversation-inbox';
+import type { MessageMode } from '@mini-harness/conversation-stream';
 import type { SessionReplay } from './events.ts';
 import { acceptToolResult, recordToolExecution } from '@mini-harness/tool-journal';
 
