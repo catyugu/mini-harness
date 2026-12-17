@@ -1,14 +1,14 @@
-import css from './style.module.css';
+import css from './browser/style.module.css';
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Button } from '@mini-harness/ui-primitives';
-import { en, zh } from './locale.ts';
+import { en, zh } from './browser/locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { DEFAULT_PAGE_KEY } from '../index.ts';
-import { createLayout } from './layout.ts';
-import { registerConfirmations } from './confirmation.tsx';
-import { createRightTabs } from './right-tabs.ts';
-import { RightTabsHeader, RightTabsBody } from './right-tabs-view.tsx';
+import { DEFAULT_PAGE_KEY } from './index.ts';
+import { createLayout } from './browser/layout.ts';
+import { registerConfirmations } from './browser/confirmation.tsx';
+import { createRightTabs } from './browser/right-tabs.ts';
+import { RightTabsHeader, RightTabsBody } from './browser/right-tabs-view.tsx';
 
 function setup(ctx: Context) {
   ctx.locale.register('layout', { en, zh });

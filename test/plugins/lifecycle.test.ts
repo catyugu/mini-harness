@@ -481,7 +481,8 @@ test('remote exposure is atomic and provider revocation drains accepted work', a
   const trace = join(paths.home, 'remote-trace');
   const shared = `
 import { appendFileSync } from 'node:fs';
-import { defineRemoteService, endpoint, Type } from '@catyugu/mini-harness/transport/shared';
+import { defineRemoteService, endpoint } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 const contract = defineRemoteService('remote.fixture/probe', {
   read: endpoint({ method: 'GET', path: '/api/extensions/remote-probe/read', input: Type.Object({ value: Type.String() }), output: Type.Object({ value: Type.String() }) }),
   wait: endpoint({ method: 'POST', path: '/api/extensions/remote-probe/wait', input: Type.Object({}), output: Type.Object({}) }),

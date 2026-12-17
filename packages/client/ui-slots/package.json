@@ -10,7 +10,10 @@
     },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/browser": "./src/browser/rendering.tsx"
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    }
   },
   "dependencies": {
     "react": "19.3.1",

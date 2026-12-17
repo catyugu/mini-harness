@@ -1,10 +1,5 @@
-import {
-  defineRemoteService,
-  endpoint,
-  Type,
-  type Static,
-  type Remote,
-} from '@mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { Type, type Static } from 'typebox';
 
 export const ConversationPermissionSchema = Type.Enum(['normal', 'readOnly']);
 export type ConversationPermission = Static<typeof ConversationPermissionSchema>;

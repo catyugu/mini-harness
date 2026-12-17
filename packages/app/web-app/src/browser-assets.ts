@@ -1,4 +1,5 @@
-import { Type, Check } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
+import { Check } from 'typebox/value';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';

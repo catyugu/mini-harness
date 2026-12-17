@@ -1,4 +1,4 @@
-import { Type, type Static } from '@mini-harness/transport/shared';
+import { Type, type Static } from 'typebox';
 import type { StoredFile } from '@mini-harness/attachment-references/shared';
 
 export const uuidSchema = Type.String({ pattern: '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' });

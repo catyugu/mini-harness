@@ -1,10 +1,5 @@
-import {
-  defineRemoteService,
-  endpoint,
-  Type,
-  type OutputOf,
-  type Remote,
-} from '@mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 import type { ApprovalRequest } from '@mini-harness/approval';
 

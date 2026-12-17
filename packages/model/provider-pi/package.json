@@ -17,7 +17,8 @@
     "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/abort-wait": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
-    "@mini-harness/pi-administration": "workspace:*"
+    "@mini-harness/pi-administration": "workspace:*",
+    "typebox": "1.3.27"
   },
   "devDependencies": {
     "@mini-harness/environment": "workspace:*"

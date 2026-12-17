@@ -16,7 +16,8 @@ import {
   readRemoteSignature,
   type RemoteProvider,
 } from '@mini-harness/transport/shared';
-import { Check, queryInput, type Endpoint, type Remote } from '@mini-harness/transport/shared';
+import { Check } from 'typebox/value';
+import { queryInput, type Endpoint, type Remote } from '@mini-harness/transport/shared';
 
 function eventStream(res: ServerResponse) {
   function start() {

@@ -1,4 +1,5 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import type { Static } from 'typebox';
 import { question, answers } from './schema.ts';
 const batch = { runId: Type.String(), callId: Type.String(), questions: Type.Array(question) };

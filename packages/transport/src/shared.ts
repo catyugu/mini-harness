@@ -1,9 +1,6 @@
 import Type, { type Static, type TObject, type TSchema } from 'typebox';
 import { Check, Convert } from 'typebox/value';
 
-export { Type, Check };
-export type { Static, TObject, TSchema };
-
 export interface Endpoint<Input extends TObject = TObject, Output extends TSchema = TSchema> {
   readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly path: string;

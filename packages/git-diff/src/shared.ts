@@ -1,4 +1,5 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import { WorkspaceFileInput } from '@mini-harness/workspaces';
 export const gitRemote = defineRemoteService('remote.git-diff', {
   changes: endpoint({

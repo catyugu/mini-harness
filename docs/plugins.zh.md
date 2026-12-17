@@ -52,7 +52,8 @@ Host 负责 `Config` 校验。分别标注公开和可编辑属性，私有字�
 
 ```ts
 // shared.ts (ordinary browser-safe module)
-import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type Remote } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 
 export const status = defineRemoteService('remote.example-package/status', {
   read: endpoint({

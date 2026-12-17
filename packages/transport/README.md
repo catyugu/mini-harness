@@ -8,7 +8,8 @@ Use `@catyugu/mini-harness/transport/shared` for wire contracts. The Web bundle 
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { endpoint, Type } from '@catyugu/mini-harness/transport/shared';
+import { endpoint } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 
 export const status = endpoint({
   method: 'GET',

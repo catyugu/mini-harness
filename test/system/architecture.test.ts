@@ -107,36 +107,43 @@ test('workspace packages use declared public dependencies without cycles', () =>
 });
 
 test('workspace entry points belong to their owning package', () => {
-  for (const { name, directory, exports: entries = {} } of workspace.values()) {
-    if (!Object.keys(entries).length) continue;
-    const entry = entries['.'];
-    if (entry !== undefined)
-      assert.equal(
-        entryTarget(entry, 'node') ??
-          entryTarget(entry, 'browser') ??
-          (typeof entry !== 'string' && entry.types),
-        './src/index.ts',
-        name + ' root',
-      );
-    for (const [key, entry] of Object.entries(entries)) {
-      for (const target of typeof entry === 'string' ? [entry] : Object.values(entry)) {
-        const file = resolve(root, directory, target);
-        assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);
-      }
-    }
-  }
-  for (const { directory, exports: entries } of features) {
+  const code = new Map<string, RegExp>([
+    ['.', /^\.\/src\/index\.ts$/],
+    ['./shared', /^\.\/src\/shared\.ts$/],
+    ['./client', /^\.\/src\/client\.ts$/],
+    ['./frontend/browser', /^\.\/src\/browser\.tsx?$/],
+  ]);
+  for (const { directory, exports: entries = {} } of features) {
     for (const guide of ['README.md', 'README.zh.md', 'README.i18n.yaml'])
       assert.ok(existsSync(join(root, directory, guide)), directory + ': missing ' + guide);
-    if (!entries?.['.']) continue;
-    const file = join(root, directory, 'src/index.ts');
-    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    for (const statement of source.statements) {
-      if (ts.isExportDeclaration(statement))
-        assert.ok(
-          statement.exportClause && ts.isNamedExports(statement.exportClause),
-          file + ' must explicitly name public exports',
-        );
+    for (const [key, entry] of Object.entries(entries)) {
+      const target = typeof entry === 'string' ? entry : Object.values(entry)[0]!;
+      const reason = directory + ': ' + key;
+      assert.ok(existsSync(join(root, directory, target)), reason);
+      const rule = code.get(key);
+      if (!rule) {
+        assert.ok(key === './icon' || /^\.\/locale\/(en|zh)\.json$/.test(key), reason);
+        assert.equal(entry, key === './icon' ? './icon.svg' : key, reason);
+        continue;
+      }
+      assert.match(target, rule, reason);
+      if (typeof entry !== 'string') {
+        for (const [condition, path] of Object.entries(entry)) {
+          assert.ok(['types', 'node', 'browser', 'default'].includes(condition), reason);
+          assert.equal(path, target, reason);
+        }
+      }
+      if (key === './frontend/browser')
+        assert.ok(typeof entry !== 'string' && entry.browser && !entryTarget(entry, 'node'), reason);
+      const file = join(root, directory, target);
+      for (const statement of ts.createSourceFile(
+        file,
+        readFileSync(file, 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+      ).statements)
+        if (ts.isExportDeclaration(statement))
+          assert.ok(statement.exportClause && ts.isNamedExports(statement.exportClause), reason);
     }
   }
 });

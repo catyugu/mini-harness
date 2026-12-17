@@ -1,10 +1,5 @@
-import {
-  defineRemoteService,
-  endpoint,
-  Type,
-  type OutputOf,
-  type Remote,
-} from '@mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 export const skillsRemote = defineRemoteService('remote.skills', {
   list: endpoint({
     method: 'GET',

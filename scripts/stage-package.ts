@@ -165,4 +165,11 @@ const manifest = {
   exports,
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
-writeReference('dist');
+writeReference(
+  'dist',
+  new Map(
+    entries
+      .filter(({ directory }) => directory.startsWith('packages/'))
+      .map(({ specifier, directory }) => [specifier, resolve('dist/types', directory)]),
+  ),
+);

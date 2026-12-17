@@ -1,7 +1,7 @@
 import { Service, type Context } from '@mini-harness/cordis';
 import { createRoot } from 'react-dom/client';
-import { SlotRegistry } from './renderer.ts';
-import { ViewBoundary } from './slot.tsx';
+import { SlotRegistry } from './browser/renderer.ts';
+import { ViewBoundary } from './browser/slot.tsx';
 
 function setup(ctx: Context) {
   const registry = new SlotRegistry(ctx);

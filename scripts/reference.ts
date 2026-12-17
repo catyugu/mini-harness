@@ -17,7 +17,7 @@ const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 const portable = (path: string) => path.split(sep).join('/');
 
 /** The staged manifest, not workspace conventions, defines the available imports. */
-export function writeReference(directory: string) {
+export function writeReference(directory: string, packageRoots: ReadonlyMap<string, string>) {
   const root = resolve(directory);
   const { exports }: { exports: Record<string, Export> } = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
@@ -113,7 +113,8 @@ export function writeReference(directory: string) {
     ['./ui-slots/SlotMap', 'slots'],
     ['./ui-slots/SlotFactoryMap', 'factories'],
   ]);
-  // Follow aliases to the original declarations. Keep an external export at its public boundary.
+  const canonical = new Map<ts.Symbol, string>();
+  // Inspect the original TS symbol: an aliased value or type still belongs to its defining package.
   for (const [entry, target] of Object.entries(exports)) {
     if (typeof target === 'string') continue;
     const source = program.getSourceFile(resolve(root, target.types));
@@ -138,6 +139,15 @@ export function writeReference(directory: string) {
       const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
       if (!symbol.declarations?.length) throw new Error(entry + ': unresolved ' + item.name);
       const local = symbol.declarations.filter((node) => inside(node.getSourceFile()));
+      const owner = packageRoots.get(entry);
+      if (owner) {
+        if (!local.some((node) => resolve(node.getSourceFile().fileName).startsWith(owner + sep)))
+          throw new Error(entry + ': forwards ' + item.name + ' from another package');
+        const address = entry + '/' + item.name;
+        const previous = canonical.get(symbol);
+        if (previous && previous !== address) throw new Error(address + ': already published at ' + previous);
+        canonical.set(symbol, address);
+      }
       // A declaration merge can span packages. Index the original registry symbol,
       // not an interface that happens to have the same spelling in a source file.
       const group = registries.get(entry + '/' + item.name);

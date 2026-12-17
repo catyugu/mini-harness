@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { RecordViewProps } from '@mini-harness/conversation-view/client';
 import type { PropsLocale } from '@mini-harness/ui-slots';
-import css from './style.module.css';
+import css from './browser/style.module.css';
 import { DisclosureRow } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
-import { en, zh } from './locale.ts';
+import { en, zh } from './browser/locale.ts';
 
 function summarize(text: string, running: boolean) {
   text = text.trim();

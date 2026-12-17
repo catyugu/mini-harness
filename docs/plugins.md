@@ -52,7 +52,8 @@ Define the complete wire contract in a browser-safe module. Matching the service
 
 ```ts
 // shared.ts (ordinary browser-safe module)
-import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type Remote } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 
 export const status = defineRemoteService('remote.example-package/status', {
   read: endpoint({

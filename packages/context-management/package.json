@@ -14,6 +14,7 @@
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "react": "19.3.1",
-    "@mini-harness/plugin-config": "workspace:*"
+    "@mini-harness/plugin-config": "workspace:*",
+    "typebox": "1.3.27"
   }
 }

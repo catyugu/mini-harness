@@ -8,7 +8,7 @@ import {
 import { LocaleConfigSchema } from '@mini-harness/locale-preference/shared';
 import { ChoiceField } from '@mini-harness/ui-primitives';
 import { useEffect } from 'react';
-import { LocaleRuntime } from './runtime.ts';
+import { LocaleRuntime } from './browser/runtime.ts';
 import { en, zh } from '@mini-harness/ui-slots';
 
 function setup(ctx: Context) {

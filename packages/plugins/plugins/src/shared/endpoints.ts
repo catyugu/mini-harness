@@ -1,10 +1,5 @@
-import {
-  defineRemoteService,
-  endpoint,
-  Type,
-  type Remote,
-  type Static,
-} from '@mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { Type, type Static } from 'typebox';
 const text = Type.Union([
   Type.String(),
   Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) }),

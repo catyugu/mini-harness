@@ -1,4 +1,5 @@
-import { endpoint, Type } from '@mini-harness/transport/shared';
+import { endpoint } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 
 export const patchSettings = endpoint({
   method: 'PATCH',

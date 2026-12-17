@@ -1,10 +1,5 @@
-import {
-  Type,
-  type Static,
-  defineRemoteService,
-  endpoint,
-  type Remote,
-} from '@mini-harness/transport/shared';
+import { Type, type Static } from 'typebox';
+import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 
 export const modes = ['off', 'recovery', 'loop'] as const;

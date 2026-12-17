@@ -1,5 +1,6 @@
 import { ModelOptionsProperties } from '@mini-harness/llm';
-import { endpoint, Type } from '@mini-harness/transport/shared';
+import { endpoint } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import { SessionRecordSchema, SessionSearchResultSchema } from '@mini-harness/session-data';
 import {
   SubmissionTarget,

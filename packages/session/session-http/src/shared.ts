@@ -1,4 +1,5 @@
-import { endpoint, Type } from '@mini-harness/transport/shared';
+import { endpoint } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import { SessionRecordSchema } from '@mini-harness/session-data';
 const id = { id: Type.String() };
 const empty = Type.Object({}, { additionalProperties: false });

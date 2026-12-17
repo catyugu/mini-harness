@@ -1,5 +1,6 @@
 import type { FileView } from '@mini-harness/file-access';
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import { WorkspaceFileInput } from '@mini-harness/workspaces';
 export const filesRemote = defineRemoteService('remote.files', {
   tree: endpoint({

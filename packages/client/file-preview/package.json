@@ -17,6 +17,9 @@
     "@mini-harness/workspace-links": "workspace:*"
   },
   "exports": {
-    "./frontend/browser": "./src/index.ts"
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
+    }
   }
 }

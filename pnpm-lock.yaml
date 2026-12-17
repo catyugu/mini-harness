@@ -276,6 +276,9 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/agent/skills-http:
     dependencies:
@@ -567,6 +570,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/attachments/attachment-local:
     dependencies:
@@ -660,6 +666,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/background:
     dependencies:
@@ -696,6 +705,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/client/file-preview:
     dependencies:
@@ -828,6 +840,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/client/ui-slots:
     dependencies:
@@ -869,6 +884,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/conversation/agent-reasoning:
     dependencies:
@@ -983,6 +1001,9 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/conversation/client-sessions:
     dependencies:
@@ -1091,6 +1112,9 @@ importers:
       '@mini-harness/transcript-view':
         specifier: workspace:*
         version: link:../transcript-view
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
     devDependencies:
       '@mini-harness/model-audit':
         specifier: workspace:*
@@ -1185,6 +1209,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/conversation/conversation-inbox:
     dependencies:
@@ -1353,6 +1380,9 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/conversation/live-record:
     dependencies:
@@ -1518,6 +1548,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/conversation/session-event:
     dependencies:
@@ -1611,6 +1644,9 @@ importers:
       '@mini-harness/tool-journal':
         specifier: workspace:*
         version: link:../tool-journal
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/conversation/text-delta: {}
 
@@ -1682,6 +1718,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/conversation/tool-policy-http:
     dependencies:
@@ -1751,6 +1790,9 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/files/file-upload:
     dependencies:
@@ -1796,6 +1838,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/files/files-http:
     dependencies:
@@ -1844,6 +1889,9 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/git-diff:
     dependencies:
@@ -1886,6 +1934,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/inspect:
     dependencies:
@@ -1964,6 +2015,9 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/model/context-controls:
     dependencies:
@@ -2051,12 +2105,18 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/model/llm:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/model/model-catalog:
     dependencies:
@@ -2090,6 +2150,9 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/model/model-request:
     dependencies:
@@ -2144,6 +2207,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/model/pi-administration:
     dependencies:
@@ -2189,6 +2255,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/model/provider-pi:
     dependencies:
@@ -2219,6 +2288,9 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
     devDependencies:
       '@mini-harness/environment':
         specifier: workspace:*
@@ -2345,9 +2417,6 @@ importers:
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../../platform/plugin-config
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -2405,6 +2474,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/plugins/profile-scopes:
     dependencies:
@@ -2498,6 +2570,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/session/record-presentation:
     dependencies:
@@ -2525,6 +2600,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/session/session-fs:
     dependencies:
@@ -2579,6 +2657,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/session/session-jsonl:
     dependencies:
@@ -2721,6 +2802,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/skills:
     dependencies:
@@ -2745,6 +2829,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/subagents:
     dependencies:
@@ -2808,6 +2895,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/system/approval-http:
     dependencies:
@@ -2926,6 +3016,9 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/system/terminal:
     dependencies:
@@ -2953,6 +3046,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/system/terminal-command-policy:
     dependencies:
@@ -3028,6 +3124,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/system/workspace-catalog:
     dependencies:
@@ -3142,6 +3241,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/tools/tool-execution:
     dependencies:
@@ -3213,6 +3315,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:..
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/transport/projection-notices:
     dependencies:
@@ -3249,6 +3354,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/workspaces:
     dependencies:
@@ -3270,6 +3378,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   vendor/cordis:
     dependencies:

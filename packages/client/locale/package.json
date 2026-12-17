@@ -4,8 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./frontend/browser": "./src/browser/locale.tsx"
+    ".": {
+      "types": "./src/index.ts"
+    },
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    }
   },
   "dependencies": {
     "react": "19.3.1",

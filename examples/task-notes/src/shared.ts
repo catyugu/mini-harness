@@ -1,4 +1,5 @@
-import { endpoint, Type } from '@catyugu/mini-harness/transport/shared';
+import { endpoint } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 export const ConfigSchema = Type.Object(
   {
     author: Type.String({ default: 'Local', 'x-public': true }),

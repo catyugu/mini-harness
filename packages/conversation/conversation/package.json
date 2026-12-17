@@ -33,7 +33,8 @@
     "@mini-harness/transcript-view": "workspace:*",
     "@mini-harness/conversation-submission": "workspace:*",
     "@mini-harness/live-record": "workspace:*",
-    "@mini-harness/tool-display": "workspace:*"
+    "@mini-harness/tool-display": "workspace:*",
+    "typebox": "1.3.27"
   },
   "devDependencies": {
     "@mini-harness/model-audit": "workspace:*",

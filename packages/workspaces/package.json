@@ -13,8 +13,7 @@
       "browser": "./src/browser.ts"
     },
     "./client": {
-      "types": "./src/client.ts",
-      "browser": "./src/client.ts"
+      "types": "./src/client.ts"
     }
   },
   "dependencies": {
@@ -23,6 +22,7 @@
     "@mini-harness/scopes": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "typebox": "1.3.27"
   }
 }

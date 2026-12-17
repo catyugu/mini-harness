@@ -1,7 +1,7 @@
 import { Service, type Context, type Fiber } from '@mini-harness/cordis';
+import { Check } from 'typebox/value';
+import { Type } from 'typebox';
 import {
-  Check,
-  Type,
   endpointUrl,
   InvalidResponse,
   parseOutput,
