@@ -48,7 +48,7 @@ Context splices replace effective messages without changing full history. Displa
 
 [Conversation](../packages/conversation/conversation/README.md) persists accepted inputs, acknowledgements and pauses independently of the selected branch. Stop pauses automatic delivery across restarts. A new user input can resume it. `runs/history` tracks admission and settlement. At startup an unfinished Run is only a candidate for recovery. The instance that acquires the writer checks the latest log again before marking it interrupted. Live writers and already settled Runs are left alone. Retry before delivery reuses the accepted message; after delivery it continues the branch.
 
-`runs/model-requests` records request settings and `taskId` before streaming, including independent manual compaction. Attempts reference the request and can add timing and provider usage. [Model Audit](../packages/conversation/model-audit/README.md) stores replay data separately, referring to content-addressed tool schemas and message changes.
+`runs/model-requests` records request settings and `taskId` before streaming, including independent manual compaction. Attempts reference the request and can add timing and provider usage. [Model Audit](../packages/model/model-audit/README.md) stores replay data separately, referring to content-addressed tool schemas and message changes.
 
 ## Export and deletion
 

@@ -1,0 +1,21 @@
+{
+  "name": "@mini-harness/message-actions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
+    },
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/conversation-view": "workspace:*"
+  }
+}

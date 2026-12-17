@@ -48,7 +48,7 @@
 
 [对话](../packages/conversation/conversation/README.zh.md)独立于选中分支持久化已受理输入、确认和暂停状态。停止会暂停自动投递，重启后仍然有效。用户的新输入可以恢复投递。`runs/history` 记录受理和结束状态。启动时先找出可能未完成的 Run，获取写入租约后重读最新日志，确认仍未完成才标记为中断。其他实例正在写入的对话和已结束的 Run 不受影响。投递前重试复用原受理消息，投递后沿当前分支继续。
 
-`runs/model-requests` 在流式调用前记录请求设置和 `taskId`，也涵盖独立的手动压缩。各次尝试引用请求，可以添加耗时和提供方用量。[模型审计](../packages/conversation/model-audit/README.zh.md)单独保存重放数据，引用按内容寻址的工具模式和消息变化。
+`runs/model-requests` 在流式调用前记录请求设置和 `taskId`，也涵盖独立的手动压缩。各次尝试引用请求，可以添加耗时和提供方用量。[模型审计](../packages/model/model-audit/README.zh.md)单独保存重放数据，引用按内容寻址的工具模式和消息变化。
 
 ## 导出与删除
 

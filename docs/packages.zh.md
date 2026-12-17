@@ -4,7 +4,7 @@
 
 通过这些链接查找行为归属。源码分组不是公开导入路径。要核对准确声明，请在[文档工具](../packages/documentation/README.zh.md)中打开 `modules`。组合和运行时边界见[架构](architecture.zh.md)。
 
-按源码目录浏览：[agent](../packages/agent/README.zh.md)、[app](../packages/app/README.zh.md)、[attachments](../packages/attachments/README.zh.md)、[client](../packages/client/README.zh.md)、[conversation](../packages/conversation/README.zh.md)、[files](../packages/files/README.zh.md)、[model](../packages/model/README.zh.md)、[plugins](../packages/plugins/README.zh.md)、[session](../packages/session/README.zh.md)、[system](../packages/system/README.zh.md)、[tooling](../packages/tooling/README.zh.md)。
+按源码目录浏览：[agent](../packages/agent/README.zh.md)、[app](../packages/app/README.zh.md)、[attachments](../packages/attachments/README.zh.md)、[client](../packages/client/README.zh.md)、[conversation](../packages/conversation/README.zh.md)、[files](../packages/files/README.zh.md)、[model](../packages/model/README.zh.md)、[plugins](../packages/plugins/README.zh.md)、[session](../packages/session/README.zh.md)、[approval](../packages/approval/README.zh.md)、[background](../packages/background/README.zh.md)、[process](../packages/process/README.zh.md)、[skills](../packages/skills/README.zh.md)、[terminal](../packages/terminal/README.zh.md)、[tools](../packages/tools/README.zh.md)、[workspaces](../packages/workspaces/README.zh.md)、[tooling](../packages/tooling/README.zh.md)。
 
 ## Profile 与平台
 
@@ -26,8 +26,8 @@
 - [agent](../packages/agent/agent/README.zh.md): 模型轮次和执行事件
 - [prompt](../packages/agent/prompt/README.zh.md): 作用域提示词组装
 - [prompt-defaults](../packages/agent/prompt-defaults/README.zh.md): 默认指令
-- [tools](../packages/tools/README.zh.md): 按作用域注册和调用工具
-- [background](../packages/background/README.zh.md): 独立工具任务
+- [tools](../packages/tools/tools/README.zh.md): 按作用域注册和调用工具
+- [background](../packages/background/background/README.zh.md): 独立工具任务
 - [subagents](../packages/subagents/README.zh.md): 子会话和委派
 - [auto-continue](../packages/auto-continue/README.zh.md): 恢复和有界后续工作
 - [context-management](../packages/context-management/README.zh.md): 请求预算和压缩
@@ -40,7 +40,7 @@
 - [provider-pi](../packages/model/provider-pi/README.zh.md): Pi 连接和管理
 - [model-selection](../packages/model/model-selection/README.zh.md): 模型选择策略
 - [model-preference](../packages/model/model-preference/README.zh.md): 最近显式选择的模型
-- [model-audit](../packages/conversation/model-audit/README.zh.md): 模型请求重放
+- [model-audit](../packages/model/model-audit/README.zh.md): 模型请求重放
 
 ## 对话与持久化
 
@@ -50,13 +50,13 @@
 - [input](../packages/conversation/input/README.zh.md): 消息准备与展示数据
 - [sending-mode](../packages/conversation/sending-mode/README.zh.md): 默认投递模式
 - [conversation-title](../packages/conversation/conversation-title/README.zh.md): 初始标题和生成标题
-- [agent-reasoning](../packages/conversation/agent-reasoning/README.zh.md): 推理记录和渲染
-- [tool-policy](../packages/conversation/tool-policy/README.zh.md): 工具权限
-- [session-helper](../packages/client/session-helper/README.zh.md): 复制、编辑和分叉
+- [agent-reasoning](../packages/agent/agent-reasoning/README.zh.md): 推理记录和渲染
+- [tool-policy](../packages/tools/tool-policy/README.zh.md): 工具权限
+- [message-actions](../packages/conversation/message-actions/README.zh.md): 复制、编辑和分叉
 
 ## 工作区与操作系统
 
-- [workspaces](../packages/workspaces/README.zh.md): 已注册的根目录和作用域
+- [workspaces](../packages/workspaces/workspaces/README.zh.md): 已注册的根目录和作用域
 - [file-access](../packages/files/file-access/README.zh.md): 文件系统操作
 - [files](../packages/files/files/README.zh.md): 智能体文件工具和浏览器目录树
 - [attachments](../packages/attachments/README.zh.md)：共享原件、上传草稿与历史访问
@@ -64,9 +64,9 @@
 - [file-preview](../packages/files/file-preview/README.zh.md): 预览和下载
 - [git-diff](../packages/git-diff/README.zh.md): 只读更改检查
 - [skills](../packages/skills/skills/README.zh.md): 指令发现和加载
-- [process](../packages/system/process/README.zh.md): 进程和伪终端生命周期
-- [terminal](../packages/system/terminal/README.zh.md): 命令和持久终端
-- [approval](../packages/system/terminal/approval/README.zh.md): 审批请求和授权
+- [process](../packages/process/process/README.zh.md): 进程和伪终端生命周期
+- [terminal](../packages/terminal/terminal/README.zh.md): 命令和持久终端
+- [approval](../packages/approval/approval/README.zh.md): 审批请求和授权
 
 ## 浏览器与传输
 

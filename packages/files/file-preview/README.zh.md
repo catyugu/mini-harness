@@ -8,7 +8,7 @@ Web 条目 `file-preview` 启用只读预览与下载。浏览器插件从 `@cat
 ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' });
 ```
 
-- `workspace` 使用工作区 ID 和相对路径，由[工作区](../../workspaces/README.zh.md)选择文件访问服务。再次打开相同的规范路径会选中已有标签页。
+- `workspace` 使用工作区 ID 和相对路径，由[工作区](../../workspaces/workspaces/README.zh.md)选择文件访问服务。再次打开相同的规范路径会选中已有标签页。
 - `remote` 使用资源所有者提供的已授权下载路径和文件元数据。媒体在查看器中打开，其他附件使用标签页或对话框。关闭预览不会删除[附件服务](../../attachments/attachments/README.zh.md)保存的数据。
 - `memory` 使用调用方持有的数据、稳定键和中止信号。中止时关闭标签页或对话框。不同调用方生命周期之间不共享数据。
 

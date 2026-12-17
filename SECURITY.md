@@ -12,7 +12,7 @@ English | [中文](SECURITY.zh.md)
 
 ## Approval
 
-With both Terminal Approval Policy and [Approval](packages/system/terminal/approval/README.md) enabled, Ask when needed prompts for recognized dangerous commands and interactive terminal openings. Detection is heuristic. A remembered command grant covers the exact interpreter, working directory and command. Opening a terminal grants subsequent interactive input. Fresh child conversations need their own grants; forks copy durable grants and then change independently.
+With both Terminal Approval Policy and [Approval](packages/approval/approval/README.md) enabled, Ask when needed prompts for recognized dangerous commands and interactive terminal openings. Detection is heuristic. A remembered command grant covers the exact interpreter, working directory and command. Opening a terminal grants subsequent interactive input. Fresh child conversations need their own grants; forks copy durable grants and then change independently.
 
 Full trust or disabling either plugin removes prompts, not the independent Tool Access check. When an interrupted command has no committed result, verify its effects before retrying. Restart does not automatically rerun the tool.
 

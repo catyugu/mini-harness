@@ -4,7 +4,7 @@ English | [中文](packages.zh.md)
 
 Use these links to find who owns a behavior. Source grouping is not a public import path. For exact declarations, open `modules` in [Documentation](../packages/documentation/README.md). For composition and runtime boundaries see [architecture](architecture.md).
 
-Browse by source directory: [agent](../packages/agent/README.md), [app](../packages/app/README.md), [attachments](../packages/attachments/README.md), [client](../packages/client/README.md), [conversation](../packages/conversation/README.md), [files](../packages/files/README.md), [model](../packages/model/README.md), [plugins](../packages/plugins/README.md), [session](../packages/session/README.md), [system](../packages/system/README.md), [tooling](../packages/tooling/README.md).
+Browse by source directory: [agent](../packages/agent/README.md), [app](../packages/app/README.md), [attachments](../packages/attachments/README.md), [client](../packages/client/README.md), [conversation](../packages/conversation/README.md), [files](../packages/files/README.md), [model](../packages/model/README.md), [plugins](../packages/plugins/README.md), [session](../packages/session/README.md), [approval](../packages/approval/README.md), [background](../packages/background/README.md), [process](../packages/process/README.md), [skills](../packages/skills/README.md), [terminal](../packages/terminal/README.md), [tools](../packages/tools/README.md), [workspaces](../packages/workspaces/README.md), [tooling](../packages/tooling/README.md).
 
 ## Profiles and platform
 
@@ -26,8 +26,8 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [agent](../packages/agent/agent/README.md): Model turns and execution events
 - [prompt](../packages/agent/prompt/README.md): Scoped prompt assembly
 - [prompt-defaults](../packages/agent/prompt-defaults/README.md): Default instructions
-- [tools](../packages/tools/README.md): Scoped tool registration and invocation
-- [background](../packages/background/README.md): Independent tool jobs
+- [tools](../packages/tools/tools/README.md): Scoped tool registration and invocation
+- [background](../packages/background/background/README.md): Independent tool jobs
 - [subagents](../packages/subagents/README.md): Child sessions and delegation
 - [auto-continue](../packages/auto-continue/README.md): Recovery and bounded follow-ups
 - [context-management](../packages/context-management/README.md): Request budgets and compaction
@@ -40,7 +40,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [provider-pi](../packages/model/provider-pi/README.md): Pi connections and administration
 - [model-selection](../packages/model/model-selection/README.md): Model selection policy
 - [model-preference](../packages/model/model-preference/README.md): Recent explicit model choice
-- [model-audit](../packages/conversation/model-audit/README.md): Model request replay
+- [model-audit](../packages/model/model-audit/README.md): Model request replay
 
 ## Conversation and persistence
 
@@ -50,13 +50,13 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [input](../packages/conversation/input/README.md): Message preparation and presentation data
 - [sending-mode](../packages/conversation/sending-mode/README.md): Default delivery mode
 - [conversation-title](../packages/conversation/conversation-title/README.md): Initial and generated titles
-- [agent-reasoning](../packages/conversation/agent-reasoning/README.md): Reasoning records and rendering
-- [tool-policy](../packages/conversation/tool-policy/README.md): Tool access
-- [session-helper](../packages/client/session-helper/README.md): Copy, edit and fork actions
+- [agent-reasoning](../packages/agent/agent-reasoning/README.md): Reasoning records and rendering
+- [tool-policy](../packages/tools/tool-policy/README.md): Tool access
+- [message-actions](../packages/conversation/message-actions/README.md): Copy, edit and fork actions
 
 ## Workspace and operating system
 
-- [workspaces](../packages/workspaces/README.md): Registered roots and scope
+- [workspaces](../packages/workspaces/workspaces/README.md): Registered roots and scope
 - [file-access](../packages/files/file-access/README.md): Filesystem operations
 - [files](../packages/files/files/README.md): Agent file tools and browser tree
 - [attachments](../packages/attachments/README.md): Shared originals, upload drafts and history access
@@ -64,9 +64,9 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [file-preview](../packages/files/file-preview/README.md): Previews and downloads
 - [git-diff](../packages/git-diff/README.md): Read-only change inspection
 - [skills](../packages/skills/skills/README.md): Instruction discovery and loading
-- [process](../packages/system/process/README.md): Process and PTY lifetime
-- [terminal](../packages/system/terminal/README.md): Commands and persistent terminals
-- [approval](../packages/system/terminal/approval/README.md): Approval requests and grants
+- [process](../packages/process/process/README.md): Process and PTY lifetime
+- [terminal](../packages/terminal/terminal/README.md): Commands and persistent terminals
+- [approval](../packages/approval/approval/README.md): Approval requests and grants
 
 ## Browser and transport
 

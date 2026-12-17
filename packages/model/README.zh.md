@@ -18,3 +18,7 @@
 | [context-controls](context-controls/README.zh.md)         | 为会话与插件设置提供相同的压缩比例、摘要模型和表单控件；导入组件不会注册插件。           |
 | [context-status](context-status/README.zh.md)             | 显示分支用量，并打开会话的压缩设置。挂载视图不会激活插件配置，也不会改动会话。           |
 | [context-settings](context-settings/README.zh.md)         | 编辑当前上下文提供者的持久插件配置，不持有会话弹层及统计。                               |
+
+- [model-audit](model-audit/README.zh.md): 记录诊断信息，可选存储请求重放数据。
+- [model-context](model-context/README.zh.md): 将选定分支投影为模型消息，不复制会话记录。
+- [model-request-history](model-request-history/README.zh.md): 记录模型调用尝试，查询原请求参数。

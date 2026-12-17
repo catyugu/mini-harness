@@ -86,7 +86,7 @@ importers:
         version: link:vendor/cordis-loader
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:packages/platform/environment
+        version: link:packages/app/environment
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:packages/platform/file-lease
@@ -107,13 +107,13 @@ importers:
         version: link:packages/model/llm
       '@mini-harness/model-audit':
         specifier: workspace:*
-        version: link:packages/conversation/model-audit
+        version: link:packages/model/model-audit
       '@mini-harness/model-context':
         specifier: workspace:*
-        version: link:packages/conversation/model-context
+        version: link:packages/model/model-context
       '@mini-harness/model-request-history':
         specifier: workspace:*
-        version: link:packages/conversation/model-request-history
+        version: link:packages/model/model-request-history
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:packages/platform/operation-error
@@ -125,7 +125,7 @@ importers:
         version: link:packages/model/pi-administration
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:packages/platform/plugin-config
+        version: link:packages/plugins/plugin-config
       '@mini-harness/plugins':
         specifier: workspace:*
         version: link:packages/plugins/plugins
@@ -149,7 +149,7 @@ importers:
         version: link:packages/session/session-data
       '@mini-harness/session-event':
         specifier: workspace:*
-        version: link:packages/conversation/session-event
+        version: link:packages/session/session-event
       '@mini-harness/session-jsonl':
         specifier: workspace:*
         version: link:packages/session/session-jsonl
@@ -170,13 +170,13 @@ importers:
         version: link:packages/tools/tool-invocation
       '@mini-harness/tool-journal':
         specifier: workspace:*
-        version: link:packages/conversation/tool-journal
+        version: link:packages/tools/tool-journal
       '@mini-harness/tool-presentation':
         specifier: workspace:*
         version: link:packages/tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:packages/tools
+        version: link:packages/tools/tools
       '@mini-harness/transcript-view':
         specifier: workspace:*
         version: link:packages/conversation/transcript-view
@@ -227,10 +227,82 @@ importers:
         version: link:../../tools/tool-execution
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../tools/tools
       react:
         specifier: 19.3.1
         version: 19.3.1
+
+  packages/agent/agent-reasoning:
+    dependencies:
+      '@mini-harness/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@mini-harness/conversation-view':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-view
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/frontend-contribution':
+        specifier: workspace:*
+        version: link:../../app/frontend-contribution
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../../session/record-presentation
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/agent/agent-runner:
+    dependencies:
+      '@mini-harness/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/model-context':
+        specifier: workspace:*
+        version: link:../../model/model-context
+      '@mini-harness/model-request':
+        specifier: workspace:*
+        version: link:../../model/model-request
+      '@mini-harness/model-request-history':
+        specifier: workspace:*
+        version: link:../../model/model-request-history
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../../session/record-presentation
+      '@mini-harness/run-execution':
+        specifier: workspace:*
+        version: link:../../conversation/run-execution
+      '@mini-harness/run-hooks':
+        specifier: workspace:*
+        version: link:../../conversation/run-hooks
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/session-transcript':
+        specifier: workspace:*
+        version: link:../../conversation/session-transcript
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../../session/sessions
+      '@mini-harness/tool-display':
+        specifier: workspace:*
+        version: link:../../tools/tool-display
 
   packages/agent/prompt:
     dependencies:
@@ -269,7 +341,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
@@ -278,7 +350,7 @@ importers:
         version: link:../../model/model-request
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../../plugins/plugin-config
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../../plugins/plugin-configuration
@@ -313,6 +385,21 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
+  packages/app/environment:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+
+  packages/app/frontend-contribution:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/cordis-loader':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-loader
+
   packages/app/headless:
     dependencies:
       '@mini-harness/abort-wait':
@@ -329,7 +416,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../environment
       '@mini-harness/profile':
         specifier: workspace:*
         version: link:../profile
@@ -338,13 +425,13 @@ importers:
         version: link:../../session/sessions
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
 
   packages/app/host:
     dependencies:
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../environment
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../platform/file-lease
@@ -354,6 +441,8 @@ importers:
       '@mini-harness/profile':
         specifier: workspace:*
         version: link:../profile
+
+  packages/app/module-resolution: {}
 
   packages/app/profile:
     dependencies:
@@ -371,7 +460,7 @@ importers:
         version: link:../../../vendor/cordis-loader
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../environment
       '@mini-harness/json-file':
         specifier: workspace:*
         version: link:../../platform/json-file
@@ -398,13 +487,13 @@ importers:
         version: link:../../transport/http-response
       '@mini-harness/module-resolution':
         specifier: workspace:*
-        version: link:../../platform/module-resolution
+        version: link:../module-resolution
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../../plugins/plugin-config
       '@mini-harness/profile':
         specifier: workspace:*
         version: link:../profile
@@ -426,6 +515,105 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+
+  packages/approval/approval:
+    dependencies:
+      '@mini-harness/conversation-composer':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-composer
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/localized-text':
+        specifier: workspace:*
+        version: link:../../platform/localized-text
+      '@mini-harness/plugin-config':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-config
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../../tools/tools
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+
+  packages/approval/approval-http:
+    dependencies:
+      '@mini-harness/approval':
+        specifier: workspace:*
+        version: link:../approval
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+
+  packages/approval/approval-settings:
+    dependencies:
+      '@mini-harness/approval':
+        specifier: workspace:*
+        version: link:../approval
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/plugin-configuration':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-configuration
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/approval/session-approval:
+    dependencies:
+      '@mini-harness/approval':
+        specifier: workspace:*
+        version: link:../approval
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/frontend-contribution':
+        specifier: workspace:*
+        version: link:../../app/frontend-contribution
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/plugin-config':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-config
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../../tools/tools
 
   packages/attachments/attachment-card:
     dependencies:
@@ -467,7 +655,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/image-format':
         specifier: workspace:*
         version: link:../../platform/image-format
@@ -515,7 +703,7 @@ importers:
         version: link:../../files/file-upload
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/image-format':
         specifier: workspace:*
         version: link:../../platform/image-format
@@ -539,7 +727,7 @@ importers:
         version: link:../../client/ui-slots
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -563,7 +751,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../../app/environment
       '@mini-harness/file-upload':
         specifier: workspace:*
         version: link:../../files/file-upload
@@ -605,13 +793,13 @@ importers:
         version: link:../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../platform/frontend-contribution
+        version: link:../app/frontend-contribution
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../platform/operation-error
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../platform/plugin-config
+        version: link:../plugins/plugin-config
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../plugins/plugin-configuration
@@ -620,7 +808,7 @@ importers:
         version: link:../session/session-log
       '@mini-harness/session-selection':
         specifier: workspace:*
-        version: link:../conversation/session-selection
+        version: link:../session/session-selection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../conversation/session-transcript
@@ -629,7 +817,7 @@ importers:
         version: link:../settings
       '@mini-harness/tool-journal':
         specifier: workspace:*
-        version: link:../conversation/tool-journal
+        version: link:../tools/tool-journal
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
@@ -649,41 +837,86 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/background:
+  packages/background/background:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
-        version: link:../../vendor/cordis
+        version: link:../../../vendor/cordis
       '@mini-harness/llm':
         specifier: workspace:*
-        version: link:../model/llm
+        version: link:../../model/llm
       '@mini-harness/session-selection':
         specifier: workspace:*
-        version: link:../conversation/session-selection
+        version: link:../../session/session-selection
       '@mini-harness/tasks':
         specifier: workspace:*
-        version: link:../tasks
+        version: link:../../tasks
       '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../tool-presentation
+        version: link:../../tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../tools
+        version: link:../../tools/tools
       '@mini-harness/transport':
         specifier: workspace:*
-        version: link:../transport
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../client/ui-primitives
+        version: link:../../client/ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
-        version: link:../client/ui-runtime
+        version: link:../../client/ui-runtime
       '@mini-harness/ui-slots':
         specifier: workspace:*
-        version: link:../client/ui-slots
+        version: link:../../client/ui-slots
       react:
         specifier: 19.3.1
         version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+
+  packages/background/background-http:
+    dependencies:
+      '@mini-harness/background':
+        specifier: workspace:*
+        version: link:../background
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+
+  packages/background/background-jobs:
+    dependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
+      '@mini-harness/background':
+        specifier: workspace:*
+        version: link:../background
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../../conversation/conversation
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../../session/sessions
+      '@mini-harness/tasks':
+        specifier: workspace:*
+        version: link:../../tasks
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../../tools/tools
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -716,10 +949,10 @@ importers:
         version: link:../ui-slots
       '@mini-harness/workspace-links':
         specifier: workspace:*
-        version: link:../workspace-links
+        version: link:../../workspaces/workspace-links
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -744,24 +977,6 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/client/session-helper:
-    dependencies:
-      '@mini-harness/conversation-view':
-        specifier: workspace:*
-        version: link:../../conversation/conversation-view
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
@@ -829,8 +1044,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
 
-  packages/client/workspace-links: {}
-
   packages/context-management:
     dependencies:
       '@mini-harness/cordis':
@@ -841,7 +1054,7 @@ importers:
         version: link:../model/llm
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../platform/plugin-config
+        version: link:../plugins/plugin-config
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
@@ -851,153 +1064,6 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
-
-  packages/conversation/agent-reasoning:
-    dependencies:
-      '@mini-harness/agent':
-        specifier: workspace:*
-        version: link:../../agent/agent
-      '@mini-harness/conversation-view':
-        specifier: workspace:*
-        version: link:../conversation-view
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/frontend-contribution':
-        specifier: workspace:*
-        version: link:../../platform/frontend-contribution
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../../session/record-presentation
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../../client/ui-primitives
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../../client/ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/conversation/agent-runner:
-    dependencies:
-      '@mini-harness/agent':
-        specifier: workspace:*
-        version: link:../../agent/agent
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/model-context':
-        specifier: workspace:*
-        version: link:../model-context
-      '@mini-harness/model-request':
-        specifier: workspace:*
-        version: link:../../model/model-request
-      '@mini-harness/model-request-history':
-        specifier: workspace:*
-        version: link:../model-request-history
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../../session/record-presentation
-      '@mini-harness/run-execution':
-        specifier: workspace:*
-        version: link:../run-execution
-      '@mini-harness/run-hooks':
-        specifier: workspace:*
-        version: link:../run-hooks
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-      '@mini-harness/session-transcript':
-        specifier: workspace:*
-        version: link:../session-transcript
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
-      '@mini-harness/tool-display':
-        specifier: workspace:*
-        version: link:../tool-display
-
-  packages/conversation/background-http:
-    dependencies:
-      '@mini-harness/background':
-        specifier: workspace:*
-        version: link:../../background
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-
-  packages/conversation/background-jobs:
-    dependencies:
-      '@mini-harness/abort-wait':
-        specifier: workspace:*
-        version: link:../../platform/abort-wait
-      '@mini-harness/background':
-        specifier: workspace:*
-        version: link:../../background
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../conversation
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
-      '@mini-harness/tasks':
-        specifier: workspace:*
-        version: link:../../tasks
-      '@mini-harness/tool-invocation':
-        specifier: workspace:*
-        version: link:../../tools/tool-invocation
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../tools
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
-
-  packages/conversation/client-sessions:
-    dependencies:
-      '@mini-harness/conversation-http':
-        specifier: workspace:*
-        version: link:../conversation-http
-      '@mini-harness/conversation-stream':
-        specifier: workspace:*
-        version: link:../conversation-stream
-      '@mini-harness/conversation-submission':
-        specifier: workspace:*
-        version: link:../conversation-submission
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/session-data':
-        specifier: workspace:*
-        version: link:../../session/session-data
-      '@mini-harness/session-http':
-        specifier: workspace:*
-        version: link:../../session/session-http
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
 
   packages/conversation/conversation:
     dependencies:
@@ -1024,19 +1090,19 @@ importers:
         version: link:../input
       '@mini-harness/live-record':
         specifier: workspace:*
-        version: link:../live-record
+        version: link:../../session/live-record
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
+      '@mini-harness/record-owner':
+        specifier: workspace:*
+        version: link:../../session/record-owner
       '@mini-harness/record-presentation':
         specifier: workspace:*
         version: link:../../session/record-presentation
-      '@mini-harness/record-source':
-        specifier: workspace:*
-        version: link:../record-source
       '@mini-harness/run-execution':
         specifier: workspace:*
         version: link:../run-execution
@@ -1045,10 +1111,10 @@ importers:
         version: link:../../plugins/scopes
       '@mini-harness/session-event':
         specifier: workspace:*
-        version: link:../session-event
+        version: link:../../session/session-event
       '@mini-harness/session-event-delivery':
         specifier: workspace:*
-        version: link:../session-event-delivery
+        version: link:../../session/session-event-delivery
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
@@ -1069,10 +1135,10 @@ importers:
         version: link:../../tasks
       '@mini-harness/tool-display':
         specifier: workspace:*
-        version: link:../tool-display
+        version: link:../../tools/tool-display
       '@mini-harness/tool-journal':
         specifier: workspace:*
-        version: link:../tool-journal
+        version: link:../../tools/tool-journal
       '@mini-harness/transcript-view':
         specifier: workspace:*
         version: link:../transcript-view
@@ -1082,13 +1148,13 @@ importers:
     devDependencies:
       '@mini-harness/model-audit':
         specifier: workspace:*
-        version: link:../model-audit
+        version: link:../../model/model-audit
       '@mini-harness/model-context':
         specifier: workspace:*
-        version: link:../model-context
+        version: link:../../model/model-context
       '@mini-harness/model-request-history':
         specifier: workspace:*
-        version: link:../model-request-history
+        version: link:../../model/model-request-history
       '@mini-harness/session-jsonl':
         specifier: workspace:*
         version: link:../../session/session-jsonl
@@ -1097,13 +1163,13 @@ importers:
         version: link:../../tools/tool-execution
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../tools/tools
 
   packages/conversation/conversation-composer:
     dependencies:
       '@mini-harness/client-sessions':
         specifier: workspace:*
-        version: link:../client-sessions
+        version: link:../../session/client-sessions
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation-stream
@@ -1121,7 +1187,7 @@ importers:
         version: link:../../platform/localized-text
       '@mini-harness/session-selection':
         specifier: workspace:*
-        version: link:../session-selection
+        version: link:../../session/session-selection
       '@mini-harness/transcript-view':
         specifier: workspace:*
         version: link:../transcript-view
@@ -1130,7 +1196,7 @@ importers:
         version: link:../../transport
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
 
   packages/conversation/conversation-http:
     dependencies:
@@ -1148,7 +1214,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../input
@@ -1277,7 +1343,7 @@ importers:
     dependencies:
       '@mini-harness/client-sessions':
         specifier: workspace:*
-        version: link:../client-sessions
+        version: link:../../session/client-sessions
       '@mini-harness/conversation-composer':
         specifier: workspace:*
         version: link:../conversation-composer
@@ -1313,10 +1379,10 @@ importers:
         version: link:../../client/ui-slots
       '@mini-harness/workspace-links':
         specifier: workspace:*
-        version: link:../../client/workspace-links
+        version: link:../../workspaces/workspace-links
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1348,104 +1414,23 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/conversation/live-record:
+  packages/conversation/message-actions:
     dependencies:
-      '@mini-harness/conversation-stream':
+      '@mini-harness/conversation-view':
         specifier: workspace:*
-        version: link:../conversation-stream
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../../session/record-presentation
-      '@mini-harness/session-record-view':
-        specifier: workspace:*
-        version: link:../../session/session-record-view
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
-
-  packages/conversation/model-audit:
-    dependencies:
+        version: link:../conversation-view
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/llm':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/model-context':
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-slots':
         specifier: workspace:*
-        version: link:../model-context
-      '@mini-harness/model-request-history':
-        specifier: workspace:*
-        version: link:../model-request-history
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
-      '@mini-harness/text-delta':
-        specifier: workspace:*
-        version: link:../text-delta
-
-  packages/conversation/model-context:
-    dependencies:
-      '@mini-harness/immutable-json':
-        specifier: workspace:*
-        version: link:../../platform/immutable-json
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../../session/record-presentation
-      '@mini-harness/session-event-delivery':
-        specifier: workspace:*
-        version: link:../session-event-delivery
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
-      '@mini-harness/session-transcript':
-        specifier: workspace:*
-        version: link:../session-transcript
-
-  packages/conversation/model-request-history:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/record-source':
-        specifier: workspace:*
-        version: link:../record-source
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
-
-  packages/conversation/record-source:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-loader
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../../session/record-presentation
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/conversation/run-execution:
     dependencies:
@@ -1463,13 +1448,13 @@ importers:
         version: link:../../model/llm
       '@mini-harness/session-event':
         specifier: workspace:*
-        version: link:../session-event
+        version: link:../../session/session-event
       '@mini-harness/tasks':
         specifier: workspace:*
         version: link:../../tasks
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../tools/tools
 
   packages/conversation/run-hooks:
     dependencies:
@@ -1496,10 +1481,10 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../../plugins/plugin-config
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../../plugins/plugin-configuration
@@ -1516,78 +1501,6 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/conversation/session-event:
-    dependencies:
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-
-  packages/conversation/session-event-delivery:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-      '@mini-harness/session-event':
-        specifier: workspace:*
-        version: link:../session-event
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
-      '@mini-harness/tool-journal':
-        specifier: workspace:*
-        version: link:../tool-journal
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../tools
-
-  packages/conversation/session-selection:
-    dependencies:
-      '@mini-harness/client-sessions':
-        specifier: workspace:*
-        version: link:../client-sessions
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/ui-layout':
-        specifier: workspace:*
-        version: link:../../client/ui-layout
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
-
-  packages/conversation/session-tool-policy:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/tool-policy':
-        specifier: workspace:*
-        version: link:../tool-policy
-
   packages/conversation/session-transcript:
     dependencies:
       '@mini-harness/input':
@@ -1598,7 +1511,7 @@ importers:
         version: link:../../model/llm
       '@mini-harness/session-event-delivery':
         specifier: workspace:*
-        version: link:../session-event-delivery
+        version: link:../../session/session-event-delivery
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
@@ -1607,102 +1520,10 @@ importers:
         version: link:../../session/session-projection
       '@mini-harness/tool-journal':
         specifier: workspace:*
-        version: link:../tool-journal
+        version: link:../../tools/tool-journal
       typebox:
         specifier: 1.3.27
         version: 1.3.27
-
-  packages/conversation/text-delta: {}
-
-  packages/conversation/tool-display:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/live-record':
-        specifier: workspace:*
-        version: link:../live-record
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../../session/record-presentation
-      '@mini-harness/record-source':
-        specifier: workspace:*
-        version: link:../record-source
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../tools
-
-  packages/conversation/tool-journal:
-    dependencies:
-      '@mini-harness/immutable-json':
-        specifier: workspace:*
-        version: link:../../platform/immutable-json
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/session-event':
-        specifier: workspace:*
-        version: link:../session-event
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
-      '@mini-harness/text-delta':
-        specifier: workspace:*
-        version: link:../text-delta
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../tools
-
-  packages/conversation/tool-policy:
-    dependencies:
-      '@mini-harness/conversation-composer':
-        specifier: workspace:*
-        version: link:../conversation-composer
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../../client/ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../../client/ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
-
-  packages/conversation/tool-policy-http:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-      '@mini-harness/tool-policy':
-        specifier: workspace:*
-        version: link:../tool-policy
 
   packages/conversation/transcript-view:
     dependencies:
@@ -1723,7 +1544,7 @@ importers:
         version: link:../../vendor/cordis
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../tools
+        version: link:../tools/tools
 
   packages/files/file-access:
     dependencies:
@@ -1744,7 +1565,7 @@ importers:
         version: link:../file-access
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
@@ -1756,7 +1577,7 @@ importers:
         version: link:../../transport
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -1801,7 +1622,7 @@ importers:
         version: link:../../client/ui-slots
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1822,7 +1643,7 @@ importers:
         version: link:../../transport
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
 
   packages/files/native-file-access:
     dependencies:
@@ -1855,7 +1676,7 @@ importers:
         version: link:../../session/sessions
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../tools/tools
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -1870,13 +1691,13 @@ importers:
         version: link:../files/file-access
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../platform/frontend-contribution
+        version: link:../app/frontend-contribution
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../platform/operation-error
       '@mini-harness/process':
         specifier: workspace:*
-        version: link:../system/process
+        version: link:../process/process
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../plugins/scopes
@@ -1897,7 +1718,7 @@ importers:
         version: link:../client/ui-slots
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../workspaces
+        version: link:../workspaces/workspaces
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1915,22 +1736,22 @@ importers:
         version: link:../../vendor/cordis-include
       '@mini-harness/module-resolution':
         specifier: workspace:*
-        version: link:../platform/module-resolution
+        version: link:../app/module-resolution
       '@mini-harness/path-containment':
         specifier: workspace:*
         version: link:../platform/path-containment
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../platform/plugin-config
+        version: link:../plugins/plugin-config
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../tools
+        version: link:../tools/tools
 
   packages/model/context-compaction:
     dependencies:
       '@mini-harness/agent-runner':
         specifier: workspace:*
-        version: link:../../conversation/agent-runner
+        version: link:../../agent/agent-runner
       '@mini-harness/context-management':
         specifier: workspace:*
         version: link:../../context-management
@@ -1942,25 +1763,25 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
       '@mini-harness/model-context':
         specifier: workspace:*
-        version: link:../../conversation/model-context
+        version: link:../model-context
       '@mini-harness/model-request':
         specifier: workspace:*
         version: link:../model-request
       '@mini-harness/model-request-history':
         specifier: workspace:*
-        version: link:../../conversation/model-request-history
+        version: link:../model-request-history
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../../plugins/plugin-config
       '@mini-harness/record-presentation':
         specifier: workspace:*
         version: link:../../session/record-presentation
@@ -1978,10 +1799,10 @@ importers:
         version: link:../../conversation/session-transcript
       '@mini-harness/tool-journal':
         specifier: workspace:*
-        version: link:../../conversation/tool-journal
+        version: link:../../tools/tool-journal
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../tools/tools
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -2082,6 +1903,30 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
+  packages/model/model-audit:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@mini-harness/model-context':
+        specifier: workspace:*
+        version: link:../model-context
+      '@mini-harness/model-request-history':
+        specifier: workspace:*
+        version: link:../model-request-history
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
+      '@mini-harness/string-delta':
+        specifier: workspace:*
+        version: link:../../platform/string-delta
+
   packages/model/model-catalog:
     dependencies:
       '@mini-harness/cordis':
@@ -2093,6 +1938,30 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
+
+  packages/model/model-context:
+    dependencies:
+      '@mini-harness/immutable-json':
+        specifier: workspace:*
+        version: link:../../platform/immutable-json
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../../session/record-presentation
+      '@mini-harness/session-event-delivery':
+        specifier: workspace:*
+        version: link:../../session/session-event-delivery
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
+      '@mini-harness/session-transcript':
+        specifier: workspace:*
+        version: link:../../conversation/session-transcript
 
   packages/model/model-preference:
     dependencies:
@@ -2110,7 +1979,7 @@ importers:
         version: link:../model-selection
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../../plugins/plugin-config
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
@@ -2129,6 +1998,27 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
+
+  packages/model/model-request-history:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@mini-harness/record-owner':
+        specifier: workspace:*
+        version: link:../../session/record-owner
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
 
   packages/model/model-selection:
     dependencies:
@@ -2149,7 +2039,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
@@ -2197,7 +2087,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
@@ -2258,19 +2148,13 @@ importers:
     devDependencies:
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../../app/environment
 
   packages/platform/abort-wait: {}
 
   packages/platform/atomic-file: {}
 
   packages/platform/content-digest: {}
-
-  packages/platform/environment:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
 
   packages/platform/file-lease:
     dependencies:
@@ -2280,15 +2164,6 @@ importers:
       koffi:
         specifier: 3.1.1
         version: 3.1.1
-
-  packages/platform/frontend-contribution:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-loader
 
   packages/platform/image-format: {}
 
@@ -2308,22 +2183,13 @@ importers:
 
   packages/platform/localized-text: {}
 
-  packages/platform/module-resolution: {}
-
   packages/platform/operation-error: {}
 
   packages/platform/path-containment: {}
 
-  packages/platform/plugin-config:
-    dependencies:
-      '@standard-schema/spec':
-        specifier: 1.1.0
-        version: 1.1.0
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
-
   packages/platform/plugin-icon: {}
+
+  packages/platform/string-delta: {}
 
   packages/platform/yaml-edit:
     dependencies:
@@ -2350,7 +2216,7 @@ importers:
         version: link:../../../vendor/cordis-loader
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../../app/environment
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../platform/file-lease
@@ -2377,10 +2243,19 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../plugin-config
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+
+  packages/plugins/plugin-config:
+    dependencies:
+      '@standard-schema/spec':
+        specifier: 1.1.0
+        version: 1.1.0
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -2425,10 +2300,10 @@ importers:
         version: link:../../../vendor/cordis-include
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/module-resolution':
         specifier: workspace:*
-        version: link:../../platform/module-resolution
+        version: link:../../app/module-resolution
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../scopes
@@ -2484,11 +2359,36 @@ importers:
         specifier: workspace:*
         version: link:../../../vendor/cordis-include
 
+  packages/process/native-process:
+    dependencies:
+      '@lydell/node-pty':
+        specifier: 1.2.0-beta.18
+        version: 1.2.0-beta.18
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/process':
+        specifier: workspace:*
+        version: link:../process
+      koffi:
+        specifier: 3.1.1
+        version: 3.1.1
+    devDependencies:
+      '@mini-harness/cordis-loader':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-loader
+
+  packages/process/process:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+
   packages/questions:
     dependencies:
       '@mini-harness/client-sessions':
         specifier: workspace:*
-        version: link:../conversation/client-sessions
+        version: link:../session/client-sessions
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation/conversation-stream
@@ -2497,7 +2397,7 @@ importers:
         version: link:../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../platform/frontend-contribution
+        version: link:../app/frontend-contribution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
@@ -2506,13 +2406,13 @@ importers:
         version: link:../platform/operation-error
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../platform/plugin-config
+        version: link:../plugins/plugin-config
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../plugins/plugin-configuration
       '@mini-harness/session-event':
         specifier: workspace:*
-        version: link:../conversation/session-event
+        version: link:../session/session-event
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session/session-log
@@ -2527,13 +2427,13 @@ importers:
         version: link:../settings
       '@mini-harness/tool-journal':
         specifier: workspace:*
-        version: link:../conversation/tool-journal
+        version: link:../tools/tool-journal
       '@mini-harness/tool-presentation':
         specifier: workspace:*
         version: link:../tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../tools
+        version: link:../tools/tools
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
@@ -2553,6 +2453,66 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
+  packages/session/client-sessions:
+    dependencies:
+      '@mini-harness/conversation-http':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-http
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-stream
+      '@mini-harness/conversation-submission':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-submission
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../session-data
+      '@mini-harness/session-http':
+        specifier: workspace:*
+        version: link:../session-http
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+
+  packages/session/live-record:
+    dependencies:
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-stream
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../record-presentation
+      '@mini-harness/session-record-view':
+        specifier: workspace:*
+        version: link:../session-record-view
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+
+  packages/session/record-owner:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/cordis-loader':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-loader
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../record-presentation
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+
   packages/session/record-presentation:
     dependencies:
       '@mini-harness/localized-text':
@@ -2564,6 +2524,45 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+
+  packages/session/session-event:
+    dependencies:
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+
+  packages/session/session-event-delivery:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/session-event':
+        specifier: workspace:*
+        version: link:../session-event
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../session-projection
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@mini-harness/tool-journal':
+        specifier: workspace:*
+        version: link:../../tools/tool-journal
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../../tools/tools
 
   packages/session/session-export:
     dependencies:
@@ -2593,7 +2592,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../../app/environment
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../platform/file-lease
@@ -2638,7 +2637,7 @@ importers:
         version: link:../../transport
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -2679,6 +2678,24 @@ importers:
         specifier: workspace:*
         version: link:../session-log
 
+  packages/session/session-selection:
+    dependencies:
+      '@mini-harness/client-sessions':
+        specifier: workspace:*
+        version: link:../client-sessions
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/ui-layout':
+        specifier: workspace:*
+        version: link:../../client/ui-layout
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces/workspaces
+
   packages/session/session-store:
     dependencies:
       '@mini-harness/cordis':
@@ -2704,7 +2721,7 @@ importers:
         version: link:../../../vendor/cordis-include
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../../app/environment
       '@mini-harness/immutable-json':
         specifier: workspace:*
         version: link:../../platform/immutable-json
@@ -2731,7 +2748,7 @@ importers:
         version: link:../session-store
       '@mini-harness/workspaces':
         specifier: workspace:*
-        version: link:../../workspaces
+        version: link:../../workspaces/workspaces
     devDependencies:
       '@mini-harness/session-projection':
         specifier: workspace:*
@@ -2753,13 +2770,13 @@ importers:
         version: link:../../vendor/cosmokit
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../platform/frontend-contribution
+        version: link:../app/frontend-contribution
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../platform/operation-error
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../platform/plugin-config
+        version: link:../plugins/plugin-config
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../plugins/plugin-configuration
@@ -2795,7 +2812,7 @@ importers:
         version: link:../../../vendor/cordis
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../platform/environment
+        version: link:../../app/environment
       '@mini-harness/prompt':
         specifier: workspace:*
         version: link:../../agent/prompt
@@ -2810,7 +2827,7 @@ importers:
         version: link:../skills
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../tools/tools
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -2861,7 +2878,7 @@ importers:
     dependencies:
       '@mini-harness/client-sessions':
         specifier: workspace:*
-        version: link:../conversation/client-sessions
+        version: link:../session/client-sessions
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation/conversation-stream
@@ -2870,7 +2887,7 @@ importers:
         version: link:../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../platform/frontend-contribution
+        version: link:../app/frontend-contribution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
@@ -2879,7 +2896,7 @@ importers:
         version: link:../platform/operation-error
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../platform/plugin-config
+        version: link:../plugins/plugin-config
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../plugins/plugin-configuration
@@ -2891,7 +2908,7 @@ importers:
         version: link:../session/session-log
       '@mini-harness/session-selection':
         specifier: workspace:*
-        version: link:../conversation/session-selection
+        version: link:../session/session-selection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../conversation/session-transcript
@@ -2903,13 +2920,13 @@ importers:
         version: link:../tasks
       '@mini-harness/tool-journal':
         specifier: workspace:*
-        version: link:../conversation/tool-journal
+        version: link:../tools/tool-journal
       '@mini-harness/tool-presentation':
         specifier: workspace:*
         version: link:../tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../tools
+        version: link:../tools/tools
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../client/ui-primitives
@@ -2923,138 +2940,65 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/system/approval-http:
+  packages/tasks:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../vendor/cordis
+
+  packages/tasks/task-runtime:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/tasks':
+        specifier: workspace:*
+        version: link:..
+
+  packages/terminal/shell-terminal:
     dependencies:
       '@mini-harness/approval':
         specifier: workspace:*
-        version: link:../terminal/approval
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-
-  packages/system/approval-settings:
-    dependencies:
-      '@mini-harness/approval':
-        specifier: workspace:*
-        version: link:../terminal/approval
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/plugin-configuration':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-configuration
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../../client/ui-primitives
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../../client/ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/system/native-process:
-    dependencies:
-      '@lydell/node-pty':
-        specifier: 1.2.0-beta.18
-        version: 1.2.0-beta.18
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/process':
-        specifier: workspace:*
-        version: link:../process
-      koffi:
-        specifier: 3.1.1
-        version: 3.1.1
-    devDependencies:
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-loader
-
-  packages/system/process:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-
-  packages/system/session-approval:
-    dependencies:
-      '@mini-harness/approval':
-        specifier: workspace:*
-        version: link:../terminal/approval
+        version: link:../../approval/approval
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../../platform/frontend-contribution
+        version: link:../../app/frontend-contribution
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:../../session/session-log
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../tools
-
-  packages/system/shell-terminal:
-    dependencies:
-      '@mini-harness/approval':
-        specifier: workspace:*
-        version: link:../terminal/approval
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/frontend-contribution':
-        specifier: workspace:*
-        version: link:../../platform/frontend-contribution
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/plugin-config':
-        specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../../plugins/plugin-config
       '@mini-harness/process':
         specifier: workspace:*
-        version: link:../process
+        version: link:../../process/process
       '@mini-harness/terminal':
         specifier: workspace:*
         version: link:../terminal
       '@mini-harness/tool-policy':
         specifier: workspace:*
-        version: link:../../conversation/tool-policy
+        version: link:../../tools/tool-policy
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../tools/tools
       typebox:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/system/terminal:
+  packages/terminal/terminal:
     dependencies:
       '@mini-harness/approval':
         specifier: workspace:*
-        version: link:approval
+        version: link:../../approval/approval
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../../platform/plugin-config
+        version: link:../../plugins/plugin-config
       '@mini-harness/tool-presentation':
         specifier: workspace:*
         version: link:../../tool-presentation
@@ -3074,7 +3018,7 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/system/terminal-command-policy:
+  packages/terminal/terminal-command-policy:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
@@ -3083,7 +3027,7 @@ importers:
         specifier: workspace:*
         version: link:../terminal
 
-  packages/system/terminal-http:
+  packages/terminal/terminal-http:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
@@ -3095,7 +3039,7 @@ importers:
         specifier: workspace:*
         version: link:../../transport
 
-  packages/system/terminal-settings:
+  packages/terminal/terminal-settings:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
@@ -3119,99 +3063,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
-  packages/system/terminal/approval:
-    dependencies:
-      '@mini-harness/conversation-composer':
-        specifier: workspace:*
-        version: link:../../../conversation/conversation-composer
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../../vendor/cordis
-      '@mini-harness/localized-text':
-        specifier: workspace:*
-        version: link:../../../platform/localized-text
-      '@mini-harness/plugin-config':
-        specifier: workspace:*
-        version: link:../../../platform/plugin-config
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../../tools
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../../transport
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../../../client/ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../../client/ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../../../client/ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
-
-  packages/system/workspace-catalog:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/environment':
-        specifier: workspace:*
-        version: link:../../platform/environment
-      '@mini-harness/file-access':
-        specifier: workspace:*
-        version: link:../../files/file-access
-      '@mini-harness/file-lease':
-        specifier: workspace:*
-        version: link:../../platform/file-lease
-      '@mini-harness/json-file':
-        specifier: workspace:*
-        version: link:../../platform/json-file
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
-
-  packages/system/workspace-http:
-    dependencies:
-      '@mini-harness/abort-wait':
-        specifier: workspace:*
-        version: link:../../platform/abort-wait
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/frontend-contribution':
-        specifier: workspace:*
-        version: link:../../platform/frontend-contribution
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
-
-  packages/tasks:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../vendor/cordis
-
-  packages/tasks/task-runtime:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/tasks':
-        specifier: workspace:*
-        version: link:..
-
   packages/tool-presentation:
     dependencies:
       '@mini-harness/conversation-view':
@@ -3222,7 +3073,7 @@ importers:
         version: link:../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../platform/frontend-contribution
+        version: link:../app/frontend-contribution
       '@mini-harness/image-format':
         specifier: workspace:*
         version: link:../platform/image-format
@@ -3234,7 +3085,7 @@ importers:
         version: link:../session/record-presentation
       '@mini-harness/tool-display':
         specifier: workspace:*
-        version: link:../conversation/tool-display
+        version: link:../tools/tool-display
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../client/ui-primitives
@@ -3260,17 +3111,44 @@ importers:
         specifier: 2.8.2
         version: 2.8.2
 
-  packages/tools:
+  packages/tools/session-tool-policy:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
-        version: link:../../vendor/cordis
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/tool-policy':
+        specifier: workspace:*
+        version: link:../tool-policy
+
+  packages/tools/tool-display:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/live-record':
+        specifier: workspace:*
+        version: link:../../session/live-record
       '@mini-harness/llm':
         specifier: workspace:*
-        version: link:../model/llm
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
+        version: link:../../model/llm
+      '@mini-harness/record-owner':
+        specifier: workspace:*
+        version: link:../../session/record-owner
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../../session/record-presentation
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../tools
 
   packages/tools/tool-execution:
     dependencies:
@@ -3285,7 +3163,7 @@ importers:
         version: link:../tool-invocation
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:..
+        version: link:../tools
     devDependencies:
       '@mini-harness/tool-registry':
         specifier: workspace:*
@@ -3298,10 +3176,76 @@ importers:
         version: link:../../model/llm
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:..
+        version: link:../tools
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+
+  packages/tools/tool-journal:
+    dependencies:
+      '@mini-harness/immutable-json':
+        specifier: workspace:*
+        version: link:../../platform/immutable-json
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/session-event':
+        specifier: workspace:*
+        version: link:../../session/session-event
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
+      '@mini-harness/string-delta':
+        specifier: workspace:*
+        version: link:../../platform/string-delta
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../tools
+
+  packages/tools/tool-policy:
+    dependencies:
+      '@mini-harness/conversation-composer':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-composer
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+
+  packages/tools/tool-policy-http:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/tool-policy':
+        specifier: workspace:*
+        version: link:../tool-policy
 
   packages/tools/tool-registry:
     dependencies:
@@ -3316,11 +3260,23 @@ importers:
         version: link:../../plugins/scopes
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:..
+        version: link:../tools
     devDependencies:
       '@mini-harness/tool-invocation':
         specifier: workspace:*
         version: link:../tool-invocation
+
+  packages/tools/tools:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/transport:
     dependencies:
@@ -3370,10 +3326,10 @@ importers:
         version: link:../../vendor/cordis
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
-        version: link:../platform/frontend-contribution
+        version: link:../app/frontend-contribution
       '@mini-harness/plugin-config':
         specifier: workspace:*
-        version: link:../platform/plugin-config
+        version: link:../plugins/plugin-config
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../plugins/plugin-configuration
@@ -3390,23 +3346,67 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/workspaces:
+  packages/workspaces/workspace-catalog:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
-        version: link:../../vendor/cordis
+        version: link:../../../vendor/cordis
+      '@mini-harness/environment':
+        specifier: workspace:*
+        version: link:../../app/environment
       '@mini-harness/file-access':
         specifier: workspace:*
-        version: link:../files/file-access
+        version: link:../../files/file-access
+      '@mini-harness/file-lease':
+        specifier: workspace:*
+        version: link:../../platform/file-lease
+      '@mini-harness/json-file':
+        specifier: workspace:*
+        version: link:../../platform/json-file
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
       '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../plugins/scopes
+        version: link:../../plugins/scopes
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
+
+  packages/workspaces/workspace-http:
+    dependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/frontend-contribution':
+        specifier: workspace:*
+        version: link:../../app/frontend-contribution
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
+
+  packages/workspaces/workspace-links: {}
+
+  packages/workspaces/workspaces:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/file-access':
+        specifier: workspace:*
+        version: link:../../files/file-access
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
-        version: link:../transport
+        version: link:../../transport
       '@mini-harness/ui-runtime':
         specifier: workspace:*
-        version: link:../client/ui-runtime
+        version: link:../../client/ui-runtime
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -3439,7 +3439,7 @@ importers:
         version: link:../cordis-loader
       '@mini-harness/environment':
         specifier: workspace:*
-        version: link:../../packages/platform/environment
+        version: link:../../packages/app/environment
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../packages/platform/file-lease
@@ -3448,7 +3448,7 @@ importers:
         version: link:../../packages/platform/immutable-json
       '@mini-harness/module-resolution':
         specifier: workspace:*
-        version: link:../../packages/platform/module-resolution
+        version: link:../../packages/app/module-resolution
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../packages/platform/operation-error

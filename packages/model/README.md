@@ -18,3 +18,7 @@ Making a model available and choosing it for a request are separate operations. 
 | [context-controls](context-controls/README.md)         | Shares the validated ratio, summary-model and compaction controls between local and plugin settings. These browser components register nothing on import.                     |
 | [context-status](context-status/README.md)             | Shows branch usage and opens the session’s compaction controls. Mounting this view does not activate plugin configuration or change a session.                                |
 | [context-settings](context-settings/README.md)         | Edits the active context provider’s persistent plugin configuration without owning the session popover or its statistics.                                                     |
+
+- [model-audit](model-audit/README.md): Records diagnostics and optional request replay data.
+- [model-context](model-context/README.md): Project a branch into model messages without copying its transcript.
+- [model-request-history](model-request-history/README.md): Record model attempts and query their original request settings.

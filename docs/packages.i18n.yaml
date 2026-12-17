@@ -1,21 +1,21 @@
 /package-index:
-  en: f904e0e5bb963b1e
-  zh: 279351a84948cfd8
+  en: 44213a9b63f8ab5e
+  zh: 2f6c5235f7f08d17
 /package-index/profiles-and-platform:
   en: b84033c517112911
   zh: 257b83ea7bd62ce4
 /package-index/execution:
-  en: 75b77a41a29883f8
-  zh: 80143b884015db64
+  en: 29863a90cf0c4abd
+  zh: a19ccf3be8a31c19
 /package-index/model-integration:
-  en: 919bcf6e03d3252c
-  zh: a87c563dc049e536
+  en: f5bdcaf3435696bd
+  zh: 9f602d1bf6258271
 /package-index/conversation-and-persistence:
-  en: d99d58cbefae0b6b
-  zh: e44d5b9a7c309a68
+  en: e58dfa9575611666
+  zh: d8e4e90d7509fa21
 /package-index/workspace-and-operating-system:
-  en: 9d78056a284b75b7
-  zh: aa0a3425c036f17b
+  en: cd817f5dc80838c0
+  zh: d77888c30e0a122e
 /package-index/browser-and-transport:
   en: 3726da2835352efa
   zh: 8976ca1cc05fc0b8

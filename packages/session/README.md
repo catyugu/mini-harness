@@ -17,3 +17,10 @@ A branch, an owned child session and a stored file have different lifetimes. Cha
 | `session-jsonl`                            | Versioned JSONL history encoding used by the file backend and portable exports. |
 | `session-projection`                       | Incremental projections over a session log.                                     |
 | `session-http`                             | HTTP adapter and its shared endpoint schema.                                    |
+
+- [client-sessions](client-sessions/README.md): Retains individual session mirrors, including a session not selected in the UI.
+- [live-record](live-record/README.md): Validate and bind a live display to the producer identity.
+- [record-owner](record-owner/README.md): Resolve the producing Fiber to a stable record owner.
+- [session-event](session-event/README.md): Identity and decoding of a posted conversation event.
+- [session-event-delivery](session-event-delivery/README.md): Branch-aware event delivery and acknowledgements.
+- [session-selection](session-selection/README.md): Owns the active workspace, conversation and selection lifetime.
