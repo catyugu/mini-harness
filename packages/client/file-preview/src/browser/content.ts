@@ -1,4 +1,3 @@
-import { attachmentUrl } from '@mini-harness/attachments/shared';
 import type { Remote } from '@mini-harness/transport/endpoint';
 import { api, RemoteError } from '@mini-harness/transport/client';
 import {
@@ -31,11 +30,11 @@ export function blobUrl(data: string | Blob, mimeType: string, signal: AbortSign
   return url;
 }
 
-function originalResponse(resource: Extract<PreviewResource, { kind: 'attachment' }>, signal: AbortSignal) {
-  return api(attachmentUrl(resource.sessionId, resource.id), { signal });
+function originalResponse(resource: Extract<PreviewResource, { kind: 'remote' }>, signal: AbortSignal) {
+  return api(resource.path, { signal });
 }
 
-async function textPrefix(resource: Extract<PreviewResource, { kind: 'attachment' }>, signal: AbortSignal) {
+async function textPrefix(resource: Extract<PreviewResource, { kind: 'remote' }>, signal: AbortSignal) {
   const response = await originalResponse(resource, signal);
   if (!response.body) throw new Error('Original file response has no body');
   const reader = response.body.getReader();
@@ -86,7 +85,7 @@ export async function fetchContent(
     return { kind: 'bytes', data: blob.slice(0, blob.size, mimeType), mimeType };
   }
   const { bytes, truncated } =
-    resource.kind === 'attachment'
+    resource.kind === 'remote'
       ? await textPrefix(resource, signal)
       : {
           bytes: new Uint8Array(await resource.blob.slice(0, textLimit).arrayBuffer()),

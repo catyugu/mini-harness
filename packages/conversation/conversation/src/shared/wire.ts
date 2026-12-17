@@ -161,7 +161,7 @@ export const SessionEventSchema = Type.Union([
 ]);
 export const MessageInputProperties = {
   message: Type.String(),
-  draftId: Type.Optional(Type.String({ pattern: '^[0-9a-f-]{36}$' })),
+  messageId: Type.Optional(Type.String()),
   references: Type.Optional(Type.Record(Type.String(), Type.String({ maxLength: 256 }))),
   ...ModelOptionsProperties,
 };

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readdirSync, statSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { sha256 } from '@mini-harness/platform/content-address';
@@ -14,7 +15,6 @@ export interface UploadFixtureFile {
 }
 export interface UploadReceipt {
   itemId: string;
-  receipt: string;
   file: { id: string; size: number; mimeType: string; name: string };
 }
 export interface UploadTarget {
@@ -29,62 +29,77 @@ export function uploadClient(
 ) {
   const credential = { ...headers, 'X-Mini-Harness-Client-Key': owner };
   const path = (draft: string, item?: string) => '/attachment-drafts/' + draft + (item ? '/' + item : '');
+  const request = (url: string, init: RequestInit = {}) =>
+    fetch(base + '/api' + url, { ...init, headers: { ...credential, ...init.headers } });
+  function fileHeaders(
+    { name, mimeType, size }: { name: string; mimeType: string; size: number },
+    order: number,
+  ) {
+    return {
+      ...credential,
+      'Content-Type': 'application/octet-stream',
+      'X-Mini-Harness-Upload': encodeURIComponent(JSON.stringify({ name, mimeType, size, order })),
+    };
+  }
+  async function open(draftId: string, target: UploadTarget) {
+    const draft = await request(path(draftId), { method: 'POST', body: JSON.stringify(target) });
+    assert.equal(draft.status, 200, await draft.text());
+  }
+  async function put(
+    draftId: string,
+    { name, mimeType, bytes }: UploadFixtureFile,
+    order: number,
+    item: string = randomUUID(),
+  ) {
+    const response = await request(path(draftId, item), {
+      method: 'PUT',
+      headers: fileHeaders({ name, mimeType, size: bytes.length }, order),
+      body: new Uint8Array(bytes),
+    });
+    const file: UploadReceipt['file'] = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(file));
+    assert.equal(file.id, sha256(bytes));
+    return { itemId: item, file };
+  }
+  async function reference(draftId: string) {
+    const response = await request(path(draftId));
+    const result = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(result));
+    return { references: { attachments: result.reference as string } };
+  }
   return {
     credential,
     path,
-    request(path: string, init: RequestInit = {}) {
-      return fetch(base + '/api' + path, { ...init, headers: { ...credential, ...init.headers } });
-    },
-    fileHeaders(
-      { name, mimeType, size }: { name: string; mimeType: string; size: number },
-      target: UploadTarget,
-      order: number,
-    ) {
-      return {
-        ...credential,
-        'Content-Type': 'application/octet-stream',
-        'X-Mini-Harness-Upload': encodeURIComponent(
-          JSON.stringify({ ...target, name, mimeType, size, order }),
-        ),
-      };
-    },
-    async put(
-      draftId: string,
-      target: UploadTarget,
-      file: UploadFixtureFile,
-      order: number,
-      item = randomUUID(),
-    ) {
-      const { name, mimeType, bytes } = file;
-      const response = await this.request(path(draftId, item), {
-        method: 'PUT',
-        headers: this.fileHeaders({ name, mimeType, size: bytes.length }, target, order),
-        body: new Uint8Array(bytes),
-      });
-      const result: UploadReceipt = await response.json();
-      assert.equal(response.status, 200, JSON.stringify(result));
-      assert.equal(result.itemId, item);
-      assert.equal(result.file.id, sha256(bytes));
-      return result;
+    request,
+    fileHeaders,
+    reference,
+    async put(draftId: string, target: UploadTarget, file: UploadFixtureFile, order: number, item?: string) {
+      await open(draftId, target);
+      return put(draftId, file, order, item);
     },
     async attach(target: UploadTarget, files: UploadFixtureFile[], draftId = randomUUID()) {
-      const receipts = await Promise.all(files.map((file, order) => this.put(draftId, target, file, order)));
-      return { receipts, ...uploadSelection(draftId, receipts) };
+      await open(draftId, target);
+      await Promise.all(files.map((file, order) => put(draftId, file, order)));
+      return reference(draftId);
     },
   };
 }
-export function uploadSelection(draftId: string, list: readonly UploadReceipt[]) {
-  return {
-    draftId,
-    references: { attachments: sha256(Buffer.from(JSON.stringify(list.map(({ receipt }) => receipt)))) },
-  };
+
+export function holdUpload(url: string, headers: Record<string, string>, firstChunk: Buffer) {
+  const request = httpRequest(url, { method: 'PUT', headers });
+  // A deliberate disconnect resolves on close, even if the socket also reports an error.
+  const closed = new Promise<void>((resolve) => request.once('close', resolve));
+  request.on('error', () => {});
+  request.on('response', (response) => response.resume());
+  request.write(firstChunk);
+  return { request, closed };
 }
 
 export function draftSizes(home: string) {
   const sizes: number[] = [];
   const entries = readdirSync(join(home, '.uploads'), { recursive: true, withFileTypes: true });
   for (const { name, parentPath } of entries) {
-    if (name.length !== 36) continue;
+    if (name !== 'bytes') continue;
     const stat = statSync(join(parentPath, name), { throwIfNoEntry: false });
     if (stat?.isFile()) sizes.push(stat.size);
   }

@@ -43,6 +43,8 @@ type ForgetScopes = (ids: readonly string[]) => Promise<void>;
 
 /** Application-wide persistence. Every operation on a snapshot checks its generation. */
 export interface SessionPersistence {
+  /** Optional offline access for this durable backing dataset. */
+  readonly offline?: import('./authority.ts').OfflineSessionHistory | undefined;
   list(): readonly SessionSnapshot[];
   stat(id: string): SessionSnapshot | undefined;
   /** Publish the complete snapshot if absent, checking parent generation and workspace at commit. */

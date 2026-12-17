@@ -1,7 +1,6 @@
-import { draftSizes } from '../support/uploads.ts';
-import { expect, type Request } from '@playwright/test';
+import { draftSizes, holdUpload } from '../support/uploads.ts';
+import { expect, type Locator, type Request } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import {
@@ -45,6 +44,22 @@ test('workspace references and uploaded files preserve draft identity and previe
   await page.setViewportSize({ width: 1440, height: 760 });
   await openApp(page, host);
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  const button = (name: string | RegExp) => page.getByRole('button', { name });
+  const fileInput = page.locator('#composer input[type=file]');
+  const assistant = page.locator('[data-message-role=assistant]');
+  async function chooseFiles(trigger: () => Promise<void>) {
+    const choice = page.waitForEvent('filechooser');
+    await trigger();
+    return choice;
+  }
+  const uploads = '**/api/attachment-drafts/**';
+  const isUpload = (request: Request) =>
+    request.method() === 'PUT' && new URL(request.url()).pathname.startsWith('/api/attachment-drafts/');
+  const draftOf = (url: string) => new URL(url).pathname.split('/')[3];
+  const colors = [
+    [1440, 'light'],
+    [390, 'dark'],
+  ] as const;
   await page.mouse.move(0, 0);
   await draft.fill('/');
   const palette = suggestions(page);
@@ -62,10 +77,7 @@ test('workspace references and uploaded files preserve draft identity and previe
     await expect(draft).toHaveAttribute('aria-activedescendant', ids[index]!);
   }
   await expect(review.locator('svg')).toHaveCount(0);
-  for (const [width, colorScheme] of [
-    [1440, 'light'],
-    [390, 'dark'],
-  ] as const) {
+  for (const [width, colorScheme] of colors) {
     await page.setViewportSize({ width, height: 760 });
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
@@ -95,13 +107,17 @@ test('workspace references and uploaded files preserve draft identity and previe
   await suggestions(page).getByRole('option', { name: 'notes.md', exact: true }).click();
   await draft.getByRole('button', { name: 'notes.md', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
+  const attachedNotes = panel
+    .getByRole('tabpanel', { name: 'notes.md' })
+    .filter({ hasText: 'ATTACHED TASK' });
+  const closePanel = () => panel.getByRole('button', { name: 'Close workspace panel' }).click();
+  const newConversation = () => page.getByLabel('New conversation', { exact: true }).click();
   await expect(panel.getByRole('heading', { name: 'Notes' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Close workspace panel' }).click();
+  await closePanel();
 
   const uploadRequests: string[] = [];
   page.context().on('request', (request: Request) => {
-    if (request.method() === 'PUT' && new URL(request.url()).pathname.startsWith('/api/attachment-drafts/'))
-      uploadRequests.push(request.url());
+    if (isUpload(request)) uploadRequests.push(request.url());
   });
   const activeWorkers = new Set<unknown>();
   let workersStarted = 0;
@@ -110,13 +126,11 @@ test('workspace references and uploaded files preserve draft identity and previe
     activeWorkers.add(worker);
     worker.once('close', () => activeWorkers.delete(worker));
   });
-  await draft.fill('Read this /skill:review @"notes.md" /file');
-  const chooser = page.waitForEvent('filechooser');
-  await draft.press('Enter');
+  const original = 'Read this /skill:review @"notes.md"';
+  await draft.fill(original + ' /file');
+  const chooser = await chooseFiles(() => draft.press('Enter'));
   const archive = Buffer.from([0x50, 0x4b, 3, 4, 0, 0xff]);
-  await (
-    await chooser
-  ).setFiles([
+  await chooser.setFiles([
     { name: 'notes.md', mimeType: 'text/plain', buffer: Buffer.from('ATTACHED TASK') },
     { name: 'upload.zip', mimeType: 'application/zip', buffer: archive },
   ]);
@@ -127,136 +141,158 @@ test('workspace references and uploaded files preserve draft identity and previe
   const sessions = async () => (await page.request.get(host.url + '/api/sessions', auth)).json();
   expect(await sessions()).toHaveLength(0);
   expect(mock.requests).toHaveLength(0);
-  const firstDraft = new URL(uploadRequests[0]!).pathname.split('/')[3];
-  const accepted = Promise.withResolvers<string>();
-  const create = '**/api/conversations';
-  await page.route(create, async (route) => {
-    const response = await route.fetch();
-    expect(response.status()).toBe(201);
-    const input = route.request().postDataJSON();
-    const reused = await route.fetch({ postData: { ...input, messageId: input.messageId + '-other' } });
-    expect(reused.status(), 'a second create cannot use the still-open draft').toBe(409);
-    accepted.resolve(input.messageId);
-    await route.abort('connectionreset');
-  });
+  const firstDraft = draftOf(uploadRequests[0]!);
   const send = page.getByRole('button', { name: 'Send', exact: true });
+  const create = '**/api/conversations';
+  const isCreate = (request: Request) =>
+    request.method() === 'POST' && new URL(request.url()).pathname === '/api/conversations';
+  const submissionError = page.locator('#submissionError');
+  async function loseCreateReply(status: 201 | 400) {
+    await page.route(
+      create,
+      async (route) => {
+        const data = route.request().postDataJSON();
+        const options =
+          status === 400
+            ? { postData: { ...data, model: { provider: 'missing', id: 'missing' } } }
+            : undefined;
+        const response = await route.fetch(options);
+        expect(response.status()).toBe(status);
+        if (status === 400) expect(await response.text()).toContain('Unknown model');
+        else {
+          const reused = await route.fetch({ postData: { ...data, messageId: data.messageId + '-other' } });
+          expect(reused.status(), 'a second create cannot use the still-open draft').toBe(409);
+        }
+        await route.abort('connectionreset');
+      },
+      { times: 1 },
+    );
+    const sent = page.waitForRequest(isCreate);
+    await send.click();
+    await expect(submissionError).toContainText('Failed to fetch');
+    return (await sent).postDataJSON();
+  }
+
+  await draft.fill('An edit can replace this rejected submission');
+  const rejected = await loseCreateReply(400);
+  const identity = { references: rejected.references, messageId: rejected.messageId };
+  expect(rejected.references.attachments.split(':')[0]).toBe(firstDraft);
+  expect(rejected).not.toHaveProperty('draftId');
+  expect(rejected.messageId).toEqual(expect.any(String));
+  expect(rejected.messageId).not.toBe(firstDraft);
+  expect(await sessions()).toHaveLength(0);
+  expect(mock.requests).toHaveLength(0);
+
+  await draft.fill(original);
+  expect(await loseCreateReply(201)).toMatchObject({ ...identity, message: original });
+
+  const unsent = 'An edit after acceptance must not be silently discarded';
+  await draft.fill(unsent);
+  const conflictReply = page.waitForResponse((response) => isCreate(response.request()));
   await send.click();
-  const originalId = await accepted.promise;
-  await expect(page.getByRole('status').filter({ hasText: /Failed to fetch/ })).toBeVisible();
-  await page.unroute(create);
-  const retried = page.waitForRequest(
-    (request) => request.method() === 'POST' && request.url().endsWith('/api/conversations'),
-  );
+  const conflictResponse = await conflictReply;
+  expect(conflictResponse.status()).toBe(409);
+  expect(await conflictResponse.json()).toMatchObject({ code: 'submission_changed' });
+  expect(conflictResponse.request().postDataJSON()).toMatchObject({ ...identity, message: unsent });
+  await expect(submissionError).toBeVisible();
+  await expect(draft).toHaveText(unsent);
+  expect(await sessions()).toHaveLength(1);
+
+  await draft.fill(original);
+  const retried = page.waitForRequest(isCreate);
   await send.click();
-  expect((await retried).postDataJSON().messageId).toBe(originalId);
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
-  await expect(page.getByRole('button', { name: 'Preview notes.md' })).toBeVisible();
+  expect((await retried).postDataJSON()).toMatchObject({ ...identity, message: original });
+  await expect(assistant).toHaveText('Mock response');
+  await expect(page.locator('[data-message-role=user]')).toHaveCount(1);
+  await expect(button('Preview notes.md')).toBeVisible();
   expect(await sessions()).toHaveLength(1);
   expect(mock.requests).toHaveLength(1);
   expect(uploadRequests).toHaveLength(2);
-  expect(JSON.stringify(mock.requests[0])).toContain('Review carefully.');
-  expect(JSON.stringify(mock.requests[0])).toContain('notes.md');
-  expect(JSON.stringify(mock.requests[0])).not.toContain('Task details');
+  const prompt = JSON.stringify(mock.requests[0]);
+  expect(prompt).toContain('Review carefully.');
+  expect(prompt).toContain('notes.md');
+  expect(prompt).not.toContain('Task details');
 
   await draft.fill('Keep this draft');
-  await page.getByLabel('New conversation', { exact: true }).click();
+  await newConversation();
   await expect(draft.locator('.cm-placeholder')).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Conversation tree' })
     .getByRole('button', { name: /^Read this \/skill:review/ })
     .click();
   await expect(draft).toHaveText('Keep this draft');
+  async function downloadFrom(controls: Locator, name: string, bytes: Buffer) {
+    const download = page.waitForEvent('download');
+    await controls.getByRole('button', { name: 'Download file' }).click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe(name);
+    expect(readFileSync(await saved.path())).toEqual(bytes);
+  }
   const downloadArchive = async (name: string) => {
-    await page.getByRole('button', { name: 'Preview ' + name }).click();
+    await button('Preview ' + name).click();
     const preview = panel.getByRole('tabpanel', { name, exact: true });
     await expect(preview.getByText('Preview unavailable for this file.')).toBeVisible();
     await expect(preview.getByRole('button', { name: 'Copy file' })).toBeHidden();
-    const download = page.waitForEvent('download');
-    await preview.getByRole('button', { name: 'Download file' }).click();
-    const saved = await download;
-    expect(saved.suggestedFilename()).toBe(name);
-    expect(readFileSync(await saved.path())).toEqual(archive);
+    await downloadFrom(preview, name, archive);
   };
   await patchSettings(host, [{ id: 'attachment-input', disabled: true }]);
-  await expect(page.getByRole('button', { name: 'Attach files' })).toHaveCount(0);
+  await expect(button('Attach files')).toHaveCount(0);
   await downloadArchive('upload.zip');
-  await page.getByRole('button', { name: 'Preview notes.md' }).click();
-  await expect(
-    panel.getByRole('tabpanel', { name: 'notes.md' }).filter({ hasText: 'ATTACHED TASK' }),
-  ).toBeVisible();
+  await button('Preview notes.md').click();
+  await expect(attachedNotes).toBeVisible();
   await patchSettings(host, [{ id: 'attachment-input', disabled: false }]);
-  const memoryPicker = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Attach files' }).click();
-  await (
-    await memoryPicker
-  ).setFiles({
-    name: 'draft.zip',
-    mimeType: 'application/zip',
-    buffer: archive,
-  });
+  const memoryPicker = await chooseFiles(() => button('Attach files').click());
+  await memoryPicker.setFiles({ name: 'draft.zip', mimeType: 'application/zip', buffer: archive });
   await downloadArchive('draft.zip');
   await expect.poll(() => uploadRequests.length).toBe(3);
-  expect(new URL(uploadRequests[2]!).pathname.split('/')[3]).not.toBe(firstDraft);
+  expect(draftOf(uploadRequests[2]!)).not.toBe(firstDraft);
   await page.reload();
   await expect(panel.getByRole('tab', { name: 'draft.zip' })).toHaveCount(0);
   await expect(panel.getByRole('tab', { name: 'notes.md', selected: true })).toBeVisible();
-  await expect(
-    panel.getByRole('tabpanel', { name: 'notes.md' }).filter({ hasText: 'ATTACHED TASK' }),
-  ).toBeVisible();
-  await panel.getByRole('button', { name: 'Close workspace panel' }).click();
-  await page.getByLabel('New conversation', { exact: true }).click();
+  await expect(attachedNotes).toBeVisible();
+  await closePanel();
+  await newConversation();
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.locator('#composer input[type=file]').setInputFiles({
+  await fileInput.setInputFiles({
     name: 'upload.webm',
     mimeType: 'video/webm',
     buffer: video,
   });
-  const card = page.getByRole('button', { name: 'Preview upload.webm' });
+  const card = button('Preview upload.webm');
   await card.click();
   const media = page.getByRole('dialog', { name: 'upload.webm' });
   const playback = media.locator('video[controls]');
   await expect(playback).toBeVisible();
   await expect.poll(() => playback.evaluate((node: HTMLVideoElement) => node.readyState)).toBeGreaterThan(1);
-  const download = page.waitForEvent('download');
-  await media.getByRole('button', { name: 'Download file' }).click();
-  const saved = await download;
-  expect(saved.suggestedFilename()).toBe('upload.webm');
-  expect(readFileSync(await saved.path()).equals(video)).toBe(true);
+  await downloadFrom(media, 'upload.webm', video);
   await media.getByRole('button', { name: 'Close preview' }).click();
   await expect(card).toBeFocused();
 
   // Changing the toolbar contributions must not detach an in-flight file chooser.
-  const choosing = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Attach files' }).click();
-  const videoChooser = await choosing;
+  const videoChooser = await chooseFiles(() => button('Attach files').click());
   await patchSettings(host, [
     { id: 'approval', disabled: true },
     { id: 'inspect', disabled: true },
   ]);
-  await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
+  await expect(button(/^Approval:/)).toHaveCount(0);
   const secondName = 'second-video-with-a-long-name-for-the-upload-card.webm';
   await videoChooser.setFiles({ name: secondName, mimeType: 'video/webm', buffer: video });
-  const secondCard = page.getByRole('button', { name: 'Preview ' + secondName });
+  const secondCard = button('Preview ' + secondName);
   await expect(secondCard).toBeVisible();
   await expect(card).toBeVisible();
   const slowPayload = Buffer.alloc(1024 * 1024, 0x6b);
   const firstChunk = slowPayload.subarray(0, 128 * 1024);
   const heldNames = new Set(['cancel.bin', 'remove.bin']);
   const stagedSizes = () => draftSizes(paths.home);
-  const upstream = new Set<ReturnType<typeof httpRequest>>();
-  const uploads = '**/api/attachment-drafts/**';
+  const upstream = new Set<ReturnType<typeof holdUpload>['request']>();
   await page.context().route(uploads, async (route) => {
     const request = route.request();
     if (request.method() !== 'PUT') return route.continue();
     const headers = await request.allHeaders();
     const metadata = JSON.parse(decodeURIComponent(headers['x-mini-harness-upload']!));
     if (!heldNames.delete(metadata.name)) return route.continue();
-    const outgoing = httpRequest(request.url(), { method: 'PUT', headers });
-    const closed = new Promise<void>((resolve) => outgoing.once('close', resolve));
-    outgoing.on('error', () => {}); // Cancellation closes the upstream socket.
-    outgoing.on('response', (response) => response.resume());
+    const { request: outgoing, closed } = holdUpload(request.url(), headers, firstChunk);
     upstream.add(outgoing);
-    outgoing.write(firstChunk);
     await closed;
     upstream.delete(outgoing);
     await route.abort('aborted').catch(() => {});
@@ -264,7 +300,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   try {
     for (const operation of ['cancel', 'remove']) {
       const name = operation + '.bin';
-      await page.locator('#composer input[type=file]').setInputFiles({
+      await fileInput.setInputFiles({
         name,
         mimeType: 'application/octet-stream',
         buffer: slowPayload,
@@ -272,14 +308,15 @@ test('workspace references and uploaded files preserve draft identity and previe
       await expect.poll(stagedSizes).toContain(firstChunk.length);
       await expect(page.getByRole('progressbar', { name: 'Upload progress for ' + name })).toBeVisible();
       if (operation === 'cancel') {
-        await page.getByRole('button', { name: 'Cancel upload of ' + name }).click();
-        await expect(page.getByRole('button', { name: 'Retry upload of ' + name })).toBeVisible();
+        await button('Cancel upload of ' + name).click();
+        await expect(button('Retry upload of ' + name)).toBeVisible();
         await expect.poll(stagedSizes).not.toContain(firstChunk.length);
-        await page.getByRole('button', { name: 'Retry upload of ' + name }).click();
+        await button('Retry upload of ' + name).click();
         await expect.poll(stagedSizes).toContain(slowPayload.length);
       }
-      await page.getByRole('button', { name: 'Remove ' + name }).click();
-      await expect(page.getByRole('button', { name: 'Remove ' + name })).toHaveCount(0);
+      const remove = button('Remove ' + name);
+      await remove.click();
+      await expect(remove).toHaveCount(0);
       await expect.poll(stagedSizes).not.toContain(firstChunk.length);
       await expect.poll(stagedSizes).not.toContain(slowPayload.length);
       await expect(card).toBeVisible();
@@ -291,12 +328,9 @@ test('workspace references and uploaded files preserve draft identity and previe
   }
   await expect(send).toBeEnabled();
   await expect(page.getByText('Uploaded', { exact: true })).toHaveCount(0);
-  const removeSecond = page.getByRole('button', { name: 'Remove ' + secondName });
+  const removeSecond = button('Remove ' + secondName);
   await expect(removeSecond).toHaveAttribute('title', 'Remove ' + secondName);
-  for (const [width, colorScheme] of [
-    [1440, 'light'],
-    [390, 'dark'],
-  ] as const) {
+  for (const [width, colorScheme] of colors) {
     await page.setViewportSize({ width, height: 700 });
     await page.emulateMedia({ colorScheme });
     await expect(card).toBeInViewport({ ratio: 0.99 });
@@ -315,7 +349,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   }
   await page.screenshot({ path: testInfo.outputPath('uploads-enabled.png') });
 
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');
+  await draft.fill('Watch @"clip.webm"');
   const reference = page.locator('#prompt').getByRole('button', { name: 'clip.webm', exact: true });
   await reference.click();
   const mobilePanel = page.getByRole('dialog', { name: 'Workspace panel' });
@@ -323,52 +357,49 @@ test('workspace references and uploaded files preserve draft identity and previe
   await expect(page.locator('[data-media-preview]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await patchSettings(host, [{ id: 'attachment-input', disabled: true }]);
-  await expect(page.getByRole('button', { name: 'Attach files' })).toHaveCount(0);
-  await expect(page.locator('#composer input[type=file]')).toHaveCount(0);
+  await expect(button('Attach files')).toHaveCount(0);
+  await expect(fileInput).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('uploads-disabled.png') });
   const before = uploadRequests.length;
   await draft.fill('Check ');
   await draft.press('@');
   await suggestions(page).getByRole('option', { name: 'notes.md', exact: true }).click();
   await send.click();
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
+  await expect(assistant).toHaveText('Mock response');
   expect(mock.requests).toHaveLength(2);
   expect(JSON.stringify(mock.requests.at(-1))).toContain('notes.md');
   expect(JSON.stringify(mock.requests.at(-1))).not.toContain('Task details');
   expect(uploadRequests).toHaveLength(before);
-  await page.getByRole('button', { name: 'Edit message' }).click();
+  await button('Edit message').click();
   await expect(draft.getByRole('button', { name: 'notes.md', exact: true })).toBeVisible();
   await send.click();
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
+  await expect(assistant).toHaveText('Mock response');
   await expect.poll(() => mock.requests.length).toBe(3);
   expect(uploadRequests).toHaveLength(before);
   await patchSettings(host, [{ id: 'attachment-input', disabled: false }]);
-  await expect(page.getByRole('button', { name: 'Attach files' })).toHaveCount(1);
+  await expect(button('Attach files')).toHaveCount(1);
   const add = async () => {
-    const put = page
-      .context()
-      .waitForEvent(
-        'request',
-        (request) =>
-          request.method() === 'PUT' && new URL(request.url()).pathname.startsWith('/api/attachment-drafts/'),
-      );
-    await page.locator('#composer input[type=file]').setInputFiles({
+    const put = page.context().waitForEvent('request', isUpload);
+    await fileInput.setInputFiles({
       name: 'discard.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('Discard this draft'),
     });
-    return new URL((await put).url()).pathname.split('/')[3];
+    return draftOf((await put).url());
   };
+  async function discard() {
+    await draft.fill('/discard');
+    await draft.press('Enter');
+  }
   const oldDraft = await add();
-  await draft.fill('/discard');
-  await draft.press('Enter');
-  await expect(page.getByRole('button', { name: 'Remove discard.txt' })).toHaveCount(0);
+  await discard();
+  await expect(button('Remove discard.txt')).toHaveCount(0);
   await expect.poll(stagedSizes).toEqual([]);
   expect(await add()).not.toBe(oldDraft);
   await draft.fill('Keep @"notes.md"');
   const workspaceReference = draft.getByRole('button', { name: 'notes.md', exact: true });
   await expect(workspaceReference).toBeVisible();
-  await page.getByRole('button', { name: 'Remove discard.txt' }).click();
+  await button('Remove discard.txt').click();
   await expect(workspaceReference).toBeVisible();
   await expect.poll(stagedSizes).toEqual([]);
 
@@ -388,11 +419,9 @@ test('workspace references and uploaded files preserve draft identity and previe
   const requestsBeforeReferenceEdit = uploadRequests.length;
   await draft.fill('Keep the uploads without a reference');
   await expect(workspaceReference).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Remove drop.txt' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Remove paste.txt' })).toBeVisible();
+  for (const source of ['drop', 'paste']) await expect(button('Remove ' + source + '.txt')).toBeVisible();
   expect(uploadRequests).toHaveLength(requestsBeforeReferenceEdit);
-  await draft.fill('/discard');
-  await draft.press('Enter');
+  await discard();
   await expect.poll(stagedSizes).toEqual([]);
 });
 
@@ -427,20 +456,20 @@ test('the model picker filters providers and restores an accepted choice after r
       writeProviderConfiguration(paths.home, models);
     },
   });
-  await patchSettings(host, [{ id: 'recent-model', config: { model: null } }]);
+  const setRecent = (id: string | null) =>
+    patchSettings(host, [
+      { id: 'recent-model', config: { model: id ? { provider: 'local-mock', id } : null } },
+    ]);
+  await setRecent(null);
   await openApp(page, host);
   await expect(modelButton(page)).toHaveAccessibleName('Choose model');
   const draft = page.getByRole('textbox', { name: 'Message' });
   await draft.fill('New model conversation');
   await draft.press('Enter');
   await expect(page.locator('#submissionError')).toContainText('Configure a model before sending a message');
-  await patchSettings(host, [
-    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
-  ]);
+  await setRecent('mock-model');
   await expect(modelButton(page)).toHaveAccessibleName('Model: Mock Model');
-  await patchSettings(host, [
-    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'second-model' } } },
-  ]);
+  await setRecent('second-model');
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await expect(draft).toHaveText('New model conversation');
   await draft.press('Enter');
@@ -453,9 +482,7 @@ test('the model picker filters providers and restores an accepted choice after r
   const updated = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/models' && response.ok(),
   );
-  await patchSettings(host, [
-    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
-  ]);
+  await setRecent('mock-model');
   await updated;
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await modelButton(page).click();
@@ -540,22 +567,25 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   const headers = { Authorization: 'Bearer ' + host.token };
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toHaveText('');
+  const approvalButton = (mode = 'Ask when needed') =>
+    page.getByRole('button', { name: 'Approval: ' + mode });
   const approval = page.getByRole('listbox', { name: 'Approval' });
-  await page.getByRole('button', { name: 'Approval: Ask when needed' }).click();
-  await approval.getByRole('option', { name: 'Full trust' }).click();
-  await expect(approval).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Approval: Full trust' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Approval: Full trust' }).click();
-  await approval.getByRole('option', { name: 'Ask when needed' }).click();
-  await expect(approval).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(approvalButton()).toBeEnabled();
+  await expect(approvalButton()).toHaveText('');
+  for (const [before, after] of [
+    ['Ask when needed', 'Full trust'],
+    ['Full trust', 'Ask when needed'],
+  ] as const) {
+    await approvalButton(before).click();
+    await approval.getByRole('option', { name: after }).click();
+    await expect(approval).toBeHidden();
+    await expect(approvalButton(after)).toBeEnabled();
+  }
 
   await patchSettings(host, [{ id: 'approval', disabled: true }]);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
   await patchSettings(host, [{ id: 'approval', disabled: false }]);
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(approvalButton()).toBeEnabled();
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(page, 'Built-in plugins').click();
@@ -566,7 +596,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await terminal.click();
   await expect(terminal).toBeChecked();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(approvalButton()).toBeEnabled();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -603,8 +633,11 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(page.getByRole('button', { name: 'Tool access: Unavailable' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Tool access: Normal' })).toHaveCount(0);
   await page.unroute(permission);
-  await page.getByRole('button', { name: 'Browse plugins' }).click();
-  await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+  async function terminalSettings() {
+    await page.getByRole('button', { name: 'Browse plugins' }).click();
+    await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+  }
+  await terminalSettings();
   const interpreter = page.getByRole('combobox', { name: 'Default interpreter', exact: true });
   await expect(interpreter).toHaveValue(process.platform === 'win32' ? 'cmd' : 'sh');
   await expect(interpreter.getByRole('option', { name: 'Platform default' })).toHaveCount(0);
@@ -627,8 +660,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     for (const response of await Promise.all(writes)) expect(response.ok()).toBe(true);
     // Applying the Profile can remount the catalog. Read back the persisted values.
     await page.reload();
-    await page.getByRole('button', { name: 'Browse plugins' }).click();
-    await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+    await terminalSettings();
   }
   await submit('Save configuration', 'PUT');
   await expect(timeout).toHaveValue('45678');

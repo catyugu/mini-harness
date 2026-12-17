@@ -37,7 +37,7 @@ test('conversation edits branch the native session instead of appending and enfo
   const { harnessConversation: execution } = app.runtime.ctx;
   const beforeProjection = execution.history(session.id)!;
   const uploads = uploadClient({ base, headers });
-  const { draftId, references } = await uploads.attach(
+  const { references } = await uploads.attach(
     { workspaceId: session.workspaceId, sessionId: session.id, sourceEntryId: first.id },
     [{ name: 'picture.png', mimeType: 'image/png', bytes: Buffer.from(png, 'base64') }],
   );
@@ -45,7 +45,6 @@ test('conversation edits branch the native session instead of appending and enfo
     { message: 'Invalid model', model: { provider: 'unknown-provider', id: 'unknown-model' } },
     {
       message: 'Image on a text model',
-      draftId,
       references,
     },
     { message: '/skill:missing-skill' },

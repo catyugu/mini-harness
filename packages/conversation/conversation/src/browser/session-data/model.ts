@@ -14,13 +14,7 @@ import type { ModelOptions } from '@mini-harness/llm';
 import type { ClientSession, SessionState } from '../client.ts';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
-export function createSession(
-  ctx: Context,
-  id: string,
-  signal: AbortSignal,
-  commands: Map<string, { key: string; messageId: string }>,
-): ClientSession {
-  const commandKey = 'session:' + id;
+export function createSession(ctx: Context, id: string, signal: AbortSignal): ClientSession {
   const changes = createNotifier(signal, (error) => ctx.logger.error(error));
   let state: SessionState = {
     data: undefined,
@@ -137,19 +131,10 @@ export function createSession(
       signal.throwIfAborted();
       const data = state.data;
       if (!data) throw new Error('Conversation history is not available.');
-      const key = JSON.stringify([revision, input]);
-      let pending = commands.get(commandKey);
-      if (key !== pending?.key) {
-        pending = { key, messageId: input.messageId ?? crypto.randomUUID() };
-        commands.set(commandKey, pending);
-      }
-      const messageId = pending.messageId;
       const target = data.run && isRunning(data.run) ? { runId: data.run.id } : { leafId: data.leafId };
-      const receipt = await (revision
-        ? remoteCall(ctx, execution.revise, { id, ...input, ...revision, messageId }, signal)
-        : remoteCall(ctx, execution.submit, { id, ...input, target, messageId }, signal));
-      if (commands.get(commandKey) === pending) commands.delete(commandKey);
-      return receipt;
+      return revision
+        ? remoteCall(ctx, execution.revise, { id, ...input, ...revision }, signal)
+        : remoteCall(ctx, execution.submit, { id, ...input, target }, signal);
     });
   }
 

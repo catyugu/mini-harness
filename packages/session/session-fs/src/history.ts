@@ -134,7 +134,7 @@ export class HistoryReader implements SessionReader {
     if (this.closed) throw new Error('Session reader is closed');
   }
 
-  read() {
+  read(mode?: 'complete') {
     this.assertOpen();
     if (this.handle === undefined || !this.file || !this.descriptor) return [];
     const { entries, addresses, end } = readFile(
@@ -143,6 +143,8 @@ export class HistoryReader implements SessionReader {
       this.snapshot.record,
       this.descriptor,
     );
+    if (mode === 'complete' && (!end || end !== this.descriptor.size))
+      throw new Error('Incomplete conversation history');
     if (this.index && end < this.index.length) throw new Error('Acknowledged session history is truncated');
     const { dev, ino } = this.descriptor;
     this.index = { generation: this.snapshot.generation, addresses, length: end, dev, ino };

@@ -1,6 +1,7 @@
 import { Service, type Context } from '@mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { RevisionTarget } from '../../index.ts';
+import { RemoteError } from '@mini-harness/transport/client';
 import { en, zh } from '../locale.ts';
 import type {
   Completer,
@@ -26,6 +27,7 @@ interface Draft {
   content: Readonly<DraftContent>;
   cursor?: { start: number; end: number };
   readonly draftId: string;
+  messageId?: string;
   required?: string[];
   submissionError?: unknown;
 }
@@ -159,7 +161,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
       await work();
     } catch (error) {
       if (submitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
-        current.submissionError = error;
+        current.submissionError =
+          error instanceof RemoteError && error.code === 'submission_changed'
+            ? inputError('submissionChanged')
+            : error;
     } finally {
       delete owner.submitting;
       if (entry() === owner) change();
@@ -231,8 +236,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       await submit(
         {
           message: text,
-          messageId: draftId,
-          draftId,
+          messageId: (current.messageId ??= crypto.randomUUID()),
           ...submitted.options,
           ...(references.size ? { references: Object.fromEntries(references) } : {}),
         },

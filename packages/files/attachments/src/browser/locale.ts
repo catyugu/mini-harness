@@ -12,12 +12,9 @@ export const en = {
   progress: 'Upload progress for {name}',
   queued: 'Queued',
   sending: 'Uploading',
-  cancelled: 'Cancelled',
   failed: 'Upload failed',
   removing: 'Removing',
   removeFailed: 'Could not remove; try again',
-  cancel: 'Cancel',
-  retry: 'Retry',
 };
 export const zh: typeof en = {
   attachFiles: '添加文件',
@@ -33,12 +30,9 @@ export const zh: typeof en = {
   progress: '{name} 的上传进度',
   queued: '等待上传',
   sending: '正在上传',
-  cancelled: '已取消',
   failed: '上传失败',
   removing: '正在移除',
   removeFailed: '未能移除，请重试',
-  cancel: '取消',
-  retry: '重试',
 };
 
 declare module '@mini-harness/ui-slots' {

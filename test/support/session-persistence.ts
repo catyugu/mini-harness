@@ -1,3 +1,4 @@
+import type { OfflineSessionHistory } from '@mini-harness/sessions/authority';
 import type { Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +28,13 @@ export class MemorySessionPersistence implements SessionPersistence {
   private readonly held = new Set<string>();
   private readonly sessions = new Map<string, Stored>();
   private readonly pending = new Set<string>();
+  readonly offline: OfflineSessionHistory = {
+    id: 'memory:test',
+    inspect: (inspect) => {
+      if (this.held.size || this.pending.size) conflict();
+      return inspect([...this.sessions.values()].flatMap(({ entries }) => entries));
+    },
+  };
 
   stat(id: string) {
     return this.sessions.get(id)?.snapshot;

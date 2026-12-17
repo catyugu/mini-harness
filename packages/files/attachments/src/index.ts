@@ -13,7 +13,6 @@ export interface Attachments {
   stage(input: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal): Promise<StagedFile>;
   stat(id: string): { size: number; path?: string } | undefined;
   open(id: string): { body: Readable; size: number } | undefined;
-  read(id: string): Buffer | undefined;
 }
 
 declare module '@mini-harness/cordis' {

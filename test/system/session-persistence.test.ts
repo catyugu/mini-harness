@@ -1,9 +1,14 @@
+import { collectAttachments } from '@mini-harness/attachments/collect';
+import { observeHistoryAuthority } from '@mini-harness/sessions/authority';
+import { writeLocalSecret } from '@mini-harness/platform/local-secret';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import { draftSizes, stageFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { text } from 'node:stream/consumers';
 import {
   appendFileSync,
   symlinkSync,
@@ -16,11 +21,12 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { sendRun } from '../support/runs.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
   const { app, paths, request, finish, base, headers, mock } = await fixture(t, undefined, (paths) => {
+    writeLocalSecret(join(paths.home, 'session-authorities'), '[]');
     const profile = join(paths.home, 'profiles', 'web');
     copyFileSync(
       new URL('../support/session-persistence.js', import.meta.url),
@@ -38,20 +44,18 @@ test('the web Profile runs end to end with a replacement session backend', async
   const sessions = ctx.harnessSessions;
   const id = (await sessions.create()).id;
   const child = await sessions.create({ ownerId: id });
-  const bytes = Buffer.from([0, 1, 2, 3]);
+  const bytes = Buffer.alloc(8 * 1024 * 1024 + 1, 91);
   const attachment = createHash('sha256').update(bytes).digest('hex');
   const uploads = uploadClient({ base, headers });
-  const { draftId, references } = await uploads.attach(
-    { sessionId: id, workspaceId: sessions.get(id)!.workspaceId },
-    [{ name: 'bytes.bin', mimeType: 'application/octet-stream', bytes }],
-  );
+  const { references } = await uploads.attach({ sessionId: id, workspaceId: sessions.get(id)!.workspaceId }, [
+    { name: 'bytes.bin', mimeType: 'application/octet-stream', bytes },
+  ]);
   const delivery = await request(
     '/sessions/' + id + '/runs',
     'POST',
     {
       target: { leafId: null },
       message: 'Read the original upload',
-      draftId,
       references,
     },
     uploads.credential,
@@ -81,13 +85,13 @@ test('the web Profile runs end to end with a replacement session backend', async
   assert.deepEqual(Buffer.from(await (await download(id)).arrayBuffer()), bytes);
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });
-  assert.equal(exported.body.version, 4);
+  assert.equal(exported.body.version, 5);
   assert.deepEqual(
     exported.body.sessions.map((session: { id: string }) => session.id),
     [id, child.id],
   );
   const [entry] = exported.body.sessions;
-  assert.deepEqual(entry.attachments, { [attachment]: bytes.toString('base64') });
+  assert.deepEqual(exported.body.attachments, { [attachment]: bytes.toString('base64') });
   const [header, ...records] = entry.log
     .trimEnd()
     .split('\n')
@@ -104,8 +108,8 @@ test('the web Profile runs end to end with a replacement session backend', async
   await app.runtime.configuration.update([{ id: 'attachment-history', disabled: true }]);
   assert.equal((await download(id)).status, 404);
   assert.deepEqual(
-    (await request('/sessions/export', 'POST', { ids: [id] })).body.sessions[0].attachments,
-    entry.attachments,
+    (await request('/sessions/export', 'POST', { ids: [id] })).body.attachments,
+    exported.body.attachments,
     'export reads durable originals without attachment history or uploads',
   );
   await app.runtime.configuration.update([{ id: 'attachments', disabled: true }]);
@@ -115,7 +119,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   const textExport = await request('/sessions/export', 'POST', { ids: [child.id] });
   assert.equal(textExport.status, 200);
   assert.match(textExport.body.sessions[0].log, /Plain text without attachment plugins/);
-  assert.deepEqual(textExport.body.sessions[0].attachments, {});
+  assert.deepEqual(textExport.body.attachments, {});
   const branch = await sessions.fork({ sessionId: id, entryId: original });
   const history = await request('/sessions/' + branch.id + '/history');
   assert.match(JSON.stringify(history.body.timeline), /Read the original upload/);
@@ -129,10 +133,67 @@ test('the web Profile runs end to end with a replacement session backend', async
   ]);
   assert.deepEqual(Buffer.from(await (await download(branch.id)).arrayBuffer()), bytes);
   assert.equal(ctx.harnessAttachments.stat(attachment)?.path, path);
+  const copy = await sessions.fork({ sessionId: branch.id, entryId: original }, { ownerId: branch.id });
+  const store = ctx.harnessAttachments;
+  const open = t.mock.method(store, 'open');
+  const shared = await request('/sessions/export', 'POST', { ids: [branch.id] });
+  assert.equal(shared.status, 200);
+  assert.deepEqual(
+    shared.body.sessions.map((session: { id: string }) => session.id),
+    [branch.id, copy.id],
+  );
+  assert.deepEqual(shared.body.attachments, { [attachment]: bytes.toString('base64') });
+  assert.deepEqual(
+    open.mock.calls.map(({ arguments: [key] }) => key),
+    [attachment],
+  );
+  open.mock.restore();
+
+  // Hold the source open until disconnect so cleanup isn't a race against a fast disk.
+  const source = new PassThrough();
+  const pending = t.mock.method(store, 'open', () => ({ body: source, size: bytes.length }), { times: 1 });
+  const controller = new AbortController();
+  source.write(bytes.subarray(0, 65536));
+  try {
+    const interrupted = await fetch(base + '/api/sessions/export', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ids: [branch.id] }),
+      signal: controller.signal,
+    });
+    assert.equal(interrupted.status, 200);
+    await waitUntil(
+      () => pending.mock.callCount(),
+      (count) => count === 1,
+    );
+  } finally {
+    controller.abort();
+  }
+  await waitUntil(() => source.closed, Boolean);
+  await sessions.fork({ sessionId: branch.id, entryId: original });
   await sessions.delete([branch.id]);
   assert.equal((await download(branch.id)).status, 404);
   assert.equal(existsSync(join(paths.home, 'sessions.json')), false);
   assert.equal(existsSync(path), true, 'Deletion revokes the reference, not the shared original');
+  let orphan: string;
+  {
+    using staged = await stageFile(ctx, Buffer.from('Unreferenced publication'));
+    staged.publish();
+    orphan = ctx.harnessAttachments.stat(staged.id)!.path!;
+  }
+  const sources = [ctx.harnessSessionPersistence.offline!];
+  assert.throws(() => collectAttachments(paths.home, sources, true), /producer is still active/);
+  await app.close();
+  assert.throws(() => collectAttachments(paths.home, [], true), /Missing or mismatched/);
+  assert.equal(existsSync(orphan), true);
+  assert.equal(collectAttachments(paths.home, sources, false).originals, 1);
+  const other = { id: 'missing-history-backend', inspect: <T>(inspect: (entries: []) => T) => inspect([]) };
+  observeHistoryAuthority(paths.home, () => other);
+  assert.throws(() => collectAttachments(paths.home, sources, true), /Missing or mismatched/);
+  assert.equal(existsSync(orphan), true);
+  assert.equal(collectAttachments(paths.home, [...sources, other], true).originals, 1);
+  assert.equal(existsSync(path), true, 'An off-branch fork still reaches the original');
+  assert.equal(existsSync(orphan), false);
 });
 
 test('corrupt history stays isolated and export rejects a replaced healthy log', async (t) => {
@@ -326,7 +387,7 @@ test(
     const records = runtime.ctx.harnessSessions;
     assert.equal(existsSync(file), false, 'startup must reclaim the crashed deletion');
     assert.deepEqual(draftSizes(paths.home), []);
-    assert.equal(runtime.ctx.harnessAttachments.read(digest)?.toString(), 'durable');
+    assert.equal(await text(runtime.ctx.harnessAttachments.open(digest)!.body), 'durable');
     assert.match(JSON.stringify(records.export([survivor.id])[0]?.log.entries()), new RegExp(digest));
     await records.delete([survivor.id]);
     assert.equal(existsSync(original), true);

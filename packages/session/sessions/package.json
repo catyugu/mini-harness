@@ -13,6 +13,8 @@
     ".": "./src/index.ts",
     "./display-record": "./src/shared/display-record.ts",
     "./persistence": "./src/persistence.ts",
+    "./authority": "./src/authority.ts",
+    "./history": "./src/history.ts",
     "./jsonl": "./src/jsonl.ts",
     "./locale/en.json": "./locale/en.json",
     "./endpoints": {

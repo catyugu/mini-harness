@@ -707,10 +707,7 @@ test('manual compaction preserves message identities and reports usage without m
   assert.equal(checkpoint.content, 'Summary of earlier conversation:\n' + checkpointFixture);
   await sendRun(app.runtime.ctx, session.id, 'Continue');
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only original uploads/);
-  assert.deepEqual(
-    (await request('/sessions/export', 'POST', { ids: [session.id] })).body.sessions[0].attachments,
-    {
-      [part.data[0]!.id]: image.data,
-    },
-  );
+  assert.deepEqual((await request('/sessions/export', 'POST', { ids: [session.id] })).body.attachments, {
+    [part.data[0]!.id]: image.data,
+  });
 });

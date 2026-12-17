@@ -55,8 +55,7 @@ export interface EditInput {
   expectedLeafId: string | null;
 }
 
-export type DraftSubmission = Omit<RunSubmission, 'target' | 'compose'> & {
-  draftId?: string;
+export type DraftSubmission = Omit<RunSubmission, 'target' | 'compose' | 'fingerprint'> & {
   references?: Record<string, string>;
 };
 

@@ -33,6 +33,7 @@ import {
   inboxNamespace,
   inboxProjection,
   recoverInbox,
+  replayedSubmission,
 } from './inbox.ts';
 import {
   isRunning,
@@ -398,15 +399,19 @@ class Conversation implements ConversationPort {
       {
         key: 'conversation:' + identity.messageId,
         prepare: (session) => {
-          const prepared = prepareInboxSubmission(submission, mode, identity);
+          const record = prepareInboxSubmission(submission, mode, identity);
           const scope = session.workspaceId
             ? this.ctx.harnessProfileScopes.context(`workspace:${session.workspaceId}`)
             : this.ctx;
-          if (origin.source === 'user') this.validateInput(scope, prepared.record.data.item);
-          return [prepared.record];
+          if (origin.source === 'user') this.validateInput(scope, record.data.item);
+          return [record];
         },
       },
     );
+    if (submission.fingerprint !== undefined)
+      this.registry.inspectLog(session.id, (log) =>
+        replayedSubmission(log, identity.messageId, submission.fingerprint),
+      );
     this.wake(session.id);
     return { session: this.summary(session.id), messageId: identity.messageId };
   }
@@ -426,8 +431,7 @@ class Conversation implements ConversationPort {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
-    const { record } = prepareInboxSubmission(input, input.mode, identity);
-    return [record];
+    return [prepareInboxSubmission(input, input.mode, identity)];
   }
 
   inputRestriction(id: string) {
@@ -449,8 +453,8 @@ class Conversation implements ConversationPort {
     const identity = submissionIdentity(input);
     const { origin, messageId } = identity;
     const log = this.registry.log(id);
+    if (replayedSubmission(log, messageId, input.fingerprint)) return messageId;
     const inbox = new Inbox(log);
-    if (inbox.has(messageId)) return messageId;
     const followup = origin.source === 'plugin' && origin.taskId;
     if (followup) {
       this.assertIdle(id);
@@ -481,18 +485,18 @@ class Conversation implements ConversationPort {
     return this.enqueue(log, prepareInboxSubmission(input, mode, identity));
   }
 
-  private enqueue(log: SessionLogPort, prepared: ReturnType<typeof prepareInboxSubmission>) {
+  private enqueue(log: SessionLogPort, record: ReturnType<typeof prepareInboxSubmission>) {
     const { sessionId: id } = log;
-    const { item } = prepared.record.data;
+    const { item } = record.data;
     if (item.origin.source === 'user' || (item.origin.source === 'plugin' && item.origin.taskId))
       this.validateInput(
         this.ctx.harnessProfileScopes.context(`session:${id}`),
         item,
         transcriptSelection(log, item.revision ? item.revision.parentId : log.leafId),
       );
-    log.append(prepared.record);
+    log.append(record);
     this.wake(id);
-    return prepared.messageId;
+    return item.id;
   }
 
   postEvent(id: string, event: SessionEvent) {
@@ -607,7 +611,8 @@ class Conversation implements ConversationPort {
     this.assertOpen();
     this.registry.assertAvailable(id);
     const log = this.registry.log(id);
-    if (input.messageId && new Inbox(log).has(input.messageId)) return input.messageId;
+    if (input.messageId && replayedSubmission(log, input.messageId, input.fingerprint))
+      return input.messageId;
     this.assertInputAllowed(id);
     assertHistoryPointer(input.expectedLeafId);
     assertNoPendingInput(log);

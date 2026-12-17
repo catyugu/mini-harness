@@ -1,10 +1,15 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { applicationResources } from '@mini-harness/scopes';
 import { SessionRegistry } from './registry.ts';
+import { observeHistoryAuthority } from './authority.ts';
 
 function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
+  const offline = observeHistoryAuthority(
+    ctx.harnessState.paths.home,
+    () => ctx.harnessSessionPersistence.offline,
+  );
   const registry = new SessionRegistry(
     ctx,
     ctx.harnessSessionPersistence,
@@ -14,7 +19,7 @@ function setup(ctx: Context) {
   );
   ctx.effect(function* () {
     yield ctx.harnessProfileScopes.register(owner, 'session', (id) => registry.scopeDescriptor(id));
-    yield owner.provide('harnessSessions', registry);
+    yield owner.provide('harnessSessions', Object.assign(registry, offline === undefined ? {} : { offline }));
     yield async () => {
       await registry.close();
       registry.dispose();

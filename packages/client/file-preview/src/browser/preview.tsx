@@ -343,8 +343,7 @@ export function setup(ctx: Context) {
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace')
       return JSON.stringify([resource.kind, resource.workspaceId, resource.path]);
-    if (resource.kind === 'attachment')
-      return JSON.stringify([resource.kind, resource.sessionId, resource.id]);
+    if (resource.kind === 'remote') return JSON.stringify([resource.kind, resource.path]);
     return JSON.stringify([resource.kind, resource.key]);
   }
   const sources = createResourceProvider(
@@ -412,24 +411,25 @@ export function setup(ctx: Context) {
       save(resource) {
         if (resource.kind === 'workspace')
           return { kind: resource.kind, path: resource.path } as Record<string, string>;
-        if (resource.kind === 'attachment') {
-          const { kind, sessionId, id, name, mimeType } = resource;
-          return { kind, sessionId, id, name, mimeType } as Record<string, string>;
+        if (resource.kind === 'remote') {
+          const { kind, path, name, mimeType } = resource;
+          return { kind, path, name, mimeType };
         }
       },
       restore(resource, workspaceId) {
         if (!resource || typeof resource !== 'object' || Array.isArray(resource)) return;
         if (resource.kind === 'workspace' && isCanonicalWorkspacePath(resource.path))
           return { kind: 'workspace', workspaceId, path: resource.path };
-        const { kind, sessionId, id, name, mimeType } = resource;
+        const { kind, path, name, mimeType } = resource;
         if (
-          kind === 'attachment' &&
-          typeof sessionId === 'string' &&
-          typeof id === 'string' &&
+          kind === 'remote' &&
+          typeof path === 'string' &&
+          path.startsWith('/') &&
+          new URL('/api' + path, window.location.origin).pathname.startsWith('/api/') &&
           typeof name === 'string' &&
           typeof mimeType === 'string'
         )
-          return { kind, sessionId, id, name, mimeType };
+          return { kind, path, name, mimeType };
       },
     },
     title: nameOf,

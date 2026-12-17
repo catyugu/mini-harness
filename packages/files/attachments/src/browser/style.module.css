@@ -1,3 +1,9 @@
+.message-image-card,
+.file-card {
+  border: 0.5px solid var(--border);
+  background: var(--surface);
+}
+
 .message-image-card {
   display: grid;
   place-items: center;
@@ -5,9 +11,7 @@
   min-height: 42px;
   max-width: min(100%, 220px);
   padding: 0;
-  border: 0.5px solid var(--border);
   border-radius: 9px;
-  background: var(--surface);
 }
 button.message-image-card {
   cursor: zoom-in;
@@ -19,11 +23,6 @@ button.message-image-card {
   max-height: 128px;
   border-radius: inherit;
 }
-@media (hover: hover) {
-  button.message-image-card:hover {
-    box-shadow: 0 0 0 1px var(--focus);
-  }
-}
 
 .message-attachments,
 .attachments {
@@ -33,8 +32,7 @@ button.message-image-card {
 }
 .message-attachments {
   max-width: 100%;
-  margin: 0 0 5px;
-  padding: 0;
+  margin-bottom: 5px;
 }
 .message-attachments:last-child {
   margin-bottom: 0;
@@ -49,19 +47,10 @@ button.message-image-card {
   max-width: 100%;
   min-height: 52px;
   padding: 6px 9px;
-  background: var(--surface);
   color: var(--ink);
-  border: 0.5px solid var(--border);
   border-radius: 10px;
 }
-@media (hover: hover) {
-  button.file-card:hover {
-    background: var(--hover);
-  }
-}
 .file-card > img {
-  width: 30px;
-  height: 30px;
   flex: 0 0 30px;
   border-radius: 5px;
   object-fit: cover;
@@ -117,7 +106,6 @@ button.message-image-card {
 .draft-file .file-card,
 .draft-file .message-image-card {
   width: 100%;
-  max-width: 100%;
 }
 .draft-file .file-card {
   gap: 6px;
@@ -133,12 +121,6 @@ button.message-image-card {
   inline-size: var(--remove-size);
   block-size: var(--remove-size);
   background: var(--surface);
-  color: var(--muted);
-}
-@media (hover: hover) {
-  .remove-file:hover:enabled {
-    background: var(--hover);
-  }
 }
 @media (pointer: coarse) {
   .draft-file {
@@ -162,4 +144,16 @@ button.message-image-card {
 .actions progress {
   width: 100%;
   height: 4px;
+}
+
+@media (hover: hover) {
+  button.message-image-card:hover {
+    box-shadow: 0 0 0 1px var(--focus);
+  }
+  button.file-card:hover {
+    background: var(--hover);
+  }
+  .remove-file:hover:enabled {
+    background: var(--hover);
+  }
 }

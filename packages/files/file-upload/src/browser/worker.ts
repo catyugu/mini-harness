@@ -6,7 +6,7 @@ export interface TransferRequest {
 
 export type TransferUpdate =
   | { type: 'progress'; sent: number }
-  | { type: 'ready'; response: unknown }
+  | { type: 'ready' }
   | { type: 'failed'; error: string };
 
 self.addEventListener(
@@ -21,7 +21,7 @@ self.addEventListener(
     request.upload.onprogress = (event) => send({ type: 'progress', sent: event.loaded });
     request.onerror = () => send({ type: 'failed', error: 'Upload connection closed' });
     request.onload = () => {
-      if (request.status >= 200 && request.status < 300) send({ type: 'ready', response: request.response });
+      if (request.status >= 200 && request.status < 300) send({ type: 'ready' });
       else send({ type: 'failed', error: request.response?.error ?? 'HTTP ' + request.status });
     };
     request.send(file);

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { collectAttachments } from '@mini-harness/attachments/collect';
+import { offlineSessionHistory } from '@mini-harness/session-fs';
+import { initializeHistoryAuthorities } from '@mini-harness/sessions/authority';
 import { controlInstance, detachProfile, maintain, serve } from '@mini-harness/host';
 import {
   cliModules,
@@ -23,6 +26,7 @@ const launcherHelp = `mini-harness — minimal native agent harness
 Usage:
   mini-harness <profile> [launcher-options] [plugin-options]
   mini-harness <profile> plugin <npm-args...>
+  mini-harness attachments-gc [--init | --apply] [provider-module ...]
   mini-harness status [instance-id]
   mini-harness stop [instance-id]       Omit the ID only when at most one instance is running
   mini-harness --help | --version | --dump-config-schema
@@ -44,6 +48,7 @@ type Invocation =
   | { kind: 'global'; action: 'help' | 'version' | 'schema' }
   | { kind: 'control'; operation: 'status' | 'stop'; id?: string }
   | { kind: 'npm'; profile: string; args: string[] }
+  | { kind: 'attachments-gc'; init: boolean; apply: boolean; providers: string[] }
   | (Selection & ({ kind: 'dump'; defaults: boolean } | { kind: 'launch'; args: string[] }));
 
 const globals = new Map<string, 'help' | 'version' | 'schema'>([
@@ -69,6 +74,15 @@ function usage(message: string): never {
 function parse(argv: string[]): Invocation {
   const [profile, ...rest] = argv;
   if (profile === undefined) return { kind: 'global', action: 'help' };
+  if (profile === 'attachments-gc') {
+    const { values, positionals: providers } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: { init: { type: 'boolean' }, apply: { type: 'boolean' } },
+    });
+    if (values.init && (values.apply || providers.length)) usage('--init stands alone');
+    return { kind: 'attachments-gc', init: values.init ?? false, apply: values.apply ?? false, providers };
+  }
   const action = globals.get(profile);
   if (action || profile === 'status' || profile === 'stop') {
     if (rest.length > (action ? 0 : 1)) usage('Unexpected arguments after ' + profile);
@@ -247,6 +261,24 @@ async function main() {
   }
   if (invocation.kind === 'control') {
     process.exitCode = await controlInstance(getPaths().home, invocation.operation, invocation.id);
+    return;
+  }
+  if (invocation.kind === 'attachments-gc') {
+    const paths = getPaths();
+    if (invocation.init) ensurePaths(paths);
+    await maintain(paths.home, async () => {
+      if (invocation.init) return initializeHistoryAuthorities(paths.home);
+      const authorities = [];
+      for (const source of invocation.providers.length ? invocation.providers : ['native']) {
+        const open =
+          source === 'native'
+            ? offlineSessionHistory
+            : (await import(pathToFileURL(resolve(source)).href)).offlineSessionHistory;
+        if (typeof open !== 'function') throw new Error('Missing offlineSessionHistory: ' + source);
+        authorities.push(await open(paths));
+      }
+      console.log(JSON.stringify(collectAttachments(paths.home, authorities, invocation.apply)));
+    });
     return;
   }
   if (invocation.kind === 'npm') {

@@ -1,11 +1,10 @@
 import css from './style.module.css';
 import { useState, useEffect } from 'react';
 import { api } from '@mini-harness/transport/client';
-import { attachmentUrl } from '../shared.ts';
 import type { FilePreviewPort } from '@mini-harness/file-preview';
 import type { UploadResource } from './drafts.ts';
 import type { Translate } from '@mini-harness/ui-slots';
-import { imageMimeType, storedFiles, type StoredFile } from '../shared.ts';
+import { attachmentUrl, imageMimeType, storedFiles } from '../shared.ts';
 import type { Context } from '@mini-harness/cordis';
 import { en, zh } from './locale.ts';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
@@ -18,21 +17,21 @@ function sizeLabel(size: number) {
 }
 
 function attachmentCardLabel({ name, mimeType, size }: UploadResource, fileLabel: string) {
-  const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
+  const pdf = mimeType === 'application/pdf';
   const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
   return (pdf ? 'PDF' : (extension ?? fileLabel)) + ' · ' + sizeLabel(size);
 }
 
-type Props = {
+function Thumbnail({
+  file,
+  signal,
+  t,
+}: {
   file: UploadResource;
   signal: AbortSignal;
-  preview: FilePreviewPort | undefined;
-  workspace: string | undefined;
   t: Translate<keyof typeof en>;
-};
-
-function Thumbnail({ file, signal, t }: Pick<Props, 'file' | 'signal' | 't'>) {
-  const source = file.kind === 'memory' ? file.blob : attachmentUrl(file.sessionId, file.id);
+}) {
+  const source = file.kind === 'memory' ? file.blob : file.path;
   const { mimeType, name } = file;
   const [image, setImage] = useState<{ source: string | Blob; url?: string; error?: string }>();
   useEffect(() => {
@@ -72,61 +71,38 @@ function Thumbnail({ file, signal, t }: Pick<Props, 'file' | 'signal' | 't'>) {
   );
 }
 
-export function FileAttachment({ file, signal, preview, workspace, t }: Props) {
-  const image = imageMimeType.test(file.mimeType);
-  const className = image ? css['message-image-card']! : css['file-card']!;
-  const contents = image ? (
-    <Thumbnail file={file} signal={signal} t={t} />
-  ) : (
-    <>
-      <FileTypeIcon path={file.name} size={30} />
-      <span className={css['file-card-meta']!}>
-        <strong title={file.name}>{file.name}</strong>
-        <small>{attachmentCardLabel(file, t('file'))}</small>
-      </span>
-    </>
-  );
-  if (!preview) return <div className={className}>{contents}</div>;
-  return (
-    <button
-      type="button"
-      className={className}
-      title={image ? file.name : undefined}
-      aria-label={t('previewFile', { name: file.name })}
-      aria-haspopup={preview.target(file, workspace).kind === 'tab' ? undefined : 'dialog'}
-      onClick={() => preview.open(file, workspace)}
-    >
-      {contents}
-    </button>
-  );
-}
-
-function AttachmentCards({
-  files,
-  owner,
-  workspace,
-  signal,
-  preview,
-  t,
-}: Omit<Props, 'file'> & {
-  files: readonly StoredFile[];
-  owner: string;
-}) {
-  if (!files.length) return null;
-  return (
-    <div className={css['message-attachments']!} role="group" aria-label={t('files')}>
-      {files.map((file, index) => (
-        <FileAttachment
-          key={file.id + ':' + index}
-          file={{ ...file, kind: 'attachment', sessionId: owner }}
-          workspace={workspace}
-          preview={preview}
-          signal={signal}
-          t={t}
-        />
-      ))}
-    </div>
-  );
+export function bindAttachmentCard(
+  t: Translate<keyof typeof en>,
+  preview: FilePreviewPort | undefined,
+  workspace: string | undefined,
+) {
+  return (file: UploadResource, signal: AbortSignal, key?: string) => {
+    const image = imageMimeType.test(file.mimeType);
+    const className = image ? css['message-image-card']! : css['file-card']!;
+    const Element = preview ? 'button' : 'div';
+    const action = preview && {
+      type: 'button' as const,
+      title: image ? file.name : undefined,
+      'aria-label': t('previewFile', { name: file.name }),
+      'aria-haspopup': preview.target(file, workspace).kind === 'tab' ? undefined : ('dialog' as const),
+      onClick: () => preview.open(file, workspace),
+    };
+    return (
+      <Element key={key} className={className} {...action}>
+        {image ? (
+          <Thumbnail file={file} signal={signal} t={t} />
+        ) : (
+          <>
+            <FileTypeIcon path={file.name} size={30} />
+            <span className={css['file-card-meta']!}>
+              <strong title={file.name}>{file.name}</strong>
+              <small>{attachmentCardLabel(file, t('file'))}</small>
+            </span>
+          </>
+        )}
+      </Element>
+    );
+  };
 }
 
 export function previewSource(ctx: Context) {
@@ -150,21 +126,25 @@ function setup(ctx: Context) {
         name: 'conversation.user-content',
         id: 'attachment-history',
         locale: 'attachments',
-        inject: () => ({
-          hooks: { preview },
-          workspaceFor: (id: string) => ctx.miniSessions.find(id)?.workspaceId ?? undefined,
-        }),
+        inject: () => ({ hooks: { preview } }),
       },
-      ({ parts, scopeId: sessionId, signal, workspaceFor, t, usePreview }) => (
-        <AttachmentCards
-          files={storedFiles(parts)}
-          owner={sessionId}
-          signal={signal}
-          workspace={workspaceFor(sessionId)}
-          t={t}
-          preview={usePreview((value) => value)}
-        />
-      ),
+      ({ parts, scopeId: sessionId, signal, t, usePreview }) => {
+        const files = storedFiles(parts);
+        const workspace = ctx.miniSessions.find(sessionId)?.workspaceId ?? undefined;
+        const provider = usePreview((value) => value);
+        const card = bindAttachmentCard(t, provider, workspace);
+        return files.length ? (
+          <div className={css['message-attachments']!} role="group" aria-label={t('files')}>
+            {files.map((file, index) =>
+              card(
+                { ...file, kind: 'remote', path: attachmentUrl(sessionId, file.id) },
+                signal,
+                file.id + ':' + index,
+              ),
+            )}
+          </div>
+        ) : null;
+      },
     ),
   );
 }

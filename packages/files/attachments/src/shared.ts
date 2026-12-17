@@ -8,9 +8,8 @@ export interface StoredFile {
   readonly size: number;
 }
 
-export interface Receipt {
+export interface DraftFile {
   readonly itemId: string;
-  readonly receipt: string;
   readonly file: StoredFile;
 }
 
@@ -32,10 +31,6 @@ export function storedFiles(parts: Readonly<Record<string, unknown>>): readonly 
   )
     throw new Error('Invalid saved file metadata');
   return files;
-}
-
-export function manifest(receipts: readonly Receipt[]) {
-  return JSON.stringify(receipts.map((item) => item.receipt));
 }
 
 export const downloadRoute = '/api/sessions/:id/attachments/:attachment';

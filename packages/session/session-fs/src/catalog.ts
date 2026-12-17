@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson, syncDirectory, writeJson } from '@mini-harness/platform/json';
-import { withLease } from '@mini-harness/platform/lease';
+import { tryLease, withLease } from '@mini-harness/platform/lease';
 import {
   SessionCommitError,
   sessionIdPattern,
@@ -16,10 +17,13 @@ interface Catalog {
   version: 3;
   sessions: (SessionRecord & { generation?: string })[];
   pendingCleanup?: Identity[];
+  authority?: string;
 }
 
-function decode({ version, sessions, pendingCleanup = [] }: Catalog) {
+function decode({ version, sessions, pendingCleanup = [], authority }: Catalog) {
   if (version !== 3) throw new Error('Unsupported conversation catalog version');
+  if (authority !== undefined && !sessionIdPattern.test(authority))
+    throw new Error('Invalid history authority');
   if (!Array.isArray(sessions)) throw new Error('Invalid conversation index');
   validateOwnership(sessions);
   const published = new Map<string, SessionSnapshot>();
@@ -49,7 +53,7 @@ function decode({ version, sessions, pendingCleanup = [] }: Catalog) {
   const ids = [...published.keys(), ...unpublished.keys()];
   if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length)
     throw new Error('Ambiguous conversation file identity');
-  return { published, unpublished };
+  return { published, unpublished, authority };
 }
 
 export type State = ReturnType<typeof decode>;
@@ -93,27 +97,52 @@ export class SessionDirectory {
     return withLease(this.file + '.lock', () => inspect(this.load()), 'shared');
   }
 
+  establishAuthority() {
+    return withLease(this.file + '.lock', () => {
+      const current = this.load();
+      if (current.authority) return current.authority;
+      if (
+        lstatSync(this.file, { throwIfNoEntry: false }) ||
+        lstatSync(join(this.home, 'sessions'), { throwIfNoEntry: false })
+      )
+        return;
+      const authority = randomUUID();
+      this.save({ ...current, authority });
+      return authority;
+    });
+  }
+
+  inspectOffline<T>(authority: string, inspect: (state: State) => T): T {
+    using lease = tryLease(this.file + '.lock');
+    if (!lease) throw new DomainError('conflict', 'Conversation storage is active');
+    const state = this.load();
+    if (state.authority !== authority) throw new Error('Native history authority is missing or changed');
+    return inspect(state);
+  }
+
+  private save({ published, unpublished, authority }: State) {
+    const next: Catalog = {
+      version: 3,
+      sessions: [...published.values()].map(({ record, generation }) => ({ ...record, generation })),
+      ...(authority === undefined ? {} : { authority }),
+    };
+    if (unpublished.size) next.pendingCleanup = [...unpublished.values()];
+    try {
+      writeJson(this.file, next);
+      delete this.cached;
+      syncDirectory(this.home);
+    } catch (cause) {
+      throw new SessionCommitError(cause);
+    }
+  }
+
   /** Mutate a private draft; returning undefined leaves the current catalog untouched. */
   update<T>(change: (state: State) => T): T {
     return withLease(this.file + '.lock', () => {
-      const before = this.load();
-      const published = new Map(before.published);
-      const unpublished = new Map(before.unpublished);
-      const result = change({ published, unpublished });
-      if (result !== undefined) {
-        const next: Catalog = {
-          version: 3,
-          sessions: [...published.values()].map(({ record, generation }) => ({ ...record, generation })),
-        };
-        if (unpublished.size) next.pendingCleanup = [...unpublished.values()];
-        try {
-          writeJson(this.file, next);
-          delete this.cached;
-          syncDirectory(this.home);
-        } catch (cause) {
-          throw new SessionCommitError(cause);
-        }
-      }
+      const { published, unpublished, authority } = this.load();
+      const next = { published: new Map(published), unpublished: new Map(unpublished), authority };
+      const result = change(next);
+      if (result !== undefined) this.save(next);
       return result;
     });
   }

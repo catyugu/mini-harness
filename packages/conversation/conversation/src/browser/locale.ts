@@ -7,6 +7,8 @@ export const en = {
   unavailablePart: 'Enable the original message content provider before editing or sending.',
   waitOperation: 'Wait for the current operation to finish.',
   changedBeforeEdit: 'Conversation changed; refresh before editing.',
+  submissionChanged:
+    'The earlier message was accepted. These edits were not sent. Start a new draft to send them separately.',
   welcome: 'What are we working on?',
   loadingConversation: 'Loading conversation…',
   cancelling: 'Cancelling…',
@@ -92,6 +94,7 @@ export const zh: Record<keyof typeof en, string> = {
   unavailablePart: '请先启用原消息对应的内容插件，再编辑或发送。',
   waitOperation: '请等待当前操作完成。',
   changedBeforeEdit: '对话已变化，请刷新后再编辑。',
+  submissionChanged: '先前的消息已被接受。本次修改未发送；如需单独发送，请另开草稿。',
   welcome: '我们来做些什么？',
   loadingConversation: '正在加载对话…',
   cancelling: '正在取消…',

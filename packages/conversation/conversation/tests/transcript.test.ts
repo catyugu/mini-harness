@@ -276,10 +276,9 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal((await request(route + '/permissions', 'PATCH', { mode: 'normal' })).status, 409);
   const bytes = Buffer.from('original upload');
   const uploads = uploadClient({ base, headers });
-  const { draftId, references } = await uploads.attach(
-    { workspaceId: source.workspaceId, sessionId: source.id },
-    [{ name: 'upload.txt', mimeType: 'text/plain', bytes }],
-  );
+  const { references } = await uploads.attach({ workspaceId: source.workspaceId, sessionId: source.id }, [
+    { name: 'upload.txt', mimeType: 'text/plain', bytes },
+  ]);
   const contentId = createHash('sha256').update(bytes).digest('hex');
   assert.equal(
     (
@@ -288,7 +287,6 @@ test('fork inherits complete context, accepted tool results and original uploads
         'POST',
         {
           message: 'Keep this',
-          draftId,
           references,
           target: { leafId: null },
         },
@@ -441,10 +439,13 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(scopeParentOf(sessions.scope(child.id)!), sessions.runScope(owner.id));
   assert.deepEqual(execution.history(child.id).timeline, []);
   assert.deepEqual(await sessions.delete([owner.id]), [owner.id, source.id, child.id]);
-  const [exported] = (await request('/sessions/export', 'POST', { ids: [fork.id] })).body.sessions;
+  const {
+    sessions: [exported],
+    attachments,
+  } = (await request('/sessions/export', 'POST', { ids: [fork.id] })).body;
   assert.ok(exported);
   assert.deepEqual(exported.origin, fork.origin);
-  assert.deepEqual(exported.attachments, { [contentId]: bytes.toString('base64') });
+  assert.deepEqual(attachments, { [contentId]: bytes.toString('base64') });
   assert.equal((await uploads.request('/sessions/' + fork.id + '/attachments/' + unusedId)).status, 404);
   await app.runtime.stop();
   await app.runtime.start();

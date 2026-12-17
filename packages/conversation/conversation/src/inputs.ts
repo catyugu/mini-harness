@@ -30,14 +30,19 @@ export function prepareInboxSubmission(
   revision?: InboxItem['revision'],
 ) {
   const options = prepareModelOptions(input);
-  const prepared = prepareInput(input.message, input.compose?.());
-  return {
-    messageId,
-    record: inboxRecord({
-      type: 'enqueue',
-      item: { ...prepared, ...options, id: messageId, mode, origin, ...(revision ? { revision } : {}) },
-    }),
-  };
+  const prepared = prepareInput(input.message, input.compose?.(messageId));
+  return inboxRecord({
+    type: 'enqueue',
+    item: {
+      ...prepared,
+      ...options,
+      id: messageId,
+      mode,
+      origin,
+      ...(input.fingerprint === undefined ? {} : { fingerprint: input.fingerprint }),
+      ...(revision ? { revision } : {}),
+    },
+  });
 }
 
 export function prepareModelOptions({ model, thinkingLevel }: ModelOptions) {

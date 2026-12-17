@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'forbidden'
   | 'not_found'
   | 'conflict'
+  | 'submission_changed'
   | 'payload_too_large'
   | 'unavailable';
 

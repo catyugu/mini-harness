@@ -18,6 +18,7 @@ import type { PreparedInput } from './execution-api.ts';
 export interface InboxItem extends PreparedInput {
   id: string;
   mode: MessageMode;
+  fingerprint?: string;
   revision?: { parentId: string | null; expectedLeafId: string | null };
 }
 
@@ -44,7 +45,13 @@ export function inboxRecord<Event extends InboxEvent>(event: Event): PluginRecor
 /** Original input on either side of the durable enqueue/delivery boundary. */
 export function inputPresentation(entry: SessionEntry | undefined) {
   const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
-  return event?.type === 'enqueue' ? event.item.original : transcriptMessage(entry)?.presentation;
+  if (event?.type !== 'enqueue') return transcriptMessage(entry)?.presentation;
+  return queuedPresentation(event.item);
+}
+
+function queuedPresentation(item: InboxItem) {
+  if (typeof item?.original?.userText !== 'string') throw new Error('Invalid queued input');
+  return item.original;
 }
 
 export function failedSubmission(log: SessionLogReader, runId: string) {
@@ -63,6 +70,7 @@ class InboxProjection {
     switch (event?.type) {
       case 'enqueue': {
         const { item } = event;
+        queuedPresentation(item);
         if (
           typeof item?.id !== 'string' ||
           !item.id ||
@@ -70,7 +78,6 @@ class InboxProjection {
           typeof item.text !== 'string' ||
           (item.imageCount !== undefined &&
             (!Number.isSafeInteger(item.imageCount) || item.imageCount < 0)) ||
-          typeof item.original?.userText !== 'string' ||
           !item.origin ||
           this.accepted.has(item.id)
         )
@@ -156,6 +163,17 @@ export function recoverInbox(sessions: Sessions, id: string, position: SessionHi
   return inboxProjection(log);
 }
 
+export function replayedSubmission(log: SessionLogReader, id: string, fingerprint?: string) {
+  const original = recordIn<InboxEvent>(log.latest(inboxNamespace, 'input:' + id), inboxNamespace)?.data;
+  if (original?.type !== 'enqueue') return false;
+  if (fingerprint !== undefined && original.item.fingerprint !== fingerprint)
+    throw new DomainError(
+      'submission_changed',
+      'The earlier message was accepted. These edits were not sent.',
+    );
+  return true;
+}
+
 /** Acceptance and delivery acknowledgements live in the session log. */
 export function assertNoPendingInput(log: SessionLogReader, except?: string) {
   if ([...inboxProjection(log).pending.keys()].some((id) => id !== except))
@@ -171,10 +189,6 @@ export class Inbox {
 
   private append(event: InboxEvent) {
     this.log.append(inboxRecord(event));
-  }
-
-  has(id: string) {
-    return this.state.accepted.has(id);
   }
 
   get paused() {

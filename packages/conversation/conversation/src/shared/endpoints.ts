@@ -49,7 +49,6 @@ export const executionEndpoints = {
       {
         ...id,
         ...MessageInputProperties,
-        messageId: Type.Optional(Type.String()),
         sourceEntryId: Type.String(),
         expectedLeafId: HistoryPositionSchema,
       },
@@ -90,7 +89,6 @@ export const executionEndpoints = {
         ...id,
         ...MessageInputProperties,
         mode: Type.Optional(MessageModeSchema),
-        messageId: Type.Optional(Type.String()),
         target: SubmissionTarget,
       },
       { additionalProperties: false },
@@ -110,7 +108,6 @@ export const conversationEndpoints = {
         options: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
         ...MessageInputProperties,
         mode: Type.Optional(MessageModeSchema),
-        messageId: Type.Optional(Type.String()),
       },
       { additionalProperties: false },
     ),

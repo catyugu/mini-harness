@@ -1,5 +1,4 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
-import { sha256 } from '@mini-harness/platform/content-address';
 import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared/endpoint.ts';
 import type { ProjectionPort } from './projections.ts';
 import type { RemoteProvider } from './shared/remote.ts';
@@ -12,6 +11,7 @@ export const errorStatus = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  submission_changed: 409,
   payload_too_large: 413,
   unavailable: 503,
 } satisfies Record<ErrorCode, number>;
@@ -21,12 +21,12 @@ export class HttpError extends DomainError {
   readonly status = errorStatus[this.code];
 }
 
-/** Private browser identity within an already authenticated request. */
+/** Login is checked by the transport. This key survives renewal of the transport token. */
 export function requestClient(headers: IncomingHttpHeaders) {
   const key = headers['x-mini-harness-client-key'];
   if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))
     throw new HttpError('forbidden', 'A private client key is required');
-  return sha256(Buffer.from(JSON.stringify([headers.authorization, key])));
+  return key;
 }
 
 /** HTTP-specific transport contracts. Capability handlers never import the server. */

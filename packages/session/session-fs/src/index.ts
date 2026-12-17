@@ -1,4 +1,5 @@
 import type { Plugin } from '@mini-harness/cordis';
+import type { Paths } from '@mini-harness/platform';
 import { SessionFS } from './persistence.ts';
 
 const plugin: Plugin.Object = {
@@ -8,5 +9,7 @@ const plugin: Plugin.Object = {
     ctx.provide('harnessSessionPersistence', new SessionFS(ctx.harnessState.paths));
   },
 };
+
+export const offlineSessionHistory = (paths: Paths) => new SessionFS(paths).scanOffline();
 
 export default plugin;

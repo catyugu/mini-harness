@@ -1,9 +1,9 @@
-import { draftSizes, uploadClient, uploadSelection } from '../support/uploads.ts';
+import { draftSizes, holdUpload, uploadClient } from '../support/uploads.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, existsSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
-import { createServer, request as httpRequest } from 'node:http';
+import { createServer } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { runTool } from '@mini-harness/tools/execution';
 import type { AddressInfo } from 'node:net';
@@ -11,6 +11,11 @@ import type { AddressInfo } from 'node:net';
 import { fixture, editConfiguration, waitUntil } from '../support/api-fixture.ts';
 import { fixtureProfileFile } from '../support/mock-provider.ts';
 import { parse } from 'yaml';
+
+async function expectStatus(response: Promise<{ status: number; body: unknown }>, expected: number) {
+  const { status, body } = await response;
+  assert.equal(status, expected, JSON.stringify(body));
+}
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish, base, headers } = await fixture(t);
@@ -48,15 +53,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   const outer = await request(scope + '/files/tree?path=' + encodeURIComponent(dirname(paths.cwd)));
   assert.equal(outer.status, 200, JSON.stringify(outer.body));
   assert.ok(outer.body.some(({ name }: { name: string }) => name === basename(paths.home)));
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          { id: 'files', disabled: true },
-          { id: 'skills', disabled: true },
-        ],
-      })
-    ).status,
+  await expectStatus(
+    request('/settings', 'PATCH', {
+      patches: ['files', 'skills'].map((id) => ({ id, disabled: true })),
+    }),
     200,
   );
   assert.equal((await request(scope + '/files/tree')).status, 404);
@@ -69,34 +69,28 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     ['mock-model', 'discovered-model'],
   );
   assert.equal(discovery.body[1].contextWindow, 65536);
-  assert.equal(
-    (
-      await request('/providers/discovery', 'POST', {
-        ...connection,
-        baseUrl: mock.url + '/missing',
-      })
-    ).status,
+  await expectStatus(
+    request('/providers/discovery', 'POST', { ...connection, baseUrl: mock.url + '/missing' }),
     503,
   );
   assert.equal(
     (await request('/providers')).body.providers.some(({ id }: { id: string }) => id === connection.id),
     false,
   );
-  const created = await request('/providers', 'PUT', {
-    ...connection,
-    create: true,
-    name: 'GUI provider',
-    key: 'gui-private-key',
-    models: [],
-  });
-  assert.equal(created.status, 200, JSON.stringify(created.body));
+  await expectStatus(
+    request('/providers', 'PUT', {
+      ...connection,
+      create: true,
+      name: 'GUI provider',
+      key: 'gui-private-key',
+      models: [],
+    }),
+    200,
+  );
   const providers = await request('/providers');
   assert.doesNotMatch(JSON.stringify(providers.body), /gui-private-key/);
-  assert.deepEqual(
-    providers.body.providers.find(({ id }: { id: string }) => id === connection.id).models,
-    [],
-  );
   const existingProvider = providers.body.providers.find(({ id }: { id: string }) => id === connection.id);
+  assert.deepEqual(existingProvider.models, []);
   const save = await request('/providers', 'PUT', {
     ...connection,
     version: existingProvider.version,
@@ -108,8 +102,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal((await editConfiguration(request, 'theme', { appearance: 'lavender' })).status, 400);
   assert.equal((await editConfiguration(request, 'theme', { model: { provider: '', id: '' } })).status, 400);
   assert.equal((await editConfiguration(request, 'files', {})).status, 404);
-  assert.equal((await request('/bootstrap')).body.settings.theme.config.appearance, 'system');
   const bootstrap = await request('/bootstrap');
+  assert.equal(bootstrap.body.settings.theme.config.appearance, 'system');
   assert.equal(JSON.stringify(bootstrap.body).includes('gui-private-key'), false);
   assert.ok(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'));
   const { body: session } = await request('/sessions', 'POST', {});
@@ -126,25 +120,17 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     })),
     { name: 'large.bin', mimeType: 'application/octet-stream', bytes: Buffer.alloc(21 * 1024 * 1024, 0x3a) },
   ];
-  const { draftId, references } = await uploads.attach(
+  const { references } = await uploads.attach(
     { workspaceId: session.workspaceId, sessionId: session.id },
     payloads,
   );
-  assert.equal(
-    (
-      await request(
-        '/sessions/' + session.id + '/runs',
-        'POST',
-        {
-          target: { leafId: null },
-          message: 'Read the image and text',
-          model,
-          draftId,
-          references,
-        },
-        uploads.credential,
-      )
-    ).status,
+  await expectStatus(
+    request(
+      '/sessions/' + session.id + '/runs',
+      'POST',
+      { target: { leafId: null }, message: 'Read the image and text', model, references },
+      uploads.credential,
+    ),
     202,
   );
   assert.equal((await finish(session.id)).body.run.state, 'completed');
@@ -202,21 +188,9 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     { prepend: true },
   );
   try {
-    assert.equal(
-      (
-        await request(
-          '/providers',
-          'DELETE',
-          await (async () => {
-            const provider = (await app.runtime.ctx.harnessProviderAdministration.directory()).providers.find(
-              ({ id }) => id === 'gui-test',
-            )!;
-            return { id: provider.id, version: provider.version };
-          })(),
-        )
-      ).status,
-      200,
-    );
+    const directory = await ctx.harnessProviderAdministration.directory();
+    const { id, version } = directory.providers.find(({ id }) => id === connection.id)!;
+    assert.equal((await request('/providers', 'DELETE', { id, version })).status, 200);
   } finally {
     failObserver();
   }
@@ -311,64 +285,64 @@ test('unbound conversations use the startup directory and read committed uploads
   const note = await uploads.put(draftId, target, { name: 'note.txt', mimeType: 'text/plain', bytes }, 0);
   const same = await uploads.put(draftId, target, { name: 'copy.txt', mimeType: 'text/plain', bytes }, 1);
   assert.deepEqual(staged(), [bytes.length], 'same-content staged files share one original');
-  const selector = uploadSelection(draftId, [note]);
+  let selector = await uploads.reference(draftId);
   const messageId = 'streaming-fixture';
+  const runs = (id: string) => '/sessions/' + id + '/runs';
+  const payload = (input = selector) => ({
+    target: { leafId: null },
+    message: 'Read attachment',
+    messageId,
+    ...input,
+  });
   const submit = (credential = uploads.credential, input = selector, id = session.id) =>
-    request(
-      '/sessions/' + id + '/runs',
-      'POST',
-      { target: { leafId: null }, message: 'Read attachment', messageId, ...input },
-      credential,
-    );
+    request(runs(id), 'POST', payload(input), credential);
   const another = uploadClient({ base, headers });
   assert.equal((await another.request(uploads.path(draftId, same.itemId), { method: 'DELETE' })).status, 403);
   assert.equal((await submit(another.credential)).status, 403);
-  assert.equal((await submit(uploads.credential, { ...selector, draftId: randomUUID() })).status, 403);
+  assert.equal(
+    (
+      await submit(uploads.credential, {
+        references: { attachments: selector.references.attachments.replace(draftId, randomUUID()) },
+      })
+    ).status,
+    403,
+  );
   const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal((await submit(uploads.credential, selector, sibling.id)).status, 403);
-  assert.equal((await uploads.request(uploads.path(draftId, same.itemId), { method: 'DELETE' })).status, 200);
-  assert.equal((await uploads.request(uploads.path(draftId, same.itemId), { method: 'DELETE' })).status, 200);
+  const remove = (path: string) => uploads.request(path, { method: 'DELETE' });
+  for (let attempt = 0; attempt < 2; attempt++)
+    assert.equal((await remove(uploads.path(draftId, same.itemId))).status, 200);
+
+  assert.equal((await submit()).status, 409, 'a changed manifest cannot be submitted under its old proof');
+  selector = await uploads.reference(draftId);
 
   for (const action of ['remove', 'disconnect']) {
     const id = randomUUID();
     const path = uploads.path(draftId, id);
     const size = 4 * 1024 * 1024;
     const partial = Buffer.alloc(128 * 1024, 0x6a);
-    const req = httpRequest(base + '/api' + path, {
-      method: 'PUT',
-      headers: uploads.fileHeaders(
-        { name: action + '.bin', mimeType: 'application/octet-stream', size },
-        target,
-        2,
-      ),
-    });
-    const closed = new Promise<void>((resolve) => req.once('close', resolve));
-    req.on('error', () => {}); // The selected request is deliberately disconnected.
-    req.on('response', (response) => response.resume());
+    const headers = uploads.fileHeaders(
+      { name: action + '.bin', mimeType: 'application/octet-stream', size },
+      2,
+    );
+    const { request: req, closed } = holdUpload(base + '/api' + path, headers, partial);
     try {
-      req.write(partial);
       await waitUntil(staged, (sizes) => sizes.includes(partial.length));
       assert.equal((await submit()).status, 409, 'cannot accept input while one file is incomplete');
-      if (action === 'remove') assert.equal((await uploads.request(path, { method: 'DELETE' })).status, 200);
+      if (action === 'remove') assert.equal((await remove(path)).status, 200);
       else req.destroy();
       await closed;
       assert.deepEqual(await waitUntil(staged, (sizes) => sizes.length === 1), [bytes.length]);
-      assert.equal((await uploads.request(path, { method: 'DELETE' })).status, 200);
+      assert.equal((await remove(path)).status, 200);
     } finally {
       req.destroy();
     }
   }
   assert.equal(mock.requests.length, 0, 'uploading did not send a model request');
   const rejected = await request(
-    '/sessions/' + session.id + '/runs',
+    runs(session.id),
     'POST',
-    {
-      target: { leafId: null },
-      message: 'Invalid model',
-      messageId,
-      model: { provider: 'missing', id: 'absent' },
-      ...selector,
-    },
+    { ...payload(), message: 'Invalid model', model: { provider: 'missing', id: 'absent' } },
     uploads.credential,
   );
   assert.equal(rejected.status, 400);
@@ -387,14 +361,9 @@ test('unbound conversations use the startup directory and read committed uploads
   });
   try {
     await assert.rejects(
-      uploads.request('/sessions/' + session.id + '/runs', {
+      uploads.request(runs(session.id), {
         method: 'POST',
-        body: JSON.stringify({
-          target: { leafId: null },
-          message: 'Read attachment',
-          messageId,
-          ...selector,
-        }),
+        body: JSON.stringify(payload()),
         signal: lost.signal,
       }),
       /Intentionally dropped reply/,
@@ -404,15 +373,16 @@ test('unbound conversations use the startup directory and read committed uploads
   }
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.equal(
-    (await uploads.request(uploads.path(draftId) + '/keep-alive', { method: 'POST' })).status,
+    (await uploads.request(uploads.path(draftId))).status,
     200,
     'a lost response does not close the draft',
   );
   const repeated = await submit();
   assert.equal(repeated.status, 202);
   assert.equal(repeated.body.messageId, messageId);
+  assert.equal((await submit(another.credential)).status, 409, 'a different client cannot replay it');
   const replay = await request(
-    '/sessions/' + session.id + '/runs',
+    runs(session.id),
     'POST',
     {
       target: { leafId: (await request('/sessions/' + session.id + '/history')).body.leafId },
@@ -462,10 +432,7 @@ test('unbound conversations use the startup directory and read committed uploads
     data: { attachments: [note.file] },
   });
   assert.equal((await download(sibling.id)).status, 404);
-  assert.deepEqual(
-    (await request('/sessions/export', 'POST', { ids: [sibling.id] })).body.sessions[0].attachments,
-    {},
-  );
+  assert.deepEqual((await request('/sessions/export', 'POST', { ids: [sibling.id] })).body.attachments, {});
   assert.equal(
     (await fetch(base + '/api/sessions/' + session.id + '/attachments/' + attachmentId)).status,
     401,
@@ -488,16 +455,13 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.deepEqual(staged(), [pending.file.size], 'a saved original does not need another staged copy');
   assert.equal((await request('/sessions/delete', 'POST', { ids: [sibling.id] })).status, 200);
   assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
-  assert.equal(
-    (await uploads.request(uploads.path(survivorDraft) + '/keep-alive', { method: 'POST' })).status,
-    200,
-  );
+  assert.equal((await uploads.request(uploads.path(survivorDraft))).status, 200);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
   const independent = await sessions.create({ workspaceId: null });
-  const { draftId: copy, receipts } = await uploads.attach({ workspaceId: null, sessionId: independent.id }, [
+  const copy = await uploads.attach({ workspaceId: null, sessionId: independent.id }, [
     { name: 'independent.webm', mimeType: 'video/webm', bytes },
   ]);
-  const accepted = await submit(uploads.credential, uploadSelection(copy, receipts), independent.id);
+  const accepted = await submit(uploads.credential, copy, independent.id);
   assert.equal(accepted.status, 202);
   assert.equal((await finish(independent.id)).body.run.state, 'completed');
   assert.equal(path, sourcePath);

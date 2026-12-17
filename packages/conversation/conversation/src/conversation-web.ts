@@ -1,4 +1,5 @@
 import { requestClient, type RouteRequest } from '@mini-harness/transport';
+import { sha256 } from '@mini-harness/platform/content-address';
 import type { InputTarget } from './index.ts';
 import type { InputPart } from '@mini-harness/input';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -19,20 +20,39 @@ function setupRoutes(ctx: Context) {
     harnessConversation: execution,
   } = ctx;
   // Resolve a contribution only after the durable message key is known to be new.
-  function submit<T extends { draftId?: string; messageId?: string; references?: Record<string, string> }, R>(
+  function submit<
+    T extends {
+      references?: Record<string, string>;
+      target?: unknown;
+      expectedLeafId?: string | null;
+      messageId?: string;
+    },
+    R,
+  >(
     request: RouteRequest,
     input: T,
-    context: Omit<InputTarget, 'client' | 'draftId' | 'messageId'>,
-    accept: (data: Omit<T, 'draftId' | 'references'> & { compose: () => InputPart[] }) => R | Promise<R>,
+    context: Omit<InputTarget, 'client' | 'messageId'>,
+    accept: (
+      data: Omit<T, 'references'> & { fingerprint: string; compose: (messageId: string) => InputPart[] },
+    ) => R,
   ) {
-    const { draftId, references, ...fields } = input;
-    const messageId = fields.messageId ?? draftId;
-    const compose = () => {
-      const parts = Object.entries(references ?? {});
-      if (!parts.length) return [];
-      if (!draftId || !messageId) throw new DomainError('invalid_input', 'Missing draft identity');
+    const { references, ...fields } = input;
+    const parts = Object.entries(references ?? {});
+    const client = parts.length ? requestClient(request.request.headers) : undefined;
+    const { target: _, expectedLeafId: __, messageId: ___, ...content } = input;
+    const fingerprint = sha256(
+      Buffer.from(
+        JSON.stringify({ client, ...content }, (_, value: unknown) =>
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : Number(a > b))))
+            : value,
+        ),
+      ),
+    );
+    const compose = (messageId: string) => {
+      if (client === undefined) return [];
       request.signal.throwIfAborted();
-      const target = { ...context, draftId, messageId, client: requestClient(request.request.headers) };
+      const target = { ...context, messageId, client };
       return parts.map(([key, reference]) => {
         const part = ctx.bail('conversation/compose', key, reference, target);
         if (!part || part.key !== key)
@@ -40,7 +60,7 @@ function setupRoutes(ctx: Context) {
         return part;
       });
     };
-    return accept({ ...fields, ...(messageId === undefined ? {} : { messageId }), compose });
+    return accept({ ...fields, fingerprint, compose });
   }
   function target(sessionId: string) {
     return { sessionId, workspaceId: sessions.assertAvailable(sessionId).workspaceId };

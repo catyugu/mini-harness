@@ -10,7 +10,7 @@ English | [中文](session-log.zh.md)
 | ------------------------------ | -------------------------------------------------------------------------------------- |
 | `sessions.json`                | Version 3 catalog: published conversations and pending cleanup                         |
 | `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
-| `attachments/<sha256>/<nonce>` | One read-only original per digest in the Home                                          |
+| `attachments/<sha256>/bytes`   | One read-only original per digest in the Home                                          |
 | `storages/workspace.json`      | Workspace registry, separate from session metadata                                     |
 
 Use a fresh Home for this attachment layout. Previous upload formats are not read or migrated. The version 3 catalog itself is unchanged. Its rows retain their order. An existing row without a generation keeps a stable identity until deletion; recreating the same ID gives it a new generation. The generation is private to Session FS, not part of exported conversation records.
@@ -52,4 +52,4 @@ Context splices replace effective messages without changing full history. Displa
 
 ## Export and deletion
 
-Export requires idle conversations and includes owned descendants. The version 4 export contains metadata, full JSONL in `log` and base64 originals in `attachments`. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. Published originals remain in the Home. There is no archive. Workspace removal does not delete project files.
+Export requires idle conversations and includes owned descendants. The version 5 export streams session metadata, full JSONL in each `log`, and a single Base64 `attachments` map keyed by original ID. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. Published originals remain until a proven offline collection. There is no archive. Workspace removal does not delete project files.

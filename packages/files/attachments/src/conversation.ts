@@ -1,8 +1,10 @@
+import { addAbortSignal } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import type { Plugin } from '@mini-harness/cordis';
-import { inputPresentation } from '@mini-harness/conversation';
 import { DomainError } from '@mini-harness/platform/errors';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { imageMimeType, storedFiles } from './shared.ts';
+import { originalIds } from './references.ts';
 import { mountRoutes } from './web.ts';
 
 export default {
@@ -12,14 +14,16 @@ export default {
     ctx.inject(['harnessAttachments'], (scope) => {
       contributeFrontend(scope, 'browser', '@catyugu/mini-harness/attachments/frontend/browser');
       const store = scope.harnessAttachments;
-      scope.on('runs/prepare-input', (content, { original, signal }) => {
-        const images = storedFiles(original).flatMap((file) => {
-          if (!imageMimeType.test(file.mimeType)) return [];
+      scope.on('runs/prepare-input', async (content, { original, signal }) => {
+        const images = [];
+        for (const { id, name, mimeType } of storedFiles(original)) {
+          if (!imageMimeType.test(mimeType)) continue;
           signal.throwIfAborted();
-          const bytes = store.read(file.id);
-          if (!bytes) throw new DomainError('unavailable', 'Missing image: ' + file.name);
-          return [{ type: 'image' as const, mimeType: file.mimeType, data: bytes.toString('base64') }];
-        });
+          const source = store.open(id);
+          if (!source) throw new DomainError('unavailable', 'Missing image: ' + name);
+          const bytes = await buffer(addAbortSignal(signal, source.body));
+          images.push({ type: 'image' as const, mimeType, data: bytes.toString('base64') });
+        }
         if (images.length) return [...content, ...images];
       });
       scope.on('runs/augment-messages', (entries, { sessionId }) => {
@@ -27,9 +31,7 @@ export default {
         ctx.harnessSessions.inspectLog(sessionId, (log) => {
           for (const { entryId } of entries) {
             if (entryId === undefined) continue;
-            const original = inputPresentation(log.entry(entryId));
-            if (!original) continue;
-            for (const { id } of storedFiles(original)) {
+            for (const id of originalIds(log.entry(entryId))) {
               const path = store.stat(id)?.path;
               if (path !== undefined) paths.add(path);
             }

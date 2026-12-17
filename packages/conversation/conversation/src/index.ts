@@ -39,7 +39,6 @@ export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts'
 export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
 
 export interface InputTarget {
-  readonly draftId: string;
   readonly messageId: string;
   readonly workspaceId: string | null;
   readonly sessionId?: string;
@@ -49,7 +48,9 @@ export interface InputTarget {
 export interface RunSubmission extends ModelOptions {
   message: string;
   /** Admitted exactly once, after the idempotency check. */
-  compose?: () => readonly InputPart[];
+  compose?: (messageId: string) => readonly InputPart[];
+  /** Exact submitted content for replay comparison, before resolving transient references. */
+  fingerprint?: string;
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
@@ -62,7 +63,7 @@ export interface RevisionTarget {
   expectedLeafId: string | null;
 }
 
-export type RevisionInput = Pick<RunSubmission, 'message' | 'compose' | 'messageId'> &
+export type RevisionInput = Pick<RunSubmission, 'message' | 'compose' | 'messageId' | 'fingerprint'> &
   ModelOptions &
   RevisionTarget;
 
