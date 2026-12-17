@@ -192,16 +192,27 @@ export function writeReference(directory: string) {
     addresses.set(file, key);
     if (file.endsWith('.md')) addresses.set(file.replace(/\.md$/, '.zh.md'), key);
   }
-  const documents: Record<string, { hash: string; links: string[] }> = Object.create(null);
+  const symbols = new Map<string, string>();
+  for (const key of Object.keys(definitions)) {
+    const name = key.slice(key.lastIndexOf('/') + 1);
+    symbols.set(name, symbols.has(name) ? '' : key);
+  }
+  const documents: Record<string, { hash: string; links: string[]; title?: string }> = Object.create(null);
   for (const [file, key] of addresses) {
     const body = readFileSync(join(root, file), 'utf8');
     const links = new Set<string>();
+    let title: string | undefined;
     if (file.endsWith('.md')) {
       marked.walkTokens(marked.lexer(body), (token) => {
+        if (key.startsWith('cookbook/') && token.type === 'heading' && token.depth === 1) title = token.text;
         if (token.type === 'codespan') {
           const address = token.text.replace(/^(?:en|zh)\//, '');
           if (definitions[address] || (address.startsWith('modules/') && modules[address.slice(8)]))
             links.add(address);
+          else {
+            const symbol = symbols.get(address);
+            if (symbol) links.add(symbol);
+          }
         }
         if (token.type !== 'link' && token.type !== 'image') return;
         const [path] = token.href.split('#');
@@ -211,7 +222,7 @@ export function writeReference(directory: string) {
         if (target !== key) links.add(target);
       });
     }
-    documents[file] = { hash: digest(body), links: [...links] };
+    documents[file] = { hash: digest(body), links: [...links], ...(title ? { title } : {}) };
   }
   const output = join(root, 'docs/reference');
   mkdirSync(output, { recursive: true });

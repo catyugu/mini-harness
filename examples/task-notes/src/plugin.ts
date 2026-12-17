@@ -1,3 +1,4 @@
+import { entryAddress } from '@catyugu/mini-harness/scopes';
 import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
 import { ConfigSchema, endpoints } from './shared.ts';
 import { Type, type Static } from '@catyugu/mini-harness/transport/endpoint';
@@ -39,6 +40,7 @@ export const Config = defineConfig(
 );
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', 'mini-harness-task-notes/frontend/browser');
+  const { id, scope } = entryAddress(ctx.fiber);
   const sessions: Sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const followUps = new Map<string, () => boolean>();
@@ -52,7 +54,7 @@ export function apply(ctx: Context) {
   ctx.provide('taskNotes', { label });
   data.write('seen', true);
   const hasCredential = () => secrets.read(config().credentialKey) !== undefined;
-  prompt.register({ id: 'task-notes', render: () => 'Task notes are available.' });
+  prompt.register({ id, render: () => 'Task notes are available.' });
   ctx.harnessTools.register({
     name: 'save_task_note',
     resolve(sessionId): ToolDefinition {
@@ -68,8 +70,8 @@ export function apply(ctx: Context) {
         async execute(input) {
           const note = String(input.note);
           const records: SessionRecords = ctx.harnessSessions.records(sessionId, {
-            pluginId: 'task-notes',
-            instanceId: 'task-notes',
+            pluginId: id,
+            instanceId: scope ? scope + '/' + id : id,
           });
           await records.append(
             { note, author: config().author },

@@ -708,9 +708,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../vendor/cordis-include
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools

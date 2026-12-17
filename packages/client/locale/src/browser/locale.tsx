@@ -1,5 +1,10 @@
 import { Service, type Context } from '@mini-harness/cordis';
-import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
+import {
+  browserPluginId,
+  clientConfig,
+  SettingsFormModel,
+  settingsTextField,
+} from '@mini-harness/ui-runtime';
 import { LocaleConfigSchema } from '@mini-harness/settings';
 import { Button, Icon, Menu } from '@mini-harness/ui-primitives';
 import { useEffect, useState } from 'react';
@@ -8,7 +13,7 @@ import { LocaleRuntime } from './runtime.ts';
 import { en, zh } from '@mini-harness/ui-slots';
 
 function setup(ctx: Context) {
-  const configuration = clientConfig(ctx, LocaleConfigSchema, 'locale', 'home');
+  const configuration = clientConfig(ctx, LocaleConfigSchema, browserPluginId(ctx), 'home');
   const locale = Service.track(
     new LocaleRuntime(ctx, async (preference) => {
       await configuration.save({ preference }, configuration.getSnapshot().version);

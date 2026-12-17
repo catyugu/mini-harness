@@ -170,9 +170,20 @@ test('Web runs with management disabled and persists edits to the sole user laye
     };
     assert.match(await read('en/cookbook/adding-a-tool'), /en\/examples\/greeting-service/);
     assert.match(await read('zh/cookbook/adding-a-tool'), /zh\/examples\/greeting-service/);
-    await profile.update([{ id: 'locale', config: { preference: 'zh' } }]);
+    await profile.update([
+      { id: 'locale', disabled: true, config: { preference: 'en' } },
+      {
+        insert: [
+          { id: 'language', name: '@catyugu/mini-harness/settings/locale', config: { preference: 'zh' } },
+        ],
+      },
+    ]);
     assert.equal(await read('cookbook/adding-a-tool'), await read('zh/cookbook/adding-a-tool'));
     assert.match(await read('en/cookbook/adding-a-tool'), /en\/examples\/greeting-service/);
+    await profile.update([{ id: 'language', disabled: true }]);
+    assert.match(await read('cookbook/adding-a-tool'), /^English: en\//);
+    await profile.update([{ id: 'language', disabled: false }]);
+    assert.equal(await read('cookbook/adding-a-tool'), await read('zh/cookbook/adding-a-tool'));
     const source = readFileSync(new URL('../../docs/profiles.md', import.meta.url), 'utf8');
     let part = await read('en/profiles');
     let whole = '';

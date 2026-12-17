@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The `locale` Entry in [Settings](../../settings/README.md) has `preference?: 'en' | 'zh'`. General uses `clientConfig(ctx, LocaleConfigSchema, 'locale', 'home')` to write Harness Home's `cordis.patch.yml`. Without a preference, the browser selects the first supported language in its list, then English. A Host without an explicit preference cannot infer a browser's language.
+[Settings](../../settings/README.md) publishes the active language preference through `services/harnessLocale`. General writes its own Entry in Harness Home's `cordis.patch.yml`; the ID need not be `locale`. Without a preference, the browser selects the first supported language in its list, then English. A Host without an explicit preference cannot infer a browser's language.
 
 ## Adding text
 

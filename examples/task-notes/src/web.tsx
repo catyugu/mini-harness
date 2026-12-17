@@ -60,7 +60,7 @@ export function apply(ctx: Context) {
     ctx.miniSlots.register(
       {
         name: 'settings.section',
-        id: 'task-notes',
+        id,
         label: { en: 'Task notes', zh: '任务笔记' },
         store: form,
         locale: 'example-notes',

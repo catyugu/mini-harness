@@ -8,7 +8,7 @@ interface Navigation {
   modules: Record<string, string[]>;
   activations: string[];
   pages: Record<string, string>;
-  documents: Record<string, { hash: string; links: string[] }>;
+  documents: Record<string, { hash: string; links: string[]; title?: string }>;
   definitions: Record<string, number[]>;
   spans: { entry: string; file: string; start: number; end: number; hash: string }[];
 }
@@ -39,7 +39,11 @@ function page(text: string, number: number, address: string, zh: boolean) {
   return result((zh ? '无此段落：' : 'Unknown page: ') + address, 'error');
 }
 
-export async function lookup(input: string, preference: unknown, signal: AbortSignal): Promise<ToolResult> {
+export async function lookup(
+  input: string,
+  preference: 'en' | 'zh' | undefined,
+  signal: AbortSignal,
+): Promise<ToolResult> {
   signal.throwIfAborted();
   const match = /^(?:(zh|en)(?:\/|$))?([^#]*)(?:#([1-9]\d*))?$/.exec(input);
   const language = match?.[1] ?? preference;
@@ -79,7 +83,11 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
         [
           version,
           'English: en  |  简体中文：zh',
-          'en/cookbook/adding-a-tool  |  zh/cookbook/adding-a-tool',
+          ...Object.entries(pages).flatMap(([key, file]) => {
+            const title = documents[file]?.title;
+            const chinese = documents[file.replace(/\.md$/, '.zh.md')]?.title;
+            return title && chinese ? [title + ': en/' + key + '  |  ' + chinese + '：zh/' + key] : [];
+          }),
           [...children].sort().join(' · '),
         ].join('\n'),
       );

@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-[设置](../../settings/README.zh.md)中的 `locale` 条目提供 `preference?: 'en' | 'zh'`。常规设置通过 `clientConfig(ctx, LocaleConfigSchema, 'locale', 'home')` 写入 Harness Home 下的 `cordis.patch.yml`。未指定偏好时，浏览器按语言列表选取第一个支持的语言，最后回退到英语。没有显式偏好时，Host 无法推断浏览器的语言。
+[设置](../../settings/README.zh.md)通过 `services/harnessLocale` 提供生效的语言偏好。常规设置写入 Harness Home 下 `cordis.patch.yml` 中自己的条目，ID 不限于 `locale`。未指定偏好时，浏览器按语言列表选取第一个支持的语言，最后回退到英语。没有显式偏好时，Host 无法推断浏览器的语言。
 
 ## 添加文案
 

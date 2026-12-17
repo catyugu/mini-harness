@@ -16,7 +16,7 @@ Replace the initial `[]` in `~/.mini-harness/profiles/docs-example/cordis.patch.
       name: mini-harness-task-notes/host
 ```
 
-Keep the ID `task-notes`: the [Host](src/plugin.ts) uses it to own records. Start `mini-harness docs-example`, select a tool-capable model and ask it to run `save_task_note`. Under Settings → Task notes change the label and save another note. A blank label is rejected. Existing records keep their saved titles.
+The [Host](src/plugin.ts) and [view](src/web.tsx) derive record ownership from the Entry ID. Choose it before activation; renaming creates a new owner. Start `mini-harness docs-example`, select a tool-capable model and ask it to run `save_task_note`. Under Settings → Task notes change the label and save another note. A blank label is rejected. Existing records keep their saved titles.
 
 ## Follow the data
 
