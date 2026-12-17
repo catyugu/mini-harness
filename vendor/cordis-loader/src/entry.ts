@@ -77,6 +77,13 @@ export class Entry implements FiberEntry {
     return this.failure ?? this.compositionFailure ?? this.fiber?.error
   }
 
+  /** Lifecycle observation must not evaluate a dynamic disabled expression. */
+  get observedState() {
+    if (this.error !== undefined) return 'failed'
+    if (this.active) return 'active'
+    return this.fiber?.state === FiberState.PENDING ? 'waiting' : 'unobserved'
+  }
+
   prepare(ctx: Context) {
     ctx.effect(() => async () => {
       await this._compositionTask

@@ -201,6 +201,7 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
       const { name } = declaration;
       if (!name || name === 'cordis:group') continue;
       const slot = packageName(name);
+      if (slot && bare && slot !== bare) continue;
       const parent = profileModuleParent(
         name,
         declaration.source,

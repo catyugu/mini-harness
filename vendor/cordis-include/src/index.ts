@@ -14,7 +14,7 @@ import {
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { withLease } from '@mini-harness/platform/lease';
-import { writeAtomic } from '@mini-harness/platform/json';
+import { freezeJson, writeAtomic } from '@mini-harness/platform/json';
 import { resolveModule, resolveProfileModule } from '@mini-harness/platform/modules';
 import {
   entryRuntime,
@@ -510,28 +510,31 @@ function inheritConfig(layers: LayerView, current: Composition, id: string) {
   }
 }
 
-function configuration(layers: LayerView, id: string): EntryConfiguration {
-  const current = compose(viewLayers(layers), () => {});
+function configuration(
+  layers: LayerView,
+  current: Composition,
+  id: string,
+  lower = compose([...layers.before, layers.target], () => {}),
+): EntryConfiguration {
   const row = current.index.get(id);
   if (!row || row.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
-  const lower = compose([...layers.before, layers.target], () => {});
   const local = lower.index.get(id);
   const owner = local && originOf(lower, lower.index.key(id, 'config'));
   const override = owner?.layer === layers.target && local?.config !== undefined ? local.config : null;
   const origin = originOf(current, current.index.key(id, 'config'));
   const editable = !layers.after.includes(origin.layer);
-  const inheritedLayers = {
-    ...layers,
-    target: { ...layers.target, document: layers.target.document.clone() },
-  };
-  if (local) inheritConfig(inheritedLayers, lower, id);
-  const inherited = compose([...inheritedLayers.before, inheritedLayers.target], () => {});
+  let inherited = local;
+  if (owner?.layer === layers.target && local?.config !== undefined) {
+    const target = { ...layers.target, document: layers.target.document.clone() };
+    inheritConfig({ ...layers, target }, lower, id);
+    inherited = compose([...layers.before, target], () => {}).index.get(id);
+  }
   return {
     config: structuredClone(row.config ?? {}),
-    inherited: structuredClone(inherited.index.get(id)?.config ?? {}),
+    inherited: structuredClone(inherited?.config ?? {}),
     override: structuredClone(override),
     version: createHash('sha256')
-      .update(JSON.stringify([row, inherited.index.get(id), override, editable, layers.target.file]))
+      .update(JSON.stringify([row, inherited, override, editable, layers.target.file]))
       .digest('hex'),
     editable,
     ...(!editable ? { reason: 'A higher patch owns this configuration' } : {}),
@@ -598,14 +601,36 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
   const loader = ctx.harnessLoader;
   const initial = readSources(file, patches, false, undefined, manifest);
   const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
-  let accepted = { sources: initial, settings: compose(allLayers(parseLayers(initial)), warn).settings };
+  // Derive the public declaration list and layer views from one accepted revision.
+  // Edits still parse fresh sources and compare them under the file lease before persistence.
+  function revision(sources: ProfileSources, layers = parseLayers(sources)) {
+    const current = compose(allLayers(layers), warn);
+    const entries = profileEntries(structuredClone(current.settings.plugins), defaultRuntime);
+    freezeJson(entries);
+    const lower = new Map<ConfigurationTarget, Composition>();
+    return {
+      sources,
+      settings: current.settings,
+      entries,
+      configuration(id: string, target: ConfigurationTarget = 'profile') {
+        const view = layerView(layers, target);
+        if (!lower.has(target))
+          lower.set(
+            target,
+            compose([...view.before, view.target], () => {}),
+          );
+        return configuration(view, current, id, lower.get(target));
+      },
+    };
+  }
+  let accepted = revision(initial);
   let closing = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watchers: FSWatcher[] = [];
 
   async function accept(
     composition: EntryComposition,
-    candidate: { sources: ProfileSources; settings: ProfileConfiguration },
+    candidate: ReturnType<typeof revision>,
     persist?: () => void,
   ) {
     if (isDeepStrictEqual(accepted.settings, candidate.settings)) {
@@ -613,11 +638,7 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
       accepted = candidate;
       return;
     }
-    const validate = () =>
-      ctx.emit(
-        'profile/validate',
-        profileEntries(structuredClone(candidate.settings.plugins), defaultRuntime),
-      );
+    const validate = () => ctx.emit('profile/validate', candidate.entries);
     validate();
     await composition.children(ctx, loaderEntries(candidate.settings.plugins, config), () => {
       checkRequirements(ctx, candidate.settings, manifest, config);
@@ -636,8 +657,7 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
         if (closing) return;
         const sources = readSources(file, patches, false, accepted.sources);
         if (isDeepStrictEqual(accepted.sources, sources)) return;
-        const settings = compose(allLayers(parseLayers(sources)), warn).settings;
-        await accept(composition, { sources, settings });
+        await accept(composition, revision(sources));
       }),
     );
   }
@@ -701,7 +721,8 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
         const sources = readSources(file, patches, false, accepted.sources);
-        const layers = layerView(parseLayers(sources), target);
+        const parsed = parseLayers(sources);
+        const layers = layerView(parsed, target);
         const { target: destination, before, after } = layers;
         const current = compose(viewLayers(layers), warn);
         const masked = current.origins.some(({ layer }) => after.includes(layer));
@@ -710,10 +731,10 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
         edit(destination.document, current, layers);
         const source = String(destination.document);
         if (source === original) return;
-        const settings = compose(viewLayers(layers), warn).settings;
-        if (masked) assertVisible(previous, compose([...before, destination], warn).settings, settings);
-        const candidateSources = { ...sources, [target]: { ...sources[target], text: source } };
-        await accept(composition, { sources: candidateSources, settings }, () => {
+        const candidate = revision({ ...sources, [target]: { ...sources[target], text: source } }, parsed);
+        if (masked)
+          assertVisible(previous, compose([...before, destination], warn).settings, candidate.settings);
+        await accept(composition, candidate, () => {
           signal?.throwIfAborted();
           return withLease(destination.file + '.lock', () => {
             if (!isDeepStrictEqual(readSources(file, patches, false, accepted.sources), sources)) {
@@ -755,13 +776,11 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
     assertWritable,
     runtime,
     toggles: manifest.toggles,
-    entries: () => profileEntries(structuredClone(accepted.settings.plugins), defaultRuntime),
+    entries: () => accepted.entries,
     get settings() {
       return structuredClone(accepted.settings);
     },
-    configuration(id, target = 'profile') {
-      return configuration(layerView(parseLayers(accepted.sources), target), id);
-    },
+    configuration: (id, target) => accepted.configuration(id, target),
     async update(input, signal) {
       signal = callerSignal(this, signal);
       const edits = checkPatches(structuredClone(input));
@@ -776,10 +795,10 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
       signal = callerSignal(this, signal);
       await change(
         (document, current, layers) => {
-          if (options && configuration(layers, id).version !== options.version)
+          const snapshot = options && configuration(layers, current, id);
+          if (snapshot && snapshot.version !== options?.version)
             throw new DomainError('conflict', 'Configuration changed; reload before saving');
-          if (options?.restore) {
-            const snapshot = configuration(layers, id);
+          if (snapshot && options?.restore) {
             if (!snapshot.editable) throw new DomainError('conflict', snapshot.reason!);
             inheritConfig(layers, current, id);
             return;
@@ -820,7 +839,10 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
     async remove(ids, signal, version) {
       signal = callerSignal(this, signal);
       await change((document, current, layers) => {
-        if (version !== undefined && (ids.length !== 1 || configuration(layers, ids[0]!).version !== version))
+        if (
+          version !== undefined &&
+          (ids.length !== 1 || configuration(layers, current, ids[0]!).version !== version)
+        )
           throw new DomainError('conflict', 'Configuration changed; reload before removing');
         const rows = flatten(current.settings.plugins);
         const targets = rows.filter(({ id }) => ids.includes(id));
@@ -869,7 +891,7 @@ export default {
         const errors = await composition.children(ctx, loaderEntries(settings.plugins, config));
         for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
         checkRequirements(ctx, settings, manifest, config);
-        ctx.emit('profile/validate', profileEntries(settings.plugins, config.defaultRuntime));
+        ctx.emit('profile/validate', profile.entries());
       }),
     );
   },

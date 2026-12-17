@@ -122,7 +122,8 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const inspectSession = () =>
       inspector(ctx.harnessProfileScopes.context(`session:${parent.id}`), parent.id);
     const inspect = inspectSession();
-    assert.match(await inspect('plugins/ui-files'), /browser · unobserved/);
+    assert.match(await inspect('plugins/ui-files'), /browser · unobserved[\s\S]+another runtime/);
+    assert.match(await inspect('plugins/locale'), /\npackages\/@catyugu\/mini-harness$/);
     assert.match(await inspect('plugins/plugins'), /disabled/);
     assert.match(await inspect('plugins/core%3Atasks'), /active/);
     assert.match(await inspect('plugins/attachment-input'), /active/);
@@ -373,6 +374,7 @@ test('Inspect checks direct installations and source grants without import or ac
       ],
     },
   ]);
+  assert.match(await read('plugins/probe'), /local module[\s\S]+no package is implied/);
   assert.deepEqual(JSON.parse(await read('plugins/probe/config')), {
     publicOnly: { type: 'string', enum: ['a', 'b'], editable: false },
     nested: { type: 'object', editable: true },
@@ -384,6 +386,7 @@ test('Inspect checks direct installations and source grants without import or ac
   await waitUntil(() => ctx.harnessLoader.get('waiting')?.error, Boolean);
   const failed = await read('plugins/waiting');
   assert.match(failed, /failed/);
+  assert.match(await read('plugins/waiting/config'), /failed: no active schema/);
   assert.doesNotMatch(failed, /private details/);
   assert.equal(existsSync(trace), false);
 });

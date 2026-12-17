@@ -53,6 +53,7 @@ export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
   readonly runtime: string | undefined;
   readonly toggles: readonly string[];
+  /** Immutable declarations for the accepted revision, not live activation state. */
   entries(): ReturnType<typeof profileEntries>;
   assertWritable(): void;
   configuration(id: string, target?: ConfigurationTarget): EntryConfiguration;
@@ -104,7 +105,12 @@ export function profileEntries(
   entries: readonly ProfileEntry[],
   defaultRuntime?: string,
   parentId?: string,
-): { id: string; parentId: string | undefined; runtime: string | undefined; declaration: ProfileEntry }[] {
+): readonly {
+  id: string;
+  parentId: string | undefined;
+  runtime: string | undefined;
+  declaration: ProfileEntry;
+}[] {
   return entries.flatMap((declaration) => {
     const id = parentId === undefined ? declaration.id : parentId + '/' + declaration.id;
     return [

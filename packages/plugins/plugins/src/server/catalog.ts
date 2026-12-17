@@ -153,15 +153,16 @@ function setup(ctx: Context) {
         const { name: module } = declaration;
         const entry = loader.get(id);
         const disabled = entry ? entry.disabled : declaration.disabled === true;
-        const error = entry?.error !== undefined ? String(entry.error) : undefined;
+        const lifecycle = entry?.observedState;
+        const error = lifecycle === 'failed' ? String(entry?.error) : undefined;
         const source = profileModuleParent(module ?? '', declaration.source, file, paths.home, patches);
         const { title, description, icon, metadataError } = presentation(declaration, source);
         const diagnostic = error ?? metadataError;
         const external = !builtIn(module ?? '');
         let state: PluginMetadata['state'] = 'inactive';
         if (disabled) state = 'disabled';
-        else if (error) state = 'failed';
-        else if (entry?.active) state = 'ready';
+        else if (lifecycle === 'failed') state = 'failed';
+        else if (lifecycle === 'active') state = 'ready';
         else if (runtime !== profile.runtime) state = 'declared';
         return {
           id,
