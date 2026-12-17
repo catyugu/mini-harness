@@ -224,10 +224,32 @@ export function writeReference(directory: string) {
     }
     documents[file] = { hash: digest(body), links: [...links], ...(title ? { title } : {}) };
   }
+  // Materialize directory listings and augmentation links once for this release.
+  const children: Record<string, string[]> = Object.create(null);
+  const links: Record<string, string[]> = Object.create(null);
+  const names = [
+    ...Object.keys(pages),
+    ...Object.keys(modules).map((id) => 'modules/' + id),
+    ...Object.keys(definitions),
+  ];
+  for (const key of names) {
+    let parent = '';
+    for (const part of key.split('/')) {
+      const child = parent ? parent + '/' + part : part;
+      (children[parent] ??= []).push(parent === 'events' ? key : child);
+      parent = child;
+    }
+    children[key] ??= [];
+  }
+  for (const key of Object.keys(children)) children[key] = [...new Set(children[key])].sort();
+  for (const [key, ids] of Object.entries(definitions)) {
+    if (key.startsWith('modules/')) continue;
+    for (const entry of new Set(ids.map((id) => spans[id]!.entry.slice(2)))) (links[entry] ??= []).push(key);
+  }
   const output = join(root, 'docs/reference');
   mkdirSync(output, { recursive: true });
   writeFileSync(
     join(output, 'index.json'),
-    JSON.stringify({ modules, activations, definitions, spans, pages, documents }) + '\n',
+    JSON.stringify({ modules, activations, definitions, spans, pages, documents, children, links }) + '\n',
   );
 }

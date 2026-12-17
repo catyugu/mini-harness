@@ -11,6 +11,8 @@ English | [中文](README.zh.md)
 - `platform/errors`: `DomainError` carries an operational code and a client-safe message. Boundary owners choose the transport or view representation.
 - `platform/wait`: `waitFor` cancels a caller’s wait, not the owner’s settlement.
 - `platform/modules`: resolve ESM addresses and register `contributeFrontend(ctx, platform, module)` for the current activation without importing the frontend. Its Loader entry anchors configuration and module resolution.
+- `platform/config` exposes public field schemas through `configurationFields`. Settings derives the editable subset from `x-editable`.
+- `platform/yaml` provides `writableNode` for independent edits to aliases in credential and Profile documents.
 
 `MINI_HARNESS_HOME` overrides `~/.mini-harness`. [Workspaces](../workspaces/README.md) owns canonical identity, [Sessions](../session/sessions/README.md) owns recovery and [File access](../files/file-access/README.md) supplies a rooted view. Use [Process](../system/process/README.md) to own child processes.
 

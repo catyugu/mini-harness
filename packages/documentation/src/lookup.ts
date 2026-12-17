@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import type { ToolResult } from '@mini-harness/tools';
 
 interface Navigation {
+  children: Record<string, string[]>;
+  links: Record<string, string[]>;
   modules: Record<string, string[]>;
   activations: string[];
   pages: Record<string, string>;
@@ -39,35 +41,6 @@ function page(text: string, number: number, address: string, zh: boolean) {
   return result((zh ? '无此段落：' : 'Unknown page: ') + address, 'error');
 }
 
-function navigation(text: string) {
-  const index: Navigation = JSON.parse(text);
-  const children = new Map<string, Set<string>>();
-  for (const key of [
-    ...Object.keys(index.pages),
-    ...Object.keys(index.modules).map((id) => 'modules/' + id),
-    ...Object.keys(index.definitions),
-  ]) {
-    let parent = '';
-    for (const part of key.split('/')) {
-      const child = parent ? parent + '/' + part : part;
-      if (!children.has(parent)) children.set(parent, new Set());
-      children.get(parent)!.add(parent === 'events' ? key : child);
-      parent = child;
-    }
-    if (!children.has(key)) children.set(key, new Set());
-  }
-  const links = new Map<string, Set<string>>();
-  for (const [key, ids] of Object.entries(index.definitions)) {
-    if (key.startsWith('modules/')) continue;
-    for (const id of ids) {
-      const entry = index.spans[id]!.entry.slice(2);
-      if (!links.has(entry)) links.set(entry, new Set());
-      links.get(entry)!.add(key);
-    }
-  }
-  return { ...index, children, links };
-}
-
 // Recheck the installed file on each call. Never retain a failed read or the caller's signal.
 function installed<T>(parse: (text: string) => T) {
   let cached: { revision: string; value: T } | undefined;
@@ -82,7 +55,7 @@ function installed<T>(parse: (text: string) => T) {
   };
 }
 
-const readIndex = installed(navigation);
+const readIndex = installed<Navigation>(JSON.parse);
 const readManifest = installed(JSON.parse);
 
 export async function lookup(
@@ -115,7 +88,7 @@ export async function lookup(
     const index = await readIndex(await trusted('docs/reference/index.json'), signal);
     signal.throwIfAborted();
     const { modules, definitions, pages, spans, documents } = index;
-    const children = index.children.get(path) ?? new Set<string>();
+    const children = own(index.children, path) ?? [];
     const version = manifest.name + '@' + manifest.version;
     if (!path && !match[1] && !match[3])
       return result(
@@ -127,7 +100,7 @@ export async function lookup(
             const chinese = documents[file.replace(/\.md$/, '.zh.md')]?.title;
             return title && chinese ? [title + ': en/' + key + '  |  ' + chinese + '：zh/' + key] : [];
           }),
-          [...children].sort().join(' · '),
+          children.join(' · '),
         ].join('\n'),
       );
 
@@ -135,10 +108,10 @@ export async function lookup(
     const conditions = own(modules, module);
     const file = own(pages, path);
     const ids = own(definitions, path);
-    if (!conditions && !file && !ids && !children.size) {
+    if (!conditions && !file && !ids && !children.length) {
       let parent = path;
       do parent = posix.dirname(parent);
-      while (parent !== '.' && !index.children.has(parent));
+      while (parent !== '.' && !Object.hasOwn(index.children, parent));
       return result(
         (zh ? '未知条目。请查看：' : 'Unknown entry. Open: ') + address(parent === '.' ? '' : parent),
         'error',
@@ -158,8 +131,8 @@ export async function lookup(
     }
     if (conditions) {
       output.push(describe(module));
-      for (const key of index.links.get(module) ?? []) links.add(key);
-      if (conditions.includes('types') && !children.size && !links.size)
+      for (const key of own(index.links, module) ?? []) links.add(key);
+      if (conditions.includes('types') && !children.length && !links.size)
         output.push(zh ? '无具名导出。' : 'No named exports.');
     }
     if (path.startsWith('slots/') && ids) output.push(zh ? '浏览器插槽' : 'Browser slot');
@@ -200,7 +173,7 @@ export async function lookup(
         if (key !== path && own(definitions, key)) links.add(key);
       }
     }
-    for (const child of [...children].sort()) links.add(child);
+    for (const child of children) links.add(child);
     if (links.size) output.push([...links].map(address).join('\n'));
     return page(output.join('\n\n'), Number(match[3] ?? 1), address(path), zh);
   } catch {
