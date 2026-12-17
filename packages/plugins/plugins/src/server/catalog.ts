@@ -3,12 +3,9 @@ import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
-import { extname, isAbsolute, join } from 'node:path';
-import { contributeFrontend, profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { extname, isAbsolute } from 'node:path';
+import { contributeFrontend, resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { profileDirectory } from '@mini-harness/platform/paths';
-import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
-
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
@@ -125,9 +122,6 @@ function setup(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/plugins/frontend/browser');
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
-  const { paths } = ctx.harnessState;
-  const { profile: name, patches } = ctx.harnessLaunch;
-  const file = join(profileDirectory(name, paths), PROFILE_PATCH_FILENAME);
 
   ctx.harnessRoutes.expose(pluginRemote, {
     diagnostics: () =>
@@ -155,8 +149,10 @@ function setup(ctx: Context) {
         const disabled = entry ? entry.disabled : declaration.disabled === true;
         const lifecycle = entry?.observedState;
         const error = lifecycle === 'failed' ? String(entry?.error) : undefined;
-        const source = profileModuleParent(module ?? '', declaration.source, file, paths.home, patches);
-        const { title, description, icon, metadataError } = presentation(declaration, source);
+        const { title, description, icon, metadataError } = presentation(
+          declaration,
+          declaration.source ?? profile.file,
+        );
         const diagnostic = error ?? metadataError;
         const external = !builtIn(module ?? '');
         let state: PluginMetadata['state'] = 'inactive';
@@ -180,7 +176,7 @@ function setup(ctx: Context) {
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes', 'harnessState', 'harnessLaunch'],
+  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes'],
   apply: setup,
 };
 

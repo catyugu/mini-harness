@@ -12,8 +12,8 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
   const { patches: overlays = [], ...runtime } = launch;
   const patches = Object.freeze(overlays.map((path) => resolve(path)));
   if (runtime.interactive) Object.freeze(runtime.values);
-  const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url = pluginUrl({ name, ...(source === undefined ? {} : { source }) }, file, paths, patches);
+  const loader = new EntryTree(ctx, async (entry) => {
+    const url = pluginUrl(entry, file);
     const namespace = await import(url);
     return {
       url,

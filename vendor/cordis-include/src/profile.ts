@@ -50,6 +50,8 @@ export interface ConfigurationEdit {
 }
 
 export interface ProfileConfigurationStore {
+  /** Default resolution parent for Profile-owned modules. */
+  readonly file: string;
   readonly settings: ProfileConfiguration;
   readonly runtime: string | undefined;
   readonly toggles: readonly string[];

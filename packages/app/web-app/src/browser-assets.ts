@@ -4,7 +4,7 @@ import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
-import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
@@ -215,7 +215,6 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   }
   for (const root of builds.keys()) checkDependencies(join(root, 'manifest.json'));
   return {
-    profile,
     builds,
     styles,
     imports: Object.fromEntries(imports),
@@ -241,16 +240,12 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
     if (!builds.has(dirname(path))) build.checkDependencies(path);
     ui.push({ id, ...build.load(path, builds), ...(config === undefined ? {} : { config }) });
   }
-  const { home } = ctx.harnessState.paths;
-  const { patches } = ctx.harnessLaunch;
   for (const { id, parentId, runtime, declaration } of ctx.harnessProfile.entries()) {
     try {
       if (runtime === 'browser') {
         if (declaration.disabled || (parentId !== undefined && !ctx.harnessLoader.get(parentId)?.active))
           continue;
-        const module = declaration.name!;
-        const parent = profileModuleParent(module, declaration.source, build.profile, home, patches);
-        publish(id, module, parent, declaration.config);
+        publish(id, declaration.name!, declaration.source, declaration.config);
         continue;
       }
       const entry = ctx.harnessLoader.get(id);

@@ -15,7 +15,8 @@ import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { withLease } from '@mini-harness/platform/lease';
 import { freezeJson, writeAtomic } from '@mini-harness/platform/json';
-import { resolveModule, resolveProfileModule } from '@mini-harness/platform/modules';
+import type { Paths } from '@mini-harness/platform';
+import { resolveModule } from '@mini-harness/platform/modules';
 import {
   entryRuntime,
   profileEntries,
@@ -34,6 +35,27 @@ import { writableNode, type NodePath } from '@mini-harness/platform/yaml';
 export type { PatchOptions } from './patch.ts';
 
 export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml';
+
+export function isProfileName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-z0-9][a-z0-9._-]*$/i.test(value) &&
+    value.toLowerCase() !== 'node_modules'
+  );
+}
+
+export function profileDirectory(name: string, paths: Paths) {
+  if (!isProfileName(name)) throw new Error('Invalid Profile name: ' + name);
+  return join(paths.home, 'profiles', name);
+}
+
+/** The Profile runtime link always denotes this installation, including during read-only inspection. */
+export function resolveProfileModule(name: string, parent: string) {
+  return resolveModule(
+    name,
+    name === '@catyugu/mini-harness' || name.startsWith('@catyugu/mini-harness/') ? undefined : parent,
+  );
+}
 
 export const profileSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -195,7 +217,7 @@ function readSources(
 function identifyEntries(
   entries: ProfileEntry[],
   path: NodePath,
-  { file, document }: Layer,
+  { file, document, packageParent }: Layer,
   used: Set<string>,
 ): ProfileEntry[] {
   for (const row of entries) checkEntry(row);
@@ -219,7 +241,8 @@ function identifyEntries(
       return {
         ...row,
         id,
-        ...(row.name ? { source: file } : {}),
+        // Relative imports keep their declaring file. Bare imports use the owning npm environment.
+        ...(row.name ? { source: row.name.startsWith('.') ? file : packageParent } : {}),
         ...(row.group && Array.isArray(row.config)
           ? { config: declare(row.config, [...address, 'config']) }
           : {}),
@@ -230,29 +253,31 @@ function identifyEntries(
 
 interface Layer {
   file: string;
+  packageParent: string;
   document: Document;
 }
 
 type Layers = ProfileLayers<Layer>;
 type LayerView = { before: readonly Layer[]; target: Layer; after: readonly Layer[] };
 
-function parseLayer({ file, text }: ProfileSource): Layer {
+function parseLayer({ file, text }: ProfileSource, packageParent: string): Layer {
   try {
     const document = entryDocument(text ?? '[]\n');
     if (isSeq(document.contents) && !document.contents.items.length) {
       document.contents.flow = false;
     }
-    return { file, document };
+    return { file, document, packageParent };
   } catch (error) {
     throw new Error('Invalid Profile YAML ' + file + ': ' + String(error), { cause: error });
   }
 }
 function parseLayers(sources: ProfileSources): Layers {
+  const local = (source: ProfileSource) => parseLayer(source, sources.profile.file);
   return {
-    bundles: sources.bundles.map(parseLayer),
-    profile: parseLayer(sources.profile),
-    home: parseLayer(sources.home),
-    overlays: sources.overlays.map(parseLayer),
+    bundles: sources.bundles.map((bundle) => parseLayer(bundle, bundle.file)),
+    profile: local(sources.profile),
+    home: local(sources.home),
+    overlays: sources.overlays.map(local),
   };
 }
 
@@ -773,6 +798,7 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
   }
 
   const profile = Service.track<ProfileConfigurationStore>({
+    file,
     assertWritable,
     runtime,
     toggles: manifest.toggles,
