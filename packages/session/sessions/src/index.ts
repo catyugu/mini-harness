@@ -70,6 +70,13 @@ export interface Sessions {
   descendants(ids: string[]): string[];
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
+  /** Select a branch after rechecking a read-only domain precondition under the writer. */
+  selectBranch(
+    id: string,
+    leafId: string | null,
+    expectedLeafId: string | null,
+    check: (log: SessionLogReader) => void,
+  ): void;
   /** Replaced when the stored history is reopened or recovered. */
   historyPosition(id: string): SessionHistoryPosition | undefined;
   entry(id: string, entryId: string): SessionEntry | undefined;

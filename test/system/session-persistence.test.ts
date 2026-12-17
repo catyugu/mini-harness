@@ -1,8 +1,10 @@
 import { tryLease } from '@mini-harness/platform/lease';
+import { bootProfile } from '@mini-harness/profile';
+import { prepareInput } from '@mini-harness/input/prepare';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import { transferSizes, saveFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { PassThrough } from 'node:stream';
@@ -217,6 +219,84 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
   writeFileSync(healthyFile, replacement);
   assert.throws(() => restored.export([healthy.id]), /log is unavailable/);
   assert.match(restored.metadata(healthy.id)?.logError ?? '', /replaced/);
+});
+
+test('rejected branch selections leave the writer available to another Host', async (t) => {
+  const { app, paths, request } = await fixture(t);
+  const { harnessSessions: sessions, harnessSessionPersistence: storage } = app.runtime.ctx;
+  const peer = await bootProfile('headless', paths, { interactive: false, shutdown() {} });
+  try {
+    const other = peer.ctx.harnessSessionPersistence;
+    const source = await sessions.create({ workspaceId: null });
+    const first = sessions
+      .log(source.id)
+      .append({ type: 'plugin-record', namespace: 'probe', data: 'first' });
+    const fork = () => sessions.fork({ sessionId: source.id, entryId: first.id });
+    const select = (id: string, leafId: string | null, expectedLeafId: string | null) =>
+      request('/sessions/' + id + '/branches/select', 'POST', { leafId, expectedLeafId });
+    const history = (id: string) => sessions.inspectLog(id, (log) => [log.leafId, log.position.sequence]);
+    const peerCanWrite = (id: string) => {
+      using _writer = other.openWriter(other.stat(id)!, () => {});
+    };
+    const open = storage.openWriter.bind(storage);
+    const duringOpen = (entry: Parameters<ReturnType<typeof open>['append']>[0]) =>
+      t.mock.method(
+        storage,
+        'openWriter',
+        (...args: Parameters<typeof open>) => {
+          {
+            using writer = other.openWriter(args[0], () => {});
+            writer.append(entry);
+          }
+          return open(...args);
+        },
+        { times: 1 },
+      );
+
+    // Advance the branch after the Host has read it, but before it acquires its writer.
+    const { id } = await fork();
+    const second = {
+      ...first,
+      type: 'plugin-record',
+      namespace: 'probe',
+      data: 'second',
+      id: randomBytes(16).toString('hex'),
+      parentId: first.id,
+      seq: 2,
+    } as const;
+    duringOpen(second);
+    assert.equal((await select(id, null, first.id)).status, 409);
+    assert.deepEqual(history(id), [second.id, 2]);
+    peerCanWrite(id);
+
+    assert.equal((await select(id, null, first.id)).status, 409);
+    assert.equal((await select(id, randomBytes(16).toString('hex'), second.id)).status, 400);
+    assert.equal((await select(id, second.id, second.id)).status, 200);
+    assert.deepEqual(history(id), [second.id, 2]);
+    peerCanWrite(id);
+
+    // Inbox changes do not move the branch, so a leaf check alone cannot detect this race.
+    const pending = await fork();
+    duringOpen({
+      ...second,
+      namespace: 'runs/inbox',
+      category: 'execution',
+      data: {
+        type: 'enqueue',
+        item: { ...prepareInput('queued'), id: 'queued', mode: 'queue', origin: { source: 'user' } },
+      },
+    });
+    assert.equal((await select(pending.id, null, first.id)).status, 409);
+    assert.deepEqual(history(pending.id), [first.id, 2]);
+    peerCanWrite(pending.id);
+
+    assert.equal((await select(id, first.id, second.id)).status, 200);
+    assert.equal((await select(id, null, second.id)).status, 409);
+    assert.deepEqual(history(id), [first.id, 3]);
+    assert.throws(() => peerCanWrite(id), { code: 'conflict' });
+  } finally {
+    await peer.close();
+  }
 });
 
 test(
