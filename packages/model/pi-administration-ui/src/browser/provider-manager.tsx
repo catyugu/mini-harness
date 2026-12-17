@@ -1,9 +1,9 @@
 import css from './style.module.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import type { ProviderActions } from './administration.tsx';
+import type { ProviderActions } from '../browser.tsx';
 import { Button, Icon } from '@mini-harness/ui-primitives';
-import type { ProviderDirectory, ProviderInfo } from '../index.ts';
+import type { ProviderDirectory, ProviderInfo } from '@mini-harness/pi-administration/shared';
 import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>

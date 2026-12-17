@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-基础组合加载一个 `@catyugu/mini-harness/provider-pi/host`。应用级实例默认公开 Pi 原生对话模型目录。局部作用域内的实例只提供显式配置的连接。其他[模型插件](../models/README.zh.md)不依赖 Pi。
+基础组合加载一个 `@catyugu/mini-harness/provider-pi`。应用级实例默认公开 Pi 原生对话模型目录。局部作用域内的实例只提供显式配置的连接。其他[模型插件](../models/README.zh.md)不依赖 Pi。
 
 ## 配置连接
 

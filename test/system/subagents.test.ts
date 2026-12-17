@@ -8,7 +8,7 @@ import { basename, join } from 'node:path';
 import test from 'node:test';
 import { isViewMessage } from '@mini-harness/transcript-view';
 import { modelMessages } from '@mini-harness/model-context';
-import type { ToolDisplay } from '@mini-harness/tool-presentation';
+import type { ToolDisplay } from '@mini-harness/tool-presentation/shared';
 import { runTool } from '@mini-harness/tool-invocation';
 import type { Context } from '@mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';

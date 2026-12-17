@@ -305,7 +305,7 @@ Below display math`,
         folder,
         `
     import { useEffect, useState } from "react";
-    import { ToolCard } from '@catyugu/mini-harness/tool-presentation/client';
+    import { ToolCard } from '@catyugu/mini-harness/tool-presentation/frontend/browser';
     export const inject = ["miniSlots", "locale"];
 
     function BrokenOutput() {

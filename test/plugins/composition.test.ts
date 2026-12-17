@@ -912,7 +912,7 @@ test('scoped Pi collections override only explicit provider identities and retai
   const choice = { provider: id, id: connection.models[0]!.id };
   const pi = (entry: string, name: string) => ({
     id: entry,
-    name: '@catyugu/mini-harness/provider-pi/host',
+    name: '@catyugu/mini-harness/provider-pi',
     config: {
       providers: {
         [id]: {

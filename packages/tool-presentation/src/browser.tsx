@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { DisclosureRow, CodeBlock, ImagePreview } from '@mini-harness/ui-primitives';
 import type { PropsLocale } from '@mini-harness/ui-slots';
 import { imageMimeType } from '@mini-harness/image-format';
-import css from './style.module.css';
-import type { ToolDisplay } from '../index.ts';
+import css from './browser/style.module.css';
+import type { ToolDisplay } from './shared.ts';
 import type { RecordViewProps } from '@mini-harness/conversation-view/client';
 
 export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>> };
@@ -109,3 +109,37 @@ export function ToolCard({
     </DisclosureRow>
   );
 }
+
+import type { Context } from '@mini-harness/cordis';
+import type { SlotComponentPropsOf } from '@mini-harness/ui-slots';
+import { toolRecordOwner } from './shared.ts';
+
+export default {
+  inject: ['miniSlots', 'locale'],
+  apply(ctx: Context) {
+    ctx.miniSlots.inject('conversation.record', () =>
+      ctx.miniSlots.register(
+        {
+          name: 'conversation.record',
+          key: toolRecordOwner + ':*',
+          locale: 'common',
+          children: { 'conversation.tool-view': { kind: 'keyed', scope: 'resource' } },
+        },
+        function ToolRecord(
+          props: SlotComponentPropsOf<'conversation.record', unknown, 'conversation.tool-view'> &
+            PropsLocale<'common'>,
+        ) {
+          const { record, renderSlot } = props;
+          return renderSlot(
+            'conversation.tool-view',
+            { record },
+            {
+              entryKey: record.kind,
+              fallback: <ToolCard {...props} />,
+            },
+          );
+        },
+      ),
+    );
+  },
+};

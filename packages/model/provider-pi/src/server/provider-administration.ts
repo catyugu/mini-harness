@@ -1,3 +1,4 @@
+import type { ProviderAdministration } from '@mini-harness/pi-administration';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/operation-error';
@@ -5,7 +6,7 @@ import { waitFor } from '@mini-harness/abort-wait';
 import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
-import type { ProviderDirectory, ProviderInfo, ProviderModelDefinition } from '../index.ts';
+import type { ProviderDirectory, ProviderInfo } from '@mini-harness/pi-administration/shared';
 import { credentialPrefix } from './credentials.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, Provider } from './provider.ts';
@@ -21,25 +22,8 @@ import {
 } from './provider-settings.ts';
 import { discover, protocolOptions } from './protocols.ts';
 
-interface ProviderAdministration {
-  directory(signal?: AbortSignal): Promise<ProviderDirectory>;
-  defaultModels(id: string): ProviderModelDefinition[];
-  saveProvider(input: unknown, signal?: AbortSignal): Promise<string>;
-  removeProvider(input: unknown, signal?: AbortSignal): Promise<string>;
-  discoverModels(input: unknown, signal: AbortSignal): Promise<ProviderModelDefinition[]>;
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessProviderAdministration: ProviderAdministration;
-  }
-  interface Events {
-    'provider-pi/changed'(): void;
-  }
-}
-
 type Generation = { provider: Provider; dispose: () => Promise<void> };
-const pluginName = '@catyugu/mini-harness/provider-pi/host';
+const pluginName = '@catyugu/mini-harness/provider-pi';
 
 function rawProviders(raw: unknown, editable = true) {
   const config = record(raw);
@@ -156,7 +140,7 @@ export class ProviderCollection implements ProviderAdministration {
   }
 
   defaultModels(id: string) {
-    const native = this.pi.native(id);
+    const native = this.pi.native(providerId(id));
     if (!native) throw new DomainError('not_found', 'Unknown built-in provider');
     return native.models.map(definition);
   }

@@ -1,5 +1,5 @@
 import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/shared';
-import { ProviderModelSchema, ProviderDirectorySchema } from '../index.ts';
+import { ProviderModelSchema, ProviderDirectorySchema } from '@mini-harness/pi-administration/shared';
 export const providerRemote = defineRemoteService('remote.provider-pi', {
   directory: endpoint({
     method: 'GET',

@@ -36,7 +36,7 @@
     - id: model-runtime
       name: '@catyugu/mini-harness/model-catalog'
     - id: pi
-      name: '@catyugu/mini-harness/provider-pi/host'
+      name: '@catyugu/mini-harness/provider-pi'
     - id: model-selection
       name: '@catyugu/mini-harness/model-selection'
     - id: conversation-runtime
@@ -48,7 +48,7 @@
     - id: model-audit
       name: '@catyugu/mini-harness/model-audit'
     - id: tool-presentation
-      name: '@catyugu/mini-harness/tool-presentation/host'
+      name: '@catyugu/mini-harness/tool-presentation'
     - id: agent-reasoning
       name: '@catyugu/mini-harness/agent-reasoning'
     - id: default-conversation-title

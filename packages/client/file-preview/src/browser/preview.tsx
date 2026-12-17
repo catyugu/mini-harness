@@ -9,9 +9,9 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
-import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
+import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';
 import type { FileTreePort } from '@mini-harness/files';
-import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview';
+import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview/shared';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 

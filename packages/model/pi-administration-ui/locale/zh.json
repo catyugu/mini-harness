@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/pi-administration-ui": {
+      "title": "模型管理",
+      "description": "在浏览器中配置模型和提供方凭据。"
+    }
+  }
+}

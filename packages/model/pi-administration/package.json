@@ -1,0 +1,21 @@
+{
+  "name": "@mini-harness/pi-administration",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    },
+    ".": {
+      "types": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.10.0",
+    "typebox": "1.3.27",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*"
+  }
+}

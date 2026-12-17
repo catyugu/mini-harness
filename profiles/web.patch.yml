@@ -71,13 +71,13 @@
     - id: model-admin
       name: '@catyugu/mini-harness/models'
     - id: provider-admin
-      name: '@catyugu/mini-harness/provider-pi/web'
+      name: '@catyugu/mini-harness/pi-administration-ui'
     - id: plugins
       name: '@catyugu/mini-harness/plugins'
     - id: attachment-input
       name: '@catyugu/mini-harness/attachment-input'
     - id: file-preview
-      name: '@catyugu/mini-harness/file-preview/host'
+      name: '@catyugu/mini-harness/file-preview'
     - id: git-diff
       name: '@catyugu/mini-harness/git-diff'
     - id: conversation

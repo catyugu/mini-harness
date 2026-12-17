@@ -6,4 +6,4 @@ The `tool-presentation/host` activation projects live and saved facts through `c
 
 The generic view registers under `conversation.record` and owns the keyed `conversation.tool-view` outlet. Specialized plugins contribute there. Withdrawal releases child views. Without a specialization the renderer uses `ToolCard`.
 
-Import `ToolCard`, `ToolOutput`, `toolView` and `ToolView` from `@catyugu/mini-harness/tool-presentation/client` as in [Task notes](../../examples/task-notes/src/web.tsx). The card owns local disclosure only. Features own actions, subscriptions, translations and specialized output. The record supplies text and images, with streamed text shown before final content. Conversation owns ordering and surrounding layout.
+Import `ToolCard`, `ToolOutput`, `toolView` and `ToolView` from `@catyugu/mini-harness/tool-presentation/frontend/browser` as in [Task notes](../../examples/task-notes/src/web.tsx). The card owns local disclosure only. Features own actions, subscriptions, translations and specialized output. The record supplies text and images, with streamed text shown before final content. Conversation owns ordering and surrounding layout.

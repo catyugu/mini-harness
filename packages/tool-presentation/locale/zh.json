@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/tool-presentation/host": {
+    "@catyugu/mini-harness/tool-presentation": {
       "title": "工具调用展示",
       "description": "将工具活动与输出映射到对话记录。"
     }

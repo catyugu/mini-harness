@@ -1,6 +1,10 @@
 import type { ProviderStreams } from '@earendil-works/pi-ai';
 import { DomainError } from '@mini-harness/operation-error';
-import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../index.ts';
+import {
+  maxModelTokens,
+  modelDefaults,
+  type ProviderModelDefinition,
+} from '@mini-harness/pi-administration/shared';
 import type { ProviderConnection } from './provider-settings.ts';
 
 function modelCapacity(value: unknown): value is number {

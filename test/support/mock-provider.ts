@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
 import { writeAtomic } from '@mini-harness/atomic-file';
 import { writeJson } from '@mini-harness/json-file';
-import type { ProviderModelDefinition } from '@mini-harness/provider-pi';
+import type { ProviderModelDefinition } from '@mini-harness/pi-administration/shared';
 
 export interface MockProvider {
   url: string;

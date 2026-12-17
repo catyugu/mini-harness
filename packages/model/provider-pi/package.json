@@ -4,28 +4,20 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/server/pi.ts",
-    "./web": "./src/server/administration.ts",
-    "./frontend/browser": "./src/browser/administration.tsx"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/cosmokit": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/plugin-data": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*",
-    "react": "19.3.1",
-    "@mini-harness/ui-primitives": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/abort-wait": "workspace:*",
-    "@mini-harness/frontend-contribution": "workspace:*",
-    "@mini-harness/operation-error": "workspace:*"
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/pi-administration": "workspace:*"
   },
   "devDependencies": {
     "@mini-harness/environment": "workspace:*"

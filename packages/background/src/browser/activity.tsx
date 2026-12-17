@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ToolCard, toolView as readToolView } from '@mini-harness/tool-presentation/client';
+import { ToolCard, toolView as readToolView } from '@mini-harness/tool-presentation/frontend/browser';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';

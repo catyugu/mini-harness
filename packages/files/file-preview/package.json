@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/server/routes.ts"
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    },
+    ".": "./src/index.ts",
+    "./client": {
+      "types": "./src/client.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

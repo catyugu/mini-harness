@@ -1,9 +1,9 @@
 import { RemoteStore } from '@mini-harness/ui-runtime';
-import { providerRemote } from '../shared/endpoints.ts';
+import { providerRemote } from './shared.ts';
 import type { Context } from '@mini-harness/cordis';
-import type { ProviderInfo } from '../index.ts';
-import { ProviderManager } from './provider-manager.tsx';
-import { en, zh } from './provider-locale.ts';
+import type { ProviderInfo } from '@mini-harness/pi-administration/shared';
+import { ProviderManager } from './browser/provider-manager.tsx';
+import { en, zh } from './browser/provider-locale.ts';
 
 function createProviderActions(ctx: Context, refresh: () => Promise<void>) {
   const remote = ctx['remote.provider-pi'];

@@ -3,7 +3,11 @@ import { thinkingLevels } from '@mini-harness/llm';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Input, Button, Checkbox, Icon, Modal } from '@mini-harness/ui-primitives';
-import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../index.ts';
+import {
+  maxModelTokens,
+  modelDefaults,
+  type ProviderModelDefinition,
+} from '@mini-harness/pi-administration/shared';
 
 interface Row {
   key: number;

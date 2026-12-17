@@ -1,7 +1,7 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import type {} from '@catyugu/mini-harness/settings/client';
-import { ToolCard, toolView } from '@catyugu/mini-harness/tool-presentation/client';
+import { ToolCard, toolView } from '@catyugu/mini-harness/tool-presentation/frontend/browser';
 import {
   browserPluginId,
   clientConfig,

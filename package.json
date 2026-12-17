@@ -95,7 +95,8 @@
     "@mini-harness/conversation-submission": "workspace:*",
     "@mini-harness/tool-invocation": "workspace:*",
     "@mini-harness/browser-profile": "workspace:*",
-    "@mini-harness/package-assembly": "workspace:*"
+    "@mini-harness/package-assembly": "workspace:*",
+    "@mini-harness/pi-administration": "workspace:*"
   },
   "repository": {
     "type": "git",
