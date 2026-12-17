@@ -10,4 +10,4 @@ The browser-only `session-helper` Entry contributes to `conversation.message-foo
 
 Use `@catyugu/mini-harness/conversation/client` to contribute actions. Keep commands in the controller and pass translated labels and callbacks to views. Revocation ends the action's view lifetime, not ownership of an existing composer draft.
 
-The independent Host entry `session-export` exports the complete session tree. It works without the upload and history plugins. An export containing attachment references fails if their originals cannot be read.
+[Session export](../../session/session-export/README.md) is an independently activated Host plugin.

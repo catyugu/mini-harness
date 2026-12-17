@@ -22,7 +22,7 @@ for (const { name: owner, directory, exports = {} } of workspace.values()) {
   for (const [key, entry] of Object.entries(exports)) {
     const specifier = installedAddress(owner, key);
     const address = name + specifier.slice(1);
-    const frontend = key === './frontend/browser' || key.startsWith('./frontend/browser/');
+    const frontend = key === './frontend/browser';
     const browserTarget = entryTarget(entry, 'browser');
     const target = frontend ? browserTarget : (entryTarget(entry, 'node') ?? browserTarget);
     if (!target) throw new Error('Missing workspace target: ' + address);

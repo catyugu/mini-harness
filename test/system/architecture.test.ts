@@ -123,7 +123,8 @@ test('workspace entry points belong to their owning package', () => {
       }
     }
   }
-  for (const { directory } of features) {
+  for (const { directory, exports: entries } of features) {
+    if (!entries?.['.']) continue;
     const file = join(root, directory, 'src/index.ts');
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     for (const statement of source.statements) {
