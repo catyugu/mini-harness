@@ -31,12 +31,12 @@ export async function receive(
       });
       await pipeline(input, measure, output, { signal });
       signal.throwIfAborted();
-      await handle.chmod(0o400);
+      if (process.platform !== 'win32') await handle.chmod(0o400);
       await handle.sync();
       const stat = await handle.stat({ bigint: true });
       if (size !== expected || stat.size !== BigInt(expected))
         throw new DomainError('invalid_input', 'Upload did not match its declared length');
-      return { id: digest.digest('hex'), prefix: prefix.subarray(0, size), stat };
+      return { id: digest.digest('hex'), prefix: prefix.subarray(0, size) };
     } finally {
       output.destroy();
       await handle.close();

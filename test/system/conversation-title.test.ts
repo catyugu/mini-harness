@@ -1,4 +1,4 @@
-import { stagedInput } from '../support/uploads.ts';
+import { savedInput } from '../support/uploads.ts';
 import { transcriptMessage } from '@mini-harness/conversation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -110,7 +110,7 @@ test(
       mimeType: 'text/plain',
       bytes: Buffer.from('Uploaded contents'),
     };
-    const part = await stagedInput(ctx, [attachment]);
+    const part = await savedInput(ctx, [attachment]);
     assert.equal(
       await sendRun(ctx, session.id, '', undefined, { model, compose: () => [part] }),
       'Main reply',

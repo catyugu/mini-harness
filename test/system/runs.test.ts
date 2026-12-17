@@ -1,4 +1,4 @@
-import { stagedInput } from '../support/uploads.ts';
+import { savedInput } from '../support/uploads.ts';
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import { SessionCommitError } from '@mini-harness/sessions/persistence';
 import { sessionEvent } from '@mini-harness/conversation';
@@ -1026,7 +1026,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     mimeType: 'text/plain',
     bytes: Buffer.from('private text'),
   };
-  const part = await stagedInput(app.runtime.ctx, [attachment]);
+  const part = await savedInput(app.runtime.ctx, [attachment]);
   const accepted = execution.send(session.id, {
     message: 'fail this user input',
     compose: () => [part],

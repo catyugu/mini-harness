@@ -95,11 +95,10 @@ export function holdUpload(url: string, headers: Record<string, string>, firstCh
   return { request, closed };
 }
 
-export function draftSizes(home: string) {
+export function transferSizes(home: string) {
   const sizes: number[] = [];
-  const entries = readdirSync(join(home, '.uploads'), { recursive: true, withFileTypes: true });
+  const entries = readdirSync(join(home, 'attachments', 'v1', 'tmp'), { withFileTypes: true });
   for (const { name, parentPath } of entries) {
-    if (name !== 'bytes') continue;
     const stat = statSync(join(parentPath, name), { throwIfNoEntry: false });
     if (stat?.isFile()) sizes.push(stat.size);
   }
@@ -107,15 +106,14 @@ export function draftSizes(home: string) {
 }
 
 /** Native immutable originals for direct feature tests which do not exercise the HTTP protocol. */
-export function stageFile(ctx: Context, bytes: Buffer) {
-  return ctx.harnessAttachments.stage(Readable.from([bytes]), bytes.length, new AbortController().signal);
+export function saveFile(ctx: Context, bytes: Buffer) {
+  return ctx.harnessAttachments.save(Readable.from([bytes]), bytes.length, new AbortController().signal);
 }
 
-export async function stagedInput(ctx: Context, files: UploadFixtureFile[]) {
+export async function savedInput(ctx: Context, files: UploadFixtureFile[]) {
   const data = await Promise.all(
     files.map(async ({ name, mimeType, bytes }) => {
-      using file = await stageFile(ctx, bytes);
-      file.publish();
+      const file = await saveFile(ctx, bytes);
       return { name, mimeType, id: file.id, size: bytes.length };
     }),
   );

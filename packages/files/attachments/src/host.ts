@@ -5,8 +5,6 @@ export default {
   inject: ['harnessState'],
   provide: ['harnessAttachments'],
   apply(ctx) {
-    const store = new AttachmentStore(ctx.harnessState.paths.home);
-    ctx.effect(() => () => store.close());
-    ctx.provide('harnessAttachments', store);
+    ctx.provide('harnessAttachments', new AttachmentStore(ctx.harnessState.paths.home));
   },
 } satisfies Plugin.Object;

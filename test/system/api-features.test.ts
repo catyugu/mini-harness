@@ -1,4 +1,4 @@
-import { draftSizes, holdUpload, uploadClient } from '../support/uploads.ts';
+import { transferSizes, holdUpload, uploadClient } from '../support/uploads.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, existsSync, statSync, writeFileSync, readFileSync } from 'node:fs';
@@ -280,11 +280,12 @@ test('unbound conversations use the startup directory and read committed uploads
   writeFileSync(join(paths.cwd, 'AGENTS.md'), 'Startup directory instructions');
   const uploads = uploadClient({ base, headers });
   const target = { workspaceId: null, sessionId: session.id };
-  const staged = () => draftSizes(paths.home);
+  const transfers = () => transferSizes(paths.home);
   const draftId = randomUUID();
   const note = await uploads.put(draftId, target, { name: 'note.txt', mimeType: 'text/plain', bytes }, 0);
   const same = await uploads.put(draftId, target, { name: 'copy.txt', mimeType: 'text/plain', bytes }, 1);
-  assert.deepEqual(staged(), [bytes.length], 'same-content staged files share one original');
+  assert.deepEqual(transfers(), []);
+  assert.equal(app.runtime.ctx.harnessAttachments.stat(attachmentId)?.size, bytes.length);
   let selector = await uploads.reference(draftId);
   const messageId = 'streaming-fixture';
   const runs = (id: string) => '/sessions/' + id + '/runs';
@@ -327,12 +328,12 @@ test('unbound conversations use the startup directory and read committed uploads
     );
     const { request: req, closed } = holdUpload(base + '/api' + path, headers, partial);
     try {
-      await waitUntil(staged, (sizes) => sizes.includes(partial.length));
+      await waitUntil(transfers, (sizes) => sizes.includes(partial.length));
       assert.equal((await submit()).status, 409, 'cannot accept input while one file is incomplete');
       if (action === 'remove') assert.equal((await remove(path)).status, 200);
       else req.destroy();
       await closed;
-      assert.deepEqual(await waitUntil(staged, (sizes) => sizes.length === 1), [bytes.length]);
+      assert.deepEqual(await waitUntil(transfers, (sizes) => !sizes.length), []);
       assert.equal((await remove(path)).status, 200);
     } finally {
       req.destroy();
@@ -395,7 +396,7 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(replay.status, 409, 'the same open draft cannot feed another message');
   assert.equal((await uploads.request(uploads.path(draftId), { method: 'DELETE' })).status, 200);
   assert.equal((await submit()).body.messageId, messageId, 'a closed draft cannot break a durable replay');
-  assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
+  assert.deepEqual(await waitUntil(transfers, (sizes) => !sizes.length), []);
   const { body: history } = await request('/sessions/' + session.id + '/history');
   assert.equal(history.timeline.filter(({ role }: { role?: string }) => role === 'user').length, 1);
   assert.match(JSON.stringify(mock.requests[0]), /Startup directory instructions/);
@@ -452,9 +453,9 @@ test('unbound conversations use the startup directory and read committed uploads
     0,
   );
   assert.equal(survivor.file.id, attachmentId);
-  assert.deepEqual(staged(), [pending.file.size], 'a saved original does not need another staged copy');
   assert.equal((await request('/sessions/delete', 'POST', { ids: [sibling.id] })).status, 200);
-  assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
+  assert.equal(app.runtime.ctx.harnessAttachments.stat(pending.file.id)?.size, pending.file.size);
+  assert.deepEqual(await waitUntil(transfers, (sizes) => !sizes.length), []);
   assert.equal((await uploads.request(uploads.path(survivorDraft))).status, 200);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
   const independent = await sessions.create({ workspaceId: null });
@@ -474,5 +475,5 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal((await download(independent.id)).status, 404);
   assert.equal((await uploads.request(uploads.path(survivorDraft), { method: 'DELETE' })).status, 200);
   assert.ok(existsSync(sourcePath), 'a shared object is not swept on draft or session deletion');
-  assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
+  assert.deepEqual(await waitUntil(transfers, (sizes) => !sizes.length), []);
 });

@@ -1,5 +1,5 @@
 import { exportHistory } from '@mini-harness/sessions/jsonl';
-import { draftSizes, stageFile, uploadClient } from '../support/uploads.ts';
+import { transferSizes, saveFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
@@ -306,9 +306,7 @@ test(
     const digest = createHash('sha256').update('durable').digest('hex');
     const original = runtime.ctx.harnessAttachments.stat(digest)?.path;
     assert.ok(original && original.includes(digest));
-    assert.deepEqual(draftSizes(paths.home), [Buffer.byteLength('interrupted draft')]);
-    using duplicate = await stageFile(runtime.ctx, Buffer.from('durable'));
-    duplicate.publish();
+    await saveFile(runtime.ctx, Buffer.from('durable'));
     assert.equal(runtime.ctx.harnessAttachments.stat(digest)?.path, original);
     assert.equal(statSync(original).nlink, 1);
     const survivor = await sessions.fork({
@@ -362,7 +360,7 @@ test(
     await runtime.start();
     const records = runtime.ctx.harnessSessions;
     assert.equal(existsSync(file), false, 'startup must reclaim the crashed deletion');
-    assert.deepEqual(draftSizes(paths.home), []);
+    assert.deepEqual(transferSizes(paths.home), []);
     assert.equal(await text(runtime.ctx.harnessAttachments.open(digest)!.body), 'durable');
     assert.match(JSON.stringify(records.export([survivor.id])[0]?.log.entries()), new RegExp(digest));
     await records.delete([survivor.id]);

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
-import type { StagedFile } from './index.ts';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { isUserRecord, transcriptMessage, type InputTarget } from '@mini-harness/conversation';
 import type { WorkspacePort } from '@mini-harness/workspaces';
@@ -36,7 +35,6 @@ interface Ready {
   kind: 'ready';
   order: number;
   file: StoredFile;
-  staged?: StagedFile;
 }
 type UploadItem = { kind: 'receiving'; abort: AbortController; done: Promise<StoredFile> } | Ready;
 /** A removed ID stays closed for this draft, even if a delayed PUT reaches the host. */
@@ -119,7 +117,6 @@ function mountDrafts(ctx: Context) {
   }
   async function remove(draft: Draft, itemId: string) {
     const item = draft.items.get(itemId);
-    if (item?.kind === 'ready') item.staged?.[Symbol.dispose]();
     draft.items.set(itemId, null);
     if (item?.kind === 'receiving') {
       item.abort.abort();
@@ -128,20 +125,12 @@ function mountDrafts(ctx: Context) {
   }
   function discard(id: string, draft: Draft) {
     if (draft.closing) return draft.closing;
-    const done = Promise.allSettled([...draft.items.keys()].map((item) => remove(draft, item))).then(
-      (results) => {
-        const failures = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-        if (failures.length) {
-          delete draft.closing;
-          throw new AggregateError(failures, 'Could not remove staged files');
-        }
+    return (draft.closing = Promise.all([...draft.items.keys()].map((item) => remove(draft, item))).then(
+      () => {
         drafts.delete(id);
       },
-    );
-    return (draft.closing = done);
+    ));
   }
-  const removeDraft = (id: string, draft: Draft) =>
-    discard(id, draft).catch((error) => ctx.logger.error('Could not remove staged uploads', error));
 
   const sweep = setInterval(() => {
     const now = Date.now();
@@ -157,13 +146,13 @@ function mountDrafts(ctx: Context) {
         now - draft.touched > 86400000 &&
         ![...draft.items.values()].some((item) => item?.kind === 'receiving');
       const { sessionId } = draft.target;
-      if (expired || (sessionId && present && !present.has(sessionId))) void removeDraft(id, draft);
+      if (expired || (sessionId && present && !present.has(sessionId))) void discard(id, draft);
     }
   }, 60000);
   sweep.unref();
   ctx.effect(() => async () => {
     clearInterval(sweep);
-    await Promise.all([...drafts].map(([id, draft]) => removeDraft(id, draft)));
+    await Promise.all([...drafts].map(([id, draft]) => discard(id, draft)));
   });
   routes.raw('POST', endpoint, async (request) => {
     const target = await request.body();
@@ -176,7 +165,7 @@ function mountDrafts(ctx: Context) {
       requireOpen(previous);
       if (!sameTarget(previous.target, target)) throw new HttpError('forbidden', 'Draft target changed');
       return [...previous.items].flatMap(([itemId, item]) =>
-        item?.kind === 'ready' && !item.staged ? [{ itemId, file: item.file }] : [],
+        item?.kind === 'ready' ? [{ itemId, file: item.file }] : [],
       );
     }
     const items: Files = new Map();
@@ -199,9 +188,8 @@ function mountDrafts(ctx: Context) {
     const abort = new AbortController();
     const signal = AbortSignal.any([request.signal, abort.signal]);
     const receive = async () => {
-      let file: StagedFile | undefined;
       try {
-        file = await storage.stage(addAbortSignal(signal, request.request), meta.size, signal);
+        const file = await storage.save(addAbortSignal(signal, request.request), meta.size, signal);
         signal.throwIfAborted();
         check(draft.target);
         const image = file.imageType;
@@ -210,14 +198,12 @@ function mountDrafts(ctx: Context) {
         const result: Ready = {
           kind: 'ready',
           order: meta.order,
-          staged: file,
           file: { name: meta.name, mimeType: image ?? meta.mimeType, id: file.id, size: file.size },
         };
         draft.items.set(itemId, result);
         draft.touched = Date.now();
         return result.file;
       } catch (error) {
-        file?.[Symbol.dispose]();
         draft.items.set(itemId, null);
         throw error;
       }
@@ -274,13 +260,12 @@ function mountDrafts(ctx: Context) {
     const { items, reference: current } = manifest(draft);
     if (current !== digest || reference !== draftId + ':' + digest)
       throw new HttpError('conflict', 'Draft contents changed');
-    for (const { file, staged } of items) {
-      if (!staged && storage.stat(file.id)?.size !== file.size)
+    for (const { file } of items) {
+      if (storage.stat(file.id)?.size !== file.size)
         throw new HttpError('unavailable', 'Original file unavailable: ' + file.name);
     }
     const files = items.map(({ file }) => file);
     const names = files.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
-    for (const item of items) item.staged?.publish();
     draft.messageId = messageId;
     return {
       key: contentKey,
@@ -308,7 +293,7 @@ function mountDrafts(ctx: Context) {
     const active = new Set(workspaces.list().map(({ id }) => id));
     for (const [id, draft] of drafts) {
       const { workspaceId } = draft.target;
-      if (!draft.closing && workspaceId !== null && !active.has(workspaceId)) void removeDraft(id, draft);
+      if (!draft.closing && workspaceId !== null && !active.has(workspaceId)) void discard(id, draft);
     }
   });
 }

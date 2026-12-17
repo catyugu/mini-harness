@@ -1,4 +1,4 @@
-import { stagedInput } from '../support/uploads.ts';
+import { savedInput } from '../support/uploads.ts';
 import { sendRun, readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -180,7 +180,7 @@ test(
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',
     );
     const { harnessConversation: runs } = app.runtime.ctx;
-    const part = await stagedInput(app.runtime.ctx, [
+    const part = await savedInput(app.runtime.ctx, [
       {
         name: 'instruction.txt',
         mimeType: 'text/plain',

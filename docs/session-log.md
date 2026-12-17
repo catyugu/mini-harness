@@ -6,12 +6,12 @@ English | [中文](session-log.zh.md)
 
 ## Files under Harness Home
 
-| Path                           | Contents                                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| `sessions.json`                | Version 3 catalog: published conversations and pending cleanup                         |
-| `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
-| `attachments/<sha256>/bytes`   | One read-only original per digest in the Home                                          |
-| `storages/workspace.json`      | Workspace registry, separate from session metadata                                     |
+| Path                                          | Contents                                                                               |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `sessions.json`                               | Version 3 catalog: published conversations and pending cleanup                         |
+| `sessions/<prefix>/<id>.jsonl`                | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
+| `attachments/v1/file-objects/<hex2>/<sha256>` | One read-only original per digest in the Home                                          |
+| `storages/workspace.json`                     | Workspace registry, separate from session metadata                                     |
 
 Use a fresh Home for this attachment layout. Previous upload formats are not read or migrated. The version 3 catalog itself is unchanged. Its rows retain their order. An existing row without a generation keeps a stable identity until deletion; recreating the same ID gives it a new generation. The generation is private to Session FS, not part of exported conversation records.
 

@@ -1,4 +1,4 @@
-import { stagedInput } from '../support/uploads.ts';
+import { savedInput } from '../support/uploads.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
@@ -213,7 +213,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     ).status,
     200,
   );
-  const earlier = await stagedInput(ctx, [
+  const earlier = await savedInput(ctx, [
     { name: 'earlier.txt', mimeType: 'text/plain', bytes: Buffer.from('Old context') },
   ]);
   await sendRun(ctx, session.id, 'Earlier analysis. '.repeat(1800), undefined, { compose: () => [earlier] });
@@ -223,7 +223,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     mimeType: 'image/png',
     bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
   };
-  const part = await stagedInput(ctx, [attachment]);
+  const part = await savedInput(ctx, [attachment]);
   await sendRun(ctx, session.id, fresh, undefined, { compose: () => [part] });
   assert.equal(checkpoints, 1);
   const log = ctx.harnessSessions.log(session.id);
@@ -258,7 +258,7 @@ test('model projection keeps distinct sources for identical messages, even after
   const log = ctx.harnessSessions.log(session.id);
   const message = { role: 'user', timestamp: 1, content: [{ type: 'text', text: 'Identical' }] } as const;
   async function seed(name: string) {
-    const part = await stagedInput(ctx, [{ name, mimeType: 'text/plain', bytes: Buffer.from(name) }]);
+    const part = await savedInput(ctx, [{ name, mimeType: 'text/plain', bytes: Buffer.from(name) }]);
     const { original } = prepareInput('', [part]);
     const entry = log.append(
       historicalMessage({
@@ -527,7 +527,7 @@ test('request recovery offloads historical images and preserves pending input an
     mimeType: 'image/png',
     bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
   };
-  const part = await stagedInput(ctx, [attachment]);
+  const part = await savedInput(ctx, [attachment]);
   const images = (messages: ReturnType<typeof modelMessages>) =>
     messages.flatMap((message) => message.content.filter((part) => part.type === 'image'));
   for (const overflow of ['image', 'context']) {
@@ -642,7 +642,7 @@ test('manual compaction preserves message identities and reports usage without m
   assert.deepEqual(small, { status: 200, body: { outcome: 'unchanged' } });
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  const part = await stagedInput(app.runtime.ctx, [
+  const part = await savedInput(app.runtime.ctx, [
     { name: 'picture.png', mimeType: image.mimeType, bytes: Buffer.from(image.data, 'base64') },
   ]);
   const { original } = prepareInput('', [part]);

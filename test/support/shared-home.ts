@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { historicalMessage, seedRunningRun } from './runs.ts';
 import { once } from 'node:events';
 import { bootProfile } from '@mini-harness/profile';
-import { stageFile, stagedInput } from './uploads.ts';
+import { savedInput } from './uploads.ts';
 import { getPaths } from '@mini-harness/platform/paths';
 
 const paths = getPaths();
@@ -44,7 +44,7 @@ await report(id);
 await sessions.delete([id]);
 await report((await seed('new')).id);
 const added = await sessions.create({ ownerId: id });
-const part = await stagedInput(ctx, [
+const part = await savedInput(ctx, [
   { name: 'shared.txt', mimeType: 'text/plain', bytes: Buffer.from('durable') },
 ]);
 sessions.log(added.id).append(
@@ -55,7 +55,6 @@ sessions.log(added.id).append(
     origin: { source: 'user' },
   }),
 );
-await stageFile(ctx, Buffer.from('interrupted draft'));
 await report(added.id);
 ctx.on('profile/scopes-forgotten', () => report('hidden').then(() => {}));
 await sessions.delete([id]);

@@ -1,16 +1,14 @@
 import type { Readable } from 'node:stream';
 
-/** Temporary bytes. Publish before recording the ID; disposing never removes a published object. */
-export interface StagedFile extends Disposable {
+export interface SavedFile {
   readonly id: string;
   readonly size: number;
   readonly imageType: string | undefined;
-  publish(): void;
 }
 
 /** Trusted host storage. A content ID is not permission to serve the original to a caller. */
 export interface Attachments {
-  stage(input: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal): Promise<StagedFile>;
+  save(input: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal): Promise<SavedFile>;
   stat(id: string): { size: number; path?: string } | undefined;
   open(id: string): { body: Readable; size: number } | undefined;
 }

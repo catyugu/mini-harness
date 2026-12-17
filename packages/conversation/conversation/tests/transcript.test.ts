@@ -1,5 +1,5 @@
 import { exportHistory } from '@mini-harness/sessions/jsonl';
-import { stagedInput, uploadClient } from '../../../../test/support/uploads.ts';
+import { savedInput, uploadClient } from '../../../../test/support/uploads.ts';
 import {
   deliveredMessage,
   messageRecord,
@@ -353,7 +353,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   });
   const unused = Buffer.from('only on another branch');
   const unusedId = createHash('sha256').update(unused).digest('hex');
-  const otherUpload = await stagedInput(app.runtime.ctx, [
+  const otherUpload = await savedInput(app.runtime.ctx, [
     { name: 'other.txt', mimeType: 'text/plain', bytes: unused },
   ]);
   const other = log.appendAt(

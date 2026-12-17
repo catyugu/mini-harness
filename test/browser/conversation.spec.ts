@@ -1,4 +1,4 @@
-import { draftSizes, holdUpload } from '../support/uploads.ts';
+import { transferSizes, holdUpload } from '../support/uploads.ts';
 import { expect, type Locator, type Request } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -283,7 +283,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   const slowPayload = Buffer.alloc(1024 * 1024, 0x6b);
   const firstChunk = slowPayload.subarray(0, 128 * 1024);
   const heldNames = new Set(['cancel.bin', 'remove.bin']);
-  const stagedSizes = () => draftSizes(paths.home);
+  const activeSizes = () => transferSizes(paths.home);
   const upstream = new Set<ReturnType<typeof holdUpload>['request']>();
   await page.context().route(uploads, async (route) => {
     const request = route.request();
@@ -305,20 +305,20 @@ test('workspace references and uploaded files preserve draft identity and previe
         mimeType: 'application/octet-stream',
         buffer: slowPayload,
       });
-      await expect.poll(stagedSizes).toContain(firstChunk.length);
+      await expect.poll(activeSizes).toContain(firstChunk.length);
       await expect(page.getByRole('progressbar', { name: 'Upload progress for ' + name })).toBeVisible();
       if (operation === 'cancel') {
         await button('Cancel upload of ' + name).click();
         await expect(button('Retry upload of ' + name)).toBeVisible();
-        await expect.poll(stagedSizes).not.toContain(firstChunk.length);
+        await expect.poll(activeSizes).not.toContain(firstChunk.length);
         await button('Retry upload of ' + name).click();
-        await expect.poll(stagedSizes).toContain(slowPayload.length);
+        await expect(page.getByRole('progressbar', { name: 'Upload progress for ' + name })).toHaveCount(0);
       }
       const remove = button('Remove ' + name);
       await remove.click();
       await expect(remove).toHaveCount(0);
-      await expect.poll(stagedSizes).not.toContain(firstChunk.length);
-      await expect.poll(stagedSizes).not.toContain(slowPayload.length);
+      await expect.poll(activeSizes).not.toContain(firstChunk.length);
+      await expect.poll(activeSizes).not.toContain(slowPayload.length);
       await expect(card).toBeVisible();
       await expect.poll(() => activeWorkers.size).toBe(0);
     }
@@ -394,14 +394,14 @@ test('workspace references and uploaded files preserve draft identity and previe
   const oldDraft = await add();
   await discard();
   await expect(button('Remove discard.txt')).toHaveCount(0);
-  await expect.poll(stagedSizes).toEqual([]);
+  await expect.poll(activeSizes).toEqual([]);
   expect(await add()).not.toBe(oldDraft);
   await draft.fill('Keep @"notes.md"');
   const workspaceReference = draft.getByRole('button', { name: 'notes.md', exact: true });
   await expect(workspaceReference).toBeVisible();
   await button('Remove discard.txt').click();
   await expect(workspaceReference).toBeVisible();
-  await expect.poll(stagedSizes).toEqual([]);
+  await expect.poll(activeSizes).toEqual([]);
 
   for (const source of ['drop', 'paste']) {
     await page.locator('#composer').evaluate((form, input) => {
@@ -415,14 +415,14 @@ test('workspace references and uploaded files preserve draft identity and previe
     }, source);
     await expect(page.getByRole('button', { name: 'Remove ' + source + '.txt' })).toBeVisible();
   }
-  await expect.poll(stagedSizes).toHaveLength(2);
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
   const requestsBeforeReferenceEdit = uploadRequests.length;
   await draft.fill('Keep the uploads without a reference');
   await expect(workspaceReference).toHaveCount(0);
   for (const source of ['drop', 'paste']) await expect(button('Remove ' + source + '.txt')).toBeVisible();
   expect(uploadRequests).toHaveLength(requestsBeforeReferenceEdit);
   await discard();
-  await expect.poll(stagedSizes).toEqual([]);
+  await expect.poll(activeSizes).toEqual([]);
 });
 
 test('the model picker filters providers and restores an accepted choice after reload', async ({
