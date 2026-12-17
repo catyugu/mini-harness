@@ -28,15 +28,6 @@ export function requestClient(headers: IncomingHttpHeaders) {
   return key;
 }
 
-/** HTTP-specific transport contracts. Capability handlers never import the server. */
-export class HttpReply {
-  constructor(
-    readonly status: number,
-    readonly body: unknown,
-    readonly headers: Record<string, string> = {},
-  ) {}
-}
-
 type ParameterNames<Path extends string> = Path extends `${infer Segment}/${infer Rest}`
   ? ParameterNames<Segment> | ParameterNames<Rest>
   : Path extends `:${infer Name}`
@@ -123,9 +114,4 @@ declare module '@mini-harness/cordis' {
   interface Events {
     'transport/services-changed'(): void;
   }
-}
-
-export function json(res: ServerResponse, code: number, data: unknown) {
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(data));
 }

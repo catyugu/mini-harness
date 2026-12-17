@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { runTool } from '@mini-harness/tool-invocation';
 import type { AddressInfo } from 'node:net';
 
-import { expectStatus, fixture, editConfiguration, waitUntil } from '../support/api-fixture.ts';
+import { fixture, editConfiguration, waitUntil } from '../support/api-fixture.ts';
 import { fixtureProfileFile } from '../support/mock-provider.ts';
 import { parse } from 'yaml';
 
@@ -18,10 +18,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   const defaultId = workspaces.defaultId!;
   const scope = '/workspaces/' + defaultId;
   const defaultPath = workspaces.get(defaultId).path;
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [{ id: 'subagents', config: { allowedModels: [{ provider: 'nonexistent', id: '' }] } }],
-    }),
+  await request.configure(
+    [{ id: 'subagents', config: { allowedModels: [{ provider: 'nonexistent', id: '' }] } }],
     400,
   );
   assert.equal(
@@ -35,67 +33,60 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     '---\nname: verify\ndescription: Verify a task\n---\n\nRead the task.',
   );
   assert.ok((await request(scope + '/skills')).body.some((s: { name: string }) => s.name === 'verify'));
-  const search = await expectStatus(request(scope + '/files/search?q=note'));
+  const search = await request.expect(200, scope + '/files/search?q=note');
   assert.ok(search.body.includes('note.md'));
   assert.equal((await request(scope + '/files/preview?path=note.md')).body.text, 'workspace note');
   assert.ok(
     (await request(scope + '/files/tree')).body.some(({ name }: { name: string }) => name === 'note.md'),
   );
-  const credentials = await expectStatus(
-    request(scope + '/files/preview?path=' + encodeURIComponent(join(paths.home, '.credentials.yaml'))),
+  const credentials = await request.expect(
+    200,
+    scope + '/files/preview?path=' + encodeURIComponent(join(paths.home, '.credentials.yaml')),
   );
   assert.match(credentials.body.text, /refs/);
-  const outer = await expectStatus(
-    request(scope + '/files/tree?path=' + encodeURIComponent(dirname(paths.cwd))),
+  const outer = await request.expect(
+    200,
+    scope + '/files/tree?path=' + encodeURIComponent(dirname(paths.cwd)),
   );
   assert.ok(outer.body.some(({ name }: { name: string }) => name === basename(paths.home)));
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: ['files', 'skills'].map((id) => ({ id, disabled: true })),
-    }),
-    200,
-  );
-  await expectStatus(request(scope + '/files/tree'), 404);
-  await expectStatus(request(scope + '/skills'), 404);
+  await request.configure(['files', 'skills'].map((id) => ({ id, disabled: true })));
+  await request.expect(404, scope + '/files/tree');
+  await request.expect(404, scope + '/skills');
   const connection = { id: 'gui-test', baseUrl: mock.url, api: 'openai-completions' };
-  const discovery = await expectStatus(
-    request('/providers/discovery', 'POST', { ...connection, key: 'gui-private-key' }),
-  );
+  const discovery = await request.expect(200, '/providers/discovery', 'POST', {
+    ...connection,
+    key: 'gui-private-key',
+  });
   assert.deepEqual(
     discovery.body.map(({ id }: { id: string }) => id),
     ['mock-model', 'discovered-model'],
   );
   assert.equal(discovery.body[1].contextWindow, 65536);
-  await expectStatus(
-    request('/providers/discovery', 'POST', { ...connection, baseUrl: mock.url + '/missing' }),
-    503,
-  );
+  await request.expect(503, '/providers/discovery', 'POST', {
+    ...connection,
+    baseUrl: mock.url + '/missing',
+  });
   assert.equal(
     (await request('/providers')).body.providers.some(({ id }: { id: string }) => id === connection.id),
     false,
   );
-  await expectStatus(
-    request('/providers', 'PUT', {
-      ...connection,
-      create: true,
-      name: 'GUI provider',
-      key: 'gui-private-key',
-      models: [],
-    }),
-    200,
-  );
+  await request.expect(200, '/providers', 'PUT', {
+    ...connection,
+    create: true,
+    name: 'GUI provider',
+    key: 'gui-private-key',
+    models: [],
+  });
   const providers = await request('/providers');
   assert.doesNotMatch(JSON.stringify(providers.body), /gui-private-key/);
   const existingProvider = providers.body.providers.find(({ id }: { id: string }) => id === connection.id);
   assert.deepEqual(existingProvider.models, []);
-  await expectStatus(
-    request('/providers', 'PUT', {
-      ...connection,
-      version: existingProvider.version,
-      name: 'Edited GUI provider',
-      models: [{ ...discovery.body[0], id: 'gui-model', input: ['text', 'image'] }],
-    }),
-  );
+  await request.expect(200, '/providers', 'PUT', {
+    ...connection,
+    version: existingProvider.version,
+    name: 'Edited GUI provider',
+    models: [{ ...discovery.body[0], id: 'gui-model', input: ['text', 'image'] }],
+  });
   const model = { provider: 'gui-test', id: 'gui-model' };
   assert.equal((await editConfiguration(request, 'theme', { appearance: 'lavender' })).status, 400);
   assert.equal((await editConfiguration(request, 'theme', { model: { provider: '', id: '' } })).status, 400);
@@ -122,14 +113,12 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     { workspaceId: session.workspaceId, sessionId: session.id },
     payloads,
   );
-  await expectStatus(
-    request(
-      '/sessions/' + session.id + '/runs',
-      'POST',
-      { target: { leafId: null }, message: 'Read the image and text', model, references },
-      uploads.credential,
-    ),
+  await request.expect(
     202,
+    '/sessions/' + session.id + '/runs',
+    'POST',
+    { target: { leafId: null }, message: 'Read the image and text', model, references },
+    uploads.credential,
   );
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.deepEqual((await request('/models')).body.recent, model);
@@ -188,7 +177,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   try {
     const directory = await ctx.harnessProviderAdministration.directory();
     const { id, version } = directory.providers.find(({ id }) => id === connection.id)!;
-    await expectStatus(request('/providers', 'DELETE', { id, version }));
+    await request.expect(200, '/providers', 'DELETE', { id, version });
   } finally {
     failObserver();
   }
@@ -209,10 +198,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'),
     false,
   );
-  const afterHistory = await expectStatus(request('/sessions/' + session.id + '/history'));
+  const afterHistory = await request.expect(200, '/sessions/' + session.id + '/history');
   assert.deepEqual(afterHistory.body.timeline, history.timeline);
-  await expectStatus(request('/sessions/delete', 'POST', { ids: [session.id] }));
-  await expectStatus(request('/sessions/' + session.id + '/attachments/' + files[0].id), 404);
+  await request.expect(200, '/sessions/delete', 'POST', { ids: [session.id] });
+  await request.expect(404, '/sessions/' + session.id + '/attachments/' + files[0].id);
 });
 
 test('a trusted gateway can forward plugin routes without an additional host allowlist', async (t) => {
@@ -337,14 +326,12 @@ test('unbound conversations use the startup directory and read committed uploads
     }
   }
   assert.equal(mock.requests.length, 0, 'uploading did not send a model request');
-  await expectStatus(
-    request(
-      runs(session.id),
-      'POST',
-      { ...payload(), message: 'Invalid model', model: { provider: 'missing', id: 'absent' } },
-      uploads.credential,
-    ),
+  await request.expect(
     400,
+    runs(session.id),
+    'POST',
+    { ...payload(), message: 'Invalid model', model: { provider: 'missing', id: 'absent' } },
+    uploads.credential,
   );
   assert.equal(
     (await uploads.request('/sessions/' + session.id + '/attachments/' + attachmentId)).status,
@@ -414,13 +401,10 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(readFileSync(join(paths.cwd, 'created.txt'), 'utf8'), 'written');
   const fork = await sessions.fork({ sessionId: session.id, entryId: history.leafId });
   const sourcePath = path;
-  await expectStatus(
-    request('/sessions/' + fork.id + '/runs', 'POST', {
-      target: { leafId: history.leafId },
-      message: 'Read again',
-    }),
-    202,
-  );
+  await request.expect(202, '/sessions/' + fork.id + '/runs', 'POST', {
+    target: { leafId: history.leafId },
+    message: 'Read again',
+  });
   assert.equal((await finish(fork.id)).body.run.state, 'completed');
   assert.equal(path, sourcePath);
   assert.equal(statSync(path).nlink, 1);
@@ -454,7 +438,7 @@ test('unbound conversations use the startup directory and read committed uploads
     0,
   );
   assert.equal(survivor.file.id, attachmentId);
-  await expectStatus(request('/sessions/delete', 'POST', { ids: [sibling.id] }));
+  await request.expect(200, '/sessions/delete', 'POST', { ids: [sibling.id] });
   assert.equal(app.runtime.ctx.harnessAttachments.stat(pending.file.id)?.size, pending.file.size);
   assert.deepEqual(await waitUntil(transfers, (sizes) => !sizes.length), []);
   assert.equal((await uploads.request(uploads.path(survivorDraft))).status, 200);
@@ -467,7 +451,7 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(accepted.status, 202);
   assert.equal((await finish(independent.id)).body.run.state, 'completed');
   assert.equal(path, sourcePath);
-  await expectStatus(request('/sessions/delete', 'POST', { ids: [session.id] }));
+  await request.expect(200, '/sessions/delete', 'POST', { ids: [session.id] });
   assert.equal((await download(session.id)).status, 404);
   assert.deepEqual(await bytesOf(fork.id), bytes);
   await sessions.delete([fork.id]);

@@ -10,9 +10,7 @@ export const en = {
   maxOutputBytes: 'Output limit (bytes)',
   outputDescription:
     'Shell: output beyond this limit per stream is saved to a temporary file. Terminal: maximum size of one text snapshot, which also sets the screen history capacity.',
-  saveConfiguration: 'Save configuration',
   restoreDefaults: 'Restore defaults',
-  saved: 'Saved.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   loadingInterpreters: '正在加载解释器…',
@@ -25,9 +23,7 @@ export const zh: Record<keyof typeof en, string> = {
   maxOutputBytes: '输出上限（字节）',
   outputDescription:
     'Shell：每个输出流超过上限的内容保存到临时文件。Terminal：单次文本快照的最大大小，也决定屏幕历史容量。',
-  saveConfiguration: '保存配置',
   restoreDefaults: '恢复默认',
-  saved: '已保存。',
 };
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {

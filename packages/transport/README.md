@@ -23,7 +23,7 @@ export function apply(ctx: Context) {
 }
 ```
 
-See the [Greeting route](../../examples/greeting-service/src/route.ts) for service injection. Literal paths outrank named parameters; duplicate method/path pairs fail. The runtime combines decoded parameters with query or JSON fields and checks inputs, results and stream items. Return JSON or `HttpReply` and use `HttpError` for expected failures. Reserve `raw` for transfers with their own framing, such as files or terminals.
+See the [Greeting route](../../examples/greeting-service/src/route.ts) for service injection. Literal paths outrank named parameters; duplicate method/path pairs fail. The runtime combines decoded parameters with query or JSON fields and checks inputs, results and stream items. Return JSON or [`HttpReply`](http-response/README.md) and use `HttpError` for expected failures. Reserve `raw` for transfers with their own framing, such as files or terminals.
 
 Caller Fiber disposal stops admission, cancels and waits for accepted handlers, excluding the handler withdrawing itself. Observe the request signal on disconnect or shutdown. Return the stream's completion promise or manage the longer response or socket lifetime separately. An open socket does not keep a settled handler registered.
 

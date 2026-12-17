@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expectStatus, fixture, waitUntil } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { defineTool } from '@mini-harness/tools';
 import type { StreamEvent } from '@mini-harness/conversation-stream';
 
@@ -64,19 +64,15 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.ctx, id, input);
     return expectPresent(prompts.get(input), 'system message');
   }
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { insert: [{ id: 'app-prompt', name: '../../plugins/app-prompt/plugin.js', disabled: false }] },
-        { insert: [{ id: 'more-prompt', name: '../../plugins/more-prompt/plugin.js', disabled: false }] },
-        scopeComposition({
-          ['session:' + parent.id]: {
-            config: [{ id: 'child-prompt', name: '../../plugins/child-prompt/plugin.js', disabled: false }],
-          },
-        }),
-      ],
+  await request.configure([
+    { insert: [{ id: 'app-prompt', name: '../../plugins/app-prompt/plugin.js', disabled: false }] },
+    { insert: [{ id: 'more-prompt', name: '../../plugins/more-prompt/plugin.js', disabled: false }] },
+    scopeComposition({
+      ['session:' + parent.id]: {
+        config: [{ id: 'child-prompt', name: '../../plugins/child-prompt/plugin.js', disabled: false }],
+      },
     }),
-  );
+  ]);
   const contributions = (text: string) =>
     text.split('\n').filter((line) => /^\[(Plan|Extra|Child status|App status)\]$/.test(line));
   assert.deepEqual(contributions(await prompt(child.id)), ['[Plan]', '[Extra]', '[Child status]']);
@@ -84,11 +80,10 @@ export const apply = (ctx) => {
   assert.deepEqual(contributions(siblingPrompt), ['[Plan]', '[Extra]', '[App status]']);
   assert.match(siblingPrompt, /^\[Custom base\]/);
   assert.doesNotMatch(siblingPrompt, /You are mini-harness/);
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [{ id: 'more-prompt', disabled: true }, scopeComposition({ ['session:' + parent.id]: null })],
-    }),
-  );
+  await request.configure([
+    { id: 'more-prompt', disabled: true },
+    scopeComposition({ ['session:' + parent.id]: null }),
+  ]);
   assert.deepEqual(contributions(await prompt(child.id)), ['[Plan]', '[App status]']);
 });
 
@@ -125,14 +120,10 @@ export const apply = (ctx) => {
     };
 `,
   );
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { insert: [{ id: 'input-z', name: '../../plugins/input-z/plugin.js', disabled: false }] },
-        { insert: [{ id: 'input-a', name: '../../plugins/input-a/plugin.js', disabled: false }] },
-      ],
-    }),
-  );
+  await request.configure([
+    { insert: [{ id: 'input-z', name: '../../plugins/input-z/plugin.js', disabled: false }] },
+    { insert: [{ id: 'input-a', name: '../../plugins/input-a/plugin.js', disabled: false }] },
+  ]);
   const { ctx } = app.runtime;
   const registry = ctx.harnessSessions;
   const session = await registry.create();
@@ -245,14 +236,10 @@ export const apply = (ctx) => {
 `,
   );
   const { harnessModels: models, harnessProviderAdministration: adapter } = app.runtime.ctx;
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { insert: [{ id: 'transport', name: '../../plugins/transport/plugin.js', disabled: false }] },
-        { insert: [{ id: 'pipeline', name: '../../plugins/pipeline/plugin.js', disabled: false }] },
-      ],
-    }),
-  );
+  await request.configure([
+    { insert: [{ id: 'transport', name: '../../plugins/transport/plugin.js', disabled: false }] },
+    { insert: [{ id: 'pipeline', name: '../../plugins/pipeline/plugin.js', disabled: false }] },
+  ]);
   assert.deepEqual(app.runtime.ctx.harnessModels.list(), models.list());
   assert.equal(app.runtime.ctx.harnessProviderAdministration, adapter);
   const session = await app.runtime.ctx.harnessSessions.create();
@@ -314,14 +301,10 @@ export const apply = (ctx) => {
     (event) => projectionEvents.push(event),
   );
   t.after(detachProjection);
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { id: 'transport', disabled: true },
-        { id: 'pipeline', disabled: true },
-      ],
-    }),
-  );
+  await request.configure([
+    { id: 'transport', disabled: true },
+    { id: 'pipeline', disabled: true },
+  ]);
   const reset = projectionEvents.find((event) => event.type === 'snapshot');
   assert.ok(reset?.type === 'snapshot');
   assert.match(JSON.stringify(reset.timeline), /Value transformed/);
@@ -428,13 +411,9 @@ export const apply = (ctx) => {
   };
 `,
   );
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { insert: [{ id: 'redaction', name: '../../plugins/redaction/plugin.js', disabled: false }] },
-      ],
-    }),
-  );
+  await request.configure([
+    { insert: [{ id: 'redaction', name: '../../plugins/redaction/plugin.js', disabled: false }] },
+  ]);
   const session = await app.runtime.ctx.harnessSessions.create();
   const events: unknown[] = [];
   await assert.rejects(
@@ -470,17 +449,11 @@ export const apply = (ctx) => {
   };
 `,
   );
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        {
-          insert: [
-            { id: 'invalid-request', name: '../../plugins/invalid-request/plugin.js', disabled: false },
-          ],
-        },
-      ],
-    }),
-  );
+  await request.configure([
+    {
+      insert: [{ id: 'invalid-request', name: '../../plugins/invalid-request/plugin.js', disabled: false }],
+    },
+  ]);
   const session = await app.runtime.ctx.harnessSessions.create();
   await assert.rejects(
     sendRun(app.runtime.ctx, session.id, 'Use this request'),
@@ -538,15 +511,11 @@ export const apply = (ctx) => {
   };
 `,
   );
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        {
-          insert: [{ id: 'slow-transform', name: '../../plugins/slow-transform/plugin.js', disabled: false }],
-        },
-      ],
-    }),
-  );
+  await request.configure([
+    {
+      insert: [{ id: 'slow-transform', name: '../../plugins/slow-transform/plugin.js', disabled: false }],
+    },
+  ]);
   const session = await app.runtime.ctx.harnessSessions.create();
   const run = assert.rejects(
     sendRun(app.runtime.ctx, session.id, 'Unload the active hook'),
@@ -590,25 +559,21 @@ export function apply(ctx) {
 }
 `,
   );
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { id: 'pi', disabled: true },
-        { id: 'recent-model', disabled: true },
-        {
-          insert: [
-            { id: 'core:fixture-model', name: '../../plugins/independent-model/plugin.js', disabled: false },
-          ],
-        },
+  await request.configure([
+    { id: 'pi', disabled: true },
+    { id: 'recent-model', disabled: true },
+    {
+      insert: [
+        { id: 'core:fixture-model', name: '../../plugins/independent-model/plugin.js', disabled: false },
       ],
-    }),
-  );
+    },
+  ]);
   assert.equal(app.runtime.ctx.get('harnessProviderAdministration'), undefined);
-  const models = await expectStatus(request('/models'));
+  const models = await request.expect(200, '/models');
   assert.equal(Object.hasOwn(models.body, 'providers'), false);
   assert.equal(Object.hasOwn(models.body, 'protocols'), false);
-  await expectStatus(request('/providers'), 404);
-  await expectStatus(request('/providers', 'PUT', { id: 'missing' }), 404);
+  await request.expect(404, '/providers');
+  await request.expect(404, '/providers', 'PUT', { id: 'missing' });
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
   const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(
@@ -655,15 +620,11 @@ export function apply(ctx) {
   plugin('model-high', 1, ['text', 'image']);
   plugin('model-tie', 1, ['text']);
   const toggle = async (name: string, disabled: boolean) => {
-    await expectStatus(
-      request('/settings', 'PATCH', {
-        patches: [
-          disabled
-            ? { id: name, disabled }
-            : { insert: [{ id: name, name: '../../plugins/' + name + '/plugin.js' }] },
-        ],
-      }),
-    );
+    await request.configure([
+      disabled
+        ? { id: name, disabled }
+        : { insert: [{ id: name, name: '../../plugins/' + name + '/plugin.js' }] },
+    ]);
   };
   const list = () =>
     ctx.harnessModels.list().filter(({ provider, id }) => provider === model.provider && id === model.id);
@@ -754,20 +715,18 @@ export async function apply(ctx) {
 }
 `,
   );
-  const rejected = await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        {
-          insert: [
-            {
-              id: 'reject-model-update',
-              name: '../../plugins/reject-model-update/plugin.js',
-              disabled: false,
-            },
-          ],
-        },
-      ],
-    }),
+  const rejected = await request.configure(
+    [
+      {
+        insert: [
+          {
+            id: 'reject-model-update',
+            name: '../../plugins/reject-model-update/plugin.js',
+            disabled: false,
+          },
+        ],
+      },
+    ],
     409,
   );
   assert.match(

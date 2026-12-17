@@ -4,7 +4,6 @@ export const en = {
   remaining: '{seconds} s remaining',
   once: 'Allow once',
   session: 'Allow for session and forks',
-  stop: 'Stop',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   approval: '审批',
@@ -12,7 +11,6 @@ export const zh: Record<keyof typeof en, string> = {
   remaining: '剩余 {seconds} 秒',
   once: '允许一次',
   session: '允许此对话及分支',
-  stop: '停止',
 };
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {

@@ -316,34 +316,27 @@ export function apply(ctx, config) {
   installClientFixture(paths, 'local-module');
   const route = '/extensions/local-module/echo';
   const id = 'local-module';
-  await expectStatus(request(route, 'POST', { value: 1 }), 404);
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
+  await request.expect(404, route, 'POST', { value: 1 });
+  await request.configure([
+    {
+      insert: [
         {
-          insert: [
-            {
-              id,
-              name: 'local-module',
-            },
-          ],
+          id,
+          name: 'local-module',
         },
       ],
-    }),
-  );
+    },
+  ]);
   const browser = (await request('/bootstrap')).body.ui.find(
     (entry: { id: string }) => entry.id === id,
   ).browser;
   assert.equal((await fetch(base + browser)).status, 200);
   assert.deepEqual((await request(route, 'POST', { value: 1 })).body, { echo: { value: 1 } });
-  const failure = await expectStatus(
-    request('/settings', 'PATCH', { patches: [{ id: id, config: { fail: true } }] }),
-    400,
-  );
+  const failure = await request.configure([{ id: id, config: { fail: true } }], 400);
   assert.match(failure.body.error, /Setup failed after registering a route/);
   assert.deepEqual((await request(route, 'POST', { value: 2 })).body, { echo: { value: 2 } });
-  await expectStatus(request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] }));
-  await expectStatus(request(route, 'POST', { value: 2 }), 404);
+  await request.configure([{ id: id, disabled: true }]);
+  await request.expect(404, route, 'POST', { value: 2 });
   assert.equal((await fetch(base + browser)).status, 404);
   assert.ok(existsSync(folder));
 });
@@ -368,28 +361,20 @@ test('browser entries receive and edit only their public configuration', async (
     }),
   );
   installClientFixture(paths, 'config-visibility');
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
+  await request.configure([
+    {
+      insert: [
         {
-          insert: [
-            {
-              id: 'config-visibility',
-              name: 'config-visibility',
-            },
-          ],
+          id: 'config-visibility',
+          name: 'config-visibility',
         },
       ],
-    }),
-  );
+    },
+  ]);
   const entry = async () => (await request('/bootstrap')).body.settings['config-visibility'];
   assert.deepEqual((await entry()).config, { label: 'Visible' });
-  await expectStatus(request('/settings'), 404);
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [{ id: 'config-visibility', config: { detail: 'Host-only data' } }],
-    }),
-  );
+  await request.expect(404, '/settings');
+  await request.configure([{ id: 'config-visibility', config: { detail: 'Host-only data' } }]);
   assert.doesNotMatch(JSON.stringify((await request('/bootstrap')).body), /Host-only data/);
   assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal((await editConfiguration(request, 'config-visibility', { detail: 'Updated' })).status, 400);

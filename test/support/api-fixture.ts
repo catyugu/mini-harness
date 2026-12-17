@@ -65,7 +65,12 @@ export async function fixture(
       () => request('/sessions/' + id + '/history'),
       ({ body }) => ['completed', 'failed', 'cancelled'].includes(body.run?.state),
     );
-  return { mock, paths, root, app: server, request, finish, base, headers };
+  const http = Object.assign(request, {
+    configure: (patches: unknown, status = 200) =>
+      expectStatus(request('/settings', 'PATCH', { patches }), status),
+    expect: (status: number, ...args: Parameters<typeof request>) => expectStatus(request(...args), status),
+  });
+  return { mock, paths, root, app: server, request: http, finish, base, headers };
 }
 
 /** Existing integration cases edit the new versioned public configuration document. */

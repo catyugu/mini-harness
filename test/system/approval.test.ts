@@ -1,6 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
-import { expectStatus, fixture, waitUntil } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { toolRecords, sessionTools } from '../support/runs.ts';
 import { pendingApproval, decideApproval } from '../support/approval.ts';
@@ -64,7 +64,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   };
   const denied = invoke();
   const pending = await pendingApproval(request);
-  await expectStatus(request('/approvals', 'POST', { id: pending.id, choice: 'automatic' }), 400);
+  await request.expect(400, '/approvals', 'POST', { id: pending.id, choice: 'automatic' });
   await decideApproval(request, pending.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.match(JSON.stringify((await denied).content), /Do not retry or circumvent/i);
@@ -172,14 +172,11 @@ test('approval modes inherit from their owner and defaults apply only to new con
       });
     }),
   );
-  await expectStatus(request('/sessions', 'POST', { options: { permissions: 'always' } }), 400);
+  await request.expect(400, '/sessions', 'POST', { options: { permissions: 'always' } });
   assert.deepEqual(published, []);
-  const created = await expectStatus(
-    request('/sessions', 'POST', {
-      options: { 'approval-mode': 'standard', permissions: 'readOnly' },
-    }),
-    201,
-  );
+  const created = await request.expect(201, '/sessions', 'POST', {
+    options: { 'approval-mode': 'standard', permissions: 'readOnly' },
+  });
   assert.deepEqual(published, [{ id: created.body.id, mode: 'standard', access: 'readOnly' }]);
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(oldFork.id), 'standard');
@@ -239,14 +236,11 @@ test(
         () => execution.send(id, { message: 'Rejected input', mode, origin: { source: 'user' } }),
         /approval is pending/,
       );
-    await expectStatus(
-      request('/sessions/' + id + '/questions', 'POST', {
-        runId: run.id,
-        callId: 'unknown',
-        answers: [],
-      }),
-      409,
-    );
+    await request.expect(409, '/sessions/' + id + '/questions', 'POST', {
+      runId: run.id,
+      callId: 'unknown',
+      answers: [],
+    });
     const taskNotice = execution.send(id, {
       message: 'Background task finished',
       origin: { source: 'task', taskId: 'background-task' },

@@ -1,7 +1,5 @@
 export const en = {
   waitSeconds: 'Time to wait for an answer (seconds)',
-  saveConfiguration: 'Save configuration',
-  saved: 'Saved.',
   waiting: 'Awaiting an answer',
   pending: 'Pending',
   answered: 'Answered',
@@ -28,8 +26,6 @@ export const en = {
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   waitSeconds: '等待回答的时间（秒）',
-  saveConfiguration: '保存配置',
-  saved: '已保存。',
   waiting: '等待回答',
   pending: '待处理',
   answered: '已回答',

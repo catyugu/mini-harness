@@ -4,7 +4,7 @@ import { linkSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSy
 import { join } from 'node:path';
 import test from 'node:test';
 import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
-import { expectStatus, fixture, editConfiguration } from '../support/api-fixture.ts';
+import { fixture, editConfiguration } from '../support/api-fixture.ts';
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);
@@ -14,13 +14,11 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.equal(saved.status, 200);
   const profileFile = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const previous = readFileSync(profileFile, 'utf8');
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { id: 'theme', config: { appearance: 'light' } },
-        { id: 'sending-mode', config: { messageMode: 'invalid' } },
-      ],
-    }),
+  await request.configure(
+    [
+      { id: 'theme', config: { appearance: 'light' } },
+      { id: 'sending-mode', config: { messageMode: 'invalid' } },
+    ],
     400,
   );
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
@@ -29,12 +27,7 @@ test('native configuration rejects a browser settings proposal before publishing
     name: 'missing-web-fixture/frontend/browser',
     runtime: 'browser',
   };
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [{ insert: [{ ...webEntry, inject: ['missing'] }] }],
-    }),
-    400,
-  );
+  await request.configure([{ insert: [{ ...webEntry, inject: ['missing'] }] }], 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
@@ -47,7 +40,7 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.deepEqual(app.runtime.settings.plugins.find(({ id }) => id === 'theme')?.config, {
     appearance: 'dark',
   });
-  await expectStatus(request('/settings', 'PATCH', { patches: [{ insert: [webEntry] }] }));
+  await request.configure([{ insert: [webEntry] }]);
   assert.match(readFileSync(profileFile, 'utf8'), /missing-web-fixture/);
   const { body: afterCommit }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.match(afterCommit.errors?.[webEntry.id] ?? '', /missing-web-fixture/);
@@ -187,20 +180,15 @@ test('explicit browser module declarations never import browser code in Node and
   assert.equal(published.errors?.['metadata-free'], undefined);
   assert.ok(app.runtime.loader.get('unrelated')?.active);
   assert.equal(app.runtime.loader.get('browser-only')?.active, false);
-  const rejectedHost = await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [{ id: 'browser-only', disabled: false }],
-    }),
-    400,
-  );
+  const rejectedHost = await request.configure([{ id: 'browser-only', disabled: false }], 400);
   assert.match(rejectedHost.body.error, /browser-only/);
   assert.ok(!published.ui.some(({ id }) => id === 'unrelated' || id === 'browser-only'));
   assert.equal(app.runtime.loader.get('standalone'), undefined);
   assert.deepEqual(published.ui.find(({ id }) => id === 'standalone')?.config, { label: 'public' });
-  await expectStatus(request('/settings', 'PATCH', { patches: [{ id: 'standalone', disabled: true }] }));
+  await request.configure([{ id: 'standalone', disabled: true }]);
   const { body: updated }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(!updated.ui.some(({ id }) => id === 'standalone'));
-  await expectStatus(request('/settings', 'PATCH', { patches: [{ id: 'standalone', disabled: false }] }));
+  await request.configure([{ id: 'standalone', disabled: false }]);
   assert.ok(published.errors?.['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),
@@ -239,7 +227,7 @@ test('explicit browser module declarations never import browser code in Node and
   assert.notEqual(latest.browser, paired.browser);
   assert.equal((await fetch(base + latest.styles![0])).status, 200);
   const standalone = republished.ui.find(({ id }) => id === 'standalone')!;
-  await expectStatus(request('/settings', 'PATCH', { patches: [{ id: 'standalone', disabled: true }] }));
+  await request.configure([{ id: 'standalone', disabled: true }]);
   const unmounted = await request('/bootstrap');
   assert.ok(!unmounted.body.ui.some(({ id }: { id: string }) => id === 'standalone'));
   // The paired entry still owns this output tree and can import its relative chunks.

@@ -3,7 +3,7 @@ import { scopeComposition, MiniHarnessRuntime, storedProfile } from '../support/
 import { sendRun, sessionTools } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tool-invocation';
 import { request as httpRequest } from 'node:http';
-import { expectStatus, fixture, waitUntil } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -411,13 +411,13 @@ export const apply = (ctx) => {
   assert.equal((await current).status, 400);
   assert.equal(await bodyStatus, 400);
   assert.equal((await currentScope).status, 400);
-  await expectStatus(request('/extensions/drain/wait'), 404);
-  await expectStatus(request('/scoped-drain/wait', 'POST', {}), 404);
+  await request.expect(404, '/extensions/drain/wait');
+  await request.expect(404, '/scoped-drain/wait', 'POST', {});
   assert.equal((await toggle(true)).status, 200);
-  const removed = await expectStatus(request('/extensions/drain/disable', 'POST'));
+  const removed = await request.expect(200, '/extensions/drain/disable', 'POST');
   assert.equal(removed.body.disabled, true);
   assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'drain')?.disabled, true);
-  await expectStatus(request('/extensions/drain/disable', 'POST'), 404);
+  await request.expect(404, '/extensions/drain/disable', 'POST');
 });
 
 test('an update cannot await another Profile transaction from a live callback', async (t) => {
@@ -464,10 +464,10 @@ test('route admission closes before the owner finishes draining its Fiber', asyn
   });
   await owner;
   await entered.promise;
-  await expectStatus(request('/extensions/draining'));
+  await request.expect(200, '/extensions/draining');
   const unloading = owner.dispose();
   try {
-    await expectStatus(request('/extensions/draining'), 404);
+    await request.expect(404, '/extensions/draining');
   } finally {
     release.resolve();
     await unloading;
@@ -528,7 +528,7 @@ const handlers = {
   ] as const) {
     await assert.rejects(install(id, source), message);
     assert.deepEqual(await providers(), []);
-    await expectStatus(request(path), 404);
+    await request.expect(404, path);
   }
   await install(
     'remote-probe',
@@ -539,7 +539,7 @@ const handlers = {
   assert.equal((await providers()).length, 1);
   const header = { 'X-Mini-Harness-Provider': first.provider };
   assert.equal((await fetch(base + '/api' + path)).status, 401);
-  await expectStatus(request('/extensions/remote-probe/read', 'GET', undefined, header), 400);
+  await request.expect(400, '/extensions/remote-probe/read', 'GET', undefined, header);
   assert.deepEqual(await request(path, 'GET', undefined, header), { status: 200, body: { value: 'hello' } });
   const pending = request('/extensions/remote-probe/wait', 'POST', {}, header).then(
     ({ status }) => status,
@@ -553,13 +553,13 @@ const handlers = {
   assert.equal(readFileSync(trace, 'utf8'), 'entered:drained');
   assert.notEqual(await pending, 200);
   assert.deepEqual(await providers(), []);
-  await expectStatus(request(path, 'GET', undefined, header), 404);
+  await request.expect(404, path, 'GET', undefined, header);
   await configuration.update([{ id: 'remote-probe', disabled: false }]);
   const [second] = await providers();
   assert.ok(second);
   assert.equal(second.name, first.name);
   assert.equal(second.signature, first.signature);
   assert.notEqual(second.provider, first.provider);
-  await expectStatus(request(path, 'GET', undefined, header), 503);
-  await expectStatus(request(path, 'GET', undefined, { 'X-Mini-Harness-Provider': second.provider }));
+  await request.expect(503, path, 'GET', undefined, header);
+  await request.expect(200, path, 'GET', undefined, { 'X-Mini-Harness-Provider': second.provider });
 });

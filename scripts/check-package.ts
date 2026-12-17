@@ -46,6 +46,15 @@ await access(npmPath);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
+const readJsonFile = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
+const packInto = async (cwd: string, destination: string) =>
+  parseNpmPackResult((await npm(['pack', '--json', '--pack-destination', destination], { cwd })).stdout);
+const installDependencies = (cwd: string, ...args: string[]) =>
+  npm(['install', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund', ...args], {
+    cwd,
+    timeout: 240000,
+  });
+
 async function availablePort() {
   const listener = createServer();
   await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));
@@ -150,9 +159,7 @@ async function checkExamples(installation: InstalledPackage) {
     const directory = join(examples, id);
     await cp(join(published, 'examples', id), directory, { recursive: true });
     await npm(['run', 'build'], { cwd: directory });
-    return parseNpmPackResult(
-      (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
-    );
+    return packInto(directory, work);
   };
   const notesPack = await buildExample('task-notes');
   const greetingPack = await buildExample('greeting-service');
@@ -165,6 +172,9 @@ async function checkExamples(installation: InstalledPackage) {
   const providerDirectory = join(examples, 'shared-provider');
   const consumerDirectory = join(examples, 'shared-consumer');
   const sharedSpecifier = providerName + '/library';
+  const targets = ['home', 'profile'] as const;
+  const typedModules = ['files', 'projection', 'memory-sessions', 'memory-attachments'];
+  const hostModules = [...typedModules, ...targets];
   await mkdir(providerDirectory);
   await mkdir(consumerDirectory);
   const sharedPackage = {
@@ -218,25 +228,18 @@ async function checkExamples(installation: InstalledPackage) {
     JSON.stringify({
       ...sharedPackage,
       name: providerName,
+      dependencies: {
+        typebox: (await readJsonFile(join(published, 'package.json'))).dependencies.typebox,
+      },
       exports: {
         './library': {
           types: './declarations/library.d.ts',
           browser: './published-assets/library.js',
         },
         './frontend/browser': { browser: './published-assets/browser.js' },
-        './files': './files.js',
-        './projection': './projection.js',
-        './memory-sessions': './memory-sessions.js',
-        './memory-attachments': './memory-attachments.js',
+        ...Object.fromEntries(hostModules.map((key) => ['./' + key, './' + key + '.js'])),
       },
-      files: [
-        'declarations/',
-        'published-assets/',
-        'files.js',
-        'projection.js',
-        'memory-sessions.js',
-        'memory-attachments.js',
-      ],
+      files: ['declarations/', 'published-assets/', ...hostModules.map((key) => key + '.js')],
     }),
   );
   await writeFile(
@@ -271,6 +274,15 @@ async function checkExamples(installation: InstalledPackage) {
     }} satisfies Plugin.Object;
     `,
   );
+  for (const target of targets)
+    await writeFile(
+      join(providerDirectory, target + '.js'),
+      `
+      import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+      import { Type } from 'typebox';
+      export default {Config:defineConfig(Type.Object({label:Type.String({default:'initial','x-public':true,'x-editable':true})},{'x-config-target':'${target}'})),apply(){}};
+    `,
+    );
   // Compile the existing replacement fixture in the installed project, against public declarations only.
   await writeFile(
     join(providerDirectory, 'memory-sessions.ts'),
@@ -299,28 +311,15 @@ async function checkExamples(installation: InstalledPackage) {
     }} satisfies Plugin.Object;
   `,
   );
-  await execFile(
-    process.execPath,
-    [tsc, ...strict.slice(0, -1), 'files.ts', 'projection.ts', 'memory-sessions.ts', 'memory-attachments.ts'],
-    {
-      cwd: providerDirectory,
-    },
-  );
-  const providerPack = parseNpmPackResult(
-    (await npm(['pack', '--json', '--pack-destination', work], { cwd: providerDirectory })).stdout,
-  );
-  await npm(
-    [
-      'install',
-      '--no-save',
-      '--ignore-scripts',
-      '--no-audit',
-      '--no-fund',
-      '--prefer-offline',
-      join(work, providerPack.filename),
-      join(work, greetingPack.filename),
-    ],
-    { cwd: installed, timeout: 240000 },
+  await execFile(process.execPath, [tsc, ...strict.slice(0, -1), ...typedModules.map((key) => key + '.ts')], {
+    cwd: providerDirectory,
+  });
+  const providerPack = await packInto(providerDirectory, work);
+  await installDependencies(
+    installed,
+    '--no-save',
+    join(work, providerPack.filename),
+    join(work, greetingPack.filename),
   );
   await writeFile(
     join(consumerDirectory, 'package.json'),
@@ -390,15 +389,13 @@ async function checkExamples(installation: InstalledPackage) {
     cwd: consumerDirectory,
   });
   await bundleClient(consumerDirectory, { browser: './web.tsx' });
-  const consumerPack = parseNpmPackResult(
-    (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
-  );
+  const consumerPack = await packInto(consumerDirectory, work);
   const plugins = [notesPack, greetingPack, modelPack, workbenchPack, providerPack, consumerPack];
   const fixturePatches = parse(
     await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
   );
   const webManifest = join(paths.home, 'profiles', 'web', 'package.json');
-  const web = JSON.parse(await readFile(webManifest, 'utf8'));
+  const web = await readJsonFile(webManifest);
   web.miniHarness.inspect = { profiles: ['headless'] };
   await writeFile(webManifest, JSON.stringify(web));
   await cli(
@@ -410,7 +407,7 @@ async function checkExamples(installation: InstalledPackage) {
     '--no-fund',
   );
   const profileDirectory = join(paths.home, 'profiles', 'web');
-  const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
+  const profileManifest = await readJsonFile(join(profileDirectory, 'package.json'));
   assert.deepEqual(profileManifest.miniHarness.inspect, web.miniHarness.inspect);
   for (const plugin of plugins) assert.ok(profileManifest.dependencies[plugin.name]);
   assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
@@ -467,10 +464,10 @@ async function checkExamples(installation: InstalledPackage) {
     pathToFileURL(require.resolve(name + '/tool-invocation')).href
   );
   const headless = join(ensureProfile('headless', paths), 'package.json');
-  const config = JSON.parse(await readFile(headless, 'utf8'));
+  const config = await readJsonFile(headless);
   config.miniHarness.inspect = { profiles: ['web'] };
   await writeFile(headless, JSON.stringify(config));
-  const expected = JSON.parse(await readFile(join(examples, 'workbench/package.json'), 'utf8'));
+  const expected = await readJsonFile(join(examples, 'workbench/package.json'));
   const address = 'packages/profile:web/' + workbenchPack.name + '@' + expected.version;
   async function inspect(profile: string, removed = false) {
     const app = await bootProfile(profile, paths, { interactive: false, shutdown() {} });
@@ -514,6 +511,11 @@ async function checkExamples(installation: InstalledPackage) {
       assert.match(release, /\/turn-agent\/frontend\/browser · types: \S+ · browser/);
       await read('packages/release/' + name + '@' + version + '/docs/reference/index.json', 'error');
       if (profile === 'web') {
+        for (const target of targets) {
+          const id = 'scope-' + target;
+          await ctx.harnessProfile.update([{ insert: [{ id, name: providerName + '/' + target }] }]);
+          assert.deepEqual(JSON.parse(await read('plugins/' + id + '/config')).label.writeTargets, [target]);
+        }
         const entry = 'plugins/probe';
         await ctx.harnessProfile.update([{ insert: [{ id: 'probe', name: workbenchPack.name + '/host' }] }]);
         try {
@@ -555,6 +557,7 @@ async function checkExamples(installation: InstalledPackage) {
             runtime: 'browser',
             disabled: true,
           },
+          ...targets.map((key) => ({ id: 'scope-' + key, name: providerName + '/' + key })),
           { id: 'context-fixture', name: providerName + '/projection', disabled: true },
           { id: 'alternate-files', name: providerName + '/files', disabled: true },
           { id: 'shared-provider', name: providerName + '/frontend/browser', runtime: 'browser' },
@@ -577,6 +580,20 @@ async function checkExamples(installation: InstalledPackage) {
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 404);
     await configure([{ id: 'greeting-service', disabled: false }]);
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 200);
+    for (const target of targets) {
+      const path = '/api/settings/plugins/scope-' + target;
+      const { version } = await (await get(path + '?target=' + target)).json();
+      const other = target === 'home' ? 'profile' : 'home';
+      assert.equal(
+        (await write(path, 'PUT', { target: other, version, config: { label: 'rejected' } })).status,
+        400,
+      );
+      assert.equal(
+        (await write(path, 'PUT', { target, version, config: { label: 'accepted' } })).status,
+        200,
+      );
+      assert.equal((await (await get(path + '?target=' + target)).json()).config.label, 'accepted');
+    }
     const current = await (await get('/api/settings/plugins/journal?target=profile')).json();
     assert.deepEqual(current.config, { label: 'Task progress', author: 'Alice' });
     assert.deepEqual(current.override, {});
@@ -816,7 +833,7 @@ async function checkExamples(installation: InstalledPackage) {
   });
   await writeFile(profileFile, stringify(fixturePatches));
   await cli('web', 'plugin', 'remove', ...plugins.map(({ name }) => name), '--no-audit', '--no-fund');
-  const afterRemoval = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
+  const afterRemoval = await readJsonFile(join(profileDirectory, 'package.json'));
   assert.deepEqual(afterRemoval.miniHarness.inspect, web.miniHarness.inspect);
   await inspect('web', true);
   for (const { name } of plugins) {
@@ -912,8 +929,7 @@ async function checkPackage() {
   const installed = join(work, 'install');
   let fixtureRoot: string | undefined;
   try {
-    const packed = await npm(['pack', '--json', '--pack-destination', work], { cwd: resolve('dist') });
-    const { name, filename, files: normalFiles } = parseNpmPackResult(packed.stdout);
+    const { name, filename, files: normalFiles } = await packInto(resolve('dist'), work);
     for (const path of [
       'README.md',
       'SECURITY.md',
@@ -971,7 +987,7 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const manifestEntries = JSON.parse(await readFile(resolve('dist/package.json'), 'utf8')).exports;
+    const manifestEntries = (await readJsonFile(resolve('dist/package.json'))).exports;
     const entryCounts: Record<string, number> = {};
     for (const [key, entry] of Object.entries<string | Record<string, string>>(manifestEntries)) {
       const kind = key.includes('*')
@@ -985,7 +1001,7 @@ async function checkPackage() {
     const inventory = new Set(normalFiles.map(({ path }) => path));
     assert.ok(inventory.has('docs/reference/index.json'));
     assert.ok(normalFiles.every(({ path }) => !path.endsWith('.i18n.yaml')));
-    const { modules, documents } = JSON.parse(await readFile('dist/docs/reference/index.json', 'utf8'));
+    const { modules, documents } = await readJsonFile('dist/docs/reference/index.json');
     assert.deepEqual(
       Object.keys(modules),
       Object.keys(manifestEntries).map((entry) => entry.slice(2)),
@@ -1047,7 +1063,7 @@ async function checkPackage() {
     }
     for (const [from, to] of Object.entries(roots)) await rename(join(relocated, from), join(relocated, to));
     const relocatedManifestPath = join(relocated, 'package.json');
-    const relocatedManifest = JSON.parse(await readFile(relocatedManifestPath, 'utf8'));
+    const relocatedManifest = await readJsonFile(relocatedManifestPath);
     for (const [key, target] of Object.entries<string | Record<string, string>>(relocatedManifest.exports)) {
       relocatedManifest.exports[key] =
         typeof target === 'string'
@@ -1060,18 +1076,14 @@ async function checkPackage() {
     await writeFile(relocatedManifestPath, JSON.stringify(relocatedManifest));
     const relocatedPack = join(work, 'relocated-pack');
     await mkdir(relocatedPack);
-    const { files } = parseNpmPackResult(
-      (await npm(['pack', '--json', '--pack-destination', relocatedPack], { cwd: relocated })).stdout,
-    );
+    const { files } = await packInto(relocated, relocatedPack);
     assert.deepEqual(
       files.map(({ path }) => path).sort(),
       normalFiles.map(({ path }) => relocate(path)).sort(),
     );
     await mkdir(installed);
     const tarball = 'file:../relocated-pack/' + filename;
-    const { version: nodeTypes } = JSON.parse(
-      await readFile(resolve('node_modules/@types/node/package.json'), 'utf8'),
-    );
+    const { version: nodeTypes } = await readJsonFile(resolve('node_modules/@types/node/package.json'));
     // Use the Bedrock middleware version already selected by the workspace lockfile.
     const pi = createRequire(import.meta.resolve('@earendil-works/pi-ai'));
     const bedrock = createRequire(pi.resolve('@aws-sdk/client-bedrock-runtime'));
@@ -1087,10 +1099,7 @@ async function checkPackage() {
     };
     async function install(directory: string, manifest: object) {
       await writeFile(join(directory, 'package.json'), JSON.stringify(manifest));
-      await npm(
-        ['install', '--prefer-offline', '--include=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
-        { cwd: directory, timeout: 240000 },
-      );
+      await installDependencies(directory, '--include=dev');
     }
     const ordinary = join(work, 'ordinary');
     await mkdir(ordinary);
@@ -1106,7 +1115,7 @@ async function checkPackage() {
     fixtureRoot = root;
     const cliWithHome = launcher(installed);
     const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
-    const manifest = JSON.parse(await readFile(join(published, 'package.json'), 'utf8'));
+    const manifest = await readJsonFile(join(published, 'package.json'));
     const decoy = join(work, 'other', 'node_modules', name);
     await mkdir(decoy, { recursive: true });
     await writeFile(join(decoy, 'package.json'), JSON.stringify({ name, version: '0.0.0-wrong' }));

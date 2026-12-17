@@ -23,7 +23,7 @@ export function apply(ctx: Context) {
 }
 ```
 
-服务注入见[问候路由](../../examples/greeting-service/src/route.ts)。字面路径优先于命名参数，方法和路径组合不能重复。运行时合并解码后的路径参数与查询或 JSON 字段，校验输入、结果及每条流式数据。返回 JSON 或 `HttpReply`，预期内的失败使用 `HttpError`。仅文件、终端等自管传输格式的场景使用 `raw`。
+服务注入见[问候路由](../../examples/greeting-service/src/route.ts)。字面路径优先于命名参数，方法和路径组合不能重复。运行时合并解码后的路径参数与查询或 JSON 字段，校验输入、结果及每条流式数据。返回 JSON 或 [`HttpReply`](http-response/README.zh.md)，预期内的失败使用 `HttpError`。仅文件、终端等自管传输格式的场景使用 `raw`。
 
 调用方 Fiber 退出时停止受理、取消并等待已有处理过程，但不会让注销自身的处理函数等待自己。客户端断开或关机时注意请求信号。返回流的完成承诺，或单独管理持续更久的响应和套接字。套接字未关闭并不意味着已经返回的处理函数仍在注册表中。
 

@@ -1,3 +1,4 @@
+import { json } from '@mini-harness/http-response';
 import {
   bootstrapEndpoint,
   shutdownEndpoint,
@@ -19,7 +20,7 @@ import { extname, join, relative } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Context, Fiber } from '@mini-harness/cordis';
-import { errorStatus, HttpError, type GatewayRequest, json } from '@mini-harness/transport';
+import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { isDeepStrictEqual } from 'node:util';
 import {
   browserBuild,

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expectStatus, fixture } from '../support/api-fixture.ts';
+import { fixture } from '../support/api-fixture.ts';
 test('an extension owns its authenticated routes and native branch records without starting an agent', async (t) => {
   const { app, paths, request } = await fixture(t);
   const folder = join(paths.plugins, 'records');
@@ -40,10 +40,10 @@ export const apply = (ctx) => {
   const value = { note: 'stored by the plugin' };
   const beforePluginRecords = conversationHistory(app.runtime.ctx, session.id).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
-  const added = await expectStatus(request(route, 'POST', { id: session.id, value }));
+  const added = await request.expect(200, route, 'POST', { id: session.id, value });
   assert.deepEqual((await request(notes)).body, [value.note]);
   assert.equal((await toggle(false)).status, 200);
-  await expectStatus(request(route + '?id=' + session.id), 404);
+  await request.expect(404, route + '?id=' + session.id);
   assert.deepEqual(
     (await request('/sessions/' + session.id + '/history')).body.timeline.filter(
       ({ type }: { type: string }) => type === 'record',

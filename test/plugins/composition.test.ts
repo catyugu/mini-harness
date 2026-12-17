@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writePlugin } from '../support/plugin-fixture.ts';
 import { join } from 'node:path';
-import { expectStatus, fixture } from '../support/api-fixture.ts';
+import { fixture } from '../support/api-fixture.ts';
 import { readProviderConfiguration } from '../support/mock-provider.ts';
 
 const providerFixture = new URL('../support/scoped-providers.js', import.meta.url).href;
@@ -84,33 +84,27 @@ export function apply(ctx) {
   );
   const patch = (data: unknown) => request('/settings', 'PATCH', { patches: data });
   const endpoint = '/greeting/hello/Harness';
-  await expectStatus(
-    patch([
-      {
-        insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/plugin.js', disabled: false }],
-      },
-    ]),
-  );
-  await expectStatus(request(endpoint), 404);
-  await expectStatus(
-    patch([
-      { id: 'greeting-route', disabled: false },
-      {
-        insert: [
-          { id: 'greeting-service', name: '../../plugins/greeting-service/plugin.js', disabled: false },
-        ],
-      },
-    ]),
-  );
+  await request.configure([
+    {
+      insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/plugin.js', disabled: false }],
+    },
+  ]);
+  await request.expect(404, endpoint);
+  await request.configure([
+    { id: 'greeting-route', disabled: false },
+    {
+      insert: [{ id: 'greeting-service', name: '../../plugins/greeting-service/plugin.js', disabled: false }],
+    },
+  ]);
   assert.equal((await request(endpoint)).body.greeting, 'Hello, Harness');
   writePlugin(
     paths.plugins,
     'suffix',
     "export const provide = [\"exampleSuffix\"];\nexport const apply = (ctx) => { ctx.provide('exampleSuffix', '!'); };",
   );
-  await expectStatus(
-    patch([{ insert: [{ id: 'suffix', name: '../../plugins/suffix/plugin.js', disabled: false }] }]),
-  );
+  await request.configure([
+    { insert: [{ id: 'suffix', name: '../../plugins/suffix/plugin.js', disabled: false }] },
+  ]);
   assert.equal((await request(endpoint)).body.greeting, 'Hello, Harness!');
 
   writePlugin(
@@ -126,12 +120,10 @@ export function apply(ctx) {
     ).body.error,
     /has been registered/,
   );
-  await expectStatus(
-    patch([
-      { id: 'greeting-service', disabled: true },
-      { insert: [{ id: 'greeting-alt', name: '../../plugins/greeting-alt/plugin.js', disabled: false }] },
-    ]),
-  );
+  await request.configure([
+    { id: 'greeting-service', disabled: true },
+    { insert: [{ id: 'greeting-alt', name: '../../plugins/greeting-alt/plugin.js', disabled: false }] },
+  ]);
   assert.equal((await request(endpoint)).body.greeting, 'Welcome, Harness!');
   const graph = (await request('/plugins/diagnostics')).body;
   assert.equal(
@@ -141,12 +133,10 @@ export function apply(ctx) {
     ).services.exampleGreeting,
     'greeting-alt',
   );
-  await expectStatus(
-    patch([
-      { id: 'greeting-alt', disabled: true },
-      { id: 'greeting-service', disabled: false },
-    ]),
-  );
+  await request.configure([
+    { id: 'greeting-alt', disabled: true },
+    { id: 'greeting-service', disabled: false },
+  ]);
   assert.equal((await request(endpoint)).body.greeting, 'Hello, Harness!');
 });
 
@@ -229,15 +219,15 @@ export const apply = (ctx, config) => {
       config: [{ id: 'scoped-tool', name: '../../plugins/scoped-greeting/plugin.js', disabled: false }],
     },
   };
-  await expectStatus(request('/settings', 'PATCH', { patches: [scopeComposition(scopes)] }));
-  const catalog = await expectStatus(request('/plugins', 'GET'));
+  await request.configure([scopeComposition(scopes)]);
+  const catalog = await request.expect(200, '/plugins', 'GET');
   assert.ok(
     !catalog.body.some(({ id }: { id: string }) => id === 'workspace-greeting' || id === 'scoped-tool'),
   );
   assert.equal(existsSync(cleaned), false);
   const operation = (key: string, action = 'greet') =>
     '/workspace-greeting/' + key.slice('workspace:'.length) + '/' + action;
-  const created = await expectStatus(request(operation(workspaceKey, 'start'), 'POST', {}));
+  const created = await request.expect(200, operation(workspaceKey, 'start'), 'POST', {});
   assert.equal(created.body.ownerId, null);
   assert.equal(created.body.workspaceId, parent.workspaceId);
   assert.equal(
@@ -248,7 +238,7 @@ export const apply = (ctx, config) => {
     workspaceId: parent.workspaceId,
     input: 'World',
   });
-  await expectStatus(request(operation('workspace:' + workspace.id), 'POST', {}), 404);
+  await request.expect(404, operation('workspace:' + workspace.id), 'POST', {});
   const instance = join(
     paths.home,
     'plugin-data',
@@ -288,35 +278,33 @@ export const apply = (ctx, config) => {
   );
   assert.ok(JSON.stringify(mock.requests).includes(parent.workspaceId + ':' + parent.id));
 
-  const rejected = await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        scopeComposition({
-          ...scopes,
-          [workspaceKey]: {
-            ...scopes[workspaceKey],
-            config: [
-              {
-                id: 'workspace-greeting',
-                name: '../../plugins/workspace-greeting/plugin.js',
-                disabled: false,
-                config: { fail: true },
-              },
-            ],
-          },
-        }),
-      ],
-    }),
+  const rejected = await request.configure(
+    [
+      scopeComposition({
+        ...scopes,
+        [workspaceKey]: {
+          ...scopes[workspaceKey],
+          config: [
+            {
+              id: 'workspace-greeting',
+              name: '../../plugins/workspace-greeting/plugin.js',
+              disabled: false,
+              config: { fail: true },
+            },
+          ],
+        },
+      }),
+    ],
     400,
   );
   assert.match(rejected.body.error, /workspace-greeting: Scoped setup failed/);
   assert.ok(names(child.id).includes('scoped_greeting'));
-  const removed = await expectStatus(request('/workspaces/' + parent.workspaceId, 'DELETE'));
+  const removed = await request.expect(200, '/workspaces/' + parent.workspaceId, 'DELETE');
   assert.ok(removed.body.deleted.includes(created.body.id));
   assert.equal(readFileSync(cleaned, 'utf8'), 'released\nreleased\n');
   assert.deepEqual(scopeDeclarations(app.runtime.settings), []);
   assert.equal(existsSync(instance), false);
-  await expectStatus(request(operation(workspaceKey), 'POST', {}), 404);
+  await request.expect(404, operation(workspaceKey), 'POST', {});
   assert.ok(names(outside.id).includes('read'));
 });
 
@@ -346,17 +334,13 @@ export const apply = (ctx) => {
     'inherited read tool',
   );
   assert.ok(sessionTools(ctx, child.id).some(({ name }) => name === 'load_skill'));
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        scopeComposition({
-          ['session:' + child.id]: {
-            config: [{ id: 'replacement', name: '../../plugins/replacement/plugin.js', disabled: false }],
-          },
-        }),
-      ],
+  await request.configure([
+    scopeComposition({
+      ['session:' + child.id]: {
+        config: [{ id: 'replacement', name: '../../plugins/replacement/plugin.js', disabled: false }],
+      },
     }),
-  );
+  ]);
   await ctx.harnessProfileScopes.resolve(`session:${child.id}`);
   await assert.rejects(runTool(original, 'old', { path: 'README.md' }), /no longer available/);
   await sendRun(app.runtime.ctx, child.id, 'Continue');
@@ -398,26 +382,18 @@ export function apply(ctx) {
     ],
   });
   assert.notEqual(duplicate.status, 200);
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { id: 'tool-policy', disabled: true },
-        { insert: [{ id: 'deny-tools', name: '../../plugins/deny-tools/plugin.js', disabled: false }] },
-      ],
-    }),
-  );
+  await request.configure([
+    { id: 'tool-policy', disabled: true },
+    { insert: [{ id: 'deny-tools', name: '../../plugins/deny-tools/plugin.js', disabled: false }] },
+  ]);
   assert.equal(await advertised(), '[]');
   assert.deepEqual(sessionTools(root, session.id), []);
-  await expectStatus(request('/settings', 'PATCH', { patches: [{ id: 'deny-tools', disabled: true }] }));
+  await request.configure([{ id: 'deny-tools', disabled: true }]);
   assert.equal(await advertised(), '[]');
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { id: 'tool-policy', disabled: false },
-        { id: 'deny-tools', disabled: true },
-      ],
-    }),
-  );
+  await request.configure([
+    { id: 'tool-policy', disabled: false },
+    { id: 'deny-tools', disabled: true },
+  ]);
   assert.match(await advertised(), /"name":"read"/);
 });
 
@@ -456,7 +432,7 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
     ['session:' + parent.id]: scope('Parent adapter'),
     ['session:' + child.id]: scope('Child adapter'),
   };
-  await expectStatus(request('/settings', 'PATCH', { patches: [scopeComposition(scopes)] }));
+  await request.configure([scopeComposition(scopes)]);
   assert.equal(await sendRun(app.runtime.ctx, parent.id, 'Parent task'), 'Parent adapter');
   assert.equal(await sendRun(app.runtime.ctx, child.id, 'Child task'), 'Child adapter');
   assert.equal(await sendRun(app.runtime.ctx, sibling.id, 'Sibling task'), 'Mock response');
@@ -465,16 +441,12 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
     app.runtime.ctx.harnessProfileScopes.context(`session:${child.id}`).get('harnessModels')!.list(),
     app.runtime.ctx.harnessModels.list(),
   );
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        scopeComposition({
-          ['session:' + parent.id]: expectPresent(scopes['session:' + parent.id], 'parent scope'),
-          ['session:' + child.id]: null,
-        }),
-      ],
+  await request.configure([
+    scopeComposition({
+      ['session:' + parent.id]: expectPresent(scopes['session:' + parent.id], 'parent scope'),
+      ['session:' + child.id]: null,
     }),
-  );
+  ]);
   assert.equal(await sendRun(app.runtime.ctx, child.id, 'Use inherited adapter'), 'Parent adapter');
   assert.equal(mock.requests.length, 1);
 });
@@ -525,41 +497,35 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   const parent = await app.runtime.ctx.harnessSessions.create();
   const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
   const sibling = await app.runtime.ctx.harnessSessions.create();
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        { id: 'terminal', disabled: false },
-        { id: 'process', disabled: true },
+  await request.configure([
+    { id: 'terminal', disabled: false },
+    { id: 'process', disabled: true },
+    {
+      insert: [
         {
-          insert: [
-            {
-              id: 'application-process',
-              name: '../../plugins/application-process/plugin.js',
-              disabled: false,
-            },
-          ],
+          id: 'application-process',
+          name: '../../plugins/application-process/plugin.js',
+          disabled: false,
         },
-        scopeComposition({
-          ['session:' + parent.id]: {
-            isolate: { harnessFileAccess: true, harnessProcess: true },
-            config: [
-              {
-                id: 'scoped-environment',
-                name: '../../plugins/scoped-environment/plugin.js',
-                disabled: false,
-              },
-            ],
-          },
-          ['session:' + child.id]: {
-            isolate: { harnessProcess: true },
-            config: [
-              { id: 'scoped-process', name: '../../plugins/scoped-process/plugin.js', disabled: false },
-            ],
-          },
-        }),
       ],
+    },
+    scopeComposition({
+      ['session:' + parent.id]: {
+        isolate: { harnessFileAccess: true, harnessProcess: true },
+        config: [
+          {
+            id: 'scoped-environment',
+            name: '../../plugins/scoped-environment/plugin.js',
+            disabled: false,
+          },
+        ],
+      },
+      ['session:' + child.id]: {
+        isolate: { harnessProcess: true },
+        config: [{ id: 'scoped-process', name: '../../plugins/scoped-process/plugin.js', disabled: false }],
+      },
     }),
-  );
+  ]);
   const preview = (id: string) =>
     request('/workspaces/' + parent.workspaceId + '/files/preview?path=note.txt&sessionId=' + id);
   assert.equal(
@@ -652,29 +618,25 @@ export const apply = (ctx) => {
   const sibling = await ctx.harnessSessions.create();
   assert.equal(ctx.harnessModels.resolve(scopedChoice), undefined);
   assert.equal(ctx.harnessModels.resolve(scopedOverride), undefined);
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        {
-          id: 'subagents',
-          config: {
-            maxDepth: 2,
-            allowModelSelection: true,
-            allowedModels: [applicationChoice, scopedOverride],
-          },
-        },
-        scopeComposition({
-          ['session:' + parent.id]: {
-            isolate: { harnessModels: true, harnessModelSelection: true },
-            config: [
-              { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/model-catalog', disabled: false },
-              { id: 'scoped-models', name: '../../plugins/scoped-models/plugin.js', disabled: false },
-            ],
-          },
-        }),
-      ],
+  await request.configure([
+    {
+      id: 'subagents',
+      config: {
+        maxDepth: 2,
+        allowModelSelection: true,
+        allowedModels: [applicationChoice, scopedOverride],
+      },
+    },
+    scopeComposition({
+      ['session:' + parent.id]: {
+        isolate: { harnessModels: true, harnessModelSelection: true },
+        config: [
+          { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/model-catalog', disabled: false },
+          { id: 'scoped-models', name: '../../plugins/scoped-models/plugin.js', disabled: false },
+        ],
+      },
     }),
-  );
+  ]);
 
   for (const task of ['Delegate inherited', 'Delegate explicit']) {
     assert.equal(
@@ -748,18 +710,14 @@ export function apply(ctx) {
   const root = app.runtime.ctx;
   const session = await root.harnessSessions.create();
   const sibling = await root.harnessSessions.create();
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        scopeComposition({
-          ['session:' + session.id]: {
-            isolate: { harnessAgent: true, agentMarker: true },
-            config: [{ id: 'custom-agent', name: '../../plugins/custom-agent/plugin.js', disabled: false }],
-          },
-        }),
-      ],
+  await request.configure([
+    scopeComposition({
+      ['session:' + session.id]: {
+        isolate: { harnessAgent: true, agentMarker: true },
+        config: [{ id: 'custom-agent', name: '../../plugins/custom-agent/plugin.js', disabled: false }],
+      },
     }),
-  );
+  ]);
   assert.equal(await sendRun(root, session.id, 'success'), 'Custom answer');
   assert.equal(readFileSync(file, 'utf8'), 'success\nsettled\n');
   await assert.rejects(sendRun(root, session.id, 'fail'), /Expected custom agent failure/);
@@ -803,21 +761,17 @@ test('Agent setup contributes to the Run’s resolved Tools and Prompt services'
   const first = await root.harnessSessions.create();
   const second = await root.harnessSessions.create({ workspaceId: null });
   const workspace = expectPresent(first.workspaceId, 'startup workspace');
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        scopeComposition({
-          [`workspace:${workspace}`]: {
-            isolate: { harnessTools: true, harnessPrompt: true },
-            config: [
-              { id: 'scoped-tools', name: '@catyugu/mini-harness/tool-registry', disabled: false },
-              { id: 'scoped-prompt', name: '@catyugu/mini-harness/scoped-prompt', disabled: false },
-            ],
-          },
-        }),
-      ],
+  await request.configure([
+    scopeComposition({
+      [`workspace:${workspace}`]: {
+        isolate: { harnessTools: true, harnessPrompt: true },
+        config: [
+          { id: 'scoped-tools', name: '@catyugu/mini-harness/tool-registry', disabled: false },
+          { id: 'scoped-prompt', name: '@catyugu/mini-harness/scoped-prompt', disabled: false },
+        ],
+      },
     }),
-  );
+  ]);
   const target = await root.harnessProfileScopes.resolve(`session:${first.id}`);
   assert.ok(root.harnessTools.list(first.id).some(({ name }) => name === 'read'));
   assert.deepEqual(target.get('harnessTools')?.list(first.id), []);
@@ -860,19 +814,15 @@ export function apply(ctx) {
   const scope = 'workspace:' + parent.workspaceId;
   const workspaceKey = ctx.harnessWorkspaces.scope(parent.workspaceId!);
   const childKey = ctx.harnessSessions.runScope(child.id);
-  await expectStatus(
-    request('/settings', 'PATCH', {
-      patches: [
-        scopeComposition({
-          [scope]: {
-            config: [
-              { id: 'workspace-reload', name: '../../plugins/workspace-reload/plugin.js', disabled: false },
-            ],
-          },
-        }),
-      ],
+  await request.configure([
+    scopeComposition({
+      [scope]: {
+        config: [
+          { id: 'workspace-reload', name: '../../plugins/workspace-reload/plugin.js', disabled: false },
+        ],
+      },
     }),
-  );
+  ]);
   const tools = () => sessionTools(ctx, child.id);
   assert.ok(tools().some(({ name }) => name === 'workspace_contribution'));
   const toggle = (disabled: boolean) =>

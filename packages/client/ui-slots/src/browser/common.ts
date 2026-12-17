@@ -1,4 +1,12 @@
 export const en = {
+  accepted: 'Accepted',
+  minutesSeconds: '{minutes} min {seconds} s',
+  queued: 'Queued',
+  saveConfiguration: 'Save configuration',
+  saved: 'Saved.',
+  searchModels: 'Search models',
+  seconds: '{count} s',
+  selectAll: 'Select all',
   apply: 'Apply',
   applying: 'Applying…',
   cancel: 'Cancel',
@@ -77,6 +85,14 @@ export const en = {
   errorAnchors: 'Document anchors are not supported.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
+  accepted: '已接受',
+  minutesSeconds: '{minutes} 分 {seconds} 秒',
+  queued: '已排队',
+  saveConfiguration: '保存配置',
+  saved: '已保存。',
+  searchModels: '搜索模型',
+  seconds: '{count} 秒',
+  selectAll: '全选',
   apply: '应用',
   applying: '正在应用…',
   cancel: '取消',

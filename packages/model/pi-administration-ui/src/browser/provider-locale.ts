@@ -40,7 +40,6 @@ export const en = {
   createProvider: 'Create provider',
   modelCatalog: 'Model catalog',
   addModel: 'Add model',
-  model: 'Model',
   dragToReorder: 'Drag to reorder',
   modelId: 'Model ID',
   advancedModelSettings: 'Advanced model settings',
@@ -54,12 +53,8 @@ export const en = {
   levelHint: 'Select levels and enter their API values. Leave all unchecked to hide the selector.',
   nativeOff: 'Protocol default',
   selectModels: 'Select models',
-  searchModels: 'Search models',
-  selectAll: 'Select all',
   applySelection: 'Apply selection',
-  cancel: 'Cancel',
   remove: 'Remove',
-  edit: 'Edit',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   modelCount: '{count} 个模型',
@@ -102,7 +97,6 @@ export const zh: Record<keyof typeof en, string> = {
   createProvider: '创建提供方',
   modelCatalog: '模型目录',
   addModel: '添加模型',
-  model: '模型',
   dragToReorder: '拖动以调整顺序',
   modelId: '模型 ID',
   advancedModelSettings: '高级模型设置',
@@ -116,12 +110,8 @@ export const zh: Record<keyof typeof en, string> = {
   levelHint: '勾选等级并填写对应的协议值。全部留空时隐藏思考强度选择器。',
   nativeOff: '协议默认值',
   selectModels: '选择模型',
-  searchModels: '搜索模型',
-  selectAll: '全选',
   applySelection: '应用所选项',
-  cancel: '取消',
   remove: '删除',
-  edit: '编辑',
 };
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
