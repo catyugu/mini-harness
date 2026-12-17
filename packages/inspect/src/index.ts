@@ -85,17 +85,17 @@ function plugins(ctx: Context, key: string) {
 
 function publicSchema(fields: ReturnType<typeof configurationFields>) {
   if (!fields) return 'Schema cannot be projected.';
-  const { publicFields, editableFields } = fields;
+  const { publicFields } = fields;
   if (!publicFields.size) return 'No public configuration fields.';
   return JSON.stringify(
     Object.fromEntries(
-      Array.from(publicFields, ([name, { type, enum: choices, anyOf }]) => {
+      Array.from(publicFields, ([name, { type, enum: choices, anyOf, 'x-editable': editable }]) => {
         const alternatives = Array.isArray(choices)
           ? choices
           : Array.isArray(anyOf)
             ? anyOf.map((field) => field?.const)
             : [];
-        const info: Record<string, unknown> = { editable: editableFields.has(name) };
+        const info: Record<string, unknown> = { editable: editable === true };
         if (typeof type === 'string' && /^(boolean|integer|number|string|object|array|null)$/.test(type))
           info.type = type;
         if (

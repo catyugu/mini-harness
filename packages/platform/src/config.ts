@@ -72,11 +72,9 @@ export function configurationFields(config: StandardSchemaV1 | undefined) {
   if (target !== undefined && target !== 'home' && target !== 'profile')
     throw new Error('Invalid configuration target');
   const publicFields = new Map<string, Record<string, unknown>>();
-  const editableFields = new Set<string>();
   for (const [name, field] of Object.entries(properties)) {
     if (field?.['x-public'] !== true) continue;
     publicFields.set(name, field);
-    if (field['x-editable'] === true) editableFields.add(name);
   }
-  return { publicFields, editableFields, target } as const;
+  return { publicFields, target } as const;
 }

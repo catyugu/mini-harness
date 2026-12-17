@@ -22,7 +22,9 @@ function owner(ctx: Context, id: string, target: ConfigTarget) {
   if (fields.target && fields.target !== target)
     throw new DomainError('invalid_input', 'Configuration belongs to ' + fields.target);
   const sourceId = entry.fiber ? entryAddress(entry.fiber).path.at(-1)! : entry.options.id.split('/').at(-1)!;
-  return { entry, sourceId, ...fields };
+  const editableFields = new Set<string>();
+  for (const [name, field] of fields.publicFields) if (field['x-editable'] === true) editableFields.add(name);
+  return { entry, sourceId, publicFields: fields.publicFields, editableFields };
 }
 
 const select = (value: unknown, fields: Pick<ReadonlySet<string>, 'has'>) =>
