@@ -45,11 +45,7 @@
    * elements, so the compositor advances them without repainting the document
    * every frame. The arc's two ends breathe by rotating a half ring inside each
    * half-width clip window rather than by animating SVG stroke dashes.
-   *
-   * `--state-dot-phase` is the delay the component writes when it creates the
-   * element and again whenever the engine restarts an animation; it must stay a
-   * negative offset inside the 1.5s period, which is the same period the
-   * component takes its modulo over. */
+   * The component aligns new CSS animations to the document timeline. */
   .spinner {
     width: 14px;
     height: 14px;
@@ -80,7 +76,6 @@
     position: absolute;
     inset: 0;
     animation: state-dot-rotate 1.5s linear infinite;
-    animation-delay: var(--state-dot-phase, 0ms);
     will-change: transform;
   }
 
@@ -122,11 +117,9 @@
   .spinnerClip[data-side='left'] .spinnerArc {
     left: var(--state-dot-inset);
     border-color: currentColor transparent transparent currentColor;
-    /* Resting orientation, also shown while a cancelled run is suspended and
-     * under reduced motion. Running keyframes override it. */
+    /* Resting orientation under reduced motion. Running keyframes override it. */
     transform: rotate(81deg);
     animation: state-dot-breathe-left 1.5s ease-in-out infinite;
-    animation-delay: var(--state-dot-phase, 0ms);
   }
 
   .spinnerClip[data-side='right'] .spinnerArc {
@@ -134,15 +127,6 @@
     border-color: currentColor currentColor transparent transparent;
     transform: rotate(-81deg);
     animation: state-dot-breathe-right 1.5s ease-in-out infinite;
-    animation-delay: var(--state-dot-phase, 0ms);
-  }
-
-  /* The component sets this attribute when a start report proves that the
-   * running animations are out of alignment. Suspending all three lets the next
-   * anchoring frame restore them as a fresh run with the same phase convention. */
-  .spinner[data-state-dot-restart] .spinnerRotor,
-  .spinner[data-state-dot-restart] .spinnerArc {
-    animation-name: none;
   }
 
   @media (forced-colors: active) {
