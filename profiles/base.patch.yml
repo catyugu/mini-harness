@@ -42,7 +42,7 @@
     - id: conversation-runtime
       name: '@catyugu/mini-harness/conversation'
     - id: auto-continue
-      name: '@catyugu/mini-harness/auto-continue/host'
+      name: '@catyugu/mini-harness/auto-continue'
     - id: run-execution
       name: '@catyugu/mini-harness/agent-runner'
     - id: model-audit
@@ -70,7 +70,7 @@
     - id: background
       name: '@catyugu/mini-harness/background/host'
     - id: subagents
-      name: '@catyugu/mini-harness/subagents/host'
+      name: '@catyugu/mini-harness/subagents'
     - id: terminal-approval-policy
       name: '@catyugu/mini-harness/terminal/approval-policy'
     - id: terminal

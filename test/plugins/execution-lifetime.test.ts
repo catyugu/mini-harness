@@ -165,7 +165,7 @@ test('a replacement strategy can recover once, yield to the user and release sch
     ...base,
     {
       id: 'auto-continue',
-      name: '@catyugu/mini-harness/auto-continue/host',
+      name: '@catyugu/mini-harness/auto-continue',
       config: { defaultMode: 'loop', maxRetries: 1, graceMs: 80 },
     },
   ]);
@@ -268,7 +268,7 @@ test('startup recovers a delivered interruption once and leaves stopped inputs a
   const start = () => bootProfile('restart', paths, { interactive: false, shutdown() {} });
   let app = await startTestProfile(paths, 'restart', [
     ...base,
-    { id: 'auto-continue', name: '@catyugu/mini-harness/auto-continue/host', config: { graceMs: 100 } },
+    { id: 'auto-continue', name: '@catyugu/mini-harness/auto-continue', config: { graceMs: 100 } },
   ]);
   t.after(async () => {
     await app.close();

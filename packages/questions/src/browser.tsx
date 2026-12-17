@@ -1,4 +1,4 @@
-import css from './style.module.css';
+import css from './browser/style.module.css';
 import { Button, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
@@ -12,12 +12,12 @@ import {
   waitSeconds,
   type Answer,
   type QuestionBatch,
-} from '../index.ts';
-import { en, zh } from './locale.ts';
+} from './shared.ts';
+import { en, zh } from './browser/locale.ts';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { QuestionPane, type Draft } from './pane.tsx';
+import { QuestionPane, type Draft } from './browser/pane.tsx';
 
 function registerSettings(ctx: Context) {
   const configuration = clientConfig(ctx, ConfigSchema);

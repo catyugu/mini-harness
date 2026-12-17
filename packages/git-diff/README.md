@@ -2,11 +2,11 @@
 
 English | [中文](README.zh.md)
 
-Open **Git changes** in the workspace panel and select a file. The registered workspace must be the repository root and `git` must be available. A nested directory, missing executable or non-repository produces an explanation, not an empty change list. The Web Entry `git-diff` loads `@catyugu/mini-harness/git-diff/host` independently of previews.
+Open **Git changes** in the workspace panel and select a file. The registered workspace must be the repository root and `git` must be available. A nested directory, missing executable or non-repository produces an explanation, not an empty change list. The Web Entry `git-diff` loads `@catyugu/mini-harness/git-diff` independently of previews.
 
 ## Read-only inspection
 
-The public contracts are in `@catyugu/mini-harness/git-diff`. No operation stages, commits or checks out files.
+The public contracts are in `@catyugu/mini-harness/git-diff/shared`. No operation stages, commits or checks out files.
 
 | Request                                     | Result                                                |
 | ------------------------------------------- | ----------------------------------------------------- |

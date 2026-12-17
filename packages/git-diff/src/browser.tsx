@@ -1,13 +1,13 @@
-import css from './style.module.css';
+import css from './browser/style.module.css';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { gitRemote } from '../index.ts';
+import { gitRemote } from './shared.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
 import type { ReactNode } from 'react';
-import { en, zh } from './locale.ts';
+import { en, zh } from './browser/locale.ts';
 
 function Inspection<T>({
   title,
@@ -202,7 +202,7 @@ function setup(ctx: Context) {
 
   tabs.contribute('changes', {
     title: { en: en.changes, zh: zh.changes },
-    iconUrl: new URL('../../icon.svg', import.meta.url).href,
+    iconUrl: new URL('../icon.svg', import.meta.url).href,
     description: { en: en.inspect, zh: zh.inspect },
     order: 10,
     open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),

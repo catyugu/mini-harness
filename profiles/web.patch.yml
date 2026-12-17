@@ -9,7 +9,7 @@
       name: '@catyugu/mini-harness/ui-slots/frontend/browser'
       runtime: browser
     - id: theme
-      name: '@catyugu/mini-harness/ui-theme/host'
+      name: '@catyugu/mini-harness/ui-theme'
     - id: layout
       name: '@catyugu/mini-harness/ui-layout/frontend/browser'
       runtime: browser
@@ -53,7 +53,7 @@
       name: '@catyugu/mini-harness/files/frontend/browser'
       runtime: browser
     - id: questions
-      name: '@catyugu/mini-harness/questions/host'
+      name: '@catyugu/mini-harness/questions'
     - id: terminal-web
       name: '@catyugu/mini-harness/terminal/web-host'
     - id: ui-terminal
@@ -77,12 +77,12 @@
     - id: file-preview
       name: '@catyugu/mini-harness/file-preview/host'
     - id: git-diff
-      name: '@catyugu/mini-harness/git-diff/host'
+      name: '@catyugu/mini-harness/git-diff'
     - id: conversation
       name: '@catyugu/mini-harness/conversation-view/frontend/browser'
       runtime: browser
     - id: sending-mode
-      name: '@catyugu/mini-harness/sending-mode/host'
+      name: '@catyugu/mini-harness/sending-mode'
     - id: session-helper
       name: '@catyugu/mini-harness/session-helper/frontend/browser'
       runtime: browser

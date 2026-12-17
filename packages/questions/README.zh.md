@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-默认 Web 条目向主智能体提供 `ask_user_question`，只读模式也可用。可通过 Profile YAML 停用。公开数据和端点契约见 `@catyugu/mini-harness/questions`。
+默认 Web 条目向主智能体提供 `ask_user_question`，只读模式也可用。可通过 Profile YAML 停用。公开数据和端点契约见 `@catyugu/mini-harness/questions/shared`。
 
 ## 等待回答不等于审批
 

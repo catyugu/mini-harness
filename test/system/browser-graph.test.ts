@@ -163,7 +163,7 @@ test('explicit browser module declarations never import browser code in Node and
     );
   });
   // Host module exports exist for installed plugins, but are never public browser assets.
-  for (const name of ['@catyugu/mini-harness/web-app', '@catyugu/mini-harness/ui-theme/host']) {
+  for (const name of ['@catyugu/mini-harness/web-app', '@catyugu/mini-harness/ui-theme']) {
     const url = new URL(import.meta.resolve(name));
     const path = url.pathname.split('/dist/')[1];
     assert.ok(path);

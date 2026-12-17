@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/sending-mode/host": {
+    "@catyugu/mini-harness/sending-mode": {
       "title": "Sending mode",
       "description": "Choose how input is delivered during a conversation run"
     }

@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The Web bundle enables `@catyugu/mini-harness/ui-theme/host` as `theme`. Choose `system` (default), `light` or `dark` under General, or override the Entry in the [Profile](../../docs/profiles.md) file `cordis.patch.yml`:
+The Web bundle enables `@catyugu/mini-harness/ui-theme` as `theme`. Choose `system` (default), `light` or `dark` under General, or override the Entry in the [Profile](../../docs/profiles.md) file `cordis.patch.yml`:
 
 ```yaml
 - id: theme

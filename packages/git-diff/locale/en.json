@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/git-diff/host": {
+    "@catyugu/mini-harness/git-diff": {
       "title": "Git changes",
       "description": "Inspect staged, unstaged, and untracked files."
     }

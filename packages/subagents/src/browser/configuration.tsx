@@ -3,7 +3,7 @@ import type { ModelChoice } from '@mini-harness/llm';
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
-import { childLimits, ConfigSchema } from '../index.ts';
+import { childLimits, ConfigSchema } from '../shared.ts';
 
 export function registerConfiguration(ctx: Context) {
   const configuration = clientConfig(ctx, ConfigSchema);

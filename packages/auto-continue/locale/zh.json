@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/auto-continue/host": {
+    "@catyugu/mini-harness/auto-continue": {
       "title": "自动继续",
       "description": "恢复中断的任务，或在限定轮数内自主继续。"
     }

@@ -1,10 +1,10 @@
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
-import { ConfigSchema } from '../index.ts';
+import { ConfigSchema } from './shared.ts';
 import { messageModes } from '@mini-harness/conversation-stream';
 import { ChoiceField } from '@mini-harness/ui-primitives';
 import { useEffect } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import { en, zh } from './locale.ts';
+import { en, zh } from './browser/locale.ts';
 
 function registerSendingModeView(ctx: Context) {
   ctx.locale.register('sending-mode', { en, zh });
