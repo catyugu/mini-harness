@@ -225,6 +225,7 @@ async function checkExamples(installation: InstalledPackage) {
         },
         './frontend/browser': { browser: './published-assets/browser.js' },
         './files': './files.js',
+        './projection': './projection.js',
         './memory-sessions': './memory-sessions.js',
         './memory-attachments': './memory-attachments.js',
       },
@@ -232,6 +233,7 @@ async function checkExamples(installation: InstalledPackage) {
         'declarations/',
         'published-assets/',
         'files.js',
+        'projection.js',
         'memory-sessions.js',
         'memory-attachments.js',
       ],
@@ -256,6 +258,17 @@ async function checkExamples(installation: InstalledPackage) {
           files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal),
       });
     }
+    `,
+  );
+  await writeFile(
+    join(providerDirectory, 'projection.ts'),
+    `
+    import type { Plugin } from '@catyugu/mini-harness/cordis';
+    import type { ProjectedMessage } from '@catyugu/mini-harness/run-hooks';
+    const note: ProjectedMessage = {message:{role:'user',timestamp:0,content:[{type:'text',text:'Synthetic context'}]}};
+    export default {apply(ctx) {
+      ctx.on('runs/project-messages', entries => [...entries,note]);
+    }} satisfies Plugin.Object;
     `,
   );
   // Compile the existing replacement fixture in the installed project, against public declarations only.
@@ -288,7 +301,7 @@ async function checkExamples(installation: InstalledPackage) {
   );
   await execFile(
     process.execPath,
-    [tsc, ...strict.slice(0, -1), 'files.ts', 'memory-sessions.ts', 'memory-attachments.ts'],
+    [tsc, ...strict.slice(0, -1), 'files.ts', 'projection.ts', 'memory-sessions.ts', 'memory-attachments.ts'],
     {
       cwd: providerDirectory,
     },
@@ -542,6 +555,7 @@ async function checkExamples(installation: InstalledPackage) {
             runtime: 'browser',
             disabled: true,
           },
+          { id: 'context-fixture', name: providerName + '/projection', disabled: true },
           { id: 'alternate-files', name: providerName + '/files', disabled: true },
           { id: 'shared-provider', name: providerName + '/frontend/browser', runtime: 'browser' },
           { id: 'shared-consumer', name: consumerName + '/frontend/browser', runtime: 'browser' },
@@ -656,6 +670,10 @@ async function checkExamples(installation: InstalledPackage) {
     const echo = { provider: 'example', id: 'echo' };
     const response = await runIn(scopedId, { message: 'Installed provider', model: echo });
     assert.match(response, /Echo: Installed provider/);
+    await configure([{ id: 'context-fixture', disabled: false }]);
+    assert.match(await runIn(scopedId, { message: 'Context probe', model: echo }), /Echo: Synthetic context/);
+    await configure([{ id: 'context-fixture', disabled: true }]);
+    assert.match(await runIn(scopedId, { message: 'Context probe', model: echo }), /Echo: Context probe/);
     const scope = 'session:' + scopedId;
     await configure([
       scopeComposition({

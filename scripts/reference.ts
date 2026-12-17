@@ -114,6 +114,11 @@ export function writeReference(directory: string, packageRoots: ReadonlyMap<stri
     ['./ui-slots/SlotFactoryMap', 'factories'],
   ]);
   const canonical = new Map<ts.Symbol, string>();
+  const directories = new Set(packageRoots.values());
+  function declaringPackage(file: string) {
+    for (let dir = dirname(resolve(file)); dir.startsWith(root + sep); dir = dirname(dir))
+      if (directories.has(dir)) return dir;
+  }
   // Inspect the original TS symbol: an aliased value or type still belongs to its defining package.
   for (const [entry, target] of Object.entries(exports)) {
     if (typeof target === 'string') continue;
@@ -141,7 +146,7 @@ export function writeReference(directory: string, packageRoots: ReadonlyMap<stri
       const local = symbol.declarations.filter((node) => inside(node.getSourceFile()));
       const owner = packageRoots.get(entry);
       if (owner) {
-        if (!local.some((node) => resolve(node.getSourceFile().fileName).startsWith(owner + sep)))
+        if (!local.some((node) => declaringPackage(node.getSourceFile().fileName) === owner))
           throw new Error(entry + ': forwards ' + item.name + ' from another package');
         const address = entry + '/' + item.name;
         const previous = canonical.get(symbol);
