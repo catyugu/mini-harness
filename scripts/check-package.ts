@@ -16,6 +16,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { buffer as consume } from 'node:stream/consumers';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -224,8 +225,16 @@ async function checkExamples(installation: InstalledPackage) {
         },
         './frontend/browser': { browser: './published-assets/browser.js' },
         './files': './files.js',
+        './memory-sessions': './memory-sessions.js',
+        './memory-attachments': './memory-attachments.js',
       },
-      files: ['declarations/', 'published-assets/', 'files.js'],
+      files: [
+        'declarations/',
+        'published-assets/',
+        'files.js',
+        'memory-sessions.js',
+        'memory-attachments.js',
+      ],
     }),
   );
   await writeFile(
@@ -249,9 +258,41 @@ async function checkExamples(installation: InstalledPackage) {
     }
     `,
   );
-  await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'files.ts'], {
-    cwd: providerDirectory,
-  });
+  // Compile the existing replacement fixture in the installed project, against public declarations only.
+  await writeFile(
+    join(providerDirectory, 'memory-sessions.ts'),
+    (await readFile('test/support/session-persistence.ts', 'utf8')).replaceAll('@mini-harness/', name + '/'),
+  );
+  await writeFile(
+    join(providerDirectory, 'memory-attachments.ts'),
+    `
+    import { createHash } from 'node:crypto';
+    import { Readable } from 'node:stream';
+    import { buffer } from 'node:stream/consumers';
+    import type { Plugin } from '@catyugu/mini-harness/cordis';
+    import type { Attachments } from '@catyugu/mini-harness/attachments';
+    export default { provide: ['harnessAttachments'], apply(ctx) {
+      const objects = new Map<string, Buffer>();
+      const store: Attachments = {
+        async save(input,size,signal) {
+          const bytes=await buffer(Readable.from(input,{signal})); if(bytes.length!==size)throw Error('Incorrect length');
+          const id=createHash('sha256').update(bytes).digest('hex'); objects.set(id,bytes);
+          return {id,size,imageType:undefined};
+        },
+        stat(id){const bytes=objects.get(id);return bytes && {size:bytes.length};},
+        open(id){const bytes=objects.get(id);return bytes && {size:bytes.length,body:Readable.from([bytes])};},
+      };
+      ctx.provide('harnessAttachments',store);
+    }} satisfies Plugin.Object;
+  `,
+  );
+  await execFile(
+    process.execPath,
+    [tsc, ...strict.slice(0, -1), 'files.ts', 'memory-sessions.ts', 'memory-attachments.ts'],
+    {
+      cwd: providerDirectory,
+    },
+  );
   const providerPack = parseNpmPackResult(
     (await npm(['pack', '--json', '--pack-destination', work], { cwd: providerDirectory })).stdout,
   );
@@ -292,6 +333,11 @@ async function checkExamples(installation: InstalledPackage) {
     import { filesRemote } from '@catyugu/mini-harness/files';
     import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
     import { greetingRemote } from '${greetingPack.name}/remote';
+    declare module '@catyugu/mini-harness/ui-slots' {
+      interface SlotFactoryMap {
+        'example.readout': {scope:'root';props:{label:string};slots:{accessory:{scope:'root';props:{label:string}}}};
+      }
+    }
     export const inject = {
       'remote.files': filesRemote,
       'remote.workspaces': workspaceRemote,
@@ -312,11 +358,16 @@ async function checkExamples(installation: InstalledPackage) {
         throw new Error('Independent remote contract failed');
       if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
       const slots: SlotPort = ctx.miniSlots;
+      slots.registerFactory({ name:'example.readout',scope:'root',slots:{accessory:{scope:'root'}} },
+        ({label,useFactorySlot}) => {
+          const Accessory=useFactorySlot('accessory',({label})=><small>Default {label}</small>);
+          return <Accessory label={label}/>;
+        });
       slots.inject('sidebar.footer', () => slots.register(
         { name: 'sidebar.footer', id: 'shared-fixture' },
-        function SharedFixture() {
+        function SharedFixture({renderFactorySlot}) {
           const [value, setValue] = useState(shared.value);
-          return <button className="shared-fixture" onClick={() => setValue(++shared.value)}>Shared fixture {value}</button>;
+          return <>{renderFactorySlot('example.readout',{label:'one'})}{renderFactorySlot('example.readout',{label:'two'},{slots:{accessory:({label})=><small>Local {label}</small>}})}<button className="shared-fixture" onClick={() => setValue(++shared.value)}>Shared fixture {value}</button></>;
         },
       ));
     }
@@ -357,6 +408,48 @@ async function checkExamples(installation: InstalledPackage) {
   const { bootProfile, ensureProfile }: typeof import('@mini-harness/profile') = await import(
     pathToFileURL(require.resolve(name + '/profile')).href
   );
+  // Hot replacement must change the service used by the running Host, not just resolve an import.
+  const replaces = await bootProfile('web', paths, { interactive: false, shutdown() {} });
+  try {
+    const { ctx } = replaces;
+    const baseline = await ctx.harnessSessions.create();
+    for (const [id, alternate] of [
+      ['session-fs', 'memory-sessions'],
+      ['attachments', 'memory-attachments'],
+    ] as const) {
+      await ctx.harnessProfile.update([
+        { id, disabled: true },
+        { insert: [{ id: alternate, name: providerName + '/' + alternate }] },
+      ]);
+      if (id === 'session-fs') {
+        assert.equal(ctx.harnessSessions.get(baseline.id), undefined);
+        const session = await ctx.harnessSessions.create();
+        assert.equal(ctx.harnessSessionPersistence.stat(session.id)?.record.id, session.id);
+      } else {
+        assert.equal(ctx.harnessSessions.get(baseline.id)?.id, baseline.id);
+        const bytes = Buffer.from('third-party storage');
+        const { id: content } = await ctx.harnessAttachments.save(
+          (async function* () {
+            yield bytes;
+          })(),
+          bytes.length,
+          new AbortController().signal,
+        );
+        assert.equal(ctx.harnessAttachments.stat(content)?.path, undefined);
+        const original = ctx.harnessAttachments.open(content);
+        assert.ok(original);
+        assert.deepEqual(await consume(original.body), bytes);
+      }
+      await ctx.harnessProfile.update([
+        { id: alternate, disabled: true },
+        { id, disabled: false },
+      ]);
+      await ctx.harnessProfile.remove([alternate]);
+      assert.equal(ctx.harnessSessions.get(baseline.id)?.id, baseline.id);
+    }
+  } finally {
+    await replaces.close();
+  }
   const { runTool }: typeof import('@mini-harness/tool-invocation') = await import(
     pathToFileURL(require.resolve(name + '/tool-invocation')).href
   );
@@ -591,6 +684,9 @@ async function checkExamples(installation: InstalledPackage) {
         if (message.type() === 'error' || message.type() === 'warning') console.error(message.text());
       });
       await page.goto(origin + '/#token=' + token);
+      await expect(page.getByText('Default one', { exact: true })).toBeVisible();
+      await expect(page.getByText('Local two', { exact: true })).toBeVisible();
+      await expect(page.getByText('Default two', { exact: true })).toHaveCount(0);
       const sharedButton = page.getByRole('button', { name: 'Shared fixture 0' });
       await expect(sharedButton).toBeVisible({ timeout: 15000 });
       await expect(sharedButton).toHaveCSS('color', 'rgb(1, 2, 3)');
