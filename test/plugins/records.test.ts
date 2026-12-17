@@ -1,4 +1,4 @@
-import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { exportHistory } from '@mini-harness/session-jsonl';
 import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';

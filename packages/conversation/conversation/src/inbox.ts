@@ -1,13 +1,14 @@
-import { defineProjection } from '@mini-harness/sessions/projection';
+import { defineProjection } from '@mini-harness/session-projection';
 import { transcriptMessage, transcriptNamespace } from './transcript.ts';
-import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
+import type { SessionHistoryPosition } from '@mini-harness/session-log';
+import type { Sessions } from '@mini-harness/sessions';
 import {
   recordIn,
   type PluginRecord,
   type SessionLogPort,
   type SessionLogReader,
   type SessionEntry,
-} from '@mini-harness/sessions/log-api';
+} from '@mini-harness/session-log';
 import { defaultMessageMode, messageModes, type MessageMode, type InboxEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/operation-error';

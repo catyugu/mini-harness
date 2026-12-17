@@ -117,12 +117,24 @@ importers:
       '@mini-harness/provider-pi':
         specifier: workspace:*
         version: link:packages/model/provider-pi
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:packages/session/record-presentation
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:packages/plugins/scopes
-      '@mini-harness/sessions':
+      '@mini-harness/session-data':
         specifier: workspace:*
-        version: link:packages/session/sessions
+        version: link:packages/session/session-data
+      '@mini-harness/session-jsonl':
+        specifier: workspace:*
+        version: link:packages/session/session-jsonl
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:packages/session/session-log
+      '@mini-harness/session-store':
+        specifier: workspace:*
+        version: link:packages/session/session-store
       '@mini-harness/tasks':
         specifier: workspace:*
         version: link:packages/tasks
@@ -321,9 +333,9 @@ importers:
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../platform/plugin-config
-      '@mini-harness/sessions':
+      '@mini-harness/session-log':
         specifier: workspace:*
-        version: link:../session/sessions
+        version: link:../session/session-log
       '@mini-harness/settings':
         specifier: workspace:*
         version: link:../settings
@@ -360,6 +372,9 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../platform/operation-error
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session/session-log
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -555,9 +570,15 @@ importers:
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../platform/plugin-config
-      '@mini-harness/sessions':
+      '@mini-harness/record-presentation':
         specifier: workspace:*
-        version: link:../session/sessions
+        version: link:../session/record-presentation
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../session/session-projection
       '@mini-harness/tool-presentation':
         specifier: workspace:*
         version: link:../tool-presentation
@@ -594,9 +615,9 @@ importers:
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
         version: link:../../platform/frontend-contribution
-      '@mini-harness/sessions':
+      '@mini-harness/record-presentation':
         specifier: workspace:*
-        version: link:../../session/sessions
+        version: link:../../session/record-presentation
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../../client/ui-primitives
@@ -642,9 +663,27 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../../session/record-presentation
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../../session/session-data
+      '@mini-harness/session-http':
+        specifier: workspace:*
+        version: link:../../session/session-http
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
+      '@mini-harness/session-record-view':
+        specifier: workspace:*
+        version: link:../../session/session-record-view
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -690,6 +729,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -717,9 +759,12 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-      '@mini-harness/sessions':
+      '@mini-harness/session-log':
         specifier: workspace:*
-        version: link:../../session/sessions
+        version: link:../../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
 
   packages/conversation/sending-mode:
     dependencies:
@@ -759,9 +804,9 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
-      '@mini-harness/sessions':
+      '@mini-harness/session-log':
         specifier: workspace:*
-        version: link:../../session/sessions
+        version: link:../../session/session-log
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -819,9 +864,12 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
-      '@mini-harness/sessions':
+      '@mini-harness/session-log':
         specifier: workspace:*
-        version: link:../../session/sessions
+        version: link:../../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1292,9 +1340,12 @@ importers:
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../platform/plugin-config
-      '@mini-harness/sessions':
+      '@mini-harness/session-log':
         specifier: workspace:*
-        version: link:../session/sessions
+        version: link:../session/session-log
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../session/session-projection
       '@mini-harness/settings':
         specifier: workspace:*
         version: link:../settings
@@ -1320,6 +1371,18 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/session/record-presentation:
+    dependencies:
+      '@mini-harness/localized-text':
+        specifier: workspace:*
+        version: link:../../platform/localized-text
+
+  packages/session/session-data:
+    dependencies:
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+
   packages/session/session-export:
     dependencies:
       '@mini-harness/attachments':
@@ -1328,9 +1391,9 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/sessions':
+      '@mini-harness/session-jsonl':
         specifier: workspace:*
-        version: link:../sessions
+        version: link:../session-jsonl
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1358,15 +1421,90 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
-      '@mini-harness/sessions':
+      '@mini-harness/session-data':
         specifier: workspace:*
-        version: link:../sessions
+        version: link:../session-data
+      '@mini-harness/session-jsonl':
+        specifier: workspace:*
+        version: link:../session-jsonl
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+      '@mini-harness/session-store':
+        specifier: workspace:*
+        version: link:../session-store
 
-  packages/session/sessions:
+  packages/session/session-http:
     dependencies:
       '@mini-harness/abort-wait':
         specifier: workspace:*
         version: link:../../platform/abort-wait
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../session-data
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+
+  packages/session/session-jsonl:
+    dependencies:
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../session-data
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+
+  packages/session/session-log:
+    dependencies:
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../record-presentation
+
+  packages/session/session-projection:
+    dependencies:
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+
+  packages/session/session-record-view:
+    dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-include
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../record-presentation
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+
+  packages/session/session-store:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../session-data
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+
+  packages/session/sessions:
+    dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -1379,21 +1517,34 @@ importers:
       '@mini-harness/immutable-json':
         specifier: workspace:*
         version: link:../../platform/immutable-json
-      '@mini-harness/localized-text':
-        specifier: workspace:*
-        version: link:../../platform/localized-text
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../record-presentation
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
-      '@mini-harness/transport':
+      '@mini-harness/session-data':
         specifier: workspace:*
-        version: link:../../transport
+        version: link:../session-data
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session-log
+      '@mini-harness/session-record-view':
+        specifier: workspace:*
+        version: link:../session-record-view
+      '@mini-harness/session-store':
+        specifier: workspace:*
+        version: link:../session-store
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
+    devDependencies:
+      '@mini-harness/session-projection':
+        specifier: workspace:*
+        version: link:../session-projection
 
   packages/settings:
     dependencies:
@@ -1499,6 +1650,12 @@ importers:
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../platform/plugin-config
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../session/session-data
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session/session-log
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -1601,9 +1758,9 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../../plugins/scopes
-      '@mini-harness/sessions':
+      '@mini-harness/session-log':
         specifier: workspace:*
-        version: link:../../../session/sessions
+        version: link:../../../session/session-log
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../../tools
@@ -1646,9 +1803,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
-      '@mini-harness/sessions':
+      '@mini-harness/record-presentation':
         specifier: workspace:*
-        version: link:../session/sessions
+        version: link:../session/record-presentation
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../client/ui-primitives

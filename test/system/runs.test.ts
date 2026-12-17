@@ -1,6 +1,6 @@
 import { savedInput } from '../support/uploads.ts';
 import { modelMessages } from '@mini-harness/conversation/model-context';
-import { SessionCommitError } from '@mini-harness/sessions/persistence';
+import { SessionCommitError } from '@mini-harness/session-store';
 import { sessionEvent } from '@mini-harness/conversation';
 import {
   historicalMessage,

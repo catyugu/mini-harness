@@ -14,9 +14,9 @@ import {
   type SessionEntry,
   type SessionLogReader,
   type StoredData,
-} from '@mini-harness/sessions/log-api';
-import type { PluginRecord } from '@mini-harness/sessions';
-import { defineProjection } from '@mini-harness/sessions/projection';
+} from '@mini-harness/session-log';
+import type { PluginRecord } from '@mini-harness/session-log';
+import { defineProjection } from '@mini-harness/session-projection';
 import { deliveredToolResult } from './tool-journal.ts';
 import { eventDelivery } from './session-events.ts';
 

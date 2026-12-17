@@ -29,7 +29,7 @@ Use `admissionScope(id)` before scheduling background work. Missing, deleting an
 
 ## Derived views
 
-Use `defineProjection` from `@catyugu/mini-harness/sessions/projection`. Select physical order (`log`), selected history (`branch`) or history plus associated operational records (`branch-log`). The driver tracks ancestry, cursors and source changes. `indexed(position, read)` can query just new namespace entries with `after`. Do not retain a separate log cache.
+Use `defineProjection` from `@catyugu/mini-harness/session-projection`. Select physical order (`log`), selected history (`branch`) or history plus associated operational records (`branch-log`). The driver tracks ancestry, cursors and source changes. `indexed(position, read)` can query just new namespace entries with `after`. Do not retain a separate log cache.
 
 ## Lifetime
 
@@ -37,7 +37,7 @@ Use `harnessSessions.registerResources({ busy, drain })` to settle active work b
 
 ## Providing persistence
 
-Import `SessionPersistence`, `SessionReader` and `SessionWriter` from `@catyugu/mini-harness/sessions/persistence`. Provide `harnessSessionPersistence` synchronously with one application-wide provider. Install the replacement in the Profile, stop the application and patch both entries together before restart. This example assumes the package implements the contract and can read the intended data. Switching providers does not migrate data.
+Import `SessionPersistence`, `SessionReader` and `SessionWriter` from `@catyugu/mini-harness/session-store`. Provide `harnessSessionPersistence` synchronously with one application-wide provider. Install the replacement in the Profile, stop the application and patch both entries together before restart. This example assumes the package implements the contract and can read the intended data. Switching providers does not migrate data.
 
 ```yaml
 - id: session-fs

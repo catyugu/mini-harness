@@ -1,7 +1,7 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { Context } from '@mini-harness/cordis';
 import { isTextImageContent } from '@mini-harness/llm';
-import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
 import type { ToolPresentationActivity } from '@mini-harness/conversation';
 import { toolRecordId, type ToolDisplay, type ToolProjection } from './index.ts';
 

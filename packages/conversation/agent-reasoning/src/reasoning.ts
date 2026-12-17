@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentEvent } from '@mini-harness/agent';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPublisher } from '@mini-harness/record-presentation';
 
 const kind = 'reasoning';
 const title = 'Thinking';

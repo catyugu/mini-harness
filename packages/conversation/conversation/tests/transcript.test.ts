@@ -1,4 +1,4 @@
-import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { exportHistory } from '@mini-harness/session-jsonl';
 import { savedInput, uploadClient } from '../../../../test/support/uploads.ts';
 import {
   deliveredMessage,

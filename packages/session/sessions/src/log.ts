@@ -1,7 +1,7 @@
 import { DomainError } from '@mini-harness/operation-error';
 import { SessionHistory, isHistoryNode } from './history.ts';
-import type { LogRecord, SessionCommit, SessionLogPort } from './log-api.ts';
-import type { SessionPersistence, SessionSnapshot, SessionWriter } from './persistence.ts';
+import type { LogRecord, SessionCommit, SessionLogPort } from '@mini-harness/session-log';
+import type { SessionPersistence, SessionSnapshot, SessionWriter } from '@mini-harness/session-store';
 
 export class SessionLog extends SessionHistory implements SessionLogPort {
   private readonly writer: SessionWriter;

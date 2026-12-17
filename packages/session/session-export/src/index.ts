@@ -1,6 +1,6 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { attachmentReferences } from '@mini-harness/attachments/references';
-import { checkedEntry, logHeader } from '@mini-harness/sessions/jsonl';
+import { checkedEntry, logHeader } from '@mini-harness/session-jsonl';
 import { Check, Type } from '@mini-harness/transport/endpoint';
 import { HttpError } from '@mini-harness/transport';
 import { addAbortSignal } from 'node:stream';

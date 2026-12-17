@@ -1,4 +1,4 @@
-import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
 import type { MessageOrigin } from '@mini-harness/input';
 import type { NativeAssistantMessage, NativeContent } from '@mini-harness/llm';
 

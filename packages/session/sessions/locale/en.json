@@ -1,12 +1,8 @@
 {
   "meta": {
-    "@catyugu/mini-harness/sessions/host": {
+    "@catyugu/mini-harness/sessions": {
       "title": "Sessions",
       "description": "Session identity and durable history"
-    },
-    "@catyugu/mini-harness/sessions/web": {
-      "title": "Session UI",
-      "description": "Expose session management and history to the browser."
     }
   }
 }

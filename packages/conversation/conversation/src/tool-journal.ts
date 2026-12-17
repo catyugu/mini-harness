@@ -1,4 +1,4 @@
-import { branchEntry } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/session-projection';
 import { freezeJson } from '@mini-harness/immutable-json';
 import type { NativeToolMessage } from '@mini-harness/llm';
 import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
@@ -8,7 +8,7 @@ import {
   type SessionLogPort,
   type SessionLogReader,
   type SessionEntry,
-} from '@mini-harness/sessions/log-api';
+} from '@mini-harness/session-log';
 import { applyContentDelta, contentDelta, type ContentDelta } from './content-delta.ts';
 
 type ToolRecord =

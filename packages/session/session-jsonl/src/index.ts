@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { SessionEntry } from './log-api.ts';
-import type { SessionRecord } from './shared/identity.ts';
+import type { SessionEntry } from '@mini-harness/session-log';
+import type { SessionRecord } from '@mini-harness/session-data';
 
 export const sessionLogVersion = 4;
 

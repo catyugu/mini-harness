@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionChange } from '../src/index.ts';
-import { SessionCommitError, type SessionEntry, type SessionSnapshotInput } from '../src/persistence.ts';
+import { SessionCommitError, type SessionSnapshotInput } from '@mini-harness/session-store';
+import { type SessionEntry } from '@mini-harness/session-log';
 
 const paths = { cwd: process.cwd() };
 function fixture(

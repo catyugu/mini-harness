@@ -4,35 +4,25 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./identity": {
-      "browser": "./src/shared/identity.ts",
-      "default": "./src/shared/identity.ts"
-    },
-    "./log-api": "./src/log-api.ts",
-    "./projection": "./src/projection.ts",
     ".": "./src/index.ts",
-    "./display-record": "./src/shared/display-record.ts",
-    "./persistence": "./src/persistence.ts",
-    "./jsonl": "./src/jsonl.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoints": {
-      "browser": "./src/shared/endpoints.ts",
-      "default": "./src/shared/endpoints.ts"
-    },
-    "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/host.ts",
-    "./web": "./src/web.ts"
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/abort-wait": "workspace:*",
     "@mini-harness/environment": "workspace:*",
     "@mini-harness/immutable-json": "workspace:*",
-    "@mini-harness/localized-text": "workspace:*",
-    "@mini-harness/operation-error": "workspace:*"
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/session-data": "workspace:*",
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/session-record-view": "workspace:*",
+    "@mini-harness/session-store": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/session-projection": "workspace:*"
   }
 }

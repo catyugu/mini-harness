@@ -9,7 +9,7 @@ import {
 } from '@mini-harness/conversation';
 import { defineConfig } from '@mini-harness/plugin-config';
 import { DomainError } from '@mini-harness/operation-error';
-import type { PluginRecord } from '@mini-harness/sessions/log-api';
+import type { PluginRecord } from '@mini-harness/session-log';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { ConfigSchema, continuation, modes, type Mode } from './index.ts';
 import { marked, Guard } from './guard.ts';

@@ -1,6 +1,7 @@
+import type {} from '@mini-harness/sessions';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { waitFor } from '@mini-harness/abort-wait';
-import { sessionEndpoints as endpoints } from './shared/endpoints.ts';
+import { sessionEndpoints as endpoints } from './shared.ts';
 export default {
   inject: ['harnessRoutes', 'harnessSessions'],
   apply(ctx) {

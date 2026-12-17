@@ -1,16 +1,16 @@
-import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
+import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/session-log';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/immutable-json';
 import type { Context } from '@mini-harness/cordis';
 import { entryFiber } from '@mini-harness/cordis-loader';
 import { entryAddress } from '@mini-harness/scopes';
-import { validateRecordPresentation } from '@mini-harness/sessions/projection';
+import { validateRecordPresentation } from '@mini-harness/session-record-view';
 import type {
   LiveRecord,
   RecordOwner,
   RecordPresentation,
   RecordPublisher,
-} from '@mini-harness/sessions/display-record';
+} from '@mini-harness/record-presentation';
 import { Check } from 'typebox/value';
 import { LiveRecordSchema } from './shared/wire.ts';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';

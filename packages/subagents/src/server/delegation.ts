@@ -5,7 +5,7 @@ import { defineConfig } from '@mini-harness/plugin-config';
 import { isRunning, transcriptSelection } from '@mini-harness/conversation';
 import type { ModelChoice } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/operation-error';
-import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
+import type { SessionOrigin, SessionRecord } from '@mini-harness/session-data';
 import type { SessionInitialization } from '@mini-harness/sessions';
 import { TaskPool } from '@mini-harness/tasks';
 import { defineTool, type ToolContext } from '@mini-harness/tools';

@@ -1,5 +1,5 @@
 import { syncBuiltinESMExports } from 'node:module';
-import { SessionCommitError } from '@mini-harness/sessions/persistence';
+import { SessionCommitError } from '@mini-harness/session-store';
 import type { MiniHarnessRuntime } from '../support/profile.ts';
 import { sessionEvent } from '@mini-harness/conversation';
 import assert from 'node:assert/strict';

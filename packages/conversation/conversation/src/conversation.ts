@@ -1,14 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
-import { branchEntry } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/session-projection';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation } from '@mini-harness/sessions';
 import type { ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
-import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
+import type { SessionCommit, SessionHistoryPosition } from '@mini-harness/session-log';
+import type { Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import {
   terminal,
@@ -17,8 +18,8 @@ import {
   type TaskOptions,
   type TaskSnapshot,
 } from '@mini-harness/tasks';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
+import type { RecordPublisher } from '@mini-harness/record-presentation';
+import type { SessionLogReader, SessionLogPort } from '@mini-harness/session-log';
 import { toolCall, transcriptMessage, transcriptNamespace, transcriptSelection } from './transcript.ts';
 import {
   submissionIdentity,
@@ -47,7 +48,7 @@ import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
-import { type LogRecord, entryIdPattern } from '@mini-harness/sessions/log-api';
+import { type LogRecord, entryIdPattern } from '@mini-harness/session-log';
 import type {
   BranchSelectionInput,
   ConversationPort,

@@ -22,7 +22,6 @@
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
@@ -34,6 +33,9 @@
     "@mini-harness/tool-presentation": "workspace:*",
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
-    "@mini-harness/plugin-config": "workspace:*"
+    "@mini-harness/plugin-config": "workspace:*",
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/session-projection": "workspace:*"
   }
 }

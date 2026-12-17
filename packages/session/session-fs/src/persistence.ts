@@ -5,17 +5,17 @@ import { tryLease } from '@mini-harness/file-lease';
 import { DomainError } from '@mini-harness/operation-error';
 import { syncDirectory } from '@mini-harness/atomic-file';
 import type { Paths } from '@mini-harness/environment';
-import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { exportHistory } from '@mini-harness/session-jsonl';
 import {
   sessionIdPattern,
   validateSession,
   type SessionPersistence,
   type SessionReader,
-  type SessionRecord,
   type SessionSnapshot,
   type SessionSnapshotInput,
   type SessionWriter,
-} from '@mini-harness/sessions/persistence';
+} from '@mini-harness/session-store';
+import { type SessionRecord } from '@mini-harness/session-data';
 import { HistoryFile, HistoryReader, fileIndex, type FileIndex } from './history.ts';
 import { SessionDirectory, current, type Identity, type State } from './catalog.ts';
 import { nativeFile } from './storage.ts';

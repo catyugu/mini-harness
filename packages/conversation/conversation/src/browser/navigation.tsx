@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { SessionSearchResult } from '@mini-harness/sessions/identity';
+import type { SessionSearchResult } from '@mini-harness/session-data';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
 import type { SessionSummary } from '../shared/stream.ts';

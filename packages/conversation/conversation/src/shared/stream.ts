@@ -1,5 +1,5 @@
 import type { HistoryEntry } from './message.ts';
-import type { LiveRecord } from '@mini-harness/sessions/display-record';
+import type { LiveRecord } from '@mini-harness/record-presentation';
 import type { Static } from 'typebox';
 import { terminal } from '@mini-harness/tasks';
 import type {
@@ -53,7 +53,7 @@ type Unsequenced<E> = E extends { sequence: number } ? Omit<E, 'sequence' | 'epo
 export type StreamEvent = Unsequenced<SessionEvent>;
 export type AssistantStreamEvent = Extract<StreamEvent, { type: 'assistant-start' | 'delta' }>;
 
-export type { LiveRecord } from '@mini-harness/sessions/display-record';
+export type { LiveRecord } from '@mini-harness/record-presentation';
 /** Volatile presentation updates. Only the producer interprets its data and channel names. */
 type RecordUpdate = Extract<StreamEvent, { type: 'record-update' }>;
 

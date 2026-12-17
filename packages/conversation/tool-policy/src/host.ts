@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/operation-error';
 import type { Plugin } from '@mini-harness/cordis';
-import type { PluginRecord } from '@mini-harness/sessions/log-api';
+import type { PluginRecord } from '@mini-harness/session-log';
 import type { ConversationPermission, EffectivePermission } from './index.ts';
 
 const namespace = 'tool-policy/permission';

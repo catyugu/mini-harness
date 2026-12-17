@@ -1,4 +1,4 @@
-import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { exportHistory } from '@mini-harness/session-jsonl';
 import { uploadClient } from '../support/uploads.ts';
 import { readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';

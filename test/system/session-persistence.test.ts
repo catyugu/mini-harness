@@ -1,7 +1,7 @@
 import { tryLease } from '@mini-harness/file-lease';
 import { bootProfile } from '@mini-harness/profile';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { exportHistory } from '@mini-harness/session-jsonl';
 import { transferSizes, saveFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';

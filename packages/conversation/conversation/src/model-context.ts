@@ -1,6 +1,6 @@
 import { eventMessage } from './session-events.ts';
 import { deliveredMessage } from './transcript.ts';
-import { defineProjection } from '@mini-harness/sessions/projection';
+import { defineProjection } from '@mini-harness/session-projection';
 import { freezeJson } from '@mini-harness/immutable-json';
 import {
   RequestMessages,
@@ -14,8 +14,8 @@ import {
   type SessionLogPort,
   type SessionLogReader,
   type SessionEntry,
-} from '@mini-harness/sessions/log-api';
-import type { RecordPresentation } from '@mini-harness/sessions/display-record';
+} from '@mini-harness/session-log';
+import type { RecordPresentation } from '@mini-harness/record-presentation';
 
 export { contentDelta, applyContentDelta, type ContentDelta } from './content-delta.ts';
 

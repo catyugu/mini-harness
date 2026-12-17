@@ -23,7 +23,7 @@ test('configured scopes share application resource owners', async (t) => {
   const address = `session:${session.id}` as const;
 
   for (const [name, service] of [
-    ['@catyugu/mini-harness/sessions/host', 'harnessSessions'],
+    ['@catyugu/mini-harness/sessions', 'harnessSessions'],
     ['@catyugu/mini-harness/workspaces/host', 'harnessWorkspaces'],
   ] as const) {
     const slot = expectPresent(root[Context.isolate][service], service + ' application slot');

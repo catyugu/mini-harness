@@ -1,6 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import type { ConversationPort } from '@mini-harness/conversation';
-import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions';
+import type { PluginRecordQuery } from '@mini-harness/sessions';
+import type { SessionLogPort } from '@mini-harness/session-log';
 import { DomainError } from '@mini-harness/operation-error';
 import { waitFor } from '@mini-harness/abort-wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';

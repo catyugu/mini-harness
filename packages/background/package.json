@@ -28,6 +28,7 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/tool-presentation": "workspace:*",
     "@mini-harness/abort-wait": "workspace:*",
-    "@mini-harness/operation-error": "workspace:*"
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/session-log": "workspace:*"
   }
 }

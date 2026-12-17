@@ -61,7 +61,7 @@ async function fixture(
     { id: 'profile-scopes', name: '@catyugu/mini-harness/scopes/profile-scopes' },
     { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
     { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
-    { id: 'sessions', name: '@catyugu/mini-harness/sessions/host' },
+    { id: 'sessions', name: '@catyugu/mini-harness/sessions' },
     { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
     { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
     { id: 'tool-policy', name: '@catyugu/mini-harness/tool-policy/host' },

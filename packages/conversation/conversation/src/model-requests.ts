@@ -1,7 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
 import { recordOwner } from './events.ts';
-import { defineProjection } from '@mini-harness/sessions/projection';
+import { defineProjection } from '@mini-harness/session-projection';
 import { createHash } from 'node:crypto';
 import type {
   ModelAttemptMetrics,
@@ -16,7 +16,7 @@ import {
   type PluginRecord,
   type SessionLogPort,
   type SessionLogReader,
-} from '@mini-harness/sessions/log-api';
+} from '@mini-harness/session-log';
 
 type RequestOrigin = { taskId: string } & ({ purpose: 'step'; step: number } | { purpose: 'summary' });
 type RecordedSettings = Omit<ModelRequestMetadata, 'tools'> & { toolSchema?: string };

@@ -1,4 +1,4 @@
-import { defineProjection } from '@mini-harness/sessions/projection';
+import { defineProjection } from '@mini-harness/session-projection';
 import {
   modelMessages,
   contentDelta,
@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { validateRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
 import type { Plugin } from '@mini-harness/cordis';
 import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
-import { type SessionEntry, type SessionLogReader } from '@mini-harness/sessions/log-api';
+import { type SessionEntry, type SessionLogReader } from '@mini-harness/session-log';
 
 interface AuditedRequest {
   type: 'model-audit/request-replay';

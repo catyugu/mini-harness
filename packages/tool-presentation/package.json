@@ -24,8 +24,8 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/sessions": "workspace:*",
     "@mini-harness/frontend-contribution": "workspace:*",
-    "@mini-harness/image-format": "workspace:*"
+    "@mini-harness/image-format": "workspace:*",
+    "@mini-harness/record-presentation": "workspace:*"
   }
 }

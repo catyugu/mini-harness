@@ -20,7 +20,7 @@ import {
 import { DomainError } from '@mini-harness/operation-error';
 import type { Sessions } from '@mini-harness/sessions';
 import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPublisher } from '@mini-harness/record-presentation';
 import { observeModel, recordModelRequests } from './model-requests.ts';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';

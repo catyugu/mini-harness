@@ -1,4 +1,4 @@
-import { defineProjection } from '@mini-harness/sessions/projection';
+import { defineProjection } from '@mini-harness/session-projection';
 import type { Sessions } from '@mini-harness/sessions';
 import { toolEventAcknowledgements } from './tool-journal.ts';
 import type { Context } from '@mini-harness/cordis';
@@ -9,7 +9,7 @@ import {
   type SessionEntry,
   type SessionLogReader,
   type SessionLogPort,
-} from '@mini-harness/sessions/log-api';
+} from '@mini-harness/session-log';
 import type { NativeUserMessage } from '@mini-harness/llm';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 

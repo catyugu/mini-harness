@@ -9,9 +9,9 @@ import {
   SessionCommitError,
   sessionIdPattern,
   validateOwnership,
-  type SessionRecord,
   type SessionSnapshot,
-} from '@mini-harness/sessions/persistence';
+} from '@mini-harness/session-store';
+import { type SessionRecord } from '@mini-harness/session-data';
 
 export type Identity = Pick<SessionRecord, 'id' | 'workspaceId'>;
 interface Catalog {

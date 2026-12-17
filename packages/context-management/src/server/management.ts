@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPublisher } from '@mini-harness/record-presentation';
 import { transcriptMessage, type ProjectedMessage } from '@mini-harness/conversation';
 import {
   assistantFailed,
@@ -17,8 +17,8 @@ import {
   type ContextReplacement,
   type SessionContext,
 } from '@mini-harness/conversation/model-context';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
-import { defineProjection } from '@mini-harness/sessions/projection';
+import type { SessionLogPort } from '@mini-harness/session-log';
+import { defineProjection } from '@mini-harness/session-projection';
 import type { ContextSettings } from '../shared/state.ts';
 import {
   checkpoint,

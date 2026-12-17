@@ -19,11 +19,12 @@ export type {
   ProjectedMessage,
   ToolPresentationActivity,
 } from './execution-events.ts';
-import type { SessionCreation, LogRecord } from '@mini-harness/sessions';
+import type { SessionCreation } from '@mini-harness/sessions';
+import type { LogRecord } from '@mini-harness/session-log';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { InputPart, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPublisher } from '@mini-harness/record-presentation';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {
   MessageMode,

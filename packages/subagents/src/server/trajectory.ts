@@ -1,5 +1,5 @@
 import { isUserRecord, transcriptMessage, toolExecution } from '@mini-harness/conversation';
-import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import type { SessionLogReader } from '@mini-harness/session-log';
 import type { ToolExecutionFact } from '@mini-harness/tools';
 
 /** One answer is bounded in code, whatever the caller asks for. */

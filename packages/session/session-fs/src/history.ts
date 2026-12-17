@@ -11,13 +11,10 @@ import {
   type Stats,
 } from 'node:fs';
 import { dirname } from 'node:path';
-import { logHeader, checkedEntry, digest, sessionLogVersion } from '@mini-harness/sessions/jsonl';
-import type {
-  SessionEntry,
-  SessionRecord,
-  SessionReader,
-  SessionSnapshot,
-} from '@mini-harness/sessions/persistence';
+import { logHeader, checkedEntry, digest, sessionLogVersion } from '@mini-harness/session-jsonl';
+import type { SessionEntry } from '@mini-harness/session-log';
+import type { SessionRecord } from '@mini-harness/session-data';
+import type { SessionReader, SessionSnapshot } from '@mini-harness/session-store';
 import { syncDirectory } from '@mini-harness/atomic-file';
 
 interface RecordAddress {

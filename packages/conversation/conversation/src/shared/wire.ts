@@ -7,7 +7,7 @@ import {
 } from '@mini-harness/llm';
 import { MessageOriginSchema } from '@mini-harness/input';
 import { messageModes } from './stream.ts';
-import { SessionRecordSchema } from '@mini-harness/sessions/identity';
+import { SessionRecordSchema } from '@mini-harness/session-data';
 export const HistoryPositionSchema = Type.Union([Type.String(), Type.Null()]);
 export const SubmissionTarget = Type.Union([
   Type.Object({ leafId: HistoryPositionSchema }, { additionalProperties: false }),

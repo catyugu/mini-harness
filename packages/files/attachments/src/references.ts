@@ -1,6 +1,6 @@
-import type { SessionEntry } from '@mini-harness/sessions/log-api';
+import type { SessionEntry } from '@mini-harness/session-log';
 import { inputPresentation } from '@mini-harness/conversation';
-import { defineProjection } from '@mini-harness/sessions/projection';
+import { defineProjection } from '@mini-harness/session-projection';
 import { storedFiles } from './shared.ts';
 
 export function originals(entry: SessionEntry | undefined) {

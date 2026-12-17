@@ -4,7 +4,7 @@ import type { ModelOptions } from '@mini-harness/llm';
 import type { RevisionTarget, RunSubmission } from '../index.ts';
 import type { LiveRecord, SessionSummary, SessionSnapshot } from '../shared/stream.ts';
 import type { Observable } from '@mini-harness/ui-runtime';
-import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
+import type { SessionRecord, SessionSearchResult } from '@mini-harness/session-data';
 
 export interface SelectionState {
   workspaceId: string | undefined;

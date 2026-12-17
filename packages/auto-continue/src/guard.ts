@@ -1,5 +1,5 @@
 import { toolExecution, transcriptMessage } from '@mini-harness/conversation';
-import type { SessionEntry } from '@mini-harness/sessions';
+import type { SessionEntry } from '@mini-harness/session-log';
 
 class Prose {
   private fence = '';

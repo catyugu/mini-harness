@@ -2,8 +2,8 @@ import { modelRecord } from '@mini-harness/conversation/model-requests';
 import { contextSplice } from '@mini-harness/conversation/model-context';
 import { toolExecution, transcriptMessage } from '@mini-harness/conversation';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm';
-import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
-import { defineProjection } from '@mini-harness/sessions/projection';
+import type { SessionEntry, SessionLogReader } from '@mini-harness/session-log';
+import { defineProjection } from '@mini-harness/session-projection';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';
 
 type Observation = { id: string; parentId: string | null } & (

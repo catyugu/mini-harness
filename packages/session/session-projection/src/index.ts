@@ -1,67 +1,12 @@
 import { DomainError } from '@mini-harness/operation-error';
-import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
-import type { RecordPresentation, SessionDisplayRecord } from './shared/display-record.ts';
-import type { SessionEntry } from './log-api.ts';
-
-/** Select content explicitly from the event, without interpreting its business meaning. */
-export function displayContent(event: object, display: RecordPresentation): unknown {
-  if (!display.source) return display.content;
-  let value: unknown = event;
-  for (const key of display.source) {
-    if (
-      (typeof key !== 'string' && (typeof key !== 'number' || !Number.isSafeInteger(key) || key < 0)) ||
-      !value ||
-      typeof value !== 'object' ||
-      !Object.hasOwn(value, key)
-    )
-      throw new Error('Invalid record display source');
-    value = (value as Record<string | number, unknown>)[key];
-  }
-  return value;
-}
-
-export function validateRecordPresentation(event: object, display: RecordPresentation) {
-  if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
-  const { owner } = display;
-  if (
-    !owner ||
-    typeof owner.pluginId !== 'string' ||
-    !pluginIdPattern.test(owner.pluginId) ||
-    typeof owner.instanceId !== 'string' ||
-    !ownsRecord(owner.pluginId, owner.instanceId) ||
-    (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
-    typeof display.kind !== 'string' ||
-    !display.kind.trim() ||
-    typeof display.title !== 'string' ||
-    !display.title.trim() ||
-    display.title.length > 140 ||
-    (display.source !== undefined &&
-      (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
-  )
-    throw new Error('Invalid record presentation');
-  displayContent(event, display);
-}
-
-function ownsRecord(pluginId: string, instanceId: string) {
-  if (instanceId === pluginId) return true;
-  const slash = instanceId.indexOf('/');
-  return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
-}
-
-export function displayRecords(entry: SessionEntry): SessionDisplayRecord[] {
-  return (entry.displays ?? []).map((display, index, all) => ({
-    type: 'record',
-    id: display.id ?? (all.length === 1 ? entry.id : entry.id + ':' + index),
-    plugin: display.owner.pluginId,
-    instanceId: display.owner.instanceId,
-    kind: display.kind,
-    title: display.title,
-    content: displayContent(entry, display),
-  }));
-}
+import type { SessionEntry } from '@mini-harness/session-log';
 
 /** The log supplies traversal and caching; each domain owns its deterministic reducer. */
-export interface ProjectionDefinition<State, View, Source = import('./log-api.ts').SessionLogReader> {
+export interface ProjectionDefinition<
+  State,
+  View,
+  Source = import('@mini-harness/session-log').SessionLogReader,
+> {
   source: 'log' | 'branch' | 'branch-log';
   initial(): State;
   apply(state: State, entry: SessionEntry, log: Source): void;
@@ -71,9 +16,9 @@ export interface ProjectionDefinition<State, View, Source = import('./log-api.ts
 export function defineProjection<
   State,
   View,
-  Source extends object = import('./log-api.ts').SessionLogReader,
+  Source extends object = import('@mini-harness/session-log').SessionLogReader,
 >(definition: ProjectionDefinition<State, View, Source>) {
-  type Reader = Source & import('./log-api.ts').SessionLogReader;
+  type Reader = Source & import('@mini-harness/session-log').SessionLogReader;
   const states = new WeakMap<
     Source,
     {
@@ -183,6 +128,10 @@ const branchEntries = defineProjection({
 });
 
 /** Find a record on the selected path without exposing the shared index. */
-export function branchEntry(log: import('./log-api.ts').SessionLogReader, id: string, leafId = log.leafId) {
+export function branchEntry(
+  log: import('@mini-harness/session-log').SessionLogReader,
+  id: string,
+  leafId = log.leafId,
+) {
   return branchEntries(log, leafId).get(id);
 }

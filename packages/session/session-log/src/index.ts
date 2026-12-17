@@ -1,4 +1,4 @@
-import type { RecordPresentation } from './shared/display-record.ts';
+import type { RecordPresentation } from '@mini-harness/record-presentation';
 
 export const entryIdPattern = /^[a-f0-9]{8,64}$/i;
 

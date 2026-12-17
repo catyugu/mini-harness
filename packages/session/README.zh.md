@@ -9,3 +9,11 @@
 | [sessions](sessions/README.zh.md)             | 管理会话身份、祖先关系、历史分支、资源生命周期和删除流程。 |
 | [session-fs](session-fs/README.zh.md)         | 将目录和 JSONL 历史写入磁盘。                              |
 | [session-export](session-export/README.zh.md) | 流式导出可移植会话历史及其引用的原件。                     |
+| `session-data`                                | 会话元数据及其传输格式。                                   |
+| `session-log`                                 | 历史记录及读写端口。                                       |
+| `record-presentation`                         | 记录展示和实时呈现契约。                                   |
+| `session-record-view`                         | 校验展示信息并投影可见记录。                               |
+| `session-store`                               | 可替换的持久化契约及快照校验。                             |
+| `session-jsonl`                               | 文件后端和可移植导出使用的版本化 JSONL 历史编码。          |
+| `session-projection`                          | 会话日志的增量投影。                                       |
+| `session-http`                                | HTTP 适配器及共享端点定义。                                |

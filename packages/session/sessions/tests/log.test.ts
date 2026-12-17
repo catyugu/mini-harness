@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
-import type { SessionHistoryPosition } from '../src/index.ts';
-import { branchEntry, defineProjection, displayRecords } from '../src/projection.ts';
+import type { SessionHistoryPosition } from '@mini-harness/session-log';
+import { branchEntry, defineProjection } from '@mini-harness/session-projection';
+import { displayRecords } from '@mini-harness/session-record-view';
 import { SessionRegistry } from '../src/registry.ts';
-import type { SessionLogReader } from '../src/log-api.ts';
+import type { SessionLogReader } from '@mini-harness/session-log';
 
 async function fixture(t: test.TestContext) {
   const paths = { cwd: process.cwd() };

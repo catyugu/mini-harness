@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/session-http": {
+      "title": "Session UI",
+      "description": "Expose session management and history to the browser."
+    }
+  }
+}

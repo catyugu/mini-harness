@@ -16,7 +16,7 @@
     - id: session-fs
       name: '@catyugu/mini-harness/session-fs'
     - id: sessions
-      name: '@catyugu/mini-harness/sessions/host'
+      name: '@catyugu/mini-harness/sessions'
     - id: attachments
       name: '@catyugu/mini-harness/attachments/host'
     - id: attachment-history

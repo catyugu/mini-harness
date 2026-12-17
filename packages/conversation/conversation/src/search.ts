@@ -1,7 +1,7 @@
 import { transcriptMessage } from './transcript.ts';
-import { defineProjection } from '@mini-harness/sessions/projection';
+import { defineProjection } from '@mini-harness/session-projection';
 import { scheduler } from 'node:timers/promises';
-import type { SessionSearchResult } from '@mini-harness/sessions/identity';
+import type { SessionSearchResult } from '@mini-harness/session-data';
 import type { Sessions } from '@mini-harness/sessions';
 
 const searchMessages = defineProjection({

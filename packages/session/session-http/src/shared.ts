@@ -1,5 +1,5 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
-import { SessionRecordSchema } from './identity.ts';
+import { SessionRecordSchema } from '@mini-harness/session-data';
 const id = { id: Type.String() };
 const empty = Type.Object({}, { additionalProperties: false });
 const diagnostics = Type.Array(Type.Object({ id: Type.String(), message: Type.String() }));

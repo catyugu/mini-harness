@@ -1,0 +1,22 @@
+{
+  "name": "@mini-harness/session-http",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    },
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/abort-wait": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/session-data": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
+  }
+}
