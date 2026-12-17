@@ -597,7 +597,11 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(terminal).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(approvalButton()).toBeEnabled();
-  const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
+  const configured = await page.request.patch(permission, {
+    headers,
+    data: { mode: 'readOnly' },
+    maxRetries: 1,
+  });
   expect(configured.ok()).toBe(true);
   const { promise, resolve } = Promise.withResolvers<void>();
   await page.route(permission, async (route) => {
