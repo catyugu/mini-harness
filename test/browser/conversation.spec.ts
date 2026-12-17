@@ -147,26 +147,24 @@ test('workspace references and uploaded files preserve draft identity and previe
   const isCreate = (request: Request) =>
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/conversations';
   const submissionError = page.locator('#submissionError');
-  async function loseCreateReply(status: 201 | 400) {
-    await page.route(
-      create,
-      async (route) => {
-        const data = route.request().postDataJSON();
-        const options =
-          status === 400
-            ? { postData: { ...data, model: { provider: 'missing', id: 'missing' } } }
-            : undefined;
-        const response = await route.fetch(options);
-        expect(response.status()).toBe(status);
-        if (status === 400) expect(await response.text()).toContain('Unknown model');
-        else {
-          const reused = await route.fetch({ postData: { ...data, messageId: data.messageId + '-other' } });
-          expect(reused.status(), 'a second create cannot use the still-open draft').toBe(409);
-        }
-        await route.abort('connectionreset');
-      },
-      { times: 1 },
-    );
+  // Keep interception stable while session updates triggered by the accepted POST are in flight.
+  const lostReplies = [400, 201];
+  await page.route(create, async (route) => {
+    const status = lostReplies.shift();
+    if (!status) return route.continue();
+    const data = route.request().postDataJSON();
+    const options =
+      status === 400 ? { postData: { ...data, model: { provider: 'missing', id: 'missing' } } } : undefined;
+    const response = await route.fetch(options);
+    expect(response.status()).toBe(status);
+    if (status === 400) expect(await response.text()).toContain('Unknown model');
+    else {
+      const reused = await route.fetch({ postData: { ...data, messageId: data.messageId + '-other' } });
+      expect(reused.status(), 'a second create cannot use the still-open draft').toBe(409);
+    }
+    await route.abort('connectionreset');
+  });
+  async function loseCreateReply() {
     const sent = page.waitForRequest(isCreate);
     await send.click();
     await expect(submissionError).toContainText('Failed to fetch');
@@ -174,7 +172,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   }
 
   await draft.fill('An edit can replace this rejected submission');
-  const rejected = await loseCreateReply(400);
+  const rejected = await loseCreateReply();
   const identity = { references: rejected.references, messageId: rejected.messageId };
   expect(rejected.references.attachments.split(':')[0]).toBe(firstDraft);
   expect(rejected).not.toHaveProperty('draftId');
@@ -184,7 +182,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   expect(mock.requests).toHaveLength(0);
 
   await draft.fill(original);
-  expect(await loseCreateReply(201)).toMatchObject({ ...identity, message: original });
+  expect(await loseCreateReply()).toMatchObject({ ...identity, message: original });
 
   const unsent = 'An edit after acceptance must not be silently discarded';
   await draft.fill(unsent);
