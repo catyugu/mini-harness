@@ -4,7 +4,7 @@ import type { Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { imageMimeType, storedFiles } from './shared.ts';
-import { originalIds } from './references.ts';
+import { originals } from './references.ts';
 import { mountRoutes } from './web.ts';
 
 export default {
@@ -26,23 +26,26 @@ export default {
         }
         if (images.length) return [...content, ...images];
       });
-      scope.on('runs/augment-messages', (entries, { sessionId }) => {
-        const paths = new Set<string>();
-        ctx.harnessSessions.inspectLog(sessionId, (log) => {
-          for (const { entryId } of entries) {
-            if (entryId === undefined) continue;
-            for (const id of originalIds(log.entry(entryId))) {
+      scope.on('runs/project-messages', (entries, { sessionId }) =>
+        ctx.harnessSessions.inspectLog(sessionId, (log) =>
+          entries.map((entry) => {
+            const { entryId, message } = entry;
+            if (!entryId || message.role !== 'user') return entry;
+            const files = originals(log.entry(entryId));
+            if (!files.length) return entry;
+            const images = message.content.filter((part) => part.type === 'image');
+            const lines = files.map(({ name, id, mimeType }) => {
               const path = store.stat(id)?.path;
-              if (path !== undefined) paths.add(path);
-            }
-          }
-        });
-        if (!paths.size) return;
-        const text =
-          'Read-only original uploads (indexed by content ID). Copy into the workspace before editing:\n' +
-          Array.from(paths, (path) => JSON.stringify(path)).join('\n');
-        return [{ message: { role: 'user', timestamp: 0, content: [{ type: 'text', text }] } }, ...entries];
-      });
+              const inline = imageMimeType.test(mimeType) && images.shift()?.mimeType === mimeType;
+              const label = JSON.stringify(name) + (inline ? ' (inline image)' : '');
+              return label + ': ' + (path ? JSON.stringify(path) : 'unavailable');
+            });
+            const text = '\n\nRead-only attachments:\n' + lines.join('\n');
+            const content = [...message.content, { type: 'text' as const, text }];
+            return { ...entry, message: { ...message, content } };
+          }),
+        ),
+      );
     });
   },
 } satisfies Plugin.Object;

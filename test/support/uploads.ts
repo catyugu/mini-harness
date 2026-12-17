@@ -121,6 +121,6 @@ export async function savedInput(ctx: Context, files: UploadFixtureFile[]) {
     key: 'attachments',
     data,
     imageCount: data.filter(({ mimeType }) => mimeType.startsWith('image/')).length,
-    ...(data[0] ? { label: data[0].name, text: data.map(({ name }) => name).join('\n') } : {}),
+    ...(data[0] ? { label: data[0].name } : {}),
   } satisfies InputPart;
 }

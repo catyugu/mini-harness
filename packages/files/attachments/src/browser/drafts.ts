@@ -187,13 +187,13 @@ export function createAttachmentDrafts(ctx: Context, availabilityChanged: (draft
     void Promise.allSettled([draft.opening])
       .then(() => api(draftRoute(id), { method: 'DELETE', keepalive: true }))
       .catch((error) => {
-        if (!signal.aborted) ctx.logger.warn('Could not discard staged files', error);
+        if (!signal.aborted) ctx.logger.warn('Could not close attachment draft', error);
       });
   }
 
   async function reference(id: string) {
     const draft = drafts.get(id);
-    if (!draft || (!draft.items.length && draft.target.sourceEntryId === undefined)) return;
+    if (!draft?.items.length) return;
     if (draft.items.some(({ phase }) => phase.state !== 'ready'))
       throw Object.assign(new Error(failed.en), failed);
     const pending = (draft.reference ??= api(draftRoute(id), { signal })

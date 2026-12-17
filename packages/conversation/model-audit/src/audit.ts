@@ -1,8 +1,9 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import {
-  applyMessagePatch,
   modelMessages,
-  type MessagePatch,
+  contentDelta,
+  applyContentDelta,
+  type ContentDelta,
 } from '@mini-harness/conversation/model-context';
 import { isDeepStrictEqual } from 'node:util';
 import { validateRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
@@ -12,7 +13,7 @@ import { type SessionEntry, type SessionLogReader } from '@mini-harness/sessions
 
 interface AuditedRequest {
   type: 'model-audit/request-replay';
-  messagesPatch?: MessagePatch;
+  messagesPatch?: ReplayPatch;
 }
 
 interface ModelDiagnostic {
@@ -21,39 +22,21 @@ interface ModelDiagnostic {
   message: NativeMessage;
 }
 
-/** Store only the divergent interval of a transformed model context. */
-function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePatch | undefined {
-  let start = 0;
-  while (start < base.length && start < actual.length && isDeepStrictEqual(base[start], actual[start]))
-    start++;
-  if (start === base.length && start === actual.length) return;
-  let endBase = base.length,
-    endActual = actual.length;
-  while (
-    endBase > start &&
-    endActual > start &&
-    isDeepStrictEqual(base[endBase - 1], actual[endActual - 1])
-  ) {
-    endBase--;
-    endActual--;
-  }
-  return { start, deleteCount: endBase - start, insert: actual.slice(start, endActual) };
-}
+type ReplayPatch = { length: number; changes: [number, ContentDelta][] };
 
-function auditRecord(entry: SessionEntry) {
-  if (
-    entry.type !== 'plugin-record' ||
-    entry.category !== 'execution' ||
-    !entry.namespace.startsWith('plugin:')
-  )
-    return;
-  const data = entry.data as AuditedRequest | ModelDiagnostic | undefined;
-  if (data?.type === 'model-audit/request-replay' || data?.type === 'model-audit/diagnostic') return data;
+function messagePatch(base: NativeMessage[], actual: NativeMessage[]): ReplayPatch | undefined {
+  const changes: ReplayPatch['changes'] = [];
+  actual.forEach((message, index) => {
+    if (isDeepStrictEqual(base[index], message)) return;
+    const delta = contentDelta(JSON.stringify(base[index]) ?? '', JSON.stringify(message));
+    if (delta) changes.push([index, delta]);
+  });
+  if (changes.length || base.length !== actual.length) return { length: actual.length, changes };
 }
 
 type AuditEntry =
   | (Extract<NonNullable<ReturnType<typeof modelRecord>>, { type: 'model-request' }> & {
-      messagesPatch?: MessagePatch;
+      messagesPatch?: ReplayPatch;
     })
   | (Omit<ModelDiagnostic, 'type'> & { type: 'diagnostic' } & Pick<SessionEntry, 'id' | 'seq' | 'parentId'>);
 
@@ -61,14 +44,20 @@ const auditProjection = defineProjection({
   source: 'log',
   initial: () => new Map<string, AuditEntry>(),
   apply(entries, entry, log) {
-    const record = auditRecord(entry);
+    if (
+      entry.type !== 'plugin-record' ||
+      entry.category !== 'execution' ||
+      !entry.namespace.startsWith('plugin:')
+    )
+      return;
+    const record = entry.data as AuditedRequest | ModelDiagnostic | undefined;
     if (!record) return;
     if (record.type === 'model-audit/diagnostic') {
       const { id, seq, parentId } = entry;
       entries.set(id, { ...record, type: 'diagnostic', id, seq, parentId });
       return;
     }
-    if (entry.type !== 'plugin-record' || !entry.key) return;
+    if (record.type !== 'model-audit/request-replay' || !entry.key) return;
     const request = modelRecord(log.entry(entry.key));
     if (request?.type === 'model-request')
       entries.set(request.id, {
@@ -88,7 +77,11 @@ export function requestSnapshot(log: SessionLogReader, id: string) {
   if (entry?.type !== 'model-request') throw new Error('Model request not found');
   const { request, parentId, messagesPatch } = entry;
   const messages = modelMessages(log, parentId);
-  if (messagesPatch) applyMessagePatch(messages, messagesPatch);
+  if (messagesPatch) {
+    messages.length = messagesPatch.length;
+    for (const [index, delta] of messagesPatch.changes)
+      messages[index] = JSON.parse(applyContentDelta(JSON.stringify(messages[index]) ?? '', delta));
+  }
   const snapshot = { ...requestSettings(log, request), messages };
   validateRequestSnapshot(snapshot);
   return snapshot;

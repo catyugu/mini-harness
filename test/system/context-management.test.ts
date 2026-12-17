@@ -240,8 +240,10 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   const entry = normal[1];
   assert.ok(entry);
   const prepared = requestSnapshot(log, entry.id);
-  assert.deepEqual(prepared.messages.at(-1), submitted.message);
-  assert.match(JSON.stringify(prepared.messages), /Read-only original uploads/);
+  const projected = prepared.messages.at(-1);
+  assert.ok(projected?.role === 'user');
+  assert.deepEqual(projected.content.slice(0, -1), submitted.message.content);
+  assert.match(JSON.stringify(projected.content.at(-1)), /sample\.png.*inline image/);
   assert.ok(!JSON.stringify(prepared.messages).includes(earlier.data[0]!.id));
   assert.doesNotMatch(JSON.stringify(entry.messagesPatch), /iVBORw0KGgo=/);
   assert.ok(submitted.message.content.some((part) => part.type === 'image'));
@@ -251,7 +253,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   assert.ok(modelContext(log).entries.some(({ entryId }) => entryId === submitted.id));
 });
 
-test('model projection keeps distinct sources for identical messages, even after rewriting', async (t) => {
+test('model projection keeps attachment paths with their message until its content is replaced', async (t) => {
   const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;
   const session = await ctx.harnessSessions.create();
@@ -287,7 +289,7 @@ test('model projection keeps distinct sources for identical messages, even after
   for (const text of ['Check equal sources', 'Check rewritten source']) {
     await sendRun(ctx, session.id, text);
     const prompt = JSON.stringify(mock.requests.at(-1)?.messages);
-    assert.ok(prompt.includes(kept.id));
+    assert.equal(prompt.includes(kept.id), !rewrite);
     assert.ok(!prompt.includes(removed.id));
     assert.match(prompt, rewrite ? /Rewritten/ : /Identical/);
     rewrite = true;
@@ -681,7 +683,7 @@ test('manual compaction preserves message identities and reports usage without m
     requests.map(({ id }) => id),
   );
   assert.equal(requests.at(-1)?.purpose, 'summary');
-  assert.match(JSON.stringify(mock.requests[0]), /Read-only original uploads/);
+  assert.match(JSON.stringify(mock.requests[0]), /Read-only attachments/);
   const summaryAttempt = log.entry(attempts.at(-1)!.id);
   assert.ok(summaryAttempt?.type === 'plugin-record');
   assert.equal(summaryAttempt.namespace, 'runs/model-requests');
@@ -706,7 +708,7 @@ test('manual compaction preserves message identities and reports usage without m
   assert.equal(checkpoint.runId, undefined);
   assert.equal(checkpoint.content, 'Summary of earlier conversation:\n' + checkpointFixture);
   await sendRun(app.runtime.ctx, session.id, 'Continue');
-  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only original uploads/);
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only attachments/);
   assert.deepEqual((await request('/sessions/export', 'POST', { ids: [session.id] })).body.attachments, {
     [part.data[0]!.id]: image.data,
   });

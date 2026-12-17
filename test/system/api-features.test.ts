@@ -269,7 +269,7 @@ test('unbound conversations use the startup directory and read committed uploads
       .filter(({ role }) => role === 'user')
       .map(({ content }) => content)
       .join('\n');
-    const match = /Read-only original uploads[^\n]*\n("(?:[^"\\]|\\.)*")/.exec(prompt);
+    const match = /Read-only attachments:\n"[^"]+": ("(?:[^"\\]|\\.)*")/.exec(prompt);
     assert.ok(match, 'The model must receive only its own original paths');
     path = JSON.parse(match[1]!);
     return { tool: 'read', args: { path } };
@@ -291,7 +291,7 @@ test('unbound conversations use the startup directory and read committed uploads
   const runs = (id: string) => '/sessions/' + id + '/runs';
   const payload = (input = selector) => ({
     target: { leafId: null },
-    message: 'Read attachment',
+    message: '',
     messageId,
     ...input,
   });

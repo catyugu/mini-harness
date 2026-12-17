@@ -456,7 +456,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   );
 
   assert.equal(await sendRun(live, fork.id, 'Continue independently'), 'Mock response');
-  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only original uploads/);
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only attachments/);
   const executionAfterRestart = live.harnessConversation;
   const revision = await executionAfterRestart.revise(fork.id, {
     sourceEntryId: original.inputEntryId,

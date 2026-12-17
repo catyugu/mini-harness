@@ -76,7 +76,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     uploads.request('/sessions/' + session + '/attachments/' + attachment);
   await app.runtime.configuration.update([{ id: 'attachment-input', disabled: true }]);
   await sendRun(ctx, id, 'A different branch without a file');
-  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only original uploads/);
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only attachments/);
   assert.ok(!JSON.stringify(mock.requests.at(-1)).includes(attachment));
   assert.deepEqual(Buffer.from(await (await download(id)).arrayBuffer()), bytes);
 

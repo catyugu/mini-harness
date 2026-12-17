@@ -15,5 +15,5 @@ Cancellation and transfer failures remove partial files. A crash may leave tempo
 ## Profile entries
 
 - `attachments` provides the replaceable store. Without it, [Sessions](../../session/sessions/README.md) still opens, forks and deletes history. Image preparation and complete exports fail explicitly if they need unavailable bytes.
-- `attachment-history` supplies historical previews, authenticated downloads and model input. Only files in the projected request get local paths, not files on other branches or in compacted history.
+- `attachment-history` supplies historical previews, authenticated downloads and model input. File names and read-only paths accompany their user message in the model request. Inline images are marked. A later projection that replaces the content also replaces these annotations.
 - `attachment-input` supplies uploads and draft controls. Disabling it cancels active transfers without disabling historical access, text or `@`.

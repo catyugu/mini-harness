@@ -265,12 +265,12 @@ function mountDrafts(ctx: Context) {
         throw new HttpError('unavailable', 'Original file unavailable: ' + file.name);
     }
     const files = items.map(({ file }) => file);
-    const names = files.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
+    if (!files.length) throw new HttpError('invalid_input', 'Empty attachment draft');
     draft.messageId = messageId;
     return {
       key: contentKey,
       data: files,
-      ...(files.length ? { label: files[0]!.name, text: 'Attachments (upload order):\n' + names } : {}),
+      label: files[0]!.name,
       imageCount: files.filter(({ mimeType }) => imageMimeType.test(mimeType)).length,
     };
   }

@@ -157,10 +157,7 @@ async function runAgent(
     if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
     const { capabilities } = binding;
     const projectMessages = async (entries: readonly ProjectedMessage[], requestSignal: AbortSignal) => {
-      const hooks = [
-        ...ctx.events.listeners('runs/project-messages', target),
-        ...ctx.events.listeners('runs/augment-messages', target),
-      ];
+      const hooks = ctx.events.listeners('runs/project-messages', target);
       const projected = await applyTransforms(hooks, hooks.length ? structuredClone(entries) : entries, {
         ...step,
         signal: requestSignal,

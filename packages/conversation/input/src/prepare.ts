@@ -24,7 +24,7 @@ export function prepareInput(text: unknown, parts: readonly InputPart[] = []) {
     label ??= part.label;
   }
   const prompt = content.filter(Boolean).join('\n\n');
-  if (!prompt && !imageCount) throw new DomainError('invalid_input', 'Invalid message');
+  if (!prompt && !data.size) throw new DomainError('invalid_input', 'Invalid message');
   const original: PreparedMessage = { userText, ...(label ? { label } : {}), ...Object.fromEntries(data) };
   return { text: prompt, imageCount, original };
 }
