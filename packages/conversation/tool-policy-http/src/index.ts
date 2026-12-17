@@ -1,4 +1,4 @@
-import { permissionRemote } from './index.ts';
+import { permissionRemote } from '@mini-harness/tool-policy';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
 import type { ProfileScopes } from '@mini-harness/scopes';

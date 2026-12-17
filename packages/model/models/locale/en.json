@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/models/web": {
+    "@catyugu/mini-harness/models": {
       "title": "Model directory",
       "description": "Publish the provider-independent model catalog and selector."
     }

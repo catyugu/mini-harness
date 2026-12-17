@@ -3,10 +3,6 @@
     "@catyugu/mini-harness/workspaces/host": {
       "title": "Workspaces",
       "description": "Workspace identity and registry"
-    },
-    "@catyugu/mini-harness/workspaces/web": {
-      "title": "Workspace Web",
-      "description": "Expose workspace catalog and directory operations to the browser."
     }
   }
 }

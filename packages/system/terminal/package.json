@@ -12,7 +12,6 @@
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/tools.ts",
     "./approval-policy": "./src/server/risk.ts",
-    "./web-host": "./src/server/web.ts",
     "./frontend/browser": "./src/browser/tool-views.tsx",
     "./frontend/browser/configuration": {
       "types": "./src/browser/configuration.tsx",

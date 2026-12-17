@@ -1,9 +1,9 @@
-import { modelRemote } from '../index.ts';
+import { modelRemote } from './shared.ts';
 import type { Context } from '@mini-harness/cordis';
 import { RemoteStore } from '@mini-harness/ui-runtime';
-import type { ModelsData } from '../client.ts';
-import { en, zh } from './locale.ts';
-import { registerModelControls } from './composer.tsx';
+import type { ModelsData } from './client.ts';
+import { en, zh } from './browser/locale.ts';
+import { registerModelControls } from './browser/composer.tsx';
 
 const setup = async (ctx: Context) => {
   const state = new RemoteStore(ctx.fiber.signal, () => ctx['remote.models'].directory({}));

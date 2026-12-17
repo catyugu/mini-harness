@@ -256,6 +256,21 @@ importers:
         specifier: workspace:*
         version: link:../../plugins/scopes
 
+  packages/agent/skills-http:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/skills':
+        specifier: workspace:*
+        version: link:../../skills
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+
   packages/agent/turn-agent:
     dependencies:
       '@mini-harness/agent':
@@ -979,6 +994,15 @@ importers:
         specifier: workspace:*
         version: link:../tool-display
 
+  packages/conversation/background-http:
+    dependencies:
+      '@mini-harness/background':
+        specifier: workspace:*
+        version: link:../../background
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+
   packages/conversation/client-sessions:
     dependencies:
       '@mini-harness/conversation-http':
@@ -1647,9 +1671,6 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
@@ -1668,6 +1689,21 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+
+  packages/conversation/tool-policy-http:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/tool-policy':
+        specifier: workspace:*
+        version: link:../tool-policy
 
   packages/conversation/transcript-view:
     dependencies:
@@ -1780,6 +1816,21 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/files/files-http:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/files':
+        specifier: workspace:*
+        version: link:../files
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
+
   packages/files/native-file-access:
     dependencies:
       '@mini-harness/cordis':
@@ -1851,6 +1902,18 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools
+
+  packages/model/context-http:
+    dependencies:
+      '@mini-harness/context-management':
+        specifier: workspace:*
+        version: link:../../context-management
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
 
   packages/model/llm:
     dependencies:
@@ -2497,9 +2560,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../platform/operation-error
       '@mini-harness/prompt':
         specifier: workspace:*
         version: link:../agent/prompt
@@ -2594,6 +2654,24 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/system/approval-http:
+    dependencies:
+      '@mini-harness/approval':
+        specifier: workspace:*
+        version: link:../terminal/approval
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+
   packages/system/native-process:
     dependencies:
       '@lydell/node-pty':
@@ -2664,6 +2742,18 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/system/terminal-http:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/terminal':
+        specifier: workspace:*
+        version: link:../terminal
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+
   packages/system/terminal/approval:
     dependencies:
       '@mini-harness/conversation-composer':
@@ -2684,9 +2774,6 @@ importers:
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../../../platform/plugin-config
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../../plugins/scopes
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../../session/session-log
@@ -2708,6 +2795,21 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+
+  packages/system/workspace-http:
+    dependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/frontend-contribution':
+        specifier: workspace:*
+        version: link:../../platform/frontend-contribution
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
 
   packages/tasks:
     dependencies:
@@ -2890,9 +2992,6 @@ importers:
 
   packages/workspaces:
     dependencies:
-      '@mini-harness/abort-wait':
-        specifier: workspace:*
-        version: link:../platform/abort-wait
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
@@ -2905,9 +3004,6 @@ importers:
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../platform/file-lease
-      '@mini-harness/frontend-contribution':
-        specifier: workspace:*
-        version: link:../platform/frontend-contribution
       '@mini-harness/json-file':
         specifier: workspace:*
         version: link:../platform/json-file

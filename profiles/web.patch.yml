@@ -16,7 +16,7 @@
       name: '@catyugu/mini-harness/ui-layout/frontend/browser'
       runtime: browser
     - id: workspace-web
-      name: '@catyugu/mini-harness/workspaces/web'
+      name: '@catyugu/mini-harness/workspace-http'
     - id: sessions-web
       name: '@catyugu/mini-harness/session-http'
     - id: session-export
@@ -30,46 +30,46 @@
       name: '@catyugu/mini-harness/conversation-composer/frontend/browser'
       runtime: browser
     - id: tool-policy-web
-      name: '@catyugu/mini-harness/tool-policy/web'
+      name: '@catyugu/mini-harness/tool-policy-http'
     - id: ui-tool-policy
       name: '@catyugu/mini-harness/tool-policy/frontend/browser'
       runtime: browser
     - id: approval-web
-      name: '@catyugu/mini-harness/approval/web'
+      name: '@catyugu/mini-harness/approval-http'
     - id: ui-approval
       name: '@catyugu/mini-harness/approval/frontend/browser'
       runtime: browser
     - id: context-management-web
-      name: '@catyugu/mini-harness/context-management/web'
+      name: '@catyugu/mini-harness/context-http'
     - id: ui-context-management
       name: '@catyugu/mini-harness/context-management/frontend/browser'
       runtime: browser
     - id: background-web
-      name: '@catyugu/mini-harness/background/web'
+      name: '@catyugu/mini-harness/background-http'
     - id: ui-background
       name: '@catyugu/mini-harness/background/frontend/browser'
       runtime: browser
     - id: files-web
-      name: '@catyugu/mini-harness/files/web'
+      name: '@catyugu/mini-harness/files-http'
     - id: ui-files
       name: '@catyugu/mini-harness/files/frontend/browser'
       runtime: browser
     - id: questions
       name: '@catyugu/mini-harness/questions'
     - id: terminal-web
-      name: '@catyugu/mini-harness/terminal/web-host'
+      name: '@catyugu/mini-harness/terminal-http'
     - id: ui-terminal
       name: '@catyugu/mini-harness/terminal/frontend/browser'
       runtime: browser
     - id: skills-web
-      name: '@catyugu/mini-harness/skills/web'
+      name: '@catyugu/mini-harness/skills-http'
     - id: ui-skills
       name: '@catyugu/mini-harness/skills/frontend/browser'
       runtime: browser
     - id: settings
       name: '@catyugu/mini-harness/settings'
     - id: model-admin
-      name: '@catyugu/mini-harness/models/web'
+      name: '@catyugu/mini-harness/models'
     - id: provider-admin
       name: '@catyugu/mini-harness/provider-pi/web'
     - id: plugins

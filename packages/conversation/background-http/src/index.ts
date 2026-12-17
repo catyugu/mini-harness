@@ -1,4 +1,4 @@
-import { backgroundRemote } from '../index.ts';
+import { backgroundRemote } from '@mini-harness/background';
 import type { Context, Plugin } from '@mini-harness/cordis';
 
 export default {

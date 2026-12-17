@@ -11,7 +11,6 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/host.ts",
-    "./web": "./src/server/web.ts",
     "./frontend/browser": "./src/browser/context-panel.tsx",
     "./frontend/browser/configuration": {
       "types": "./src/browser/configuration.tsx",

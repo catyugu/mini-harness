@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import type { ModelChoice, ModelSelection, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
 import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
-import type { ModelDirectory } from '../index.ts';
+import type { ModelDirectory } from '../shared.ts';
 import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots';
 import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
 

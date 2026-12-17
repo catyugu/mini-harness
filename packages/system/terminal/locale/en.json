@@ -4,10 +4,6 @@
       "title": "Terminal",
       "description": "Run commands and persistent interactive terminals with the host user’s permissions."
     },
-    "@catyugu/mini-harness/terminal/web-host": {
-      "title": "Terminal API",
-      "description": "Expose available shell interpreters."
-    },
     "ui-terminal": {
       "title": "Terminal UI",
       "description": "Inspect and interact with persistent terminals in the browser."

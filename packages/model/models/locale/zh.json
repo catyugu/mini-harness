@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/models/web": {
+    "@catyugu/mini-harness/models": {
       "title": "模型目录",
       "description": "发布与提供方实现无关的模型目录和选择器。"
     }

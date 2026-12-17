@@ -11,11 +11,9 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
-    "./web": "./src/web.ts",
     "./frontend/browser": "./src/browser/permission-controls.ts"
   },
   "dependencies": {
-    "@mini-harness/scopes": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "react": "19.3.1",

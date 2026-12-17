@@ -15,7 +15,6 @@
       "default": "./src/shared/navigation.ts"
     },
     "./host": "./src/server/workspaces.ts",
-    "./web": "./src/server/web.ts",
     "./frontend/browser": "./src/browser/workspaces.ts",
     "./client": "./src/browser/client.ts"
   },
@@ -26,10 +25,8 @@
     "react": "19.3.1",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/abort-wait": "workspace:*",
     "@mini-harness/environment": "workspace:*",
     "@mini-harness/file-lease": "workspace:*",
-    "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/json-file": "workspace:*",
     "@mini-harness/operation-error": "workspace:*"
   }

@@ -1,4 +1,4 @@
-import { skillsRemote } from '../index.ts';
+import { skillsRemote } from '@mini-harness/skills';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
 import type { RoutePort } from '@mini-harness/transport';

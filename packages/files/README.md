@@ -10,5 +10,6 @@ The file provider decides how to access a path. Tools, the file tree and preview
 | [files](files/README.md)               | Makes files available to agent tools and the browser tree.                                                                |
 | [file-upload](file-upload/README.md)   | Standalone streaming transport, temporary files, and receipts.                                                            |
 | [file-preview](file-preview/README.md) | Defines preview resources and serves read-only content. The [browser view](../client/file-preview/README.md) displays it. |
+| [files-http](files-http/README.md)     | Serves workspace tree and search requests using the active file service; it does not open or modify files itself.         |
 
 For original storage, drafts and history, see the [attachments group](../attachments/README.md).

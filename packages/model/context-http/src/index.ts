@@ -1,4 +1,4 @@
-import { contextRemote } from '../index.ts';
+import { contextRemote } from '@mini-harness/context-management';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport';
 

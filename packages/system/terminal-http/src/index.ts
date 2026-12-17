@@ -1,4 +1,4 @@
-import { terminalRemote } from '../index.ts';
+import { terminalRemote } from '@mini-harness/terminal';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport';
 
