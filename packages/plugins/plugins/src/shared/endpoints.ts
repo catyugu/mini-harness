@@ -4,7 +4,7 @@ import {
   Type,
   type Remote,
   type Static,
-} from '@mini-harness/transport/endpoint';
+} from '@mini-harness/transport/shared';
 const text = Type.Union([
   Type.String(),
   Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) }),

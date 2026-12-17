@@ -66,4 +66,11 @@ export function parseOutput<E extends Endpoint>(contract: E, value: unknown): Ou
   return value;
 }
 
-export { defineRemoteService, type Remote } from './remote.ts';
+export {
+  defineRemoteService,
+  type Remote,
+  RemoteProviderSchema,
+  readRemoteSignature,
+  remoteSignature,
+  type RemoteProvider,
+} from './shared/remote.ts';

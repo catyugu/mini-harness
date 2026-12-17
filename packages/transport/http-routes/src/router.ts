@@ -2,15 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { FiberState, Service, type Context, type Fiber } from '@mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
-import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './index.ts';
-import { json } from './http.ts';
+import {
+  HttpError,
+  HttpReply,
+  type EndpointHandler,
+  type RouteHandler,
+  type RoutePort,
+} from '@mini-harness/transport';
+import { json } from '@mini-harness/transport';
 import {
   RemoteProviderSchema,
   remoteSignature,
   readRemoteSignature,
   type RemoteProvider,
-} from './shared/remote.ts';
-import { Check, queryInput, type Endpoint, type Remote } from './shared/endpoint.ts';
+} from '@mini-harness/transport/shared';
+import { Check, queryInput, type Endpoint, type Remote } from '@mini-harness/transport/shared';
 
 function eventStream(res: ServerResponse) {
   function start() {

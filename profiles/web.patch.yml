@@ -1,8 +1,10 @@
 - insert:
     - id: core:transport
-      name: '@catyugu/mini-harness/transport/runtime'
+      name: '@catyugu/mini-harness/http-routes'
+    - id: core:projection-notices
+      name: '@catyugu/mini-harness/projection-notices'
     - id: core:web-auth
-      name: '@catyugu/mini-harness/web-app/web-authentication'
+      name: '@catyugu/mini-harness/web-credential'
     - id: core:web-server
       name: '@catyugu/mini-harness/web-app'
     - id: core:renderer

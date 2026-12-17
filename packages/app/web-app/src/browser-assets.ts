@@ -1,15 +1,15 @@
-import { Type, Check } from '@mini-harness/transport/endpoint';
+import { Type, Check } from '@mini-harness/transport/shared';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
 import { resolveModule } from '@mini-harness/module-resolution';
-import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
+import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/plugin-config';
 
-export const publicRoot = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/public'));
+export const publicRoot = fileURLToPath(new URL('../public/', import.meta.url));
 export const mimeTypes = new Map([
   ['.avif', 'image/avif'],
   ['.css', 'text/css'],

@@ -1,5 +1,5 @@
 import type { WorkspaceRecord } from '../index.ts';
-import type { OutputOf } from '@mini-harness/transport/endpoint';
+import type { OutputOf } from '@mini-harness/transport/shared';
 import type { workspaceRemote } from '../index.ts';
 
 export type DirectoryListing = OutputOf<typeof workspaceRemote.endpoints.directories>;

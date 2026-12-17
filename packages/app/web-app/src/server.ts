@@ -2,7 +2,7 @@ import {
   bootstrapEndpoint,
   shutdownEndpoint,
   type BrowserProfile,
-} from '@mini-harness/transport/client-bootstrap';
+} from '@mini-harness/browser-profile/shared';
 import { DomainError } from '@mini-harness/operation-error';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {
@@ -20,7 +20,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Context, Fiber } from '@mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
-import { json } from '@mini-harness/transport/http';
+import { json } from '@mini-harness/transport';
 import { isDeepStrictEqual } from 'node:util';
 import {
   browserBuild,
@@ -91,8 +91,6 @@ export function webServer(
   });
   const upgrades = ctx.harnessUpgrades;
   const build = browserBuild(ctx.harnessProfile.file, libraries);
-  const bootstrapUrl = build.imports['@catyugu/mini-harness/web-app/bootstrap'];
-  if (!bootstrapUrl) throw new Error('Missing browser bootstrap');
   const importMap = JSON.stringify({ imports: build.imports }).replaceAll('<', '\\u003c');
   const sharedStyles = [...build.styles]
     .map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">')
@@ -192,8 +190,7 @@ export function webServer(
           }
           const page = template
             .replace('<html lang="en">', '<html lang="en"' + themeAttribute + '>')
-            .replace('EDITOR_STYLE_NONCE', nonce)
-            .replace('BOOTSTRAP_URL', bootstrapUrl)
+            .replaceAll('PAGE_NONCE', nonce)
             .replace('<!-- MINI_HARNESS_SHARED_STYLES -->', sharedStyles)
             .replace(
               '<!-- MINI_HARNESS_IMPORT_MAP -->',

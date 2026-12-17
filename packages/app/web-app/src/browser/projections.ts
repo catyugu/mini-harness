@@ -1,5 +1,5 @@
 import { Service, type Fiber } from '@mini-harness/cordis';
-import type { ProjectionNotice } from '@mini-harness/transport/projection-notice';
+import type { ProjectionNotice } from '@mini-harness/projection-notices/shared';
 import type { BrowserProjection, BrowserProjectionPort } from '@mini-harness/ui-runtime';
 
 /** Features own snapshots; the runtime only routes invalidation notices to live owners. */

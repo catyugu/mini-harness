@@ -1,4 +1,4 @@
-import type { Remote } from '@mini-harness/transport/endpoint';
+import type { Remote } from '@mini-harness/transport/shared';
 import { api, RemoteError } from '@mini-harness/transport/client';
 import {
   decodeText,

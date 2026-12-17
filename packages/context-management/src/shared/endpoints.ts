@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/shared';
 import { ModelChoiceSchema } from '@mini-harness/llm';
 import { ConfigSchema } from './state.ts';
 const tokens = Type.Object({

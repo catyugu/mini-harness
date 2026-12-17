@@ -24,7 +24,7 @@ import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { readEventsUntil } from '../test/support/runs.ts';
-import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
+import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation-stream';
 import {
   createFixturePaths,
@@ -108,8 +108,15 @@ async function checkWeb({ cli, paths }: InstalledPackage, verify?: (web: Install
     assert.equal((await request(layout.styles[0])).status, 200);
     const page = await request('/');
     assert.equal(page.status, 200);
-    const script = /<script type="module" src="([^"]+)"><\/script>/.exec(await page.text())?.[1];
-    assert.ok(script?.startsWith('/plugin-assets/'));
+    const html = await page.text();
+    const startup = /<script type="module" nonce="([^"]+)">([\s\S]*?)<\/script>/.exec(html);
+    assert.ok(startup && page.headers.get('content-security-policy')?.includes("'nonce-" + startup[1] + "'"));
+    const entry = /from ['"]([^'"]+)['"]/.exec(startup[2]!)?.[1];
+    assert.equal(entry, '@catyugu/mini-harness/web-app/client');
+    const map = /<script type="importmap" nonce="[^"]+">([^<]+)<\/script>/.exec(html);
+    assert.ok(map);
+    const script = JSON.parse(map[1]!).imports[entry!] as string;
+    assert.ok(script.startsWith('/plugin-assets/'));
     assert.equal((await request(script!)).status, 200);
 
     await verify?.({ origin, token, request });
@@ -489,7 +496,7 @@ async function checkExamples(installation: InstalledPackage) {
       ready: true,
       credential: true,
     });
-    const bootstrap: import('@mini-harness/transport/client-bootstrap').BrowserBootstrap = await (
+    const bootstrap: import('@mini-harness/browser-profile/shared').BrowserBootstrap = await (
       await get('/api/bootstrap')
     ).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));

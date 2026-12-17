@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { linkSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
+import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
 import { fixture, editConfiguration } from '../support/api-fixture.ts';
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {

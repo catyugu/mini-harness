@@ -4,7 +4,7 @@ import { Context, Service } from '@mini-harness/cordis';
 import { browserModules } from '../src/browser/modules.ts';
 import { BrowserProjections } from '../src/browser/projections.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime';
-import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/shared';
 
 test('browser invalidations isolate failed projections and dispose independently', async () => {
   const ctx = new Context();

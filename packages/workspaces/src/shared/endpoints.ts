@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/shared';
 import type { Static } from 'typebox';
 export const WorkspaceRecordSchema = Type.Object({
   id: Type.String(),

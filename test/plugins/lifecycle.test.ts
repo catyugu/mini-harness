@@ -276,8 +276,7 @@ test('disabled malformed plugins remain valid while actual activation failures r
     headers: { Authorization: 'Bearer ' + restored.ctx.harnessWeb.token },
   });
   assert.equal(response.status, 200);
-  const bootstrap: import('@mini-harness/transport/client-bootstrap').BrowserBootstrap =
-    await response.json();
+  const bootstrap: import('@mini-harness/browser-profile/shared').BrowserBootstrap = await response.json();
   assert.ok(!bootstrap.ui.some(({ id }) => id === 'fails-to-start'));
   assert.equal(restored.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
   await restored.configuration.update([{ id: 'fails-to-start', disabled: true }]);
@@ -482,7 +481,7 @@ test('remote exposure is atomic and provider revocation drains accepted work', a
   const trace = join(paths.home, 'remote-trace');
   const shared = `
 import { appendFileSync } from 'node:fs';
-import { defineRemoteService, endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type } from '@catyugu/mini-harness/transport/shared';
 const contract = defineRemoteService('remote.fixture/probe', {
   read: endpoint({ method: 'GET', path: '/api/extensions/remote-probe/read', input: Type.Object({ value: Type.String() }), output: Type.Object({ value: Type.String() }) }),
   wait: endpoint({ method: 'POST', path: '/api/extensions/remote-probe/wait', input: Type.Object({}), output: Type.Object({}) }),

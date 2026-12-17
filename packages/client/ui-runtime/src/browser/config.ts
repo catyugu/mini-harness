@@ -3,9 +3,9 @@ import { deepEqual } from '@mini-harness/cosmokit';
 import { Type, type Static, type TObject } from 'typebox';
 import { Check } from 'typebox/value';
 import { pluginEntryFiber } from '@mini-harness/cordis-loader';
-import type { PublicPluginConfig } from '@mini-harness/transport/client-bootstrap';
-import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';
-import { configurationRemote } from '@mini-harness/transport/configuration';
+import type { PublicPluginConfig } from '@mini-harness/browser-profile/shared';
+import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/plugin-configuration/shared';
+import { configurationRemote } from '@mini-harness/plugin-configuration/shared';
 import { RemoteError } from '@mini-harness/transport/client';
 import { createNotifier, type Observable } from './observable.ts';
 

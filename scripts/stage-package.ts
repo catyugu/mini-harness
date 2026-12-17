@@ -18,7 +18,7 @@ const { name, version, description, license, type, engines, dependencies, reposi
 resolveImports('dist', name, workspace);
 const inputs: Record<string, string> = {};
 const entries = [];
-for (const { name: owner, directory, exports = {} } of workspace.values()) {
+for (const { name: owner, directory, exports = {}, files = [] } of workspace.values()) {
   for (const [key, entry] of Object.entries(exports)) {
     const specifier = installedAddress(owner, key);
     const address = name + specifier.slice(1);
@@ -38,6 +38,10 @@ for (const { name: owner, directory, exports = {} } of workspace.values()) {
       const source = join(directory, resource);
       cpSync(source, join('dist', source), { recursive: true });
     }
+  }
+  for (const asset of files) {
+    const source = join(directory, asset);
+    cpSync(source, join('dist', source), { recursive: true });
   }
   const notices = directory.startsWith('vendor/')
     ? ['LICENSE', 'README.md']

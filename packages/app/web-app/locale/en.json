@@ -1,9 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/web-app/web-authentication": {
-      "title": "Web authentication",
-      "description": "Issue and manage the browser access credential."
-    },
     "@catyugu/mini-harness/web-app": {
       "title": "Web server",
       "description": "Serve browser assets and application HTTP requests."

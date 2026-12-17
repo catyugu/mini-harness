@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { defineRemoteService, endpoint, type Remote } from './endpoint.ts';
+import { defineRemoteService, endpoint, type Remote } from '@mini-harness/transport/shared';
 
 const fields = Type.Record(Type.String(), Type.Unknown());
 export const ConfigSnapshotSchema = Type.Object(

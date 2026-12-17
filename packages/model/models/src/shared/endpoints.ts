@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/shared';
 import { ModelChoiceSchema, ModelSummarySchema } from '@mini-harness/llm';
 
 export const ModelDirectorySchema = Type.Object({

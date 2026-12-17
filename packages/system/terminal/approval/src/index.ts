@@ -1,7 +1,7 @@
 import type { LocalizedText } from '@mini-harness/localized-text';
 import type { ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
-import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/shared';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 
 export interface ApprovalRequest {

@@ -1,4 +1,4 @@
-import type { Static } from '@mini-harness/transport/endpoint';
+import type { Static } from '@mini-harness/transport/shared';
 import type { Context } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { defineConfig } from '@mini-harness/plugin-config';

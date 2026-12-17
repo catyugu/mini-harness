@@ -7,6 +7,7 @@ export type WorkspaceEntry = string | Partial<Record<'types' | 'browser' | 'node
 export interface WorkspaceManifest {
   name: string;
   exports?: Record<string, WorkspaceEntry>;
+  files?: string[];
   dependencies?: Record<string, string>;
 }
 

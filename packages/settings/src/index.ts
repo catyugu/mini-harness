@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { endpoint, Type } from '@mini-harness/transport/shared';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 
 export const patchSettings = endpoint({

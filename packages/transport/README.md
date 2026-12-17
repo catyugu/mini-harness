@@ -2,13 +2,13 @@
 
 English | [中文](README.zh.md)
 
-The Web bundle loads `@catyugu/mini-harness/transport/runtime`. [Web App](../app/web-app/README.md) owns the listener and authentication. Inject `harnessRoutes`, `harnessUpgrades` or `harnessChanges` for routing, upgrades or revision notices. Import Host contracts from `@catyugu/mini-harness/transport`.
+Use `@catyugu/mini-harness/transport/shared` for wire contracts. The Web bundle loads [HTTP routes](http-routes/README.md) for `harnessRoutes` and `harnessUpgrades`, and [projection notices](projection-notices/README.md) for `harnessChanges`. [Web App](../app/web-app/README.md) listens and checks the credential.
 
 ## Declare an endpoint once
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+import { endpoint, Type } from '@catyugu/mini-harness/transport/shared';
 
 export const status = endpoint({
   method: 'GET',
@@ -28,6 +28,6 @@ Caller Fiber disposal stops admission, cancels and waits for accepted handlers, 
 
 ## Browser boundary
 
-Web App's `packages/app/web-app/src/browser/main.ts` consumes `GET /api/bootstrap` and dispatches `/api/changes` to projection owners. `public/index.html` in that package is the HTML shell. Domain revisions are process-local invalidations, not recoverable feature data. Refetch the owner's snapshot after a change.
+Web App's `packages/app/web-app/src/client.ts` consumes `GET /api/bootstrap` and dispatches `/api/changes` to projection owners. `public/index.html` in that package is the HTML shell. Domain revisions are process-local invalidations, not recoverable feature data. Refetch the owner's snapshot after a change.
 
 Share the endpoint descriptor with `remoteCall` or `stream` from `@catyugu/mini-harness/transport/client`. For a complete remote service, use `defineRemoteService` and `harnessRoutes.expose`. Injection checks the contract; a provider token rejects stale calls after replacement but is not a credential. Connection loss retires the projected provider. See [transport flow](../../docs/subsystems/transport.md).

@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { endpoint } from './endpoint.ts';
+import { endpoint } from '@mini-harness/transport/shared';
 export const ProjectionNoticeSchema = Type.Union([
   Type.Object({
     type: Type.Literal('snapshot'),

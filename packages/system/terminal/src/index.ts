@@ -4,7 +4,7 @@ import {
   Type,
   type OutputOf,
   type Remote,
-} from '@mini-harness/transport/endpoint';
+} from '@mini-harness/transport/shared';
 import { publicConfigSchema } from '@mini-harness/plugin-config';
 import type { ApprovalRequest } from '@mini-harness/approval';
 

@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+import { endpoint, Type } from '@catyugu/mini-harness/transport/shared';
 export const ConfigSchema = Type.Object(
   {
     author: Type.String({ default: 'Local', 'x-public': true }),

@@ -1,6 +1,5 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
-import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared/endpoint.ts';
-import type { ProjectionPort } from './projections.ts';
+import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared.ts';
 import type { RemoteProvider } from './shared/remote.ts';
 
 import { DomainError, type ErrorCode } from '@mini-harness/operation-error';
@@ -118,11 +117,15 @@ export interface UpgradePort {
 declare module '@mini-harness/cordis' {
   interface Context {
     harnessRoutes: RoutePort;
-    harnessChanges: ProjectionPort;
     harnessNetwork: NetworkPort;
     harnessUpgrades: UpgradePort;
   }
   interface Events {
     'transport/services-changed'(): void;
   }
+}
+
+export function json(res: ServerResponse, code: number, data: unknown) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(data));
 }

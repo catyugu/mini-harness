@@ -9,14 +9,13 @@ import {
   type InputOf,
   type OutputOf,
   type Remote,
-} from '../shared/endpoint.ts';
+} from './shared.ts';
 import {
   RemoteProviderSchema,
   readRemoteSignature,
   remoteSignature,
   type RemoteProvider,
-} from '../shared/remote.ts';
-import { changesEndpoint, type ProjectionNotice } from '../shared/projection-notice.ts';
+} from './shared/remote.ts';
 
 /** The one instruction a browser without a live credential can act on. */
 const recovery = 'Run mini-harness status in a terminal and open the address it prints.';
@@ -229,29 +228,4 @@ function decode<E extends Endpoint>(contract: E, text: string): OutputOf<E> {
     throw new InvalidResponse('Invalid JSON response: ' + contract.path);
   }
   return parseOutput(contract, value);
-}
-
-/** The transport owns the connection and retry policy; consumers own notice handling. */
-export async function observeChanges(
-  signal: AbortSignal,
-  dispatch: (notice: ProjectionNotice) => void | Promise<void>,
-  disconnected?: () => void | Promise<void>,
-) {
-  let backoff = 300;
-  while (!signal.aborted) {
-    try {
-      const connectedAt = performance.now();
-      for await (const event of stream(changesEndpoint, {}, signal)) await dispatch(event);
-      if (performance.now() - connectedAt > 10000) backoff = 300;
-    } catch (error) {
-      if (signal.aborted) break;
-      if (error instanceof AuthenticationError) {
-        await disconnected?.();
-        throw error;
-      }
-    }
-    if (!signal.aborted) await disconnected?.();
-    await wait(backoff, signal);
-    backoff = Math.min(5000, backoff * 2);
-  }
 }

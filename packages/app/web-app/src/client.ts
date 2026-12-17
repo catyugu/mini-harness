@@ -1,8 +1,9 @@
 import { Context, Service } from '@mini-harness/cordis';
-import { AuthenticationError, call, observeChanges, setCredential } from '@mini-harness/transport/client';
-import { browserModules } from './modules.ts';
-import { BrowserProjections } from './projections.ts';
-import { bootstrapEndpoint, type BrowserProfile } from '@mini-harness/transport/client-bootstrap';
+import { AuthenticationError, call, setCredential } from '@mini-harness/transport/client';
+import { observeChanges } from '@mini-harness/projection-notices/client';
+import { browserModules } from './browser/modules.ts';
+import { BrowserProjections } from './browser/projections.ts';
+import { bootstrapEndpoint, type BrowserProfile } from '@mini-harness/browser-profile/shared';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
 /** A hash-only navigation does not reload ESM modules. Recover by reloading with the new credential. */
@@ -113,15 +114,17 @@ async function boot() {
   }
 }
 
-// Credential recovery is owned by the page, including when boot rejects authentication.
-acceptTokenFromUrl();
-window.addEventListener('hashchange', () => {
-  if (acceptTokenFromUrl()) location.reload();
-});
+export function start() {
+  // Credential recovery is owned by the page, including when boot rejects authentication.
+  acceptTokenFromUrl();
+  window.addEventListener('hashchange', () => {
+    if (acceptTokenFromUrl()) location.reload();
+  });
 
-void boot().catch((error: Error) => {
-  const status = document.getElementById('startupStatus');
-  if (!status) return;
-  status.hidden = false;
-  status.textContent = error.message;
-});
+  void boot().catch((error: Error) => {
+    const status = document.getElementById('startupStatus');
+    if (!status) return;
+    status.hidden = false;
+    status.textContent = error.message;
+  });
+}

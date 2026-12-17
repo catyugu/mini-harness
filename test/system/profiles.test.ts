@@ -83,7 +83,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const web = app.ctx.harnessWeb;
     const base = 'http://127.0.0.1:' + (await web.listen(0));
     const readBootstrap = async (): Promise<
-      import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
+      import('@mini-harness/browser-profile/shared').BrowserBootstrap
     > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
     assert.equal(loader.get('layout'), undefined);

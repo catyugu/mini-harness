@@ -11,7 +11,7 @@ import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { sha256 } from '@mini-harness/content-digest';
 import { HttpError, requestClient, type RouteRequest } from '@mini-harness/transport';
-import { Check, Type } from '@mini-harness/transport/endpoint';
+import { Check, Type } from '@mini-harness/transport/shared';
 import { draftBase, uuidSchema, targetSchema, type AttachmentTarget } from './shared.ts';
 import { contentKey, storedFiles, type StoredFile } from '@mini-harness/attachment-references/shared';
 

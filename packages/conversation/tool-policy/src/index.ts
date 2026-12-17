@@ -4,7 +4,7 @@ import {
   Type,
   type Static,
   type Remote,
-} from '@mini-harness/transport/endpoint';
+} from '@mini-harness/transport/shared';
 
 export const ConversationPermissionSchema = Type.Enum(['normal', 'readOnly']);
 export type ConversationPermission = Static<typeof ConversationPermissionSchema>;

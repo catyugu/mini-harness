@@ -4,7 +4,7 @@ import {
   Type,
   type Static,
   type Remote,
-} from '@mini-harness/transport/endpoint';
+} from '@mini-harness/transport/shared';
 import type { ToolUpdate } from '@mini-harness/tools';
 import { taskStates } from '@mini-harness/tasks';
 import { TextPartSchema } from '@mini-harness/llm';

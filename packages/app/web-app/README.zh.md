@@ -2,13 +2,13 @@
 
 [English](README.md) | 中文
 
-Web 补丁启用 `core:web-server`，由它管理监听器、公开资源、经过认证的协议升级和状态网址。独立的认证插件为每次 Host 启动生成随机凭据，在 Web 重新激活时继续使用。[传输层](../../transport/README.zh.md)负责路由、升级处理器及修订通知。
+Web 补丁启用 `core:web-server`，由它管理监听器、公开资源、经过认证的协议升级和状态网址。独立的认证插件为每次 Host 启动生成随机凭据，在 Web 重新激活时继续使用。[HTTP 路由](../../transport/http-routes/README.zh.md)负责路由和升级处理器；[投影通知](../../transport/projection-notices/README.zh.md)维护修订号。
 
 ## 启动
 
 模块声明 `--port`、`--no-open` 和 `--detached`。端口覆盖只对本次启动有效。Web 负责监听和打开浏览器，Host 启动独立子进程并等待就绪，不向日志写入浏览器凭据。Web 在 Profile 事务中校验浏览器声明。Headless 不挂载 Web。
 
-HTML 外壳是 `public/index.html`。`src/browser/main.ts` 中的引导代码从网址片段取出令牌，交给传输层，清除片段并启动浏览器端的 Cordis 依赖图。它通过 `src/browser/projections.ts` 分发通知。只有私有构建清单列出的分块、样式和资源可以对外提供。
+HTML 外壳是 `public/index.html`。`src/client.ts` 中的引导代码从网址片段取出令牌，交给传输层，清除片段并启动浏览器端的 Cordis 依赖图。它通过 `src/browser/projections.ts` 分发通知。只有私有构建清单列出的分块、样式和资源可以对外提供。
 
 ## 浏览器资源
 

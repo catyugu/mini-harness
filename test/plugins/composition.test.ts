@@ -65,7 +65,7 @@ export function apply(ctx) {
     paths.plugins,
     'greeting-route',
     `
-import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+import { endpoint, Type } from '@catyugu/mini-harness/transport/shared';
 export const inject = ['exampleGreeting', 'harnessRoutes'];
 const hello = endpoint({
   method: 'GET',

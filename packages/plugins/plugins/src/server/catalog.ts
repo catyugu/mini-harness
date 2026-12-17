@@ -1,5 +1,5 @@
 import { pluginRemote } from '../shared/endpoints.ts';
-import { Type, Check } from '@mini-harness/transport/endpoint';
+import { Type, Check } from '@mini-harness/transport/shared';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';

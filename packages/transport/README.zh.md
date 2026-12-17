@@ -2,13 +2,13 @@
 
 [English](README.md) | 中文
 
-Web 组合加载 `@catyugu/mini-harness/transport/runtime`。[Web 应用](../app/web-app/README.zh.md)负责监听与认证。按需注入 `harnessRoutes`、`harnessUpgrades` 或 `harnessChanges`，分别注册路由、升级处理或修订通知。Host 契约从 `@catyugu/mini-harness/transport` 导入。
+使用 `@catyugu/mini-harness/transport/shared` 描述线协议。Web 组合加载[HTTP 路由](http-routes/README.zh.md)以提供 `harnessRoutes` 与 `harnessUpgrades`；[投影通知](projection-notices/README.zh.md)提供 `harnessChanges`。[Web 应用](../app/web-app/README.zh.md)监听请求并检查凭据。
 
 ## 只声明一次端点
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+import { endpoint, Type } from '@catyugu/mini-harness/transport/shared';
 
 export const status = endpoint({
   method: 'GET',
@@ -28,6 +28,6 @@ export function apply(ctx: Context) {
 
 ## 浏览器边界
 
-Web 应用的 `packages/app/web-app/src/browser/main.ts` 读取 `GET /api/bootstrap`，并把 `/api/changes` 分派给投影所有者。该包的 `public/index.html` 只提供 HTML 外壳。域修订号是进程内的失效通知，不能用来恢复业务数据。收到更改后重新获取所有者的快照。
+Web 应用的 `packages/app/web-app/src/client.ts` 读取 `GET /api/bootstrap`，并把 `/api/changes` 分派给投影所有者。该包的 `public/index.html` 只提供 HTML 外壳。域修订号是进程内的失效通知，不能用来恢复业务数据。收到更改后重新获取所有者的快照。
 
 把同一个端点描述交给 `@catyugu/mini-harness/transport/client` 的 `remoteCall` 或 `stream`。完整远程服务使用 `defineRemoteService` 和 `harnessRoutes.expose`。注入时检查契约，提供者令牌可在替换后拒绝旧调用，但不是认证凭据。连接中断后投影的提供者退出。参见[传输流程](../../docs/subsystems/transport.zh.md)。

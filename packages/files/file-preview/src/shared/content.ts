@@ -1,5 +1,5 @@
 import { extension } from '@mini-harness/workspaces';
-import type { Static } from '@mini-harness/transport/endpoint';
+import type { Static } from '@mini-harness/transport/shared';
 import type { PreviewContentSchema } from './endpoints.ts';
 
 export type PreviewContent = Static<typeof PreviewContentSchema>;

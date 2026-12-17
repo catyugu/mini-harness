@@ -5,7 +5,7 @@ import { configurationFields } from '@mini-harness/plugin-config';
 import { entryAddress } from '@mini-harness/scopes';
 import { ValidationError, type Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
-import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';
+import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/plugin-configuration/shared';
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || isJsExpr(value))

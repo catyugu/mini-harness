@@ -1,6 +1,6 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { questionRemote } from './shared/endpoints.ts';
-import type { InputOf } from '@mini-harness/transport/endpoint';
+import type { InputOf } from '@mini-harness/transport/shared';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/session-event';
 import type { RoutePort } from '@mini-harness/transport';

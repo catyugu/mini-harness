@@ -1,11 +1,7 @@
 import { remoteServices } from '@mini-harness/transport/client';
 import { type Context } from '@mini-harness/cordis';
 import { EntryTree, pluginModule, sameData, type EntryOptions } from '@mini-harness/cordis-loader';
-import type {
-  BrowserProfile,
-  BrowserEntry,
-  PublicPluginConfig,
-} from '@mini-harness/transport/client-bootstrap';
+import type { BrowserProfile, BrowserEntry, PublicPluginConfig } from '@mini-harness/browser-profile/shared';
 
 function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
   return { id, name: browser, resources: styles, config };
