@@ -1,7 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { randomBytes } from 'node:crypto';
-import { sha256Pattern } from '@mini-harness/platform/content-address';
 import { validateRecordPresentation } from './projection.ts';
 import {
   entryIdPattern,
@@ -17,28 +16,21 @@ import type { SessionHistoryPosition } from './index.ts';
 export class HistoryIndex {
   readonly records = new Map<string, Map<string, string>>();
   readonly entries = new Map<string, Pick<SessionEntry, 'seq' | 'parentId'>>();
-  readonly attachments = new Set<string>();
   modifiedAt?: string;
   leafId: string | null = null;
-
-  get sequence() {
-    return this.entries.size;
-  }
-
-  *ancestors() {
-    for (let id = this.leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
-  }
 
   readonly position: SessionHistoryPosition = (() => {
     const index = this;
     return Object.freeze({
       get sequence() {
-        return index.sequence;
+        return index.entries.size;
       },
       get leafId() {
         return index.leafId;
       },
-      ancestors: () => index.ancestors(),
+      *ancestors() {
+        for (let id = index.leafId; id !== null; id = index.entries.get(id)!.parentId) yield id;
+      },
       hasRecords: (namespace: string) => index.records.has(namespace),
     });
   })();
@@ -154,7 +146,6 @@ export class SessionHistory implements SessionLogReader {
       let records = this.index.records.get(entry.namespace);
       if (!records) this.index.records.set(entry.namespace, (records = new Map()));
       records.set(entry.key ?? entry.id, entry.id);
-      for (const id of entry.attachments ?? []) this.index.attachments.add(id);
     }
   }
 }
@@ -178,12 +169,6 @@ function validateEvent(event: StoredData<LogRecord>) {
       )
         throw new Error('Invalid plugin record category');
       if (event.category === 'state' && !event.key) throw new Error('Session state requires a key');
-      if (
-        event.attachments !== undefined &&
-        (!Array.isArray(event.attachments) ||
-          event.attachments.some((id) => typeof id !== 'string' || !sha256Pattern.test(id)))
-      )
-        throw new Error('Invalid record attachment references');
       if (event.key !== undefined && (typeof event.key !== 'string' || !event.key))
         throw new Error('Invalid plugin record key');
       return;

@@ -47,7 +47,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [sessions](../packages/session/sessions/README.md): Identity, branches and deletion
 - [session-fs](../packages/session/session-fs/README.md): Filesystem persistence
 - [conversation](../packages/conversation/conversation/README.md): Inbox, Run strategy and browser session models
-- [input](../packages/conversation/input/README.md): Message and attachment preparation
+- [input](../packages/conversation/input/README.md): Message preparation and presentation data
 - [sending-mode](../packages/conversation/sending-mode/README.md): Default delivery mode
 - [conversation-title](../packages/conversation/conversation-title/README.md): Initial and generated titles
 - [agent-reasoning](../packages/conversation/agent-reasoning/README.md): Reasoning records and rendering
@@ -59,6 +59,8 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [workspaces](../packages/workspaces/README.md): Registered roots and scope
 - [file-access](../packages/files/file-access/README.md): Filesystem operations
 - [files](../packages/files/files/README.md): Agent file tools and browser tree
+- [attachments](../packages/files/attachments/README.md): Shared originals, upload drafts and history access
+- [file-upload](../packages/files/file-upload/README.md): Independent streaming uploads
 - [file-preview](../packages/files/file-preview/README.md): Previews and downloads
 - [git-diff](../packages/git-diff/README.md): Read-only change inspection
 - [skills](../packages/skills/README.md): Instruction discovery and loading

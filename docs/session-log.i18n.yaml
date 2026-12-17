@@ -1,15 +1,15 @@
 /native-session-storage:
-  en: c2b62d240c77d71f
-  zh: b524e8e9e66dae2a
+  en: bb7f7bfd36916e5a
+  zh: 86dee7edc7acad55
 /native-session-storage/files-under-harness-home:
-  en: b65a7545bb422188
-  zh: 182bc599ae0d6593
+  en: f60244e259ce4b5a
+  zh: 027037c3a9d409fc
 /native-session-storage/append-and-recovery:
-  en: 5d38feed780ea91b
-  zh: 36def34d8914caaa
+  en: b3175aa0c4194ab5
+  zh: bc6ea86e183097e0
 /native-session-storage/branches-and-forks:
-  en: c6e30beed914b788
-  zh: 4e84e142122368c8
+  en: ed02f958c391b592
+  zh: 9036c6106c3d2b55
 /native-session-storage/messages-tools-and-display:
   en: bd13f164fc3ee305
   zh: baab3d619502b789
@@ -17,5 +17,5 @@
   en: bc4b321323e517cb
   zh: 277908608079c744
 /native-session-storage/export-and-deletion:
-  en: 6a69336d682f3c46
-  zh: 993caf27b7c8cb79
+  en: 7caff2412d484d4f
+  zh: a113eeee1d9decba

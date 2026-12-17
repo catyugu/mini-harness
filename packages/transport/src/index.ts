@@ -1,4 +1,4 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared/endpoint.ts';
 import type { ProjectionPort } from './projections.ts';
 import type { RemoteProvider } from './shared/remote.ts';
@@ -11,6 +11,7 @@ export const errorStatus = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  submission_changed: 409,
   payload_too_large: 413,
   unavailable: 503,
 } satisfies Record<ErrorCode, number>;
@@ -18,6 +19,14 @@ export const errorStatus = {
 /** An HTTP failure raised by a route handler. */
 export class HttpError extends DomainError {
   readonly status = errorStatus[this.code];
+}
+
+/** Login is checked by the transport. This key survives renewal of the transport token. */
+export function requestClient(headers: IncomingHttpHeaders) {
+  const key = headers['x-mini-harness-client-key'];
+  if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))
+    throw new HttpError('forbidden', 'A private client key is required');
+  return key;
 }
 
 /** HTTP-specific transport contracts. Capability handlers never import the server. */

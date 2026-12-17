@@ -1,3 +1,4 @@
+import { savedInput } from '../support/uploads.ts';
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import { SessionCommitError } from '@mini-harness/sessions/persistence';
 import { sessionEvent } from '@mini-harness/conversation';
@@ -436,8 +437,8 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
   const parent = await registry.create(),
     child = await registry.create({ ownerId: parent.id });
   seedRunningRun(registry.log(child.id), child.id);
-  seedInbox(registry.log(child.id), { id: 'steer', mode: 'steer', text: 'Old instruction', images: [] });
-  seedInbox(registry.log(child.id), { id: 'follow', mode: 'queue', text: 'Recovered follow-up', images: [] });
+  seedInbox(registry.log(child.id), { id: 'steer', mode: 'steer', text: 'Old instruction' });
+  seedInbox(registry.log(child.id), { id: 'follow', mode: 'queue', text: 'Recovered follow-up' });
   await runtime.stop();
   await runtime.start();
   assert.equal(await sendRun(runtime.ctx, child.id, 'New manual input'), 'Mock response');
@@ -978,7 +979,7 @@ test('retry continues an accepted failure without duplicating its user input', a
   await sendRun(app.runtime.ctx, session.id, 'Earlier user message');
   const log = registry.log(session.id);
   const beforeFailure = log.leafId;
-  seedInbox(log, { id: 'pending', mode: 'queue', text: 'pending', images: [] });
+  seedInbox(log, { id: 'pending', mode: 'queue', text: 'pending' });
   assert.throws(
     () => execution.selectBranch(session.id, { leafId: null, expectedLeafId: beforeFailure }),
     /pending input/,
@@ -988,7 +989,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     ['pending'],
   );
   execution.cancelQueue(session.id, 'pending');
-  seedInbox(log, { id: 'recover-this', mode: 'queue', text: 'fail this queued input', images: [] });
+  seedInbox(log, { id: 'recover-this', mode: 'queue', text: 'fail this queued input' });
   const failed = execution.send(session.id, { message: 'Manual input waiting for delivery', mode: 'queue' });
   execution.cancelQueue(session.id, failed);
   const failedTask = expectPresent(execution.currentRun(session.id), 'active run');
@@ -1023,11 +1024,12 @@ test('retry continues an accepted failure without duplicating its user input', a
   const attachment = {
     name: 'fixture.txt',
     mimeType: 'text/plain',
-    data: Buffer.from('private text').toString('base64'),
+    bytes: Buffer.from('private text'),
   };
+  const part = await savedInput(app.runtime.ctx, [attachment]);
   const accepted = execution.send(session.id, {
     message: 'fail this user input',
-    attachments: [attachment],
+    compose: () => [part],
     origin: { source: 'user' },
   });
   const nextTask = expectPresent(execution.currentRun(session.id), 'active run');
@@ -1336,7 +1338,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
     message: 'Revised input',
   };
 
-  seedInbox(sessions.log(id), { id: 'old-steer', mode: 'steer', text: 'Old branch steering', images: [] });
+  seedInbox(sessions.log(id), { id: 'old-steer', mode: 'steer', text: 'Old branch steering' });
   assert.throws(() => execution.revise(id, edit), /pending input/);
   assert.equal(execution.history(id).leafId, originalLeaf);
   assert.deepEqual(

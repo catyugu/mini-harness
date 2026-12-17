@@ -49,7 +49,6 @@ export const executionEndpoints = {
       {
         ...id,
         ...MessageInputProperties,
-        messageId: Type.Optional(Type.String()),
         sourceEntryId: Type.String(),
         expectedLeafId: HistoryPositionSchema,
       },
@@ -57,7 +56,6 @@ export const executionEndpoints = {
     ),
     output: Type.Object({ messageId: Type.String() }),
     status: 202,
-    maxBody: 20 * 1024 * 1024,
   }),
   discardQueue: endpoint({
     method: 'DELETE',
@@ -91,14 +89,12 @@ export const executionEndpoints = {
         ...id,
         ...MessageInputProperties,
         mode: Type.Optional(MessageModeSchema),
-        messageId: Type.Optional(Type.String()),
         target: SubmissionTarget,
       },
       { additionalProperties: false },
     ),
     output: Type.Object({ messageId: Type.String() }),
     status: 202,
-    maxBody: 20 * 1024 * 1024,
   }),
 };
 
@@ -112,13 +108,11 @@ export const conversationEndpoints = {
         options: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
         ...MessageInputProperties,
         mode: Type.Optional(MessageModeSchema),
-        messageId: Type.Optional(Type.String()),
       },
       { additionalProperties: false },
     ),
     output: Type.Object({ session: SessionSummarySchema, messageId: Type.String() }),
     status: 201,
-    maxBody: 20 * 1024 * 1024,
   }),
   search: endpoint({
     method: 'GET',

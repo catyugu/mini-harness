@@ -8,18 +8,13 @@ import {
 import { remoteCall, stream, RemoteError, wait } from '@mini-harness/transport/client';
 import { executionEndpoints as execution } from '../../shared/endpoints.ts';
 import { conversationEndpoints as conversation } from '../../shared/endpoints.ts';
-import type { RevisionTarget, RunSubmission } from '../../index.ts';
+import type { RevisionTarget } from '../../index.ts';
+import type { DraftSubmission } from '../client.ts';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { ClientSession, SessionState } from '../client.ts';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
-export function createSession(
-  ctx: Context,
-  id: string,
-  signal: AbortSignal,
-  commands: Map<string, { key: string; messageId: string }>,
-): ClientSession {
-  const commandKey = 'session:' + id;
+export function createSession(ctx: Context, id: string, signal: AbortSignal): ClientSession {
   const changes = createNotifier(signal, (error) => ctx.logger.error(error));
   let state: SessionState = {
     data: undefined,
@@ -130,25 +125,16 @@ export function createSession(
     }
   }
 
-  async function admit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget) {
+  async function admit(input: DraftSubmission, revision?: RevisionTarget) {
     return mutate(revision ? 'revise' : 'submit', async () => {
       if (!state.data) await ready;
       signal.throwIfAborted();
       const data = state.data;
       if (!data) throw new Error('Conversation history is not available.');
-      const key = JSON.stringify([revision, input]);
-      let pending = commands.get(commandKey);
-      if (key !== pending?.key) {
-        pending = { key, messageId: input.messageId ?? crypto.randomUUID() };
-        commands.set(commandKey, pending);
-      }
-      const messageId = pending.messageId;
       const target = data.run && isRunning(data.run) ? { runId: data.run.id } : { leafId: data.leafId };
-      const receipt = await (revision
-        ? remoteCall(ctx, execution.revise, { id, ...input, ...revision, messageId }, signal)
-        : remoteCall(ctx, execution.submit, { id, ...input, target, messageId }, signal));
-      if (commands.get(commandKey) === pending) commands.delete(commandKey);
-      return receipt;
+      return revision
+        ? remoteCall(ctx, execution.revise, { id, ...input, ...revision }, signal)
+        : remoteCall(ctx, execution.submit, { id, ...input, target }, signal);
     });
   }
 

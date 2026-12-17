@@ -62,10 +62,6 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     return entry;
   }
 
-  storeAttachments(files: Parameters<SessionWriter['storeAttachments']>[0]) {
-    this.writer.storeAttachments(files);
-  }
-
   close() {
     if (this.closed) return;
     this.closed = true;

@@ -14,9 +14,8 @@ import type { MessageMode } from './shared/stream.ts';
 import type { SessionReplay } from './events.ts';
 import { acceptToolResult, recordToolExecution } from './tool-journal.ts';
 
-const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
-  content: [{ type: 'text', text }, ...images],
-});
+const prepareUnchanged: PrepareDelivery = async ({ text, imageCount }) =>
+  imageCount ? 'This execution strategy cannot prepare images' : { content: [{ type: 'text', text }] };
 
 /** Bind submissions to the strategy call, including its cancellation cleanup. */
 export async function withExecutionInput(

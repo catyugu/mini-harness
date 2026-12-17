@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Import `@catyugu/mini-harness/sessions` and inject `harnessSessions`. Sessions owns conversation identity, title, workspace, ownership, provenance, branches, uploads and deletion. [Conversation](../../conversation/conversation/README.md) owns message delivery and Run projections. To append a branch-owned note using an existing session ID:
+Import `@catyugu/mini-harness/sessions` and inject `harnessSessions`. Sessions owns conversation identity, title, workspace, ownership, provenance, branches and deletion. [Conversation](../../conversation/conversation/README.md) owns message delivery and Run projections. To append a branch-owned note using an existing session ID:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -19,7 +19,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## Identity and storage
 
-`create` and `createInitialized` invoke `session/initialize` before publication. Unclaimed options fail. An initialization key makes retries idempotent. Automatic titles cannot overwrite manual titles. Use `scope(id)` for standing providers and `runScope(id)` for execution. `workingDirectory(id)` uses the startup directory only for an unbound conversation; a missing bound workspace is an error.
+`create` invokes `session/initialize` before publication. Unclaimed options fail. An initialization key makes retries idempotent. Automatic titles cannot overwrite manual titles. Use `scope(id)` for standing providers and `runScope(id)` for execution. `workingDirectory(id)` uses the startup directory only for an unbound conversation; a missing bound workspace is an error.
 
 `log(id)` supplies record operations; never open a second writer. `inspectLog` and `historyPosition` provide read-only access. `pluginRecords` queries one namespace across branches; filter by key or prefix before limiting. `entry` reads a committed record by ID. `appendAt` verifies the expected leaf before branching. See [native storage](../../../docs/session-log.md).
 
@@ -29,7 +29,7 @@ Use `defineProjection` from `@catyugu/mini-harness/sessions/projection`. Select 
 
 ## Lifetime
 
-Register resources with `harnessSessions.registerResources({ busy, drain })`. Keep registration alive until the resources settle. Export requires an idle tree. Deletion seals the tree and waits for every participant. A drain failure leaves the tree visible. Once removal commits, failed cleanup can be retried without restoring the tree. A log diagnostic emits `session/log-fault` for the affected session; `session/changed` reports committed changes.
+Use `harnessSessions.registerResources({ busy, drain })` to settle active work before removal. `export(ids)` returns validated read-only logs and metadata for an idle tree. Deletion seals the tree and waits for every participant. A drain failure leaves the tree visible. Once removal commits, failed cleanup can be retried without restoring the tree. A log diagnostic emits `session/log-fault` for the affected session; `session/changed` reports committed changes.
 
 ## Providing persistence
 
@@ -43,7 +43,7 @@ Import `SessionPersistence`, `SessionReader` and `SessionWriter` from `@catyugu/
       name: my-session-backend
 ```
 
-Use `list()` for a consistent membership snapshot and `stat(id)` for one conversation. The provider assigns an opaque generation on `create`; even a reused ID with an identical creation time denotes a new generation. Publish history and originals together, verifying the owner and workspace. Recheck manual titles when committing `rename`.
+Use `list()` for a consistent membership snapshot and `stat(id)` for one conversation. The provider assigns an opaque generation on `create`; even a reused ID with an identical creation time denotes a new generation. Recheck the owner, workspace and fork source generation at commit. Recheck manual titles when committing `rename`.
 
 Acquire handles with `using`. Each `open` reads a fixed history prefix. Equal `revision` values allow projection reuse only within the same generation. `openWriter(session, validate)` verifies the generation, acquires exclusive access and validates the full prefix before making repairs. Contention is a conflict, not corruption.
 

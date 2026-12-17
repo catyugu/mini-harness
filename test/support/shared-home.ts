@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { seedRunningRun } from './runs.ts';
+import { historicalMessage, seedRunningRun } from './runs.ts';
 import { once } from 'node:events';
 import { bootProfile } from '@mini-harness/profile';
-import { sha256 } from '@mini-harness/platform/content-address';
+import { savedInput } from './uploads.ts';
 import { getPaths } from '@mini-harness/platform/paths';
 
-const { ctx } = await bootProfile('headless', getPaths(), { interactive: false, shutdown() {} });
+const paths = getPaths();
+const { ctx } = await bootProfile('headless', paths, { interactive: false, shutdown() {} });
 const { harnessSessions: sessions, harnessCredentials: credentials, harnessProfile: profile } = ctx;
 const report = (value: number | string | { owner: string; child: string }) => {
   process.send!(value);
@@ -29,12 +30,13 @@ await report({ owner: owner.id, child: child.id });
 seedRunningRun(log, child.id);
 await report(sessions.list().length);
 const seed = (data: string) =>
-  sessions.createInitialized(
+  sessions.create(
     { workspaceId: null },
     {
       key: 'same-initialization',
-      records: [{ type: 'plugin-record', category: 'state', namespace: 'generation', key: 'value', data }],
-      attachments: [],
+      prepare: () => [
+        { type: 'plugin-record', category: 'state', namespace: 'generation', key: 'value', data },
+      ],
     },
   );
 const { id } = await seed('old');
@@ -42,12 +44,17 @@ await report(id);
 await sessions.delete([id]);
 await report((await seed('new')).id);
 const added = await sessions.create({ ownerId: id });
-const bytes = Buffer.from('durable');
-const hash = sha256(bytes);
-sessions.storeAttachments(added.id, [{ id: hash, bytes }]);
-sessions
-  .log(added.id)
-  .append({ type: 'plugin-record', namespace: 'cleanup', data: null, attachments: [hash] });
+const part = await savedInput(ctx, [
+  { name: 'shared.txt', mimeType: 'text/plain', bytes: Buffer.from('durable') },
+]);
+sessions.log(added.id).append(
+  historicalMessage({
+    runId: 'shared',
+    message: { role: 'user', content: [{ type: 'text', text: 'shared' }], timestamp: 1 },
+    presentation: { userText: 'shared', attachments: part.data },
+    origin: { source: 'user' },
+  }),
+);
 await report(added.id);
 ctx.on('profile/scopes-forgotten', () => report('hidden').then(() => {}));
 await sessions.delete([id]);

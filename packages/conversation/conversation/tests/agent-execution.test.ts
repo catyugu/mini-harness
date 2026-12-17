@@ -17,7 +17,8 @@ import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbo
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import { SessionReplay } from '../src/events.ts';
-import type { Attachment } from '@mini-harness/input';
+import type { InputPart } from '@mini-harness/input';
+import type { ImagePart } from '@mini-harness/llm';
 import type { AssistantStreamEvent } from '../src/shared/stream.ts';
 import type { RunExecution } from '../src/index.ts';
 import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
@@ -114,20 +115,15 @@ async function fixture(
       options: {
         signal: AbortSignal;
         choice?: InboxItem['model'];
-        images?: InboxItem['images'];
+        images?: ImagePart[];
         thinkingLevel?: InboxItem['thinkingLevel'];
       },
     ) {
       const log = sessions.log(record.id);
-      const { files, ...prepared } = prepareInput(
+      const prepared = prepareInput(
         text,
-        (options.images ?? []).map(({ mimeType, data }, index) => ({
-          name: 'image-' + index,
-          mimeType,
-          data,
-        })),
+        options.images?.length ? [{ key: 'fixture.media', data: {}, imageCount: options.images.length }] : [],
       );
-      sessions.storeAttachments(record.id, files);
       log.append(
         inboxRecord({
           type: 'enqueue',
@@ -180,13 +176,12 @@ function queueInput(
   id: string,
   text: string,
   mode: InboxItem['mode'],
-  attachments?: Attachment[],
+  parts?: InputPart[],
   options?: Pick<InboxItem, 'model' | 'thinkingLevel'>,
 ) {
   const log = sessions.log(id);
   const model = options?.model ?? projectTimeline(log).selection?.model;
-  const { files, ...prepared } = prepareInput(text, attachments);
-  sessions.storeAttachments(id, files);
+  const prepared = prepareInput(text, parts);
   log.append(
     inboxRecord({
       type: 'enqueue',
@@ -423,7 +418,7 @@ test('cancellation closes the whole tool batch durably and never executes later 
   );
 });
 
-test('identical queued text preserves each attachment identity and is delivered exactly once', async (t) => {
+test('identical queued text preserves each input contribution and is delivered exactly once', async (t) => {
   let entered: () => void = () => {
     throw new Error('Not started');
   };
@@ -451,13 +446,8 @@ test('identical queued text preserves each attachment identity and is delivered 
     signal: new AbortController().signal,
   });
   await ready;
-  const data = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
-  await queueInput(sessions, record.id, 'Same text', 'queue', [
-    { name: 'first.png', mimeType: 'image/png', data },
-  ]);
-  await queueInput(sessions, record.id, 'Same text', 'queue', [
-    { name: 'second.png', mimeType: 'image/png', data },
-  ]);
+  queueInput(sessions, record.id, 'Same text', 'queue', [{ key: 'fixture.note', data: 'First fact' }]);
+  queueInput(sessions, record.id, 'Same text', 'queue', [{ key: 'fixture.note', data: 'Second fact' }]);
   release();
   await run;
   const users = projectTimeline(sessions.log(record.id))
@@ -466,17 +456,9 @@ test('identical queued text preserves each attachment identity and is delivered 
   assert.equal(requests, 3);
   assert.equal(users.length, 3);
   assert.deepEqual(
-    users.slice(1).map(({ attachments }) => expectPresent(attachments?.[0], 'queued attachment').name),
-    ['first.png', 'second.png'],
+    users.slice(1).map(({ parts }) => parts['fixture.note']),
+    ['First fact', 'Second fact'],
   );
-  const stored = users
-    .slice(1)
-    .map(({ attachments }) =>
-      sessions
-        .readAttachment(record.id, expectPresent(attachments?.[0]?.id, 'queued attachment identity'))
-        ?.toString('base64'),
-    );
-  assert.deepEqual(stored, [data, data]);
   assert.deepEqual(inboxProjection(sessions.log(record.id)).inputs(), []);
 });
 
@@ -546,9 +528,9 @@ test('steered and queued inputs apply the selected model and thinking level at d
         id: 'stale-level',
         mode: 'steer',
         origin: { source: 'user' },
-        original: { userText: 'Stale instruction', attachments: [] },
+        original: { userText: 'Stale instruction' },
         text: 'Stale instruction',
-        images: [],
+        imageCount: 0,
         model: { provider: model.provider, id: 'new-model' },
         thinkingLevel: 'high',
       },
@@ -783,7 +765,7 @@ test('request recovery composes with prepared parameters and repeatable message 
     projections++;
     return [
       ...messages,
-      { role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Temporary context' }] },
+      { message: { role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Temporary context' }] } },
     ];
   });
   ctx.on('runs/prepare-request', (request) => {
@@ -798,7 +780,7 @@ test('request recovery composes with prepared parameters and repeatable message 
     return {
       ...settings,
       messages: await step.projectMessages(
-        [{ role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Rebuilt' }] }],
+        [{ message: { role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Rebuilt' }] } }],
         step.signal,
       ),
     };
@@ -839,10 +821,8 @@ test('text models see historical placeholders in the request and audit snapshot,
     },
   });
   const log = sessions.log(record.id);
-  const { files, original } = prepareInput('', [
-    { name: 'picture.png', mimeType: image.mimeType, data: image.data },
-  ]);
-  sessions.storeAttachments(record.id, files);
+  const part = { name: 'picture.png', id: 'fixture-original' };
+  const { original } = prepareInput('Historic image', [{ key: 'fixture.media', data: part, imageCount: 1 }]);
   log.append(
     messageRecord({
       runId: 'historical-run',
@@ -863,13 +843,7 @@ test('text models see historical placeholders in the request and audit snapshot,
   assert.match(JSON.stringify(requestSnapshot(log, request.id)), /Image unavailable/);
   const [historical] = projectTimeline(log).timeline.filter(isViewMessage);
   assert.ok(historical?.role === 'user');
-  assert.deepEqual(historical.attachments, original.attachments);
-  assert.equal(
-    sessions
-      .readAttachment(record.id, expectPresent(original.attachments[0], 'original attachment').id)
-      ?.toString('base64'),
-    image.data,
-  );
+  assert.deepEqual(historical.parts, { 'fixture.media': part });
   const previous = projectTimeline(log);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),

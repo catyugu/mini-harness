@@ -8,4 +8,6 @@ The file provider decides how to access a path. Tools, the file tree and preview
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | [file-access](file-access/README.md)   | Exposes filesystem operations through the provider selected in scope.                                                     |
 | [files](files/README.md)               | Makes files available to agent tools and the browser tree.                                                                |
+| [attachments](attachments/README.md)   | Owns attachment drafts, presentation, shared originals, and access.                                                       |
+| [file-upload](file-upload/README.md)   | Standalone streaming transport, temporary files, and receipts.                                                            |
 | [file-preview](file-preview/README.md) | Defines preview resources and serves read-only content. The [browser view](../client/file-preview/README.md) displays it. |

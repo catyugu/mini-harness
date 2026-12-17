@@ -25,7 +25,13 @@ export interface StepContext {
 
 import type { Transform } from './transforms.ts';
 
-type MessageProjection = Transform<NativeMessage[], StepContext>;
+export interface ProjectedMessage {
+  readonly message: NativeMessage;
+  /** Keep the source when rewriting a message; omit it for synthetic input. */
+  readonly entryId?: string;
+}
+
+type MessageProjection = Transform<readonly ProjectedMessage[], StepContext>;
 
 export interface InputContext {
   readonly sessionId: string;

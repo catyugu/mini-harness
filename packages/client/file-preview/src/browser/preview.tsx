@@ -11,8 +11,8 @@ import type { Context } from '@mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
 import type { FileTreePort } from '@mini-harness/files';
-import { imageMime, mediaType, previewRemote, type PreviewContent } from '@mini-harness/file-preview';
-import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
+import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview';
+import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 
 type PreviewProps = PropsLocale<'preview'> &
@@ -32,10 +32,8 @@ function previewInjection(
     hooks: { filesAvailable },
     keyedHooks: { content: (resource: PreviewResource | undefined) => sources.source(resource) },
     refresh: (resource: PreviewResource) => sources.refresh(resource),
-    download: (resource: PreviewResource, signal: AbortSignal) =>
-      downloadFile(ctx.miniSessions, workspace(), resource, signal),
-    copyFile: (resource: PreviewResource, signal: AbortSignal) =>
-      copyFileText(ctx.miniSessions, workspace(), resource, signal),
+    download: (resource: PreviewResource, signal: AbortSignal) => downloadFile(workspace(), resource, signal),
+    copyFile: (resource: PreviewResource, signal: AbortSignal) => copyFileText(workspace(), resource, signal),
     browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind !== 'workspace' || signal.aborted) return;
       const files: FileTreePort | undefined = ctx.get('miniFileTree');
@@ -345,15 +343,13 @@ export function setup(ctx: Context) {
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace')
       return JSON.stringify([resource.kind, resource.workspaceId, resource.path]);
-    if (resource.kind === 'attachment')
-      return JSON.stringify([resource.kind, resource.sessionId, resource.id]);
+    if (resource.kind === 'remote') return JSON.stringify([resource.kind, resource.path]);
     return JSON.stringify([resource.kind, resource.key]);
   }
   const sources = createResourceProvider(
     {
       key: identity,
-      load: (resource: PreviewResource, signal: AbortSignal) =>
-        fetchContent(ctx.miniSessions, workspace, resource, signal),
+      load: (resource: PreviewResource, signal: AbortSignal) => fetchContent(workspace, resource, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),
@@ -415,24 +411,25 @@ export function setup(ctx: Context) {
       save(resource) {
         if (resource.kind === 'workspace')
           return { kind: resource.kind, path: resource.path } as Record<string, string>;
-        if (resource.kind === 'attachment') {
-          const { kind, sessionId, id, name, mimeType } = resource;
-          return { kind, sessionId, id, name, mimeType } as Record<string, string>;
+        if (resource.kind === 'remote') {
+          const { kind, path, name, mimeType } = resource;
+          return { kind, path, name, mimeType };
         }
       },
       restore(resource, workspaceId) {
         if (!resource || typeof resource !== 'object' || Array.isArray(resource)) return;
         if (resource.kind === 'workspace' && isCanonicalWorkspacePath(resource.path))
           return { kind: 'workspace', workspaceId, path: resource.path };
-        const { kind, sessionId, id, name, mimeType } = resource;
+        const { kind, path, name, mimeType } = resource;
         if (
-          kind === 'attachment' &&
-          typeof sessionId === 'string' &&
-          typeof id === 'string' &&
+          kind === 'remote' &&
+          typeof path === 'string' &&
+          path.startsWith('/') &&
+          new URL('/api' + path, window.location.origin).pathname.startsWith('/api/') &&
           typeof name === 'string' &&
           typeof mimeType === 'string'
         )
-          return { kind, sessionId, id, name, mimeType };
+          return { kind, path, name, mimeType };
       },
     },
     title: nameOf,

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { DisclosureRow, CodeBlock, ImagePreview } from '@mini-harness/ui-primitives';
 import type { PropsLocale } from '@mini-harness/ui-slots';
-import { imageMimeType } from '@mini-harness/input';
+import { imageMimeType } from '@mini-harness/platform/media';
 import css from './style.module.css';
 import type { ToolDisplay } from '../index.ts';
 import type { RecordViewProps } from '@mini-harness/conversation/client';

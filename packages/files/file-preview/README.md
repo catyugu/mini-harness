@@ -9,7 +9,7 @@ ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' });
 ```
 
 - `workspace` uses a workspace ID and relative path. The [Workspace](../../workspaces/README.md) selects File Access. Reopening the same canonical path selects its existing tab.
-- `attachment` uses the original session and attachment IDs. Media opens in a viewer; other attachments use a tab or dialog. Closing the preview does not delete bytes owned by [Sessions](../../session/sessions/README.md).
+- `attachment` uses the original session and attachment IDs. Media opens in a viewer; other attachments use a tab or dialog. Closing the preview does not delete bytes owned by [Attachments](../attachments/README.md).
 - `memory` uses caller-owned data, a stable key and an abort signal. Aborting closes the tab or dialog. Distinct caller lifetimes never share data.
 
 ## Reading and navigation

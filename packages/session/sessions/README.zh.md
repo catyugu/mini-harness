@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-导入 `@catyugu/mini-harness/sessions` 并注入 `harnessSessions`。会话服务负责对话身份、标题、工作区、归属、来源、分支、上传和删除。[对话](../../conversation/conversation/README.zh.md)负责消息投递和 Run 投影。下面用已有会话 ID 追加属于分支的笔记：
+导入 `@catyugu/mini-harness/sessions` 并注入 `harnessSessions`。会话服务负责对话身份、标题、工作区、归属、来源、分支和删除。[对话](../../conversation/conversation/README.zh.md)负责消息投递和 Run 投影。下面用已有会话 ID 追加属于分支的笔记：
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -19,7 +19,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 身份与存储
 
-`create` 和 `createInitialized` 在发布前调用 `session/initialize`。无人处理的选项会导致失败。初始化键让重试保持幂等。自动标题不能覆盖手动标题。常驻提供者用 `scope(id)`，执行时用 `runScope(id)`。`workingDirectory(id)` 只对未绑定的对话使用启动目录；已绑定工作区缺失会报错。
+`create` 在发布前调用 `session/initialize`。无人处理的选项会导致失败。初始化键让重试保持幂等。自动标题不能覆盖手动标题。常驻提供者用 `scope(id)`，执行时用 `runScope(id)`。`workingDirectory(id)` 只对未绑定的对话使用启动目录；已绑定工作区缺失会报错。
 
 `log(id)` 提供记录操作，不要另开写入器。`inspectLog` 和 `historyPosition` 提供只读访问。`pluginRecords` 跨分支查询一个命名空间，按键或前缀过滤后再限制数量。`entry` 按 ID 读取已提交的记录。`appendAt` 在分支前校验预期叶节点。参见[原生存储](../../../docs/session-log.zh.md)。
 
@@ -29,7 +29,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 生命周期
 
-通过 `harnessSessions.registerResources({ busy, drain })` 注册资源，待资源收尾后才撤销注册。导出要求整棵树空闲。删除时先封闭这棵树，等待所有参与者收尾。收尾失败时整棵树仍然可见。撤销发布一经提交，后续清理即使失败也只需重试，不会恢复这棵树。日志故障会为相应会话发出 `session/log-fault`，提交的变化通过 `session/changed` 报告。
+通过 `harnessSessions.registerResources({ busy, drain })` 注册删除前的收尾工作。`export(ids)` 为整棵空闲的对话树返回校验过的只读日志和元数据。删除时先封闭这棵树，等待所有参与者收尾。收尾失败时整棵树仍然可见。撤销发布一经提交，后续清理即使失败也只需重试，不会恢复这棵树。日志故障会为相应会话发出 `session/log-fault`，提交的变化通过 `session/changed` 报告。
 
 ## 提供持久化
 
@@ -43,7 +43,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
       name: my-session-backend
 ```
 
-用 `list()` 读取成员一致的快照，用 `stat(id)` 查询单个对话。提供者在 `create` 时分配不透明的代次标识；即便 ID 和创建时间完全相同，重建后也属于新一代。发布时复核所有者和工作区，让历史与原件一起生效。提交 `rename` 时再次检查，不能覆盖手动标题。
+用 `list()` 读取成员一致的快照，用 `stat(id)` 查询单个对话。提供者在 `create` 时分配不透明的代次标识；即便 ID 和创建时间完全相同，重建后也属于新一代。提交时复核所有者、工作区和分叉来源代次。提交 `rename` 时再次检查，不能覆盖手动标题。
 
 用 `using` 管理句柄。每次 `open` 读取固定的历史前缀。只有在同一代内，`revision` 相等才可以复用投影。`openWriter(session, validate)` 核验代次并取得独占权，验证完整前缀后才能修复。争用属于冲突，不是日志损坏。
 

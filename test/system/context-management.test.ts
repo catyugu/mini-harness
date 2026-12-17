@@ -1,3 +1,4 @@
+import { savedInput } from '../support/uploads.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
@@ -212,10 +213,18 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     ).status,
     200,
   );
-  await sendRun(ctx, session.id, 'Earlier analysis. '.repeat(1800));
+  const earlier = await savedInput(ctx, [
+    { name: 'earlier.txt', mimeType: 'text/plain', bytes: Buffer.from('Old context') },
+  ]);
+  await sendRun(ctx, session.id, 'Earlier analysis. '.repeat(1800), undefined, { compose: () => [earlier] });
   assert.equal(checkpoints, 0, 'The first user message must reach the model before being compressed');
-  const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  await sendRun(ctx, session.id, fresh, undefined, { attachments: [attachment] });
+  const attachment = {
+    name: 'sample.png',
+    mimeType: 'image/png',
+    bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
+  };
+  const part = await savedInput(ctx, [attachment]);
+  await sendRun(ctx, session.id, fresh, undefined, { compose: () => [part] });
   assert.equal(checkpoints, 1);
   const log = ctx.harnessSessions.log(session.id);
   const submitted = log
@@ -231,12 +240,60 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   const entry = normal[1];
   assert.ok(entry);
   const prepared = requestSnapshot(log, entry.id);
-  assert.deepEqual(prepared.messages.at(-1), submitted.message);
+  const projected = prepared.messages.at(-1);
+  assert.ok(projected?.role === 'user');
+  assert.deepEqual(projected.content.slice(0, -1), submitted.message.content);
+  assert.match(JSON.stringify(projected.content.at(-1)), /sample\.png.*inline image/);
+  assert.ok(!JSON.stringify(prepared.messages).includes(earlier.data[0]!.id));
+  assert.doesNotMatch(JSON.stringify(entry.messagesPatch), /iVBORw0KGgo=/);
   assert.ok(submitted.message.content.some((part) => part.type === 'image'));
   const counts = prepared.inputMeasurement;
   assert.ok(counts && totalTokens(counts) > counts.budget * targetRatio);
   assert.ok(totalTokens(counts) <= counts.budget);
   assert.ok(modelContext(log).entries.some(({ entryId }) => entryId === submitted.id));
+});
+
+test('model projection keeps attachment paths with their message until its content is replaced', async (t) => {
+  const { app, mock } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const session = await ctx.harnessSessions.create();
+  const log = ctx.harnessSessions.log(session.id);
+  const message = { role: 'user', timestamp: 1, content: [{ type: 'text', text: 'Identical' }] } as const;
+  async function seed(name: string) {
+    const part = await savedInput(ctx, [{ name, mimeType: 'text/plain', bytes: Buffer.from(name) }]);
+    const { original } = prepareInput('', [part]);
+    const entry = log.append(
+      historicalMessage({
+        runId: name,
+        message,
+        presentation: original,
+        origin: { source: 'user' },
+      }),
+    );
+    return { entryId: entry.id, id: part.data[0]!.id };
+  }
+  const removed = await seed('removed.txt');
+  const kept = await seed('kept.txt');
+  let rewrite = false;
+  t.after(
+    ctx.on('runs/project-messages', (entries) =>
+      entries
+        .filter(({ entryId }) => entryId !== removed.entryId)
+        .map((entry) =>
+          rewrite && entry.entryId === kept.entryId
+            ? { ...entry, message: { ...message, content: [{ type: 'text', text: 'Rewritten' }] } }
+            : entry,
+        ),
+    ),
+  );
+  for (const text of ['Check equal sources', 'Check rewritten source']) {
+    await sendRun(ctx, session.id, text);
+    const prompt = JSON.stringify(mock.requests.at(-1)?.messages);
+    assert.equal(prompt.includes(kept.id), !rewrite);
+    assert.ok(!prompt.includes(removed.id));
+    assert.match(prompt, rewrite ? /Rewritten/ : /Identical/);
+    rewrite = true;
+  }
 });
 
 test('context overflow repairs the current request and leaves raw tool results recoverable', async (t) => {
@@ -409,9 +466,11 @@ test('switching to a smaller window uses the configured summary model and segmen
   t.after(
     ctx.on('runs/project-messages', (messages) => [
       {
-        role: 'user',
-        content: [{ type: 'text', text: 'Projected instructions. '.repeat(300) }],
-        timestamp: 0,
+        message: {
+          role: 'user',
+          content: [{ type: 'text', text: 'Projected instructions. '.repeat(300) }],
+          timestamp: 0,
+        },
       },
       ...messages,
     ]),
@@ -438,7 +497,7 @@ test('request recovery offloads historical images and preserves pending input an
     t,
     ({ messages }) => {
       assert.ok(!summary(messages.at(-1)?.content), 'Automatic compaction is disabled');
-      const text = messages.at(-1)?.content?.split('\n\nAttachments (upload order):\n')[0];
+      const text = messages.at(-1)?.content?.split('\n', 1)[0];
       if (text === 'Always overflow') return { overflow: 'context' };
       if ((text === 'image' || text === 'context') && !rejectedInputs.has(text)) {
         rejectedInputs.add(text);
@@ -465,7 +524,12 @@ test('request recovery offloads historical images and preserves pending input an
       { prepend: true },
     ),
   );
-  const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
+  const attachment = {
+    name: 'sample.png',
+    mimeType: 'image/png',
+    bytes: Buffer.from('iVBORw0KGgo=', 'base64'),
+  };
+  const part = await savedInput(ctx, [attachment]);
   const images = (messages: ReturnType<typeof modelMessages>) =>
     messages.flatMap((message) => message.content.filter((part) => part.type === 'image'));
   for (const overflow of ['image', 'context']) {
@@ -476,7 +540,7 @@ test('request recovery offloads historical images and preserves pending input an
       200,
     );
     for (const text of ['First image', 'Second image', overflow])
-      await sendRun(ctx, session.id, text, undefined, { attachments: [attachment] });
+      await sendRun(ctx, session.id, text, undefined, { compose: () => [part] });
     const log = ctx.harnessSessions.log(session.id);
     const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
     assert.equal(requests.length, 4, overflow);
@@ -580,10 +644,10 @@ test('manual compaction preserves message identities and reports usage without m
   assert.deepEqual(small, { status: 200, body: { outcome: 'unchanged' } });
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  const { files, original } = prepareInput('', [
-    { name: 'picture.png', mimeType: image.mimeType, data: image.data },
+  const part = await savedInput(app.runtime.ctx, [
+    { name: 'picture.png', mimeType: image.mimeType, bytes: Buffer.from(image.data, 'base64') },
   ]);
-  app.runtime.ctx.harnessSessions.storeAttachments(session.id, files);
+  const { original } = prepareInput('', [part]);
   log.append(
     historicalMessage({
       runId: 'historical-run',
@@ -619,6 +683,7 @@ test('manual compaction preserves message identities and reports usage without m
     requests.map(({ id }) => id),
   );
   assert.equal(requests.at(-1)?.purpose, 'summary');
+  assert.match(JSON.stringify(mock.requests[0]), /Read-only attachments/);
   const summaryAttempt = log.entry(attempts.at(-1)!.id);
   assert.ok(summaryAttempt?.type === 'plugin-record');
   assert.equal(summaryAttempt.namespace, 'runs/model-requests');
@@ -642,4 +707,9 @@ test('manual compaction preserves message identities and reports usage without m
   assert.ok(checkpoint?.type === 'record');
   assert.equal(checkpoint.runId, undefined);
   assert.equal(checkpoint.content, 'Summary of earlier conversation:\n' + checkpointFixture);
+  await sendRun(app.runtime.ctx, session.id, 'Continue');
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only attachments/);
+  assert.deepEqual((await request('/sessions/export', 'POST', { ids: [session.id] })).body.attachments, {
+    [part.data[0]!.id]: image.data,
+  });
 });

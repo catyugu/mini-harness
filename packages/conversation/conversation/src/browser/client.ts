@@ -1,11 +1,9 @@
 import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { ViewMessage } from '../shared/message.ts';
-import type { Attachment } from '@mini-harness/input';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { RevisionTarget, RunSubmission } from '../index.ts';
 import type { LiveRecord, SessionSummary, SessionSnapshot } from '../shared/stream.ts';
 import type { Observable } from '@mini-harness/ui-runtime';
-import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 
 export interface SelectionState {
@@ -57,17 +55,20 @@ export interface EditInput {
   expectedLeafId: string | null;
 }
 
-export type DraftAttachment = Readonly<Attachment> & { readonly key: string };
+export type DraftSubmission = Omit<RunSubmission, 'target' | 'compose' | 'fingerprint'> & {
+  references?: Record<string, string>;
+};
 
 export interface ComposerDraft {
   readonly text: string;
-  readonly attachments: readonly DraftAttachment[];
+  readonly draftId: string;
+  readonly workspaceId: string | null;
+  readonly sessionId?: string;
   readonly options: Readonly<ModelOptions>;
   readonly revision?: Readonly<RevisionTarget>;
-  readonly loading: boolean;
+  readonly blocked: boolean;
   readonly hasInput: boolean;
   readonly awaitingAcceptance: boolean;
-  readonly attachmentError?: unknown;
   readonly submissionError?: unknown;
 }
 
@@ -77,12 +78,13 @@ export interface ComposerModel {
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
   cursor(): number;
-  addFiles(files: readonly File[]): Promise<void>;
-  removeAttachment(index: number): void;
+  /** A contribution changed its availability. */
+  refresh(): void;
+  discard(): void;
   setOptions(options: ModelOptions): void;
   beginEdit(input: EditInput, signal: AbortSignal): Promise<void>;
   cancelEdit(): void;
-  /** Submission and attachment failures are published on the originating draft. */
+  /** Submission failures are published on the originating draft. */
   send(): Promise<void>;
   isCommand(): boolean;
   completer(trigger: string): Completer | undefined;
@@ -98,6 +100,17 @@ declare module '@mini-harness/cordis' {
     'conversation/draft-options'(workspaceId: string, options: Record<string, unknown>): void;
     'conversation/created'(workspaceId: string, options: Readonly<Record<string, unknown>>): void;
     'composer/changed'(focus: boolean): void;
+    'composer/has-input'(draftId: string): true | undefined;
+    'composer/blocked'(draftId: string): true | undefined;
+    'composer/submit'(draftId: string, references: Map<string, string>): void | Promise<void>;
+    'composer/edit'(
+      draftId: string,
+      input: EditInput,
+      pending: Set<string>,
+      signal: AbortSignal,
+    ): void | Promise<void>;
+    'composer/closed'(draftId: string): void;
+    'conversation/summary'(parts: Readonly<Record<string, unknown>>): string | undefined;
     'composer/completions-changed'(): void;
     'composer/focus'(): void;
     'conversation/feedback'(message: unknown): void;
@@ -107,6 +120,12 @@ declare module '@mini-harness/cordis' {
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {
     'conversation.composer': { kind: 'list'; scope: 'optional-resource' };
+    'conversation.composer-body': { kind: 'list'; scope: 'optional-resource' };
+    'conversation.user-content': {
+      kind: 'list';
+      scope: 'resource';
+      props: { parts: Readonly<Record<string, unknown>> };
+    };
     'conversation.composer-policy': { kind: 'single'; scope: 'optional-resource' };
     'conversation.composer-submit': {
       kind: 'single';
@@ -116,7 +135,7 @@ declare module '@mini-harness/ui-slots' {
     'conversation.composer-primary': { kind: 'single'; scope: 'optional-resource' };
     'conversation.composer-header': { kind: 'list'; scope: 'optional-resource' };
     'conversation.composer-footer': { kind: 'list'; scope: 'optional-resource' };
-    'conversation.composer-view': {
+    'conversation.editor': {
       kind: 'chain';
       scope: 'optional-resource';
       props: { running: boolean; hasInput: boolean };
@@ -189,7 +208,7 @@ export interface ClientSession {
   readonly signal: AbortSignal;
   getSnapshot(): Readonly<SessionState>;
   subscribe(listener: () => void): () => void;
-  submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget): Promise<{ messageId: string }>;
+  submit(input: DraftSubmission, revision?: RevisionTarget): Promise<{ messageId: string }>;
   retry(options?: ModelOptions): Promise<void>;
   cancel(taskId: string): Promise<void>;
   cancelQueue(item?: string): Promise<void>;
@@ -214,17 +233,9 @@ export interface ClientSessions {
   acquire(id: string, consumer: AbortSignal): ClientSession;
   source(id: string | undefined): Observable<Readonly<SessionState> | undefined>;
   refresh(id: string): Promise<void>;
-  submit(
-    id: string,
-    input: Omit<RunSubmission, 'target'>,
-    revision?: RevisionTarget,
-  ): Promise<{ messageId: string }>;
-  attachmentSource(
-    descriptor: { sessionId: string; attachmentId: string } | undefined,
-  ): Observable<ResourceSnapshot<string>>;
-  attachment(sessionId: string, attachmentId: string, signal: AbortSignal): Resource<string>;
+  submit(id: string, input: DraftSubmission, revision?: RevisionTarget): Promise<{ messageId: string }>;
   subscribe(listener: () => void): () => void;
-  create(workspaceId: string, input: Omit<RunSubmission, 'target'>): Promise<SessionRecord>;
+  create(workspaceId: string, input: DraftSubmission): Promise<SessionRecord>;
   rename(id: string, title: string): Promise<void>;
   remove(ids: string[]): Promise<void>;
   search(query: string, signal: AbortSignal): Promise<SessionSearchResult[]>;

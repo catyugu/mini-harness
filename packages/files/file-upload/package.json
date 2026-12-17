@@ -1,0 +1,19 @@
+{
+  "name": "@mini-harness/file-upload",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": {
+      "types": "./src/browser/client.ts",
+      "browser": "./src/browser/client.ts"
+    },
+    "./worker": {
+      "browser": "./src/browser/worker.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/platform": "workspace:*"
+  }
+}

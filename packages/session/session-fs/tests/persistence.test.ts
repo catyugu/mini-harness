@@ -51,7 +51,7 @@ function fixture(t: test.TestContext, entries: SessionEntry[] = []) {
   };
   const file = join(paths.home, 'sessions', 'unbound', session.id + '.jsonl');
   const persistence = new SessionFS(paths);
-  const snapshot = persistence.create({ record: session, owner: undefined, entries, attachments: [] })!;
+  const snapshot = persistence.create({ record: session, owner: undefined, entries })!;
   const open = () => persistence.openWriter(snapshot, () => {});
   return { paths, file, session, snapshot, persistence, open };
 }
@@ -68,10 +68,7 @@ const first: SessionEntry<string> = {
 
 test('recovery repairs only an unacknowledged tail and rejects damage to the committed prefix', (t) => {
   const { paths, file, snapshot, persistence, open } = fixture(t, [first]);
-  assert.equal(
-    persistence.create({ record: snapshot.record, owner: undefined, entries: [], attachments: [] }),
-    undefined,
-  );
+  assert.equal(persistence.create({ record: snapshot.record, owner: undefined, entries: [] }), undefined);
   assert.deepEqual(read(persistence, snapshot), [first]);
   const original = readFileSync(file);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
@@ -159,7 +156,6 @@ test('history remains absent until written; deletion rejects links outside manag
   await assert.rejects(persistence.remove([snapshot], noScopes), { code: 'conflict' });
   held[Symbol.dispose]();
   assert.throws(() => held.append(first), /closed/);
-  assert.throws(() => held.storeAttachments([]), /closed/);
   renameSync(file, file + '.old');
   for (const link of [symlinkSync, linkSync]) {
     link(file + '.old', file);
@@ -173,7 +169,7 @@ test('history remains absent until written; deletion rejects links outside manag
   await persistence.remove([snapshot], noScopes);
   assert.equal(existsSync(file), false);
   // Reuse even the timestamp. Identity must not confer authority over the new generation.
-  const input = { record: snapshot.record, owner: undefined, entries: [], attachments: [] };
+  const input = { record: snapshot.record, owner: undefined, entries: [] };
   const current = persistence.create(input)!;
   assert.notEqual(current.generation, snapshot.generation);
   assert.throws(() => open(), { code: 'conflict' });

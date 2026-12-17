@@ -1,5 +1,4 @@
 import type { ScopeKey } from '@mini-harness/scopes';
-import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
   LogRecord,
@@ -36,12 +35,8 @@ export interface SessionCreation {
 export interface SessionInitialization {
   /** Repeatable initialization identity; publication with the same key returns the existing Session. */
   key?: string;
-  /** Check a new identity before persistence; an existing initialization key skips this check. */
-  validate?(session: SessionRecord): void;
-  /** Initial records to append after inherited data, in order. */
-  records: readonly LogRecord[];
-  /** Original uploads supplied with the initialization records. */
-  attachments: readonly HashedBytes[];
+  /** Prepare initial records only for a new identity, after checking the initialization key. */
+  prepare(session: SessionRecord): readonly LogRecord[];
 }
 
 export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
@@ -83,26 +78,20 @@ export interface Sessions {
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  /** Create a fresh session with plugin-provided initial state. */
-  create(input?: SessionCreation): Promise<SessionRecord>;
-  /** Create a fresh session with additional records and uploads. */
-  createInitialized(input: SessionCreation, initial: SessionInitialization): Promise<SessionRecord>;
+  /** Create a fresh session with initial state and optional caller records. */
+  create(input?: SessionCreation, initial?: SessionInitialization): Promise<SessionRecord>;
   /** Inherit the source history and state, then append any supplied initial records. */
   fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
-  export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
+  /** Validated physical logs for the entire selection, including descendants. */
+  export(ids: string[]): { record: SessionRecord; log: SessionLogReader }[];
   delete(ids: string[]): Promise<string[]>;
   /** Register deletion participation until the owner has settled its resources. */
   registerResources(resources: SessionResources): () => void;
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
-  storeAttachments(id: string, files: readonly HashedBytes[]): void;
-  /** Local access, when supported by the persistence provider. */
-  localAttachmentDirectory(id: string): string | undefined;
-  /** Reads original bytes referenced by a committed record in this conversation. */
-  readAttachment(id: string, attachmentId: string): Buffer | undefined;
 }
 
 declare module '@mini-harness/cordis' {

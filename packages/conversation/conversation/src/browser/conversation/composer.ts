@@ -49,18 +49,6 @@ export function createComposer(
   let visit = ctx.miniSessions.current.signal;
   const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
-  prompt.addEventListener(
-    'paste',
-    (event) => {
-      const images = [...(event.clipboardData?.files ?? [])];
-      if (images.length) {
-        event.preventDefault();
-        event.stopPropagation();
-        void model.addFiles(images);
-      }
-    },
-    { capture: true, signal },
-  );
   type Token = { start: number; end: number; query: string; kind: string };
   let token: Token | undefined;
   function show(suggestions: Suggestion[], emptyText = '') {

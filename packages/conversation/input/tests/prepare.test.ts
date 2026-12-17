@@ -1,47 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { presentationParts } from '../src/index.ts';
 import { prepareInput } from '../src/prepare.ts';
 
-test('attachments enforce encoding, format and byte limits without creating files', () => {
-  const png =
-    'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
-  const gif = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-  const prepared = prepareInput('', [
-    { name: 'one.png', mimeType: 'application/octet-stream', data: png },
-    { name: 'notes.md', mimeType: 'text/plain', data: Buffer.from('An attached note').toString('base64') },
-    { name: 'two.gif', mimeType: 'image/png', data: gif },
+test('input preparation preserves user text, counted media and separately owned parts', () => {
+  const data = Array.from({ length: 12 }, (_, index) => ({ name: 'item-' + index }));
+  const prepared = prepareInput('  Write a report  ', [
+    { key: 'documents', data, text: 'Use the documents', label: 'item-0', imageCount: 2 },
+    { key: 'heading', data: { topic: 'Report' }, text: 'Scope the topic', imageCount: 1 },
   ]);
-  assert.equal(prepared.original.userText, '');
-  assert.deepEqual(prepared.images, [
-    { type: 'image', mimeType: 'image/png', data: png },
-    { type: 'image', mimeType: 'image/gif', data: gif },
-  ]);
-  assert.deepEqual(
-    prepared.original.attachments.map(({ mimeType }) => mimeType),
-    ['image/png', 'text/plain', 'image/gif'],
-  );
-  assert.doesNotMatch(prepared.text, /An attached note/);
-  let previous = -1;
-  for (const { name, id } of prepared.original.attachments) {
-    const position = prepared.text.indexOf(name);
-    assert.ok(position > previous);
-    assert.ok(prepared.text.indexOf(id, position) > position);
-    previous = position;
-  }
-  assert.throws(
-    () => prepareInput('a', [{ name: 'fake.png', mimeType: 'image/png', data: 'eA==' }]),
-    /Invalid image/,
-  );
-  assert.throws(
-    () => prepareInput('a', [{ name: 'b', mimeType: 'text/plain', data: '!!!' }]),
-    /Invalid attachment/,
-  );
-  const binary = prepareInput('a', [
-    { name: 'b.pdf', mimeType: 'application/pdf', data: Buffer.from([0, 1, 2]).toString('base64') },
-  ]);
-  assert.match(binary.text, /b\.pdf/);
-  const [file] = binary.files;
-  assert.ok(file);
-  assert.deepEqual(file.bytes, Buffer.from([0, 1, 2]));
-  assert.throws(() => prepareInput('a', new Array(9).fill({})), /eight/);
+  assert.equal(prepared.text, 'Write a report\n\nUse the documents\n\nScope the topic');
+  assert.equal(prepared.imageCount, 3);
+  assert.equal(prepared.original.userText, 'Write a report');
+  assert.equal(prepared.original.label, 'item-0');
+  assert.deepEqual(presentationParts(prepared.original), { documents: data, heading: { topic: 'Report' } });
+});
+
+test('input rejects empty messages and invalid or duplicate contribution keys', () => {
+  const part = { key: 'documents', data: null };
+  assert.throws(() => prepareInput(''), /Invalid message/);
+  assert.throws(() => prepareInput('a', [part, part]), /Invalid message contribution/);
+  assert.throws(() => prepareInput('a', [{ key: 'label', data: '' }]), /Invalid message contribution/);
+  assert.throws(() => prepareInput('a', [{ ...part, imageCount: -1 }]), /Invalid input image count/);
+  assert.equal(prepareInput('', [{ ...part, text: 'Documents to review' }]).text, 'Documents to review');
 });

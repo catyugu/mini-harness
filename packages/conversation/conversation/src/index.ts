@@ -2,6 +2,7 @@ import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
+export { inputPresentation } from './inbox.ts';
 export { transcriptMessage, isUserRecord, deliveredMessage, transcriptSelection } from './transcript.ts';
 export { toolExecution, originalToolExecution, deliveredToolResult } from './tool-journal.ts';
 export type { SessionEvent } from './session-events.ts';
@@ -12,10 +13,15 @@ export type {
   RunExecutionInput,
   RunExecution,
 } from './execution-api.ts';
-export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
-import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
+export type {
+  StepContext,
+  InputContext,
+  ProjectedMessage,
+  ToolPresentationActivity,
+} from './execution-events.ts';
+import type { SessionCreation, LogRecord } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { Attachment, MessageOrigin } from '@mini-harness/input';
+import type { InputPart, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
@@ -32,9 +38,19 @@ import type {
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
 export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
 
+export interface InputTarget {
+  readonly messageId: string;
+  readonly workspaceId: string | null;
+  readonly sessionId?: string;
+  readonly sourceEntryId?: string;
+  readonly client: string;
+}
 export interface RunSubmission extends ModelOptions {
   message: string;
-  attachments?: Attachment[];
+  /** Admitted exactly once, after the idempotency check. */
+  compose?: (messageId: string) => readonly InputPart[];
+  /** Exact submitted content for replay comparison, before resolving transient references. */
+  fingerprint?: string;
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
@@ -47,7 +63,7 @@ export interface RevisionTarget {
   expectedLeafId: string | null;
 }
 
-export type RevisionInput = Pick<RunSubmission, 'message' | 'attachments' | 'messageId'> &
+export type RevisionInput = Pick<RunSubmission, 'message' | 'compose' | 'messageId' | 'fingerprint'> &
   ModelOptions &
   RevisionTarget;
 
@@ -74,10 +90,8 @@ export interface ConversationPort {
   /** Publish an asynchronous, idempotent plugin event independently of the Inbox. */
   postEvent(id: string, event: SessionEvent): void;
   hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>): boolean;
-  /** Prepare records and uploads for atomic session initialization. */
-  prepare(
-    input: Omit<RunSubmission, 'target'> & { mode: MessageMode },
-  ): Pick<SessionInitialization, 'records' | 'attachments'>;
+  /** Prepare records for atomic session initialization. */
+  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): readonly LogRecord[];
   /** Dispatch pending input when unrestricted and return the live Run. */
   wake(id: string): TaskHandle<void> | undefined;
   /** Cancel only the matching live session task; pause the Inbox for an Agent Run. */
@@ -116,6 +130,8 @@ declare module '@mini-harness/cordis' {
     harnessConversation: ConversationPort;
   }
   interface Events {
+    /** Resolve a named, bounded reference in the authenticated submission, not on replay. */
+    'conversation/compose'(key: string, reference: string, target: InputTarget): InputPart | undefined;
     'conversation/execution-changed'(id: string): void;
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;

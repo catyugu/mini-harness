@@ -15,7 +15,6 @@ import {
   type SessionLogReader,
   type StoredData,
 } from '@mini-harness/sessions/log-api';
-import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { deliveredToolResult } from './tool-journal.ts';
@@ -72,18 +71,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (
     !object(presentation) ||
     typeof presentation.userText !== 'string' ||
-    !Array.isArray(presentation.attachments) ||
-    Array.from(presentation.attachments).some(
-      (item: unknown) =>
-        !object(item) ||
-        typeof item.name !== 'string' ||
-        typeof item.mimeType !== 'string' ||
-        typeof item.id !== 'string' ||
-        !sha256Pattern.test(item.id) ||
-        typeof item.size !== 'number' ||
-        !Number.isSafeInteger(item.size) ||
-        item.size < 0,
-    )
+    (presentation.label !== undefined && typeof presentation.label !== 'string')
   )
     throw new Error('Invalid transcript input presentation');
   if (
@@ -117,12 +105,7 @@ export function transcriptMessage(entry: SessionEntry | undefined): StoredData<M
 /** Build an append input. The log takes ownership of its immutable snapshot on commit. */
 export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord> {
   validate(input);
-  return {
-    type: 'plugin-record',
-    namespace: transcriptNamespace,
-    data: input,
-    ...(input.presentation ? { attachments: input.presentation.attachments.map(({ id }) => id) } : {}),
-  };
+  return { type: 'plugin-record', namespace: transcriptNamespace, data: input };
 }
 
 /** Last delivered selection on the chosen branch, independent of effective context edits. */

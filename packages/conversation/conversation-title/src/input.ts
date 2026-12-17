@@ -11,7 +11,7 @@ const firstInput = defineProjection({
     if (isUserRecord(input) && input.messageId && input.origin.source === 'user')
       state.value = {
         id: entry.id,
-        text: input.presentation.userText || input.presentation.attachments[0]?.name,
+        text: input.presentation.userText || input.presentation.label,
       };
   },
   view: (state) => state.value,

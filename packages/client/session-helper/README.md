@@ -9,3 +9,5 @@ The browser-only `session-helper` Entry contributes to `conversation.message-foo
 - **Fork conversation here** copies history through a complete assistant turn into a new root conversation, retaining access to the included attachments.
 
 Use `@catyugu/mini-harness/conversation/client` to contribute actions. Keep commands in the controller and pass translated labels and callbacks to views. Revocation ends the action's view lifetime, not ownership of an existing composer draft.
+
+The independent Host entry `session-export` exports the complete session tree. It works without the upload and history plugins. An export containing attachment references fails if their originals cannot be read.

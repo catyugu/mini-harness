@@ -1,11 +1,11 @@
-/** JSON-string splice, avoiding a second copy of a large tool result. */
+/** JSON-string splice, avoiding a second copy of large unchanged content. */
 export interface ContentDelta {
   prefix: number;
   suffix: number;
   insert: string;
 }
 
-/** Reversible splice for the serialized JSON representation of a tool result. */
+/** Reversible splice for serialized JSON. */
 export function contentDelta(original: string, transformed: string): ContentDelta | undefined {
   if (original === transformed) return;
   let prefix = 0;
@@ -30,6 +30,6 @@ export function applyContentDelta(original: string, patch: ContentDelta) {
     typeof patch.insert !== 'string' ||
     patch.prefix + patch.suffix > original.length
   )
-    throw new Error('Invalid tool content delta');
+    throw new Error('Invalid content delta');
   return original.slice(0, patch.prefix) + patch.insert + original.slice(original.length - patch.suffix);
 }

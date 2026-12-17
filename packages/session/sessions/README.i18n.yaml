@@ -1,15 +1,15 @@
 /sessions:
-  en: a182b21e762d1202
-  zh: 0acd78326b5f2789
+  en: 801bb9a4be23bea5
+  zh: e74d679b0c54750b
 /sessions/identity-and-storage:
-  en: 35319043a6de373b
-  zh: 4f368a65ed36f325
+  en: 7183abf14bcafdc4
+  zh: c3b1378febb0323a
 /sessions/derived-views:
   en: 964503f98b9e9633
   zh: e9abe5e02ea124f8
 /sessions/lifetime:
-  en: 0875ce5a3b30c19e
-  zh: 626cbe94fe4c0c56
+  en: db1f035097e6e916
+  zh: e8786fba65ce2a76
 /sessions/providing-persistence:
-  en: 580f95b25f9658ba
-  zh: 7f5729c91f2d7bc8
+  en: 6ffc0a55c659a440
+  zh: bb4a119e83d82d2a

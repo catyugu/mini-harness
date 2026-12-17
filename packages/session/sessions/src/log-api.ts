@@ -15,8 +15,6 @@ export interface PluginRecord<Data = unknown> {
   category?: 'state' | 'execution';
   /** Records with the same key share a latest-record index entry. */
   key?: string;
-  /** Attachments referenced by this record and included in a session export. */
-  attachments?: readonly string[];
 }
 
 export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch-selection' }) & {

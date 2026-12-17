@@ -15,7 +15,6 @@ import type {
 interface Stored {
   snapshot: SessionSnapshot;
   entries: SessionEntry[];
-  uploads: Map<string, Buffer>;
 }
 
 type Forget = Parameters<SessionPersistence['recover']>[0];
@@ -42,7 +41,7 @@ export class MemorySessionPersistence implements SessionPersistence {
     return stored;
   }
 
-  create({ record, entries, attachments, owner }: SessionSnapshotInput) {
+  create({ record, entries, owner, source }: SessionSnapshotInput) {
     if (this.pending.has(record.id)) conflict();
     if (this.stat(record.id)) return;
     if (
@@ -50,12 +49,12 @@ export class MemorySessionPersistence implements SessionPersistence {
       (owner && this.require(owner).snapshot.record.workspaceId !== record.workspaceId)
     )
       conflict();
+    if (source) this.require(source);
     const snapshot = { record: structuredClone(record), generation: randomUUID() };
     freezeJson(snapshot);
     this.sessions.set(record.id, {
       snapshot,
       entries: structuredClone([...entries]),
-      uploads: new Map(attachments.map(({ id, bytes }) => [id, Buffer.from(bytes)])),
     });
     return snapshot;
   }
@@ -85,10 +84,6 @@ export class MemorySessionPersistence implements SessionPersistence {
         const entry = current().entries[seq - 1];
         if (!entry || seq > count) throw new Error('Missing stored entry');
         return structuredClone(entry);
-      },
-      readAttachment(id) {
-        const value = current().uploads.get(id);
-        return value && Buffer.from(value);
       },
       [Symbol.dispose]() {
         open = false;
@@ -121,10 +116,6 @@ export class MemorySessionPersistence implements SessionPersistence {
     }
     return {
       append: (entry) => current().entries.push(structuredClone(entry)),
-      storeAttachments(files) {
-        const uploads = current().uploads;
-        for (const file of files) uploads.set(file.id, Buffer.from(file.bytes));
-      },
       [Symbol.dispose]: release,
     };
   }

@@ -1,8 +1,9 @@
+import type { LogRecord } from '@mini-harness/sessions/log-api';
 import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
-import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
+import type { SessionCreation } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
@@ -32,6 +33,7 @@ import {
   inboxNamespace,
   inboxProjection,
   recoverInbox,
+  replayedSubmission,
 } from './inbox.ts';
 import {
   isRunning,
@@ -388,26 +390,30 @@ class Conversation implements ConversationPort {
     const mode = message.mode ?? this.ctx.bail(scope, 'runs/default-message-mode') ?? 'interrupt';
     this.assertOpen();
     const submission = { ...message, origin, mode };
-    const prepared = prepareInboxSubmission(submission, mode, submissionIdentity(submission));
-    const session = await this.registry.createInitialized(
+    const identity = submissionIdentity(submission);
+    const session = await this.registry.create(
       {
         ...(workspaceId === undefined ? {} : { workspaceId }),
         ...(options === undefined ? {} : { options }),
       },
       {
-        key: 'conversation:' + prepared.messageId,
-        validate: (session) => {
+        key: 'conversation:' + identity.messageId,
+        prepare: (session) => {
+          const record = prepareInboxSubmission(submission, mode, identity);
           const scope = session.workspaceId
             ? this.ctx.harnessProfileScopes.context(`workspace:${session.workspaceId}`)
             : this.ctx;
-          if (origin.source === 'user') this.validateInput(scope, prepared.record.data.item);
+          if (origin.source === 'user') this.validateInput(scope, record.data.item);
+          return [record];
         },
-        records: [prepared.record],
-        attachments: prepared.attachments,
       },
     );
+    if (submission.fingerprint !== undefined)
+      this.registry.inspectLog(session.id, (log) =>
+        replayedSubmission(log, identity.messageId, submission.fingerprint),
+      );
     this.wake(session.id);
-    return { session: this.summary(session.id), messageId: prepared.messageId };
+    return { session: this.summary(session.id), messageId: identity.messageId };
   }
 
   private validateInput(
@@ -421,12 +427,11 @@ class Conversation implements ConversationPort {
 
   prepare(
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
-  ): Pick<SessionInitialization, 'records' | 'attachments'> {
+  ): readonly LogRecord[] {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
-    const { record, attachments } = prepareInboxSubmission(input, input.mode, identity);
-    return { records: [record], attachments };
+    return [prepareInboxSubmission(input, input.mode, identity)];
   }
 
   inputRestriction(id: string) {
@@ -448,8 +453,8 @@ class Conversation implements ConversationPort {
     const identity = submissionIdentity(input);
     const { origin, messageId } = identity;
     const log = this.registry.log(id);
+    if (replayedSubmission(log, messageId, input.fingerprint)) return messageId;
     const inbox = new Inbox(log);
-    if (inbox.has(messageId)) return messageId;
     const followup = origin.source === 'plugin' && origin.taskId;
     if (followup) {
       this.assertIdle(id);
@@ -480,19 +485,18 @@ class Conversation implements ConversationPort {
     return this.enqueue(log, prepareInboxSubmission(input, mode, identity));
   }
 
-  private enqueue(log: SessionLogPort, prepared: ReturnType<typeof prepareInboxSubmission>) {
+  private enqueue(log: SessionLogPort, record: ReturnType<typeof prepareInboxSubmission>) {
     const { sessionId: id } = log;
-    const { item } = prepared.record.data;
+    const { item } = record.data;
     if (item.origin.source === 'user' || (item.origin.source === 'plugin' && item.origin.taskId))
       this.validateInput(
         this.ctx.harnessProfileScopes.context(`session:${id}`),
         item,
         transcriptSelection(log, item.revision ? item.revision.parentId : log.leafId),
       );
-    this.registry.storeAttachments(id, prepared.attachments);
-    log.append(prepared.record);
+    log.append(record);
     this.wake(id);
-    return prepared.messageId;
+    return item.id;
   }
 
   postEvent(id: string, event: SessionEvent) {
@@ -607,7 +611,8 @@ class Conversation implements ConversationPort {
     this.assertOpen();
     this.registry.assertAvailable(id);
     const log = this.registry.log(id);
-    if (input.messageId && new Inbox(log).has(input.messageId)) return input.messageId;
+    if (input.messageId && replayedSubmission(log, input.messageId, input.fingerprint))
+      return input.messageId;
     this.assertInputAllowed(id);
     assertHistoryPointer(input.expectedLeafId);
     assertNoPendingInput(log);
@@ -675,14 +680,6 @@ class Conversation implements ConversationPort {
         { ...input, ...options },
         transcriptSelection(log, input.revision ? input.revision.parentId : log.leafId),
       );
-      const missing = input.original.attachments.filter(
-        ({ id: contentId }) => !this.registry.readAttachment(id, contentId),
-      );
-      if (missing.length)
-        throw new DomainError(
-          'invalid_input',
-          'Original uploads are unavailable: ' + missing.map(({ name }) => name).join(', '),
-        );
       new Inbox(log).retry(input.id, options);
       this.wake(id);
       return;

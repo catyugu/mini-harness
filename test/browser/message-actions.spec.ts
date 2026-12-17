@@ -55,7 +55,9 @@ test('editing and forking preserve unbound attachments and preview ownership', a
   await page.getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(notePreview.getByText('Preview this note')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Remove note.txt' }).click();
+  const removeNote = page.getByRole('button', { name: 'Remove note.txt' });
+  await removeNote.click();
+  await expect(removeNote).toHaveCount(0);
   await page
     .locator('#composer input[type=file]')
     .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement note') });

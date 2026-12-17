@@ -1,7 +1,11 @@
+import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { transferSizes, saveFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { text } from 'node:stream/consumers';
 import {
   appendFileSync,
   symlinkSync,
@@ -14,10 +18,11 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { sendRun } from '../support/runs.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
-  const { app, paths, request, finish, mock } = await fixture(t, undefined, (paths) => {
+  const { app, paths, request, finish, base, headers, mock } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     copyFileSync(
       new URL('../support/session-persistence.js', import.meta.url),
@@ -35,15 +40,22 @@ test('the web Profile runs end to end with a replacement session backend', async
   const sessions = ctx.harnessSessions;
   const id = (await sessions.create()).id;
   const child = await sessions.create({ ownerId: id });
-  const bytes = Buffer.from([0, 1, 2, 3]);
+  const bytes = Buffer.alloc(8 * 1024 * 1024 + 1, 91);
   const attachment = createHash('sha256').update(bytes).digest('hex');
-  const delivery = await request('/sessions/' + id + '/runs', 'POST', {
-    target: { leafId: null },
-    message: 'Read the original upload',
-    attachments: [
-      { name: 'bytes.bin', mimeType: 'application/octet-stream', data: bytes.toString('base64') },
-    ],
-  });
+  const uploads = uploadClient({ base, headers });
+  const { references } = await uploads.attach({ sessionId: id, workspaceId: sessions.get(id)!.workspaceId }, [
+    { name: 'bytes.bin', mimeType: 'application/octet-stream', bytes },
+  ]);
+  const delivery = await request(
+    '/sessions/' + id + '/runs',
+    'POST',
+    {
+      target: { leafId: null },
+      message: 'Read the original upload',
+      references,
+    },
+    uploads.credential,
+  );
   assert.equal(delivery.status, 202);
   assert.equal((await finish(id)).body.run.state, 'completed');
   const log = sessions.log(id);
@@ -57,20 +69,25 @@ test('the web Profile runs end to end with a replacement session backend', async
     ['retained'],
   );
 
-  const directory = join(paths.home, 'attachments');
-  assert.equal(existsSync(directory), false);
-  assert.equal(sessions.localAttachmentDirectory(id), undefined);
-  assert.doesNotMatch(JSON.stringify(mock.requests[0]), /Original uploads are stored in/);
-  assert.deepEqual(sessions.readAttachment(id, attachment), bytes);
+  const path = ctx.harnessAttachments.stat(attachment)?.path;
+  assert.ok(path);
+  assert.ok(JSON.stringify(mock.requests.at(-1)).includes(attachment));
+  const download = (session: string) =>
+    uploads.request('/sessions/' + session + '/attachments/' + attachment);
+  await app.runtime.configuration.update([{ id: 'attachment-input', disabled: true }]);
+  await sendRun(ctx, id, 'A different branch without a file');
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only attachments/);
+  assert.ok(!JSON.stringify(mock.requests.at(-1)).includes(attachment));
+  assert.deepEqual(Buffer.from(await (await download(id)).arrayBuffer()), bytes);
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });
-  assert.equal(exported.body.version, 4);
+  assert.equal(exported.body.version, 5);
   assert.deepEqual(
     exported.body.sessions.map((session: { id: string }) => session.id),
     [id, child.id],
   );
   const [entry] = exported.body.sessions;
-  assert.deepEqual(entry.attachments, { [attachment]: bytes.toString('base64') });
+  assert.deepEqual(exported.body.attachments, { [attachment]: bytes.toString('base64') });
   const [header, ...records] = entry.log
     .trimEnd()
     .split('\n')
@@ -84,12 +101,75 @@ test('the web Profile runs end to end with a replacement session backend', async
     }),
     parentEntries,
   );
+  await app.runtime.configuration.update([{ id: 'attachment-history', disabled: true }]);
+  assert.equal((await download(id)).status, 404);
+  assert.deepEqual(
+    (await request('/sessions/export', 'POST', { ids: [id] })).body.attachments,
+    exported.body.attachments,
+    'export reads durable originals without attachment history or uploads',
+  );
+  await app.runtime.configuration.update([{ id: 'attachments', disabled: true }]);
+  assert.equal(ctx.get('harnessAttachments'), undefined);
+  assert.equal((await request('/sessions/export', 'POST', { ids: [id] })).status, 503);
+  await sendRun(ctx, child.id, 'Plain text without attachment plugins');
+  const textExport = await request('/sessions/export', 'POST', { ids: [child.id] });
+  assert.equal(textExport.status, 200);
+  assert.match(textExport.body.sessions[0].log, /Plain text without attachment plugins/);
+  assert.deepEqual(textExport.body.attachments, {});
+  const branch = await sessions.fork({ sessionId: id, entryId: original });
+  const history = await request('/sessions/' + branch.id + '/history');
+  assert.match(JSON.stringify(history.body.timeline), /Read the original upload/);
   assert.deepEqual((await request('/sessions/delete', 'POST', { ids: [id] })).body, {
     deleted: [id, child.id],
   });
-  assert.deepEqual(sessions.list(), []);
+  assert.deepEqual(sessions.list(), [branch]);
+  await app.runtime.configuration.update([
+    { id: 'attachments', disabled: false },
+    { id: 'attachment-history', disabled: false },
+  ]);
+  assert.deepEqual(Buffer.from(await (await download(branch.id)).arrayBuffer()), bytes);
+  assert.equal(ctx.harnessAttachments.stat(attachment)?.path, path);
+  const copy = await sessions.fork({ sessionId: branch.id, entryId: original }, { ownerId: branch.id });
+  const store = ctx.harnessAttachments;
+  const open = t.mock.method(store, 'open');
+  const shared = await request('/sessions/export', 'POST', { ids: [branch.id] });
+  assert.equal(shared.status, 200);
+  assert.deepEqual(
+    shared.body.sessions.map((session: { id: string }) => session.id),
+    [branch.id, copy.id],
+  );
+  assert.deepEqual(shared.body.attachments, { [attachment]: bytes.toString('base64') });
+  assert.deepEqual(
+    open.mock.calls.map(({ arguments: [key] }) => key),
+    [attachment],
+  );
+  open.mock.restore();
+
+  // Hold the source open until disconnect so cleanup isn't a race against a fast disk.
+  const source = new PassThrough();
+  const pending = t.mock.method(store, 'open', () => ({ body: source, size: bytes.length }), { times: 1 });
+  const controller = new AbortController();
+  source.write(bytes.subarray(0, 65536));
+  try {
+    const interrupted = await fetch(base + '/api/sessions/export', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ids: [branch.id] }),
+      signal: controller.signal,
+    });
+    assert.equal(interrupted.status, 200);
+    await waitUntil(
+      () => pending.mock.callCount(),
+      (count) => count === 1,
+    );
+  } finally {
+    controller.abort();
+  }
+  await waitUntil(() => source.closed, Boolean);
+  await sessions.delete([branch.id]);
+  assert.equal((await download(branch.id)).status, 404);
   assert.equal(existsSync(join(paths.home, 'sessions.json')), false);
-  assert.equal(existsSync(directory), false);
+  assert.equal(existsSync(path), true, 'Deletion revokes the reference, not the shared original');
 });
 
 test('corrupt history stays isolated and export rejects a replaced healthy log', async (t) => {
@@ -121,7 +201,8 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
   log.append({ type: 'plugin-record', namespace: 'test', data: 'original' });
   const [original] = restored.export([healthy.id]);
   assert.ok(original);
-  const [header, first, line] = original.log.split('\n');
+  const serialized = exportHistory(original.record, original.log.entries());
+  const [header, first, line] = serialized.split('\n');
   assert.ok(first);
   assert.ok(header && line);
   const entry = JSON.parse(line);
@@ -129,7 +210,7 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
   entry.data = 'modified';
   const checksum = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
   const replacement = header + '\n' + first + '\n' + JSON.stringify({ ...entry, checksum }) + '\n';
-  assert.equal(Buffer.byteLength(replacement), Buffer.byteLength(original.log));
+  assert.equal(Buffer.byteLength(replacement), Buffer.byteLength(serialized));
   const healthyFile = join(paths.home, 'sessions', 'unbound', healthy.id + '.jsonl');
   renameSync(healthyFile, healthyFile + '.old');
   writeFileSync(healthyFile, replacement);
@@ -223,14 +304,25 @@ test(
     // Kill the deleting peer after atomic unpublish, before scope and file cleanup.
     const file = join(paths.home, 'sessions', 'unbound', added + '.jsonl');
     const digest = createHash('sha256').update('durable').digest('hex');
-    const original = join(paths.home, 'attachments', added, digest);
+    const original = runtime.ctx.harnessAttachments.stat(digest)?.path;
+    assert.ok(original && original.includes(digest));
+    await saveFile(runtime.ctx, Buffer.from('durable'));
+    assert.equal(runtime.ctx.harnessAttachments.stat(digest)?.path, original);
+    assert.equal(statSync(original).nlink, 1);
+    const survivor = await sessions.fork({
+      sessionId: added,
+      entryId: sessions.historyPosition(added)!.leafId,
+    });
     assert.equal(await ask('delete'), 'hidden');
     assert.ok(existsSync(file));
     assert.equal(readFileSync(original, 'utf8'), 'durable');
-    assert.deepEqual(new Set(sessions.list().map(({ id }) => id)), new Set([local.id, owner, child]));
+    assert.deepEqual(
+      new Set(sessions.list().map(({ id }) => id)),
+      new Set([local.id, owner, child, survivor.id]),
+    );
     assert.equal(storage.stat(id), undefined);
     assert.equal(storage.stat(added), undefined);
-    const input = { record: previous.record, owner: undefined, entries: [], attachments: [] };
+    const input = { record: previous.record, owner: undefined, entries: [] };
     assert.throws(() => storage.create(input), { code: 'conflict' });
     await storage.recover(async () => assert.fail('Peer still owns cleanup'));
     sessions.rename(owner, 'Still writable');
@@ -268,7 +360,11 @@ test(
     await runtime.start();
     const records = runtime.ctx.harnessSessions;
     assert.equal(existsSync(file), false, 'startup must reclaim the crashed deletion');
-    assert.equal(existsSync(original), false);
+    assert.deepEqual(transferSizes(paths.home), []);
+    assert.equal(await text(runtime.ctx.harnessAttachments.open(digest)!.body), 'durable');
+    assert.match(JSON.stringify(records.export([survivor.id])[0]?.log.entries()), new RegExp(digest));
+    await records.delete([survivor.id]);
+    assert.equal(existsSync(original), true);
     assert.equal(records.list().length, 3);
     assert.equal(records.get(owner)?.title, 'Still writable');
     assert.equal(records.historyPosition(child)?.sequence, 4);

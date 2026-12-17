@@ -20,7 +20,7 @@ Replace the initial `[]` in `~/.mini-harness/profiles/docs-example/cordis.patch.
         replaceComposer: true
 ```
 
-Start `mini-harness docs-example`. The [Host](src/host.ts) selects the [panel](src/panel.tsx) from the browser build. Open **Example panel → Preview**, try the settings section and use a message as a draft. With `replaceComposer` enabled, type in the [replacement editor](src/composer.tsx) and attach a file. Disable the entry: the default editor comes back with both intact.
+Start `mini-harness docs-example`. The [Host](src/host.ts) selects the [panel](src/panel.tsx) from the browser build. Open **Example panel → Preview**, try the settings section and use a message as a draft. With `replaceComposer` enabled, type in the [replacement editor](src/composer.tsx) and attach a file using the shared toolbar if File Upload is enabled. The replacement owns only the text surface. Disable the entry: the default editor comes back with both intact.
 
 ## Replace the browser root
 

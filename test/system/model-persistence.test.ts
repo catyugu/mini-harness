@@ -87,7 +87,6 @@ test('recent main model survives child overrides and a restart through the nativ
     mode: 'queue',
     text: 'Recovered user follow-up',
     origin: { source: 'plugin' },
-    images: [],
     model: { provider: 'local-mock', id: 'mock-model' },
   });
   await sendRun(runtime.ctx, other.id, 'Scheduled work', undefined, { source: 'plugin' });

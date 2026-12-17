@@ -1,7 +1,7 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import { modelMessages } from '@mini-harness/conversation/model-context';
+import { modelContext } from '@mini-harness/conversation/model-context';
 import { deliveredMessage, transcriptMessage, originalToolExecution } from '@mini-harness/conversation';
-import type { ConversationPort } from '@mini-harness/conversation';
+import type { ConversationPort, ProjectedMessage } from '@mini-harness/conversation';
 import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
 import { latestRequestSettings, recordModelRequests } from '@mini-harness/conversation/model-requests';
 import { modelRetryPolicy } from '@mini-harness/llm/request';
@@ -61,8 +61,8 @@ function setup(ctx: Context) {
       const records = execution.records(id);
       return withCompaction(records, async (recordId) => {
         const log = sessions.log(id);
-        const messages = modelMessages(log);
-        if (!messages.length) return;
+        const { entries } = modelContext(log);
+        if (!entries.length) return;
         const settingsForRequest = latestRequestSettings(log);
         if (!settingsForRequest)
           throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
@@ -77,14 +77,17 @@ function setup(ctx: Context) {
           modelRetryPolicy(scoped),
           recordModelRequests(scoped, log, { purpose: 'summary', taskId }),
         );
-        const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
-          prepareModelMessages(capabilities, messages);
+        const projectMessages = async (entries: readonly ProjectedMessage[]) =>
+          prepareModelMessages(
+            capabilities,
+            entries.map(({ message }) => message),
+          );
         const request = await manager.prune(
           log,
           {
             ...settingsForRequest,
             model,
-            messages: await projectMessages(messages),
+            messages: await projectMessages(entries),
             signal,
           },
           projectMessages,

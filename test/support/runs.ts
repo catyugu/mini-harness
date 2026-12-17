@@ -69,8 +69,11 @@ export function historicalMessage(
   return {
     type: 'plugin-record',
     namespace: 'conversation/message',
-    data,
-    ...(data.presentation ? { attachments: data.presentation.attachments.map(({ id }) => id) } : {}),
+    data: {
+      runId: data.runId,
+      message: data.message,
+      ...(data.presentation ? { presentation: data.presentation, origin: data.origin } : {}),
+    },
   };
 }
 
@@ -107,7 +110,6 @@ export function seedInbox(
     id: string;
     mode: NonNullable<RunSubmission['mode']>;
     text: string;
-    images: [];
   },
 ) {
   log.append({
@@ -119,7 +121,8 @@ export function seedInbox(
       item: {
         ...item,
         origin: item.origin ?? { source: 'user' },
-        original: { userText: item.text, attachments: [] },
+        original: { userText: item.text },
+        imageCount: 0,
       },
     },
   });

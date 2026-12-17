@@ -601,7 +601,7 @@ async function checkExamples(installation: InstalledPackage) {
       const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
       await expect(panelStyle).toHaveCount(1);
       await replacement.fill(mathPrompt);
-      await page.getByRole('button', { name: 'Send replacement message' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(page.locator('math mfrac')).toHaveText('12');
       await expect
         .poll(() =>
@@ -611,13 +611,18 @@ async function checkExamples(installation: InstalledPackage) {
         )
         .toBe(true);
       await replacement.fill('Keep this draft on unmount');
-      await page.getByLabel('Replacement attachments').setInputFiles({
+      const picker = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Attach files' }).click();
+      await (
+        await picker
+      ).setFiles({
         name: 'notes.txt',
         mimeType: 'text/plain',
         buffer: Buffer.from('Kept attachment'),
       });
       const attachment = page.getByRole('button', { name: 'Remove notes.txt' });
       await expect(attachment).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
       const panelButton = page.getByRole('button', { name: 'Example panel', exact: true });
       await panelButton.click();
       await expect(page.getByText('Example panel is ready.')).toBeVisible();

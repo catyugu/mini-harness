@@ -7,18 +7,21 @@ import type { TranslateNS } from '@mini-harness/ui-slots';
 
 export function QueueView({
   queue,
+  summarize,
   cancel,
   t,
 }: {
   queue: readonly InboxEntry[];
+  summarize(parts: Readonly<Record<string, unknown>>): string | undefined;
   cancel(id?: string): void;
   t: TranslateNS<'conversation'>;
 }) {
   return (
     <div id="queuedMessages" className={css['queued-messages']!} hidden={queue.length === 0}>
       {queue.map((item) => {
+        const content = summarize(item.parts);
         const summary =
-          notificationLabel(item.origin, t) ?? (item.text || item.attachments[0]?.name || '').slice(0, 180);
+          notificationLabel(item.origin, t) ?? [item.text, content].filter(Boolean).join(' · ').slice(0, 180);
         return (
           <div className={css['queue-item']!} key={item.id}>
             <span>

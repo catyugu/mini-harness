@@ -1,16 +1,10 @@
-import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import assert from 'node:assert/strict';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionChange } from '../src/index.ts';
-import {
-  SessionCommitError,
-  type SessionEntry,
-  type SessionSnapshot,
-  type SessionSnapshotInput,
-} from '../src/persistence.ts';
+import { SessionCommitError, type SessionEntry, type SessionSnapshotInput } from '../src/persistence.ts';
 
 const paths = { cwd: process.cwd() };
 function fixture(
@@ -107,78 +101,38 @@ test('a lost metadata acknowledgement blocks mutations until the provider is reo
   assert.equal(restored.rename(id, 'After reload').title, 'After reload');
 });
 
-test('initialization publishes committed records and verifies original upload identities', async (t) => {
-  const { ctx, sessions, persistence } = fixture(t, undefined, async () =>
-    assert.fail('No scope was removed'),
-  );
+test('a complete initial snapshot publishes once and a fork inherits only its branch', async (t) => {
+  const { ctx, sessions, persistence } = fixture(t);
   const owner = await sessions.create();
-  const bytes = Buffer.from('initial upload');
-  const id = createHash('sha256').update(bytes).digest('hex');
-  const namespace = 'fixture';
-  const wrong = Buffer.from('incorrect upload');
-  assert.throws(
-    () => sessions.storeAttachments(owner.id, [{ id, bytes: wrong }]),
-    /Invalid attachment content identity/,
-  );
-  assert.equal(sessions.readAttachment(owner.id, id), undefined);
-  sessions.storeAttachments(owner.id, [{ id, bytes }]);
-  assert.equal(sessions.readAttachment(owner.id, id), undefined);
   const ownerLog = sessions.log(owner.id);
-  for (const invalid of [id.slice(0, 32), id.toUpperCase()])
-    assert.throws(
-      () => ownerLog.append({ type: 'plugin-record', namespace, data: 'upload', attachments: [invalid] }),
-      /Invalid record attachment references/,
-    );
-  const publications: { id: string; data: unknown; bytes: Buffer | undefined }[] = [];
-  ctx.on('session/membership-changed', (sessionId) => {
-    publications.push({
-      id: sessionId,
-      data: sessions.pluginRecords(sessionId, namespace, { key: 'initial' })[0]?.data,
-      bytes: sessions.readAttachment(sessionId, id),
-    });
+  const namespace = 'fixture';
+  const publications: string[] = [];
+  ctx.on('session/membership-changed', (id) => {
+    publications.push(id);
   });
-  const create = (attachmentBytes: Buffer) =>
-    sessions.createInitialized(
-      { ownerId: owner.id, title: 'Child' },
-      {
-        records: [
-          {
-            type: 'plugin-record',
-            category: 'execution',
-            key: 'initial',
-            namespace,
-            data: 'initial',
-            attachments: [id],
-          },
-        ],
-        attachments: [{ id, bytes: attachmentBytes }],
-      },
-    );
-
-  await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
-  assert.deepEqual(sessions.list(), [owner]);
-  assert.deepEqual(publications, []);
-
-  const child = await create(bytes);
-  assert.equal(child.origin, null);
+  const record = {
+    type: 'plugin-record',
+    category: 'execution',
+    key: 'initial',
+    namespace,
+    data: 'initial',
+  } as const;
+  const child = await sessions.create({ ownerId: owner.id }, { prepare: () => [record] });
   assert.equal(child.ownerId, owner.id);
-  assert.deepEqual(publications, [{ id: child.id, data: 'initial', bytes }]);
-  assert.deepEqual(sessions.list(), [owner, child]);
+  assert.deepEqual(publications, [child.id]);
+  const [saved] = sessions.pluginRecords(child.id, namespace, { key: 'initial' });
+  assert.equal(saved?.data, 'initial');
   assert.deepEqual(
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
   );
-  const open = persistence.open.bind(persistence);
-  const corrupt = t.mock.method(persistence, 'open', (session: SessionSnapshot) => ({
-    ...open(session),
-    readAttachment: () => wrong,
-  }));
-  assert.throws(() => sessions.readAttachment(child.id, id), /does not match its identity/);
-  assert.throws(() => sessions.export([child.id]), /does not match its identity/);
-  corrupt.mock.restore();
 
   // A lost publication acknowledgement must not emit a second membership event or lose the fork.
-  const leaf = ownerLog.append({ type: 'plugin-record', namespace, data: 'history', attachments: [id] });
+  const leaf = ownerLog.append({
+    type: 'plugin-record',
+    namespace,
+    data: { nested: ['history'] },
+  });
   const origin = { sessionId: owner.id, entryId: leaf.id };
   const publish = persistence.create.bind(persistence);
   t.mock.method(
@@ -198,7 +152,7 @@ test('initialization publishes committed records and verifies original upload id
   await restored.recoverCleanup();
   const fork = restored.list().find((record) => record.origin)!;
   assert.deepEqual(fork.origin, origin);
-  assert.deepEqual(restored.readAttachment(fork.id, id), bytes);
+  assert.deepEqual(restored.entry(fork.id, leaf.id), leaf);
   assert.equal(
     restored.inspectLog(fork.id, (log) => log.leafId),
     leaf.id,

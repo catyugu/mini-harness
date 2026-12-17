@@ -125,6 +125,23 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.match(await inspect('plugins/ui-files'), /browser · unobserved/);
     assert.match(await inspect('plugins/plugins'), /disabled/);
     assert.match(await inspect('plugins/core%3Atasks'), /active/);
+    assert.match(await inspect('plugins/attachment-input'), /active/);
+    const release = (await inspect('runtime')).split('\n', 1)[0];
+    const uploadAddress = 'packages/release/' + release + '/export/file-upload/types';
+    const installedUpload = await inspect(uploadAddress);
+    assert.match(installedUpload, /export.*receive/);
+    await profile.update([{ id: 'attachment-input', disabled: true }]);
+    assert.match(await inspect('plugins/attachment-input'), /disabled/);
+    assert.equal(await inspect(uploadAddress), installedUpload);
+    assert.ok(!(await readBootstrap()).ui.some(({ id }) => id === 'attachment-input'));
+    const uploadEntry = 'upload-fixture';
+    await profile.update([
+      { insert: [{ id: uploadEntry, name: '@catyugu/mini-harness/attachments/input' }] },
+    ]);
+    assert.match(await inspect('plugins/' + uploadEntry), /active/);
+    await profile.remove([uploadEntry]);
+    await inspect('plugins/' + uploadEntry, 'error');
+    assert.equal(await inspect(uploadAddress), installedUpload);
     ctx.harnessConversationPermissions.set(child.id, 'readOnly');
     assert.match(await sendRun(ctx, child.id, 'Inspect locale settings'), /"enum":\["en","zh"\]/);
     await profile.update([{ id: 'inspect', disabled: true }]);

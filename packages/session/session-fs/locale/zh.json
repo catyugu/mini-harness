@@ -2,7 +2,7 @@
   "meta": {
     "@catyugu/mini-harness/session-fs": {
       "title": "会话文件存储",
-      "description": "在本地存储对话历史和上传文件。"
+      "description": "在本地存储对话目录表和历史记录。"
     }
   }
 }

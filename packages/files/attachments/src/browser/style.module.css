@@ -1,0 +1,159 @@
+.message-image-card,
+.file-card {
+  border: 0.5px solid var(--border);
+  background: var(--surface);
+}
+
+.message-image-card {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  max-width: min(100%, 220px);
+  padding: 0;
+  border-radius: 9px;
+}
+button.message-image-card {
+  cursor: zoom-in;
+}
+.message-image {
+  width: auto;
+  height: auto;
+  max-width: min(100%, 220px);
+  max-height: 128px;
+  border-radius: inherit;
+}
+
+.message-attachments,
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.message-attachments {
+  max-width: 100%;
+  margin-bottom: 5px;
+}
+.message-attachments:last-child {
+  margin-bottom: 0;
+}
+.file-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  width: 180px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 52px;
+  padding: 6px 9px;
+  color: var(--ink);
+  border-radius: 10px;
+}
+.file-card > img {
+  flex: 0 0 30px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.file-card-meta {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.file-card-meta strong,
+.file-card-meta small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-card-meta strong {
+  font-size: var(--font-meta);
+  font-weight: 600;
+}
+.file-card-meta small {
+  font-size: var(--font-caption);
+  color: var(--muted);
+}
+
+.attachments {
+  max-height: 150px;
+  overflow: auto;
+  padding-bottom: 7px;
+}
+
+.drop {
+  padding: 8px;
+  border: 1px dashed var(--focus);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 3px;
+  width: min(180px, calc(50% - 3px));
+  min-width: 0;
+}
+.draft-file {
+  --remove-size: var(--control-compact);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.draft-file .file-card,
+.draft-file .message-image-card {
+  width: 100%;
+}
+.draft-file .file-card {
+  gap: 6px;
+  padding-inline-end: calc(var(--remove-size) + 4px);
+}
+.draft-file .message-image-card {
+  min-height: 52px;
+}
+.remove-file {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  inline-size: var(--remove-size);
+  block-size: var(--remove-size);
+  background: var(--surface);
+}
+@media (pointer: coarse) {
+  .draft-file {
+    --remove-size: var(--control-touch);
+  }
+  .remove-file {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding-block-start: 7px;
+    padding-inline-end: 8px;
+  }
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.actions progress {
+  width: 100%;
+  height: 4px;
+}
+
+@media (hover: hover) {
+  button.message-image-card:hover {
+    box-shadow: 0 0 0 1px var(--focus);
+  }
+  button.file-card:hover {
+    background: var(--hover);
+  }
+  .remove-file:hover:enabled {
+    background: var(--hover);
+  }
+}

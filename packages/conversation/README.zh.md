@@ -6,7 +6,7 @@
 
 | 子包                                                  | 职责                                     |
 | ----------------------------------------------------- | ---------------------------------------- |
-| [input](input/README.zh.md)                           | 校验文本和附件引用。                     |
+| [input](input/README.zh.md)                           | 组合正文和插件提供的输入。               |
 | [sending-mode](sending-mode/README.zh.md)             | 为新提交的消息指定默认投递方式。         |
 | [conversation](conversation/README.zh.md)             | 协调收件箱、运行、历史投影和输入框。     |
 | [tool-policy](tool-policy/README.zh.md)               | 管理对话的工具权限，落实继承的只读限制。 |

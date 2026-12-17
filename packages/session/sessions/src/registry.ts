@@ -1,10 +1,10 @@
 import {
   recordIn,
-  type LogRecord,
   type PluginEntry,
   type SessionCommit,
   type SessionLogPort,
   type SessionLogReader,
+  type LogRecord,
 } from './log-api.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordOwner } from './shared/display-record.ts';
@@ -28,8 +28,6 @@ import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
-import { exportHistory } from './jsonl.ts';
-import { sha256, type HashedBytes } from '@mini-harness/platform/content-address';
 import {
   SessionCommitError,
   validateOwnership,
@@ -44,8 +42,6 @@ interface SessionView {
   projection?: { revision: string; index: HistoryIndex; history?: SessionHistory };
   error?: string;
 }
-
-const emptyInitialization: SessionInitialization = { records: [], attachments: [] };
 
 export class SessionRegistry implements Sessions {
   private readonly views = new Map<string, SessionView>();
@@ -275,30 +271,27 @@ export class SessionRegistry implements Sessions {
     return { session: Object.freeze(record), owner: parent };
   }
 
-  create(input: SessionCreation = {}) {
-    return this.createSnapshot(input, null, emptyInitialization);
-  }
-
-  createInitialized(input: SessionCreation, initial: SessionInitialization) {
+  create(input: SessionCreation = {}, initial?: SessionInitialization) {
     return this.createSnapshot(input, null, initial);
   }
 
-  fork(origin: SessionOrigin, { initial = emptyInitialization, ...input }: SessionForkOptions = {}) {
+  fork(origin: SessionOrigin, { initial, ...input }: SessionForkOptions = {}) {
     return this.createSnapshot(input, origin, initial);
   }
 
   private createSnapshot(
     input: SessionCreation,
     origin: SessionOrigin | null,
-    initial: SessionInitialization,
+    initial?: SessionInitialization,
   ) {
     return this.transactResources(async () => {
       await this.recover();
       let id: string | undefined;
-      if (initial.key !== undefined) {
-        if (typeof initial.key !== 'string' || !initial.key || initial.key.length > 256)
+      const key = initial?.key;
+      if (key !== undefined) {
+        if (typeof key !== 'string' || !key || key.length > 256)
           throw new DomainError('invalid_input', 'Invalid Session initialization key');
-        const hash = createHash('sha256').update(initial.key).digest('hex').slice(0, 32);
+        const hash = createHash('sha256').update(key).digest('hex').slice(0, 32);
         id = [
           hash.slice(0, 8),
           hash.slice(8, 12),
@@ -315,7 +308,7 @@ export class SessionRegistry implements Sessions {
         creation = { ...input, title, workspaceId: source.record.workspaceId };
       }
       const { session, owner } = this.newSession(creation, origin, id);
-      initial.validate?.(session);
+      const initialRecords = initial?.prepare(session) ?? [];
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
@@ -344,24 +337,12 @@ export class SessionRegistry implements Sessions {
             'Unknown session options: ' + [...options.keys()].join(', '),
           );
       }
-      for (const event of [...records, ...initial.records]) {
+      records.push(...initialRecords);
+      for (const event of records) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
       }
-      const uploads = new Map<string, HashedBytes>();
-      for (const file of initial.attachments) {
-        this.assertAttachmentIdentity(file);
-        uploads.set(file.id, file);
-      }
-
-      for (const id of history.index.attachments) {
-        if (uploads.has(id)) continue;
-        const bytes = source && this.attachmentBytes(source, id);
-        if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
-        uploads.set(id, { id, bytes });
-      }
-
       let saved: SessionSnapshot | undefined;
       try {
         using _workspace = session.workspaceId
@@ -371,9 +352,10 @@ export class SessionRegistry implements Sessions {
           record: session,
           owner,
           entries: history.entries(),
-          attachments: [...uploads.values()],
+          ...(source ? { source } : {}),
         });
       } catch (cause) {
+        if (!(cause instanceof SessionCommitError)) await this.recover();
         if (cause instanceof DomainError) this.rejectMutation(cause);
         throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
       }
@@ -400,35 +382,6 @@ export class SessionRegistry implements Sessions {
     } catch (cause) {
       return this.rejectMutation(cause);
     }
-  }
-
-  storeAttachments(id: string, files: readonly HashedBytes[]) {
-    this.assertAvailable(id);
-    for (const file of files) this.assertAttachmentIdentity(file);
-    if (files.length) this.writer(id).storeAttachments(files);
-  }
-
-  private assertAttachmentIdentity({ id, bytes }: HashedBytes) {
-    if (sha256(bytes) !== id) throw new DomainError('invalid_input', 'Invalid attachment content identity');
-  }
-
-  private attachmentBytes(session: SessionSnapshot, id: string) {
-    using reader = this.persistence.open(session);
-    const bytes = reader.readAttachment(id);
-    if (bytes && sha256(bytes) !== id)
-      throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
-    return bytes;
-  }
-
-  localAttachmentDirectory(id: string) {
-    using reader = this.persistence.open(this.available(id));
-    return reader.localAttachmentDirectory;
-  }
-
-  readAttachment(id: string, contentId: string) {
-    const session = this.available(id);
-    if (this.indexed(id, (index) => index.attachments.has(contentId)))
-      return this.attachmentBytes(session, contentId);
   }
 
   logError(id: string) {
@@ -687,17 +640,9 @@ export class SessionRegistry implements Sessions {
         throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
       const history = this.accessHistory(id, () => {
         using reader = this.persistence.open(session);
-        const history = new SessionHistory(id);
-        history.loadEntries(reader.read());
-        return history;
+        return this.load(this.views.get(id)!, reader);
       });
-      const attachments: Record<string, string> = {};
-      for (const contentId of history.index.attachments) {
-        const bytes = this.attachmentBytes(session, contentId);
-        if (!bytes) throw new Error('Missing uploaded attachment: ' + contentId);
-        attachments[contentId] = bytes.toString('base64');
-      }
-      return { ...record, log: exportHistory(record, history.entries()), attachments };
+      return { record, log: history };
     });
   }
 

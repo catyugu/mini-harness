@@ -20,7 +20,7 @@ mini-harness docs-example plugin add ./mini-harness-example-workbench-1.0.0.tgz
         replaceComposer: true
 ```
 
-启动 `mini-harness docs-example`。[Host](src/host.ts)加载浏览器构建产物中的[面板](src/panel.tsx)。打开 **Example panel → Preview**，查看设置区，再把一条消息用作草稿。启用 `replaceComposer` 后，在[替代编辑器](src/composer.tsx)中输入文字并添加附件。停用该条目，默认编辑器应恢复，草稿和附件均保留。
+启动 `mini-harness docs-example`。[Host](src/host.ts)加载浏览器构建产物中的[面板](src/panel.tsx)。打开 **Example panel → Preview**，查看设置区，再把一条消息用作草稿。启用 `replaceComposer` 后，在[替代编辑器](src/composer.tsx)中输入文字。如果启用了文件上传，用共用工具栏添加文件。替换内容只负责正文编辑区。停用该条目，默认编辑器应恢复，草稿和附件均保留。
 
 ## 替换浏览器根视图
 

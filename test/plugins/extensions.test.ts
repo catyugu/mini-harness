@@ -145,8 +145,8 @@ export const apply = (ctx) => {
   const registry = ctx.harnessSessions;
   const session = await registry.create();
   const log = registry.log(session.id);
-  seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
-  seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
+  seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked' });
+  seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered' });
   await sendRun(ctx, session.id, 'Manual', undefined, { mode: 'queue' });
   await ctx.harnessConversation.currentRun(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [
@@ -235,7 +235,7 @@ export const apply = (ctx) => {
       ...request, systemPrompt: request.systemPrompt + '[first]', inputMeasurement: undefined
     }) : undefined, { prepend: true });
     ctx.on("runs/project-messages", (messages, { turn }) => turn === 1 ? [
-      ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
+      ...messages, { message: { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() } }
     ] : undefined);
     ctx.on("models/retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
     ctx.harnessTools.register({ name: 'check', access: 'always', description: 'Check mode', parameters: { type: 'object' },
@@ -474,8 +474,8 @@ test('an invalid transformed request fails before the provider is invoked', asyn
     'invalid-request',
     `
 export const apply = (ctx) => {
-    ctx.on("runs/project-messages", () => [{ role: 'toolResult', toolCallId: 'missing',
-      toolName: 'example', timestamp: Date.now(), state: 'finished', content: [] }]);
+    ctx.on("runs/project-messages", () => [{ message: { role: 'toolResult', toolCallId: 'missing',
+      toolName: 'example', timestamp: Date.now(), state: 'finished', content: [] } }]);
   };
 `,
   );

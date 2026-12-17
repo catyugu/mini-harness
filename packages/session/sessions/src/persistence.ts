@@ -1,4 +1,3 @@
-import type { HashedBytes } from '@mini-harness/platform/content-address';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionEntry } from './log-api.ts';
 import type { SessionRecord } from './shared/identity.ts';
@@ -16,7 +15,7 @@ export interface SessionSnapshotInput {
   readonly record: SessionRecord;
   readonly owner: SessionSnapshot | undefined;
   readonly entries: readonly SessionEntry[];
-  readonly attachments: readonly HashedBytes[];
+  readonly source?: SessionSnapshot;
 }
 
 /** Equal revisions of the same generation permit reuse of the history projection. */
@@ -24,14 +23,11 @@ export interface SessionReader extends Disposable {
   readonly revision: string;
   read(): readonly SessionEntry[];
   entry(seq: number): SessionEntry;
-  readAttachment(contentId: string): Buffer | undefined;
-  readonly localAttachmentDirectory?: string | undefined;
 }
 
 /** Exclusive until disposed. Append must be durable before returning. */
 export interface SessionWriter extends Disposable {
   append(entry: SessionEntry): void;
-  storeAttachments(files: readonly HashedBytes[]): void;
 }
 
 /** A commit may have reached storage. Do not publish or issue new work before reopening. */

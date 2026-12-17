@@ -1,0 +1,41 @@
+{
+  "name": "@mini-harness/attachments",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./host": "./src/host.ts",
+    "./references": "./src/references.ts",
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    },
+    "./input": "./src/drafts.ts",
+    "./conversation": "./src/conversation.ts",
+    "./frontend/browser": {
+      "types": "./src/browser/card.tsx",
+      "browser": "./src/browser/card.tsx"
+    },
+    "./frontend/browser/input": {
+      "types": "./src/browser/input.tsx",
+      "browser": "./src/browser/input.tsx"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/file-upload": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/file-preview": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
+  }
+}

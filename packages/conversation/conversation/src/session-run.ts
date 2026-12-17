@@ -1,4 +1,4 @@
-import { modelMessages } from './model-context.ts';
+import { modelContext } from './model-context.ts';
 import { transcriptSelection } from './transcript.ts';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
@@ -13,6 +13,7 @@ import type { AgentEvent, AgentTurn } from '@mini-harness/agent';
 import {
   presentTool,
   type InputContext,
+  type ProjectedMessage,
   type StepContext,
   type ToolPresentationActivity,
 } from './execution-events.ts';
@@ -32,7 +33,7 @@ export interface RequestPreparation extends StepContext {
   readonly models: Pick<ModelCatalogPort, 'resolve'>;
   readonly retry: (failure: ModelFailure) => Promise<number | undefined>;
   readonly recordAuxiliaryRequest: ModelRequestLifecycle;
-  projectMessages(messages: NativeMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
+  projectMessages(entries: readonly ProjectedMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
 }
 
 interface RequestRecovery extends RequestPreparation {
@@ -45,14 +46,6 @@ declare module '@mini-harness/cordis' {
     'runs/prepare-request': Transform<ModelRequestSnapshot, RequestPreparation>;
     'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
   }
-}
-
-function attachmentLocation(directory: string) {
-  return (
-    'Original uploads are stored in ' +
-    JSON.stringify(directory) +
-    '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.'
-  );
 }
 
 function selectInput(
@@ -100,7 +93,7 @@ async function runAgent(
   signal.throwIfAborted();
   const log = sessions.log(id);
   const prepare: PrepareDelivery = async (item, { leafId }) => {
-    const selected = selectInput(ctx, item, transcriptSelection(log, leafId), item.images.length);
+    const selected = selectInput(ctx, item, transcriptSelection(log, leafId), item.imageCount);
     if (typeof selected === 'string') return selected;
     const {
       binding: { model, capabilities },
@@ -119,10 +112,12 @@ async function runAgent(
     const taskRef = origin.taskId ? ' (task ' + origin.taskId + ')' : '';
     const text =
       origin.source === 'user' ? item.text : '[' + origin.source + sender + taskRef + '] ' + item.text;
-    const initial: NativeUserMessage['content'] = [{ type: 'text', text }, ...item.images];
+    const initial: NativeUserMessage['content'] = [{ type: 'text', text }];
     const hooks = ctx.events.listeners('runs/prepare-input', scopeTarget(ctx));
     const content = await applyTransforms(hooks, initial, context);
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
+    if (item.imageCount > content.filter((part) => part.type === 'image').length)
+      return 'Input media provider is unavailable';
     if (hooks.length) {
       const reason = imageInputError(capabilities, content.filter((part) => part.type === 'image').length);
       if (reason !== undefined) return reason;
@@ -161,13 +156,16 @@ async function runAgent(
     const binding = models.resolve(model);
     if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
     const { capabilities } = binding;
-    const projectMessages = async (messages: NativeMessage[], requestSignal: AbortSignal) => {
+    const projectMessages = async (entries: readonly ProjectedMessage[], requestSignal: AbortSignal) => {
       const hooks = ctx.events.listeners('runs/project-messages', target);
-      const projected = await applyTransforms(hooks, hooks.length ? structuredClone(messages) : messages, {
+      const projected = await applyTransforms(hooks, hooks.length ? structuredClone(entries) : entries, {
         ...step,
         signal: requestSignal,
       });
-      return prepareModelMessages(capabilities, projected);
+      return prepareModelMessages(
+        capabilities,
+        projected.map(({ message }) => message),
+      );
     };
     const tools = ctx.get('harnessTools')?.list(id) ?? [];
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
@@ -178,9 +176,8 @@ async function runAgent(
       ...(metadata === undefined ? {} : { metadata }),
     }));
     const prompt = await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal });
-    const directory = sessions.localAttachmentDirectory(id);
-    const systemPrompt = [prompt, directory && attachmentLocation(directory)].filter(Boolean).join('\n\n');
-    const messages = await projectMessages(modelMessages(log), signal);
+    const systemPrompt = prompt ?? '';
+    const messages = await projectMessages(modelContext(log).entries, signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
     const preparation: RequestPreparation = {
@@ -283,7 +280,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       validateInput(scope, input, previous) {
-        const selected = selectInput(scope, input, previous, 'images' in input ? input.images.length : 0);
+        const selected = selectInput(scope, input, previous, 'imageCount' in input ? input.imageCount : 0);
         return typeof selected === 'string' ? selected : undefined;
       },
       execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),

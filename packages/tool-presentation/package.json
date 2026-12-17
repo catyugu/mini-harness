@@ -20,7 +20,6 @@
   "dependencies": {
     "react": "19.3.1",
     "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/input": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/cordis": "workspace:*",

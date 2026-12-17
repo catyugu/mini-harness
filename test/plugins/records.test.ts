@@ -1,3 +1,4 @@
+import { exportHistory } from '@mini-harness/sessions/jsonl';
 import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,7 +71,7 @@ export const apply = (ctx) => {
   assert.equal(activeRunCount(app.runtime.ctx), 0);
   const [exported] = app.runtime.ctx.harnessSessions.export([session.id]);
   assert.ok(exported);
-  const saved = exported.log;
+  const saved = exportHistory(exported.record, exported.log.entries());
   assert.ok(
     saved
       .split('\n')

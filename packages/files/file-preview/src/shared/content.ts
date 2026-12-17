@@ -45,12 +45,12 @@ interface FileLabel {
 
 export type PreviewResource =
   | { kind: 'workspace'; workspaceId: string; path: string }
-  | ({ kind: 'attachment'; sessionId: string; id: string } & FileLabel)
+  | ({ kind: 'remote'; path: string } & FileLabel)
   | ({
       kind: 'memory';
       /** Stable unique identity assigned by the content owner. */
       key: string;
-      data: string;
+      blob: Blob;
       signal: AbortSignal;
     } & FileLabel);
 

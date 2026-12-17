@@ -43,7 +43,9 @@ export function setCredential(token: string) {
   return changed;
 }
 
-export async function api(path: string, options: RequestInit = {}) {
+// A private key per live browser context, separate from the per-instance bearer.
+let clientKey: string | undefined;
+export function authorizedHeaders(initial?: HeadersInit) {
   const token = sessionStorage.getItem('mini-harness-token');
   if (!token)
     throw new RemoteError(
@@ -51,8 +53,17 @@ export async function api(path: string, options: RequestInit = {}) {
       'This page was opened without the instance credential. ' + recovery,
       401,
     );
-  const headers = new Headers(options.headers);
+  const headers = new Headers(initial);
   headers.set('Authorization', 'Bearer ' + token);
+  clientKey ??= Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
+    x.toString(16).padStart(2, '0'),
+  ).join('');
+  headers.set('X-Mini-Harness-Client-Key', clientKey);
+  return headers;
+}
+
+export async function api(path: string, options: RequestInit = {}) {
+  const headers = authorizedHeaders(options.headers);
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const response = await fetch('/api' + path, { ...options, headers });
   if (!response.ok) {
