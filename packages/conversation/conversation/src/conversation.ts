@@ -648,18 +648,7 @@ class Conversation implements ConversationPort {
     assertHistoryPointer(leafId);
     this.assertIdle(id);
     assertHistoryPointer(expectedLeafId);
-    if (leafId === expectedLeafId)
-      return this.registry.inspectLog(id, (log) => {
-        assertNoPendingInput(log);
-        if (log.leafId !== expectedLeafId)
-          throw new DomainError(
-            'conflict',
-            'Conversation changed; refresh before editing or selecting history',
-          );
-      });
-    const log = this.registry.log(id);
-    assertNoPendingInput(log);
-    log.select(leafId, expectedLeafId);
+    this.registry.selectBranch(id, leafId, expectedLeafId, assertNoPendingInput);
   }
 
   toolCallParent(id: string, runId: string, callId: string) {

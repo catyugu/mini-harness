@@ -544,6 +544,34 @@ export class SessionRegistry implements Sessions {
     return log;
   }
 
+  selectBranch(
+    id: string,
+    leafId: string | null,
+    expectedLeafId: string | null,
+    check: (log: SessionLogReader) => void,
+  ) {
+    if (leafId === expectedLeafId)
+      return this.inspectLog(id, (log) => {
+        check(log);
+        if (log.leafId !== expectedLeafId)
+          throw new DomainError(
+            'conflict',
+            'Conversation changed; refresh before editing or selecting history',
+          );
+      });
+
+    const existing = this.writers.get(id);
+    const log = existing ?? this.log(id);
+    const { sequence } = log.position;
+    try {
+      check(log);
+      log.select(leafId, expectedLeafId);
+    } finally {
+      // Keep cached writers and successful commits. Release only an unused acquisition made here.
+      if (!existing && this.writers.get(id) === log && log.position.sequence === sequence) this.release(id);
+    }
+  }
+
   private release(id: string) {
     this.recent.delete(id);
     this.writers.get(id)?.close();
