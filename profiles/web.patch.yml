@@ -42,7 +42,7 @@
     - id: context-management-web
       name: '@catyugu/mini-harness/context-http'
     - id: ui-context-management
-      name: '@catyugu/mini-harness/context-management/frontend/browser'
+      name: '@catyugu/mini-harness/context-status/frontend/browser'
       runtime: browser
     - id: background-web
       name: '@catyugu/mini-harness/background-http'

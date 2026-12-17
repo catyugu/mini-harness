@@ -17,7 +17,7 @@ export default {
 } satisfies Plugin.Object;
 
 function apply(ctx: Context) {
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/terminal/frontend/browser/configuration');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/terminal-settings/frontend/browser');
   const sessions = ctx.harnessSessions;
   function configure(options: Static<typeof ConfigSchema>) {
     const shells = discoverShells(options.shell, options.executables);

@@ -16,5 +16,7 @@ Use the process provider to own an operating-system resource. The terminal plugi
 | [shell-terminal](shell-terminal/README.md)                   | Implements shell commands and persistent interactive terminals through the replaceable process service.                                              |
 | [session-approval](session-approval/README.md)               | Owns the deadlines, decisions and session grants for approvals, independent of the browser panel and HTTP API.                                       |
 | [terminal-command-policy](terminal-command-policy/README.md) | Selects which terminal operations warrant approval; it does not execute commands or grant access.                                                    |
+| [approval-settings](approval-settings/README.md)             | Renders approval defaults in the active terminal settings slot; it does not decide requests or grant access.                                         |
+| [terminal-settings](terminal-settings/README.md)             | Renders the selected terminal provider’s interpreter, timeouts and output limits. It never creates a terminal.                                       |
 
 Write consumers against the [process contract](process/README.md). The [native process provider](native-process/README.md) owns platform-specific start and termination behavior.

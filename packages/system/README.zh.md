@@ -16,5 +16,7 @@
 | [shell-terminal](shell-terminal/README.zh.md)                   | 通过可替换的进程服务实现 Shell 命令和持久交互终端。                                  |
 | [session-approval](session-approval/README.zh.md)               | 持有审批期限、决策和会话授权，独立于浏览器面板及 HTTP 接口。                         |
 | [terminal-command-policy](terminal-command-policy/README.zh.md) | 判定哪些终端操作需要审批，不执行命令，也不授予权限。                                 |
+| [approval-settings](approval-settings/README.zh.md)             | 在当前终端设置插槽中编辑审批默认值，不处理审批请求，也不授予权限。                   |
+| [terminal-settings](terminal-settings/README.zh.md)             | 渲染当前终端提供者的解释器、超时与输出限制设置，不创建终端。                         |
 
 使用[进程契约](process/README.zh.md)编写调用方；[本机进程后端](native-process/README.zh.md)拥有平台相关的启动和终止行为。

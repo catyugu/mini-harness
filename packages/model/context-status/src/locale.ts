@@ -1,13 +1,6 @@
+import { contextControlLabels } from '@mini-harness/context-controls/frontend/browser';
 export const en = {
-  compaction: 'Compaction',
-  saved: 'Saved',
-  autoCompact: 'Auto compaction',
-  triggerRatio: 'Trigger threshold (%)',
-  targetRatio: 'Target threshold (%)',
-  retainRatio: 'Retain ratio (%)',
-  summaryModel: 'Summary model',
-  currentModel: 'Current model',
-  ratioIssue: 'Use 0 < retain < target < trigger < 100%.',
+  ...contextControlLabels.en,
   usage: 'Usage',
   unavailable: 'Unavailable',
   totalUsage: 'Total usage',
@@ -46,15 +39,7 @@ export const en = {
   compactCancelled: 'Context compaction cancelled.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
-  compaction: '上下文压缩',
-  saved: '已保存',
-  autoCompact: '自动压缩',
-  triggerRatio: '触发阈值（%）',
-  targetRatio: '目标阈值（%）',
-  retainRatio: '保留比例（%）',
-  summaryModel: '摘要模型',
-  currentModel: '当前模型',
-  ratioIssue: '请使用 0 < 保留 < 目标 < 触发 < 100%。',
+  ...contextControlLabels.zh,
   usage: '用量',
   unavailable: '不可用',
   totalUsage: '总用量',
@@ -95,6 +80,5 @@ export const zh: Record<keyof typeof en, string> = {
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     context: keyof typeof en;
-    'context-settings': keyof typeof en;
   }
 }

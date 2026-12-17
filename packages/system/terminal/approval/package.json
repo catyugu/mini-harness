@@ -14,9 +14,9 @@
       "types": "./src/browser.tsx",
       "browser": "./src/browser.tsx"
     },
-    "./frontend/browser/configuration": {
-      "types": "./src/browser/configuration.tsx",
-      "browser": "./src/browser/configuration.tsx"
+    "./client": {
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
     }
   },
   "dependencies": {

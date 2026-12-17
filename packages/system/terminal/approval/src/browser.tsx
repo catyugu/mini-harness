@@ -3,6 +3,7 @@ import type { Context } from '@mini-harness/cordis';
 import { Button, Menu, useListbox } from '@mini-harness/ui-primitives';
 import { registerApprovals } from './browser/approval-panel.tsx';
 import { setupApprovalData } from './browser/approval-data.ts';
+import { approvalModeLabels } from './client.ts';
 import { en, zh } from './browser/locale.ts';
 
 function registerControl(ctx: Context) {
@@ -22,7 +23,7 @@ function registerControl(ctx: Context) {
         }),
         locale: 'approval',
       },
-      function ApprovalModePicker({ scopeId: sessionId, useMode, useDraft, select, t }) {
+      function ApprovalModePicker({ scopeId: sessionId, useMode, useDraft, select, t, text }) {
         const stored = useMode((value) => value.data);
         const draft = useDraft((value) => value);
         const selected = sessionId === undefined ? draft : stored;
@@ -37,14 +38,16 @@ function registerControl(ctx: Context) {
               <Button
                 variant="toolbar"
                 icon="shield"
-                label={t('approval') + ': ' + t(selected ?? 'unavailable')}
+                label={
+                  t('approval') + ': ' + (selected ? text(approvalModeLabels[selected]) : t('unavailable'))
+                }
                 disabled={selected === undefined}
                 {...trigger}
               />
             }
             items={[
-              { id: 'standard', label: t('standard') },
-              { id: 'automatic', label: t('automatic') },
+              { id: 'standard', label: text(approvalModeLabels.standard) },
+              { id: 'automatic', label: text(approvalModeLabels.automatic) },
             ]}
             onSelect={(value) => select(value as 'standard' | 'automatic')}
           />

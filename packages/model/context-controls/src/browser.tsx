@@ -4,9 +4,9 @@ import type { Translate } from '@mini-harness/ui-slots';
 import type { ModelDirectory } from '@mini-harness/models/shared';
 import type { SettingsFieldSpec, SettingsFieldState } from '@mini-harness/ui-runtime';
 import { Button, ConfigField, Switch } from '@mini-harness/ui-primitives';
-import { ratioIssue, type ContextSettings } from '../index.ts';
+import { ratioIssue, type ContextSettings } from '@mini-harness/context-management';
 
-export const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
+const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
 type Field = keyof ContextSettings;
 export const contextFields: readonly SettingsFieldSpec<Field>[] = [
   {
@@ -48,7 +48,7 @@ export function ContextFields({
   fields: Readonly<Record<Field, SettingsFieldState>>;
   models: ModelDirectory;
   edit(field: Field, value: string): void;
-  t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
+  t: Translate<keyof typeof contextControlLabels.en | 'apply' | 'restore'>;
 }) {
   const choices = [
     { value: 'null', label: t('currentModel') },
@@ -109,7 +109,7 @@ export function ContextSettingsForm({
   canRestore,
   models,
 }: {
-  t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
+  t: Translate<keyof typeof contextControlLabels.en | 'apply' | 'restore'>;
   formatError(error: unknown): string;
   initial: ContextSettings;
   signal: AbortSignal;
@@ -168,3 +168,28 @@ export function ContextSettingsForm({
     </section>
   );
 }
+
+export const contextControlLabels = {
+  en: {
+    compaction: 'Compaction',
+    saved: 'Saved',
+    autoCompact: 'Auto compaction',
+    triggerRatio: 'Trigger threshold (%)',
+    targetRatio: 'Target threshold (%)',
+    retainRatio: 'Retain ratio (%)',
+    summaryModel: 'Summary model',
+    currentModel: 'Current model',
+    ratioIssue: 'Use 0 < retain < target < trigger < 100%.',
+  },
+  zh: {
+    compaction: '上下文压缩',
+    saved: '已保存',
+    autoCompact: '自动压缩',
+    triggerRatio: '触发阈值（%）',
+    targetRatio: '目标阈值（%）',
+    retainRatio: '保留比例（%）',
+    summaryModel: '摘要模型',
+    currentModel: '当前模型',
+    ratioIssue: '请使用 0 < 保留 < 目标 < 触发 < 100%。',
+  },
+} as const;

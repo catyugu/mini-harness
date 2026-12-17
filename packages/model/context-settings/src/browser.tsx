@@ -1,13 +1,18 @@
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel } from '@mini-harness/ui-runtime';
 import { SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema } from '../index.ts';
-import { ratioIssue } from '../index.ts';
-import { contextFields, contextValues, ContextFields } from './form.tsx';
-import { en, zh } from './locale.ts';
+import { ConfigSchema } from '@mini-harness/context-management';
+import { ratioIssue } from '@mini-harness/context-management';
+import { contextFields, contextValues, ContextFields } from '@mini-harness/context-controls/frontend/browser';
+import { contextControlLabels } from '@mini-harness/context-controls/frontend/browser';
+declare module '@mini-harness/ui-slots' {
+  interface LocaleNamespaceMap {
+    'context-settings': keyof typeof contextControlLabels.en;
+  }
+}
 
 function setup(ctx: Context) {
-  ctx.locale.register('context-settings', { en, zh });
+  ctx.locale.register('context-settings', contextControlLabels);
   const configuration = clientConfig(ctx, ConfigSchema);
   const form = new SettingsFormModel(configuration, contextFields, ctx.fiber.signal);
   ctx.miniSlots.inject('settings.plugin', () =>

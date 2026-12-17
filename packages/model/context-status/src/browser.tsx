@@ -1,4 +1,4 @@
-import css from './browser/style.module.css';
+import css from './style.module.css';
 import {
   Fragment,
   useId,
@@ -16,12 +16,12 @@ import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { contextRemote } from './index.ts';
+import { contextRemote } from '@mini-harness/context-management';
 import { Check } from 'typebox/value';
-import { ConfigSchema } from './index.ts';
-import { en, zh } from './browser/locale.ts';
-import { type ContextSettings, type ContextState, type TokenTotals } from './index.ts';
-import { ContextSettingsForm } from './browser/form.tsx';
+import { ConfigSchema } from '@mini-harness/context-management';
+import { en, zh } from './locale.ts';
+import { type ContextSettings, type ContextState, type TokenTotals } from '@mini-harness/context-management';
+import { ContextSettingsForm } from '@mini-harness/context-controls/frontend/browser';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const short = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });

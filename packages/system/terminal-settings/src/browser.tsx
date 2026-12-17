@@ -9,7 +9,7 @@ import {
   settingsTextField,
 } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema, shellLimits, terminalRemote, type ShellInfo } from '../index.ts';
+import { ConfigSchema, shellLimits, terminalRemote, type ShellInfo } from '@mini-harness/terminal';
 import { en, zh } from './locale.ts';
 
 type ApprovalFields = Pick<

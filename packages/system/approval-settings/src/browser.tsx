@@ -6,8 +6,9 @@ import {
   settingsNumberField,
   settingsTextField,
 } from '@mini-harness/ui-runtime';
-import { ConfigSchema, approvalTimeout } from '../index.ts';
+import { ConfigSchema, approvalTimeout } from '@mini-harness/approval';
 import { en, zh } from './locale.ts';
+import { approvalModeLabels } from '@mini-harness/approval/client';
 
 function setup(ctx: Context) {
   ctx.locale.register('approval-settings', { en, zh });
@@ -24,7 +25,7 @@ function setup(ctx: Context) {
         locale: 'approval-settings',
         store: form,
       },
-      function ApprovalConfiguration({ useStore, actions, t, renderForm }) {
+      function ApprovalConfiguration({ useStore, actions, t, text, renderForm }) {
         const state = useStore((value) => value);
         return renderForm({
           state,
@@ -39,8 +40,8 @@ function setup(ctx: Context) {
                 value={state.fields.defaultMode.text}
                 onChange={(value) => actions.edit('defaultMode', value)}
                 choices={[
-                  { value: 'standard', label: t('standard') },
-                  { value: 'automatic', label: t('automatic') },
+                  { value: 'standard', label: text(approvalModeLabels.standard) },
+                  { value: 'automatic', label: text(approvalModeLabels.automatic) },
                 ]}
               />
               <ConfigField
