@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, realpath } from 'node:fs/promises';
+import { open, readFile, realpath } from 'node:fs/promises';
 import { dirname, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ToolResult } from '@mini-harness/tools';
@@ -39,6 +39,52 @@ function page(text: string, number: number, address: string, zh: boolean) {
   return result((zh ? '无此段落：' : 'Unknown page: ') + address, 'error');
 }
 
+function navigation(text: string) {
+  const index: Navigation = JSON.parse(text);
+  const children = new Map<string, Set<string>>();
+  for (const key of [
+    ...Object.keys(index.pages),
+    ...Object.keys(index.modules).map((id) => 'modules/' + id),
+    ...Object.keys(index.definitions),
+  ]) {
+    let parent = '';
+    for (const part of key.split('/')) {
+      const child = parent ? parent + '/' + part : part;
+      if (!children.has(parent)) children.set(parent, new Set());
+      children.get(parent)!.add(parent === 'events' ? key : child);
+      parent = child;
+    }
+    if (!children.has(key)) children.set(key, new Set());
+  }
+  const links = new Map<string, Set<string>>();
+  for (const [key, ids] of Object.entries(index.definitions)) {
+    if (key.startsWith('modules/')) continue;
+    for (const id of ids) {
+      const entry = index.spans[id]!.entry.slice(2);
+      if (!links.has(entry)) links.set(entry, new Set());
+      links.get(entry)!.add(key);
+    }
+  }
+  return { ...index, children, links };
+}
+
+// Recheck the installed file on each call. Never retain a failed read or the caller's signal.
+function installed<T>(parse: (text: string) => T) {
+  let cached: { revision: string; value: T } | undefined;
+  return async (path: string, signal: AbortSignal) => {
+    await using file = await open(path);
+    const { dev, ino, size, mtimeNs, ctimeNs } = await file.stat({ bigint: true });
+    signal.throwIfAborted();
+    const revision = [dev, ino, size, mtimeNs, ctimeNs].join('/');
+    if (cached?.revision !== revision)
+      cached = { revision, value: parse(await file.readFile({ encoding: 'utf8', signal })) };
+    return cached.value;
+  };
+}
+
+const readIndex = installed(navigation);
+const readManifest = installed(JSON.parse);
+
 export async function lookup(
   input: string,
   preference: 'en' | 'zh' | undefined,
@@ -55,28 +101,21 @@ export async function lookup(
 
   try {
     const root = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')));
-    async function read(file: string) {
+    async function trusted(file: string) {
       if (posix.normalize(file) !== file || /[\\:]|^\//.test(file)) throw new Error('Invalid file');
       const absolute = resolve(root, file);
       if (!absolute.startsWith(root + sep) || (await realpath(absolute)) !== absolute)
         throw new Error('Untrusted package file');
-      return readFile(absolute, { encoding: 'utf8', signal });
+      return absolute;
     }
-    const manifest = JSON.parse(await read('package.json'));
-    const index: Navigation = JSON.parse(await read('docs/reference/index.json'));
+    async function read(file: string) {
+      return readFile(await trusted(file), { encoding: 'utf8', signal });
+    }
+    const manifest = await readManifest(await trusted('package.json'), signal);
+    const index = await readIndex(await trusted('docs/reference/index.json'), signal);
+    signal.throwIfAborted();
     const { modules, definitions, pages, spans, documents } = index;
-    const names = [
-      ...Object.keys(pages),
-      ...Object.keys(modules).map((name) => 'modules/' + name),
-      ...Object.keys(definitions),
-    ];
-    const children = new Set<string>();
-    const prefix = path ? path + '/' : '';
-    for (const key of names) {
-      if (!key.startsWith(prefix)) continue;
-      const part = key.slice(prefix.length).split('/')[0];
-      if (part) children.add(path === 'events' ? key : prefix + part);
-    }
+    const children = index.children.get(path) ?? new Set<string>();
     const version = manifest.name + '@' + manifest.version;
     if (!path && !match[1] && !match[3])
       return result(
@@ -99,7 +138,7 @@ export async function lookup(
     if (!conditions && !file && !ids && !children.size) {
       let parent = path;
       do parent = posix.dirname(parent);
-      while (parent !== '.' && !names.some((key) => key === parent || key.startsWith(parent + '/')));
+      while (parent !== '.' && !index.children.has(parent));
       return result(
         (zh ? '未知条目。请查看：' : 'Unknown entry. Open: ') + address(parent === '.' ? '' : parent),
         'error',
@@ -119,12 +158,7 @@ export async function lookup(
     }
     if (conditions) {
       output.push(describe(module));
-      // An augmentation-only entry can expose services or slots without
-      // exporting a named symbol of its own.
-      for (const [key, ids] of Object.entries(definitions)) {
-        if (!key.startsWith('modules/') && ids.some((id) => spans[id]!.entry === './' + module))
-          links.add(key);
-      }
+      for (const key of index.links.get(module) ?? []) links.add(key);
       if (conditions.includes('types') && !children.size && !links.size)
         output.push(zh ? '无具名导出。' : 'No named exports.');
     }
