@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context, Service } from '@mini-harness/cordis';
-import { SlotRegistry } from '../src/browser/renderer.ts';
+import { createSlotRegistry } from '../src/browser/renderer.ts';
 
 function ViewA() {
   return null;
@@ -14,13 +14,13 @@ function ViewC() {
 }
 function setup() {
   const ctx = new Context();
-  ctx.provide('miniSlots', Service.track(new SlotRegistry(ctx)));
+  ctx.provide('miniSlots', Service.track(createSlotRegistry(ctx)));
   return ctx;
 }
 
 test('declaration injection installs for each owner lifetime and follows its caller Fiber', async () => {
   const ctx = setup();
-  const slots = ctx.miniSlots as SlotRegistry;
+  const slots = ctx.miniSlots as ReturnType<typeof createSlotRegistry>;
   assert.throws(() => slots.register({ name: 'sidebar.actions', id: 'early' }, ViewA), /not declared/);
   const outlet = slots.outlet('sidebar.actions');
   let setups = 0;
@@ -53,7 +53,7 @@ test('declaration injection installs for each owner lifetime and follows its cal
 
 test('ledger mutations revoke only replaced instances and preserve unaffected snapshot identity', async () => {
   const ctx = setup();
-  const slots = ctx.miniSlots as SlotRegistry;
+  const slots = ctx.miniSlots as ReturnType<typeof createSlotRegistry>;
   const outlet = slots.declare('sidebar.primary', 'list', 'root');
   slots.register({ name: 'sidebar.primary', id: 'action', order: 5 }, ViewA);
   slots.register({ name: 'sidebar.primary', id: 'other', order: 10 }, ViewB);
@@ -76,7 +76,7 @@ test('ledger mutations revoke only replaced instances and preserve unaffected sn
 
 test('single-cell replacement and removal revoke descendants and restore only the shadowed declaration', async () => {
   const ctx = setup();
-  const slots = ctx.miniSlots as SlotRegistry;
+  const slots = ctx.miniSlots as ReturnType<typeof createSlotRegistry>;
   const outlet = slots.declare('app.root', 'single', 'root');
   const removeParent = slots.register(
     { name: 'app.root', key: 'default', children: { 'settings.section': { kind: 'list', scope: 'root' } } },
@@ -131,7 +131,7 @@ test('single-cell replacement and removal revoke descendants and restore only th
 
 test('Factory definitions have one owner and release their children on disposal', async () => {
   const ctx = setup();
-  const slots = ctx.miniSlots as SlotRegistry;
+  const slots = ctx.miniSlots as ReturnType<typeof createSlotRegistry>;
   const first = ctx.inject(['miniSlots'], (caller) => {
     caller.miniSlots.registerFactory(
       {
@@ -157,7 +157,7 @@ test('Factory definitions have one owner and release their children on disposal'
 
 test('chain ties retain registration order and HOC cells shadow independently', async () => {
   const ctx = setup();
-  const slots = ctx.miniSlots as SlotRegistry;
+  const slots = ctx.miniSlots as ReturnType<typeof createSlotRegistry>;
   const chain = slots.declare('conversation.editor', 'chain', 'optional-resource');
   slots.register({ name: 'conversation.editor', select: () => null }, ViewA);
   slots.register({ name: 'conversation.editor', select: () => true }, ViewB);

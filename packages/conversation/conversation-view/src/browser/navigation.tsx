@@ -1,3 +1,4 @@
+import { useDialogTask, keepComposing } from './dialog-task.ts';
 import css from './style.module.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/session-data';
@@ -118,36 +119,19 @@ function RenameSession({
   close(): void;
 }) {
   const [title, setTitle] = useState(record.title);
-  const [status, setStatus] = useState<unknown>();
-  const [saving, setSaving] = useState(false);
+  const { saving, status, submit } = useDialogTask();
   const input = useRef<HTMLInputElement>(null);
-  const lifetime = useRef<AbortController>(undefined);
   useEffect(() => {
-    const current = new AbortController();
-    lifetime.current = current;
     input.current?.select();
-    return () => current.abort();
   }, []);
   return (
     <Modal open title={t('renameConversation')} closeLabel={t('close')} onClose={close}>
       <form
         className={css['workspace-form']!}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
-        }}
-        onSubmit={async (event) => {
+        onKeyDown={keepComposing}
+        onSubmit={(event) => {
           event.preventDefault();
-          const signal = lifetime.current!.signal;
-          if (signal.aborted || saving) return;
-          setSaving(true);
-          try {
-            await save(record.id, title);
-            if (!signal.aborted) close();
-          } catch (error) {
-            if (!signal.aborted) setStatus(error);
-          } finally {
-            if (!signal.aborted) setSaving(false);
-          }
+          void submit(() => save(record.id, title), close);
         }}
       >
         <label>

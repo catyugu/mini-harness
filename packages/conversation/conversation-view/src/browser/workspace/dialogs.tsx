@@ -1,3 +1,4 @@
+import { useDialogTask, keepComposing } from '../dialog-task.ts';
 import css from '../style.module.css';
 import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceRecord } from '@mini-harness/workspaces';
@@ -24,9 +25,7 @@ export function WorkspacePicker({
   const [path, setPath] = useState(initialPath);
   const [listing, setListing] = useState<DirectoryListing>();
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<unknown>();
-  const lifetime = useRef<AbortController>(undefined);
+  const { saving, status, setStatus, submit, lifetime } = useDialogTask();
   const request = useRef<AbortController>(undefined);
   async function load(path: string) {
     request.current?.abort();
@@ -47,35 +46,23 @@ export function WorkspacePicker({
     }
   }
   useEffect(() => {
-    const current = new AbortController();
-    lifetime.current = current;
     void load(initialPath);
-    return () => current.abort();
   }, []);
   return (
     <Modal open title={t('addWorkspace')} closeLabel={t('close')} onClose={close}>
       <form
         className={css['workspace-form']!}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
-        }}
-        onSubmit={async (event) => {
+        onKeyDown={keepComposing}
+        onSubmit={(event) => {
           event.preventDefault();
-          const signal = lifetime.current!.signal;
-          if (signal.aborted || saving) return;
-          setSaving(true);
           setStatus(undefined);
-          try {
-            const record = await create(path.trim());
-            if (!signal.aborted) {
+          void submit(
+            () => create(path.trim()),
+            (record) => {
               close();
               onAdd(record);
-            }
-          } catch (error) {
-            if (!signal.aborted) setStatus(error);
-          } finally {
-            if (!signal.aborted) setSaving(false);
-          }
+            },
+          );
         }}
       >
         <label>
@@ -138,15 +125,10 @@ export function RenameWorkspace({
   close(): void;
 }) {
   const [name, setName] = useState(record.name);
-  const [status, setStatus] = useState<unknown>();
-  const [saving, setSaving] = useState(false);
+  const { saving, status, setStatus, submit } = useDialogTask();
   const input = useRef<HTMLInputElement>(null);
-  const lifetime = useRef<AbortController>(undefined);
   useEffect(() => {
-    const current = new AbortController();
-    lifetime.current = current;
     input.current?.select();
-    return () => current.abort();
   }, []);
   const disabled = saving || !name.trim() || name.trim() === record.name;
   return (
@@ -159,22 +141,10 @@ export function RenameWorkspace({
     >
       <form
         className={css['workspace-rename-form']!}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
-        }}
-        onSubmit={async (event) => {
+        onKeyDown={keepComposing}
+        onSubmit={(event) => {
           event.preventDefault();
-          const signal = lifetime.current!.signal;
-          if (disabled || signal.aborted) return;
-          setSaving(true);
-          try {
-            await save(record.id, name.trim());
-            if (!signal.aborted) close();
-          } catch (error) {
-            if (!signal.aborted) setStatus(error);
-          } finally {
-            if (!signal.aborted) setSaving(false);
-          }
+          if (!disabled) void submit(() => save(record.id, name.trim()), close);
         }}
       >
         <Input

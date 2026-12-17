@@ -1,10 +1,10 @@
 import { Service, type Context } from '@mini-harness/cordis';
 import { createRoot } from 'react-dom/client';
-import { SlotRegistry } from './browser/renderer.ts';
+import { createSlotRegistry } from './browser/renderer.ts';
 import { ViewBoundary } from './browser/slot.tsx';
 
 function setup(ctx: Context) {
-  const registry = new SlotRegistry(ctx);
+  const registry = createSlotRegistry(ctx);
   ctx.provide('miniSlots', Service.track(registry));
   ctx.miniSlots.declare('app.root', 'single', 'root');
   const report = (error: unknown, origin = 'root') => {
