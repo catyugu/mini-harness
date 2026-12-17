@@ -4,14 +4,14 @@ English | [中文](configuration.zh.md)
 
 Harness Home defaults to `~/.mini-harness`. Set `MINI_HARNESS_HOME` before starting the CLI to isolate configuration, credentials, workspace registrations and history. Do not treat every file there as a Profile patch.
 
-| Concern                | Owner and storage                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Launch and composition | [Profiles](profiles.md): manifest policy, bundles and `cordis.patch.yml` layers                                                                              |
-| Editable fields        | [Settings](../packages/settings/README.md): versioned Profile or Home transaction                                                                            |
-| Language               | [Locale](../packages/client/locale/README.md): `preference: en` or `preference: zh` in the Home patch; absent follows the browser                            |
-| Model connections      | [Pi](../packages/model/provider-pi/README.md): provider settings in patch layers, secrets in `.credentials.yaml`                                             |
-| Workspace catalog      | [Workspaces](../packages/workspaces/workspaces/README.md): `storages/workspace.json`                                                                                    |
-| Conversation data      | [Sessions](session-log.md): catalog and logs; [Attachments](../packages/attachments/attachments/README.md): original uploads                                 |
+| Concern                | Owner and storage                                                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch and composition | [Profiles](profiles.md): manifest policy, bundles and `cordis.patch.yml` layers                                                                |
+| Editable fields        | [Settings](../packages/settings/README.md): versioned Profile or Home transaction                                                              |
+| Language               | [Locale](../packages/client/locale/README.md): `preference: en` or `preference: zh` in the Home patch; absent follows the browser              |
+| Model connections      | [Pi](../packages/model/provider-pi/README.md): provider settings in patch layers, secrets in `.credentials.yaml`                               |
+| Workspace catalog      | [Workspaces](../packages/workspaces/workspaces/README.md): `storages/workspace.json`                                                           |
+| Conversation data      | [Sessions](session-log.md): catalog and logs; [Attachments](../packages/attachments/attachments/README.md): original uploads                   |
 | Tool permissions       | [Tool policy](../packages/tools/tool-policy/README.md) and [Approval](../packages/approval/approval/README.md): independent conversation state |
 
 ## What changes on save?
