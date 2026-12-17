@@ -8,7 +8,8 @@ export { CodeBlock, DiffBlock, type DiffPart, type CodeLabels } from './browser/
 export { DisclosureRow } from './browser/disclosure-row.tsx';
 export { Switch } from './browser/switch.tsx';
 export { FileTypeIcon, fileTypeIcon } from './browser/file-type-icon.tsx';
-export { Menu, MenuSurface, MenuItemButton, MenuGroup } from './browser/menu-view.tsx';
+export { ChoiceField } from './browser/choice-field.tsx';
+export { useListbox, Menu, MenuSurface, MenuItemButton, MenuGroup } from './browser/menu-view.tsx';
 export { StateDot, type StateDotState } from './browser/state-dot.tsx';
 export { PathLabel } from './browser/path-label.tsx';
 export { useClipboardCopy } from './browser/use-clipboard-copy.ts';

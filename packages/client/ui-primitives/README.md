@@ -33,6 +33,7 @@ export function Choices({ choose }: { choose(id: string): void }) {
 - `Button` supports `primary`, `ghost`, `outline` and `toolbar`. Give icon-only actions a localized `label`. Keep native focus and form semantics. Use `Icon` for actions and `FileTypeIcon` for file entities.
 - `Menu` owns anchored presentation, keyboard navigation and focus return. Supply the open state, entries and selection. `MenuSurface` provides chrome alone. Use `SegmentedControl` for a controlled set of panels.
 - `Modal` uses the native dialog layer. Provide `open`, `onClose` and optionally `data-modal-autofocus`. `headless` replaces content without losing modality. `DisclosureRow` mounts its body only while expanded.
+- Use `ChoiceField` for a controlled settings list. For a custom trigger, spread `useListbox()` outputs `menu` on `Menu` and `trigger` on the opening button.
 - `ConfigField` and `SettingsForm` display controlled values and commands from [UI Runtime](../ui-runtime/README.md). The registration owns the draft and transaction, not the fields.
 
 ## Rendering content

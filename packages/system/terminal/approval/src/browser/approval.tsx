@@ -1,7 +1,6 @@
 import { approvalRemote } from '../index.ts';
 import type { Context } from '@mini-harness/cordis';
-import { useState } from 'react';
-import { Button, Menu } from '@mini-harness/ui-primitives';
+import { Button, Menu, useListbox } from '@mini-harness/ui-primitives';
 import { registerApprovals } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
 import { en, zh } from './locale.ts';
@@ -27,13 +26,10 @@ function registerControl(ctx: Context) {
         const stored = useMode((value) => value.data);
         const draft = useDraft((value) => value);
         const selected = sessionId === undefined ? draft : stored;
-        const [open, setOpen] = useState(false);
+        const { menu, trigger } = useListbox();
         return (
           <Menu
-            open={open}
-            onClose={() => setOpen(false)}
-            autoFocus
-            role="listbox"
+            {...menu}
             side="top"
             label={t('approval')}
             selectedId={selected ?? ''}
@@ -43,15 +39,7 @@ function registerControl(ctx: Context) {
                 icon="shield"
                 label={t('approval') + ': ' + t(selected ?? 'unavailable')}
                 disabled={selected === undefined}
-                aria-haspopup="listbox"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    setOpen(true);
-                  }
-                }}
+                {...trigger}
               />
             }
             items={[

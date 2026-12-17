@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import { Button, Menu } from '@mini-harness/ui-primitives';
+import { Button, Menu, useListbox } from '@mini-harness/ui-primitives';
 import type { ConversationPermission } from '../index.ts';
 
 const choices = ['normal', 'readOnly'] as const;
@@ -26,16 +26,13 @@ export function registerPermissionsView(ctx: Context) {
         const draft = useDraft((value) => value);
         const current = sessionId === undefined ? draft : stored;
         const [saving, setSaving] = useState(false);
-        const [open, setOpen] = useState(false);
+        const { menu, trigger } = useListbox();
         const inherited = current === 'inheritedReadOnly';
         const mode = inherited ? 'readOnly' : current;
         const label = t('accessLabel', { label: t(mode ?? 'unavailable') });
         return (
           <Menu
-            open={open}
-            onClose={() => setOpen(false)}
-            autoFocus
-            role="listbox"
+            {...menu}
             side="top"
             label={t('toolAccess')}
             anchor={
@@ -45,15 +42,7 @@ export function registerPermissionsView(ctx: Context) {
                 label={label}
                 title={inherited ? t('inheritedLabel') : label}
                 disabled={saving || mode === undefined}
-                aria-haspopup="listbox"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    setOpen(true);
-                  }
-                }}
+                {...trigger}
               />
             }
             items={choices.map((value) => ({
