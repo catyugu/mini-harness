@@ -1,4 +1,5 @@
-import { ownedRecord, recordOwner } from './events.ts';
+import { ownedRecord } from './events.ts';
+import { recordOwner } from '@mini-harness/record-source';
 import type { Context } from '@mini-harness/cordis';
 import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';

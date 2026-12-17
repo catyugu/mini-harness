@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/session-event-delivery",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/session-event": "workspace:*",
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/session-projection": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/tool-journal": "workspace:*",
+    "@mini-harness/tools": "workspace:*"
+  }
+}

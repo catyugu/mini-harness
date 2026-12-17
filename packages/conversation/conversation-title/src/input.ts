@@ -1,6 +1,6 @@
 import type { Sessions } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/session-projection';
-import { isUserRecord, transcriptMessage } from '@mini-harness/conversation';
+import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
 
 const firstInput = defineProjection({
   source: 'log',

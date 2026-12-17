@@ -1,13 +1,13 @@
 import { syncBuiltinESMExports } from 'node:module';
 import { SessionCommitError } from '@mini-harness/session-store';
 import type { MiniHarnessRuntime } from '../support/profile.ts';
-import { sessionEvent } from '@mini-harness/conversation';
+import { sessionEvent } from '@mini-harness/session-event';
 import assert from 'node:assert/strict';
 import fs, { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { isViewMessage } from '@mini-harness/conversation/message';
-import { modelMessages } from '@mini-harness/conversation/model-context';
+import { modelMessages } from '@mini-harness/model-context';
 import type { ToolDisplay } from '@mini-harness/tool-presentation';
 import { runTool } from '@mini-harness/tools/execution';
 import type { Context } from '@mini-harness/cordis';

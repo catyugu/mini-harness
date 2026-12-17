@@ -1,4 +1,5 @@
-import { isUserRecord, transcriptMessage, toolExecution } from '@mini-harness/conversation';
+import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
+import { toolExecution } from '@mini-harness/tool-journal';
 import type { SessionLogReader } from '@mini-harness/session-log';
 import type { ToolExecutionFact } from '@mini-harness/tools';
 

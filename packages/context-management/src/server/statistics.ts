@@ -1,6 +1,7 @@
-import { modelRecord } from '@mini-harness/conversation/model-requests';
-import { contextSplice } from '@mini-harness/conversation/model-context';
-import { toolExecution, transcriptMessage } from '@mini-harness/conversation';
+import { modelRecord } from '@mini-harness/model-request-history';
+import { contextSplice } from '@mini-harness/model-context';
+import { toolExecution } from '@mini-harness/tool-journal';
+import { transcriptMessage } from '@mini-harness/session-transcript';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/session-log';
 import { defineProjection } from '@mini-harness/session-projection';

@@ -1,9 +1,10 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
-import { modelContext } from '@mini-harness/conversation/model-context';
-import { deliveredMessage, transcriptMessage, originalToolExecution } from '@mini-harness/conversation';
+import { modelContext } from '@mini-harness/model-context';
+import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
+import { originalToolExecution } from '@mini-harness/tool-journal';
 import type { ConversationPort, ProjectedMessage } from '@mini-harness/conversation';
 import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
-import { latestRequestSettings, recordModelRequests } from '@mini-harness/conversation/model-requests';
+import { latestRequestSettings, recordModelRequests } from '@mini-harness/model-request-history';
 import { modelRetryPolicy } from '@mini-harness/llm/request';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@mini-harness/llm';

@@ -2,7 +2,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/session-projection';
-import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
+import { hasEvent, pendingEvents, postEvent } from '@mini-harness/session-event-delivery';
+import { type SessionEvent } from '@mini-harness/session-event';
 import type { SessionCreation } from '@mini-harness/sessions';
 import type { ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
@@ -20,7 +21,12 @@ import {
 } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import type { SessionLogReader, SessionLogPort } from '@mini-harness/session-log';
-import { toolCall, transcriptMessage, transcriptNamespace, transcriptSelection } from './transcript.ts';
+import {
+  toolCall,
+  transcriptMessage,
+  transcriptNamespace,
+  transcriptSelection,
+} from '@mini-harness/session-transcript';
 import {
   submissionIdentity,
   prepareInboxSubmission,
@@ -43,7 +49,8 @@ import {
   type SessionSnapshot,
   type RunInfo,
 } from './shared/stream.ts';
-import { ActiveRun, SessionReplay, recordOwner } from './events.ts';
+import { ActiveRun, SessionReplay } from './events.ts';
+import { recordOwner } from '@mini-harness/record-source';
 import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';

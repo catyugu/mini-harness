@@ -1,7 +1,7 @@
 import { savedInput } from '../support/uploads.ts';
-import { modelMessages } from '@mini-harness/conversation/model-context';
+import { modelMessages } from '@mini-harness/model-context';
 import { SessionCommitError } from '@mini-harness/session-store';
-import { sessionEvent } from '@mini-harness/conversation';
+import { sessionEvent } from '@mini-harness/session-event';
 import {
   historicalMessage,
   toolRecords,

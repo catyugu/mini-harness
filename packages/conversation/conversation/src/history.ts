@@ -1,10 +1,10 @@
 import { freezeJson } from '@mini-harness/immutable-json';
-import { deliveredToolResult, toolExecution } from './tool-journal.ts';
+import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
 import { displayMessage } from './message-view.ts';
 import { runTermination, mergeTimeline } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
-import { toolCall, transcriptMessage, transcriptSelection } from './transcript.ts';
-import { eventDelivery } from './session-events.ts';
+import { toolCall, transcriptMessage, transcriptSelection } from '@mini-harness/session-transcript';
+import { eventDelivery } from '@mini-harness/session-event-delivery';
 import { defineProjection } from '@mini-harness/session-projection';
 import { displayRecords } from '@mini-harness/session-record-view';
 import type { ToolPresentationActivity } from './execution-events.ts';

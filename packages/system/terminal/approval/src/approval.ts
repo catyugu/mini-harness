@@ -4,7 +4,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { defineConfig } from '@mini-harness/plugin-config';
 import { DomainError } from '@mini-harness/operation-error';
 import { ToolDenied } from '@mini-harness/tools';
-import type {} from '@mini-harness/conversation';
+
 import type { PluginRecord } from '@mini-harness/session-log';
 import {
   ConfigSchema,

@@ -5,14 +5,14 @@ import {
   messageRecord,
   transcriptMessage,
   transcriptSelection,
-} from '../src/transcript.ts';
+} from '@mini-harness/session-transcript';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { scopeParentOf } from '@mini-harness/scopes';
 import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm';
-import { modelContext, replaceContext, modelMessages } from '../src/model-context.ts';
-import { acceptToolResult, recordToolExecution, toolExecution } from '../src/tool-journal.ts';
+import { modelContext, replaceContext, modelMessages } from '@mini-harness/model-context';
+import { acceptToolResult, recordToolExecution, toolExecution } from '@mini-harness/tool-journal';
 import { fixture } from '../../../../test/support/api-fixture.ts';
 import { sendRun } from '../../../../test/support/runs.ts';
 import { expectPresent } from '../../../../test/support/required.ts';

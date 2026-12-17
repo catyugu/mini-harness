@@ -1,5 +1,5 @@
 import { savedInput } from '../support/uploads.ts';
-import { transcriptMessage } from '@mini-harness/conversation';
+import { transcriptMessage } from '@mini-harness/session-transcript';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';

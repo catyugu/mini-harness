@@ -2,14 +2,14 @@ import { branchEntry } from '@mini-harness/session-projection';
 import { freezeJson } from '@mini-harness/immutable-json';
 import type { NativeToolMessage } from '@mini-harness/llm';
 import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
-import type { SessionEventIdentity, ToolAcknowledgementSource } from './session-events.ts';
+import type { SessionEventIdentity } from '@mini-harness/session-event';
 import {
   recordIn,
   type SessionLogPort,
   type SessionLogReader,
   type SessionEntry,
 } from '@mini-harness/session-log';
-import { applyContentDelta, contentDelta, type ContentDelta } from './content-delta.ts';
+import { applyContentDelta, contentDelta, type ContentDelta } from '@mini-harness/text-delta';
 
 type ToolRecord =
   | {
@@ -151,3 +151,5 @@ export function deliveredToolResult(log: Pick<SessionLogReader, 'entry'>, entry:
   });
   return { executionId, runId, fact, message };
 }
+
+export type ToolAcknowledgementSource = Readonly<{ sessionId: string; runId: string; leafId: string | null }>;

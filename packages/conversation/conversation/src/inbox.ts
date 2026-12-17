@@ -1,5 +1,5 @@
 import { defineProjection } from '@mini-harness/session-projection';
-import { transcriptMessage, transcriptNamespace } from './transcript.ts';
+import { transcriptMessage, transcriptNamespace } from '@mini-harness/session-transcript';
 import type { SessionHistoryPosition } from '@mini-harness/session-log';
 import type { Sessions } from '@mini-harness/sessions';
 import {

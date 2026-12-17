@@ -9,9 +9,7 @@
       "browser": "./src/shared/stream.ts",
       "default": "./src/shared/stream.ts"
     },
-    "./model-context": "./src/model-context.ts",
     "./message": "./src/shared/message.ts",
-    "./model-requests": "./src/model-requests.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./runtime": "./src/conversation.ts",
@@ -52,6 +50,13 @@
     "@mini-harness/session-http": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/session-projection": "workspace:*",
-    "@mini-harness/session-record-view": "workspace:*"
+    "@mini-harness/session-record-view": "workspace:*",
+    "@mini-harness/model-context": "workspace:*",
+    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/record-source": "workspace:*",
+    "@mini-harness/session-event": "workspace:*",
+    "@mini-harness/session-event-delivery": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/tool-journal": "workspace:*"
   }
 }

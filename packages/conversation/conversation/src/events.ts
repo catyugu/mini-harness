@@ -1,9 +1,6 @@
 import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/session-log';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/immutable-json';
-import type { Context } from '@mini-harness/cordis';
-import { entryFiber } from '@mini-harness/cordis-loader';
-import { entryAddress } from '@mini-harness/scopes';
 import { validateRecordPresentation } from '@mini-harness/session-record-view';
 import type {
   LiveRecord,
@@ -15,16 +12,6 @@ import { Check } from 'typebox/value';
 import { LiveRecordSchema } from './shared/wire.ts';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
-
-export function recordOwner(context: Context): RecordOwner {
-  const entry = entryFiber(context);
-  if (!entry) {
-    const id = 'fiber-' + context.fiber.uid;
-    return { pluginId: id, instanceId: id };
-  }
-  const { id, scope } = entryAddress(entry);
-  return { pluginId: id, instanceId: scope ? scope + '/' + id : id };
-}
 
 export function ownedRecord(
   owner: RecordOwner,

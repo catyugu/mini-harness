@@ -84,7 +84,12 @@
     "@mini-harness/session-data": "workspace:*",
     "@mini-harness/session-jsonl": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/session-store": "workspace:*"
+    "@mini-harness/session-store": "workspace:*",
+    "@mini-harness/model-context": "workspace:*",
+    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/session-event": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/tool-journal": "workspace:*"
   },
   "repository": {
     "type": "git",

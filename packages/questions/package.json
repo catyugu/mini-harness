@@ -30,6 +30,9 @@
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/plugin-config": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/session-projection": "workspace:*"
+    "@mini-harness/session-projection": "workspace:*",
+    "@mini-harness/session-event": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/tool-journal": "workspace:*"
   }
 }

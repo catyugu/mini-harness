@@ -1,9 +1,9 @@
 import { savedInput } from '../support/uploads.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation';
-import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
+import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
+import { contextSplice, modelContext, modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
-import { modelRecord } from '@mini-harness/conversation/model-requests';
+import { modelRecord } from '@mini-harness/model-request-history';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';

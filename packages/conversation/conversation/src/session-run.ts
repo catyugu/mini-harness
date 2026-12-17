@@ -1,5 +1,5 @@
-import { modelContext } from './model-context.ts';
-import { transcriptSelection } from './transcript.ts';
+import { modelContext } from '@mini-harness/model-context';
+import { transcriptSelection } from '@mini-harness/session-transcript';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
 import type {
@@ -21,7 +21,7 @@ import { DomainError } from '@mini-harness/operation-error';
 import type { Sessions } from '@mini-harness/sessions';
 import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
-import { observeModel, recordModelRequests } from './model-requests.ts';
+import { observeModel, recordModelRequests } from '@mini-harness/model-request-history';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
 import type { PrepareDelivery, RunExecutionInput } from './execution-api.ts';

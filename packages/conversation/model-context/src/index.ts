@@ -1,5 +1,5 @@
-import { eventMessage } from './session-events.ts';
-import { deliveredMessage } from './transcript.ts';
+import { eventMessage } from '@mini-harness/session-event-delivery';
+import { deliveredMessage } from '@mini-harness/session-transcript';
 import { defineProjection } from '@mini-harness/session-projection';
 import { freezeJson } from '@mini-harness/immutable-json';
 import {
@@ -16,8 +16,6 @@ import {
   type SessionEntry,
 } from '@mini-harness/session-log';
 import type { RecordPresentation } from '@mini-harness/record-presentation';
-
-export { contentDelta, applyContentDelta, type ContentDelta } from './content-delta.ts';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch<Message = NativeMessage> {

@@ -10,11 +10,11 @@
     "./default-conversation-title": "./src/default.ts"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/session-projection": "workspace:*"
+    "@mini-harness/session-projection": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*"
   }
 }

@@ -3,7 +3,7 @@ import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
-import type { SessionEvent } from './session-events.ts';
+import type { SessionEvent } from '@mini-harness/session-event';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
 

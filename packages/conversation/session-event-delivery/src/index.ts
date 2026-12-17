@@ -1,6 +1,14 @@
+import {
+  eventKey,
+  sessionEvent,
+  sessionEventNamespace as namespace,
+  type SessionEvent,
+  type SessionEventIdentity,
+} from '@mini-harness/session-event';
+import type { ToolAcknowledgementSource } from '@mini-harness/tool-journal';
 import { defineProjection } from '@mini-harness/session-projection';
 import type { Sessions } from '@mini-harness/sessions';
-import { toolEventAcknowledgements } from './tool-journal.ts';
+import { toolEventAcknowledgements } from '@mini-harness/tool-journal';
 import type { Context } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
@@ -11,17 +19,7 @@ import {
   type SessionLogPort,
 } from '@mini-harness/session-log';
 import type { NativeUserMessage } from '@mini-harness/llm';
-import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
-
-export interface SessionEvent extends ModelOptions {
-  namespace: string;
-  key: string;
-  title: string;
-  text: string;
-}
-
-export type SessionEventIdentity = Pick<SessionEvent, 'namespace' | 'key'>;
-export type ToolAcknowledgementSource = Readonly<{ sessionId: string; runId: string; leafId: string | null }>;
+import type { ResolvedModelOptions } from '@mini-harness/llm';
 
 declare module '@mini-harness/cordis' {
   interface Events {
@@ -62,15 +60,7 @@ export function toolAcknowledgements(ctx: Context, tool: ResolvedTool | undefine
   };
 }
 
-const namespace = 'runs/event';
 const deliveryNamespace = 'runs/event-delivery';
-const eventKey = (event: Pick<SessionEvent, 'namespace' | 'key'>) =>
-  JSON.stringify([event.namespace, event.key]);
-
-export function sessionEvent(entry: SessionEntry | undefined) {
-  return recordIn<SessionEvent>(entry, namespace)?.data;
-}
-
 export function hasEvent(sessions: Sessions, id: string, event?: Pick<SessionEvent, 'namespace' | 'key'>) {
   if (!event) return sessions.historyPosition(id)?.hasRecords(namespace) === true;
   return sessions.pluginRecords(id, namespace, { key: eventKey(event) }).length > 0;

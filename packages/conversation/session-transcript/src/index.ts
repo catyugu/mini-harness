@@ -17,8 +17,8 @@ import {
 } from '@mini-harness/session-log';
 import type { PluginRecord } from '@mini-harness/session-log';
 import { defineProjection } from '@mini-harness/session-projection';
-import { deliveredToolResult } from './tool-journal.ts';
-import { eventDelivery } from './session-events.ts';
+import { deliveredToolResult } from '@mini-harness/tool-journal';
+import { eventDelivery } from '@mini-harness/session-event-delivery';
 
 export const transcriptNamespace = 'conversation/message';
 

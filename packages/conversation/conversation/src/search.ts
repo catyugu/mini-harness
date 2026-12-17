@@ -1,4 +1,4 @@
-import { transcriptMessage } from './transcript.ts';
+import { transcriptMessage } from '@mini-harness/session-transcript';
 import { defineProjection } from '@mini-harness/session-projection';
 import { scheduler } from 'node:timers/promises';
 import type { SessionSearchResult } from '@mini-harness/session-data';

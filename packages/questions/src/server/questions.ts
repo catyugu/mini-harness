@@ -2,7 +2,7 @@ import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { questionRemote } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 import type { Context, Plugin } from '@mini-harness/cordis';
-import { sessionEvent } from '@mini-harness/conversation';
+import { sessionEvent } from '@mini-harness/session-event';
 import type { RoutePort } from '@mini-harness/transport';
 import { DomainError } from '@mini-harness/operation-error';
 import { defineTool, type ToolResult } from '@mini-harness/tools';

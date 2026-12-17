@@ -1,4 +1,4 @@
-import { sessionEvent } from '@mini-harness/conversation';
+import { sessionEvent } from '@mini-harness/session-event';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { rmSync } from 'node:fs';

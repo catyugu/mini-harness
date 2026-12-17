@@ -5,14 +5,14 @@ import { DomainError } from '@mini-harness/operation-error';
 import { waitFor } from '@mini-harness/abort-wait';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { SessionLogPort } from '@mini-harness/session-log';
-import { deliverEvents, toolAcknowledgements } from './session-events.ts';
-import { messageRecord, toolCall } from './transcript.ts';
+import { deliverEvents, toolAcknowledgements } from '@mini-harness/session-event-delivery';
+import { messageRecord, toolCall } from '@mini-harness/session-transcript';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
 import type { MessageMode } from './shared/stream.ts';
 import type { SessionReplay } from './events.ts';
-import { acceptToolResult, recordToolExecution } from './tool-journal.ts';
+import { acceptToolResult, recordToolExecution } from '@mini-harness/tool-journal';
 
 const prepareUnchanged: PrepareDelivery = async ({ text, imageCount }) =>
   imageCount ? 'This execution strategy cannot prepare images' : { content: [{ type: 'text', text }] };

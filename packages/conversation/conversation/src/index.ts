@@ -1,11 +1,7 @@
 import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
-import type { SessionEvent } from './session-events.ts';
-export { sessionEvent } from './session-events.ts';
+import type { SessionEvent } from '@mini-harness/session-event';
 export { inputPresentation } from './inbox.ts';
-export { transcriptMessage, isUserRecord, deliveredMessage, transcriptSelection } from './transcript.ts';
-export { toolExecution, originalToolExecution, deliveredToolResult } from './tool-journal.ts';
-export type { SessionEvent } from './session-events.ts';
 export type {
   PreparedInput,
   PreparedDelivery,

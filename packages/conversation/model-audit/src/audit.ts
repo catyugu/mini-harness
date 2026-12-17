@@ -1,14 +1,10 @@
 import { defineProjection } from '@mini-harness/session-projection';
-import {
-  modelMessages,
-  contentDelta,
-  applyContentDelta,
-  type ContentDelta,
-} from '@mini-harness/conversation/model-context';
+import { modelMessages } from '@mini-harness/model-context';
+import { contentDelta, applyContentDelta, type ContentDelta } from '@mini-harness/text-delta';
 import { isDeepStrictEqual } from 'node:util';
 import { validateRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
 import type { Plugin } from '@mini-harness/cordis';
-import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
+import { modelRecord, requestSettings } from '@mini-harness/model-request-history';
 import { type SessionEntry, type SessionLogReader } from '@mini-harness/session-log';
 
 interface AuditedRequest {

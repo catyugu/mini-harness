@@ -1,7 +1,7 @@
 import { scopeComposition } from '../support/profile.ts';
-import { modelRecord } from '@mini-harness/conversation/model-requests';
-import { modelContext, modelMessages } from '@mini-harness/conversation/model-context';
-import { deliveredToolResult, toolExecution } from '@mini-harness/conversation';
+import { modelRecord } from '@mini-harness/model-request-history';
+import { modelContext, modelMessages } from '@mini-harness/model-context';
+import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';

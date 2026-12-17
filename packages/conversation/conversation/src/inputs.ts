@@ -7,7 +7,7 @@ import { DomainError } from '@mini-harness/operation-error';
 import type { RevisionInput, RunSubmission } from './index.ts';
 import type { InboxItem } from './inbox.ts';
 import { messageModes, type MessageMode } from './shared/stream.ts';
-import { isUserRecord, transcriptMessage } from './transcript.ts';
+import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
 import { MessageOriginSchema } from '@mini-harness/input';
 import { Check } from 'typebox/value';
 import { inboxRecord } from './inbox.ts';
