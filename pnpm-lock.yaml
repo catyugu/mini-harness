@@ -259,42 +259,6 @@ importers:
         specifier: workspace:*
         version: link:../../plugins/scopes
 
-  packages/agent/skill-discovery:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/prompt':
-        specifier: workspace:*
-        version: link:../prompt
-      '@mini-harness/run-hooks':
-        specifier: workspace:*
-        version: link:../../conversation/run-hooks
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../tools
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
-
-  packages/agent/skills-http:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:../../platform/operation-error
-      '@mini-harness/skills':
-        specifier: workspace:*
-        version: link:../../skills
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-
   packages/agent/turn-agent:
     dependencies:
       '@mini-harness/agent':
@@ -2821,32 +2785,74 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/skills:
+  packages/skills/skill-discovery:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
-        version: link:../../vendor/cordis
+        version: link:../../../vendor/cordis
+      '@mini-harness/environment':
+        specifier: workspace:*
+        version: link:../../platform/environment
+      '@mini-harness/prompt':
+        specifier: workspace:*
+        version: link:../../agent/prompt
+      '@mini-harness/run-hooks':
+        specifier: workspace:*
+        version: link:../../conversation/run-hooks
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../../session/sessions
+      '@mini-harness/skills':
+        specifier: workspace:*
+        version: link:../skills
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../../tools
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+
+  packages/skills/skills:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
       '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../tool-presentation
+        version: link:../../tool-presentation
       '@mini-harness/transport':
         specifier: workspace:*
-        version: link:../transport
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../client/ui-primitives
+        version: link:../../client/ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
-        version: link:../client/ui-runtime
+        version: link:../../client/ui-runtime
       '@mini-harness/ui-slots':
         specifier: workspace:*
-        version: link:../client/ui-slots
+        version: link:../../client/ui-slots
       react:
         specifier: 19.3.1
         version: 19.3.1
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+
+  packages/skills/skills-http:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../../platform/operation-error
+      '@mini-harness/skills':
+        specifier: workspace:*
+        version: link:../skills
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
 
   packages/subagents:
     dependencies:

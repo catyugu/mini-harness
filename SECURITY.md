@@ -8,7 +8,7 @@ English | [中文](SECURITY.zh.md)
 
 - A workspace is a working directory, not a permission boundary. [File Access](packages/files/file-access/README.md) can resolve absolute paths, links and junctions outside it. Shell commands inherit the Host environment, user permissions and network access. Child-process cleanup is not isolation.
 - Read-only excludes tools marked `access: 'normal'` and restricts descendants. Trusted in-process JavaScript is not confined by this policy. Review plugins and replacement services before installing or enabling them. Browser plugins can use the authenticated API.
-- [Skills](packages/skills/README.md) can follow links outside discovery roots. Treat instructions and linked resources from a repository as untrusted until reviewed.
+- [Skills](packages/skills/skills/README.md) can follow links outside discovery roots. Treat instructions and linked resources from a repository as untrusted until reviewed.
 
 ## Approval
 

@@ -1,21 +1,18 @@
-import { defineRemoteService, type OutputOf, type Remote } from '@mini-harness/transport/shared';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
+import { skillInfo } from './data.ts';
+
 export const skillsRemote = defineRemoteService('remote.skills', {
   list: {
     method: 'GET',
     path: '/api/workspaces/:id/skills',
     input: Type.Object({ id: Type.String(), sessionId: Type.Optional(Type.String()) }),
-    output: Type.Array(Type.Object({ name: Type.String(), description: Type.String() })),
+    output: Type.Array(skillInfo),
   },
 });
-
-export interface Skills {
-  list(cwd: string): Promise<OutputOf<typeof skillsRemote.endpoints.list>>;
-}
 
 declare module '@mini-harness/cordis' {
   interface Context {
     'remote.skills': Remote.Client<typeof skillsRemote>;
-    harnessSkills: Skills;
   }
 }

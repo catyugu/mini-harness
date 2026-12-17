@@ -5,14 +5,17 @@
   "type": "module",
   "exports": {
     ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
+      "types": "./src/index.ts"
     },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./frontend/browser": {
       "types": "./src/browser.ts",
       "browser": "./src/browser.ts"
+    },
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
     }
   },
   "dependencies": {

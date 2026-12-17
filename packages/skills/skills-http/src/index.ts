@@ -1,4 +1,5 @@
-import { skillsRemote } from '@mini-harness/skills';
+import { skillsRemote } from '@mini-harness/skills/shared';
+import type { Skills } from '@mini-harness/skills';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
 import type { RoutePort } from '@mini-harness/transport';
@@ -10,7 +11,8 @@ export default {
 
 function setupRoutes(ctx: Context) {
   const routes: RoutePort = ctx.harnessRoutes;
-  const { harnessSkills: skills, harnessWorkspaces: workspaces, harnessSessions: sessions } = ctx;
+  const skills: Skills = ctx.harnessSkills;
+  const { harnessWorkspaces: workspaces, harnessSessions: sessions } = ctx;
   routes.expose(skillsRemote, {
     list: async ({ id, sessionId }, { signal }) => {
       const workspace = workspaces.get(id);

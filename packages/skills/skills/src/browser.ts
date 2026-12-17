@@ -1,4 +1,4 @@
-import { skillsRemote } from './index.ts';
+import { skillsRemote } from './shared.ts';
 import { setup } from './browser/skill-picker.tsx';
 
 export default {

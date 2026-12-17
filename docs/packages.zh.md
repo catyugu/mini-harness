@@ -63,7 +63,7 @@
 - [file-upload](../packages/files/file-upload/README.zh.md)：独立流式上传
 - [file-preview](../packages/files/file-preview/README.zh.md): 预览和下载
 - [git-diff](../packages/git-diff/README.zh.md): 只读更改检查
-- [skills](../packages/skills/README.zh.md): 指令发现和加载
+- [skills](../packages/skills/skills/README.zh.md): 指令发现和加载
 - [process](../packages/system/process/README.zh.md): 进程和伪终端生命周期
 - [terminal](../packages/system/terminal/README.zh.md): 命令和持久终端
 - [approval](../packages/system/terminal/approval/README.zh.md): 审批请求和授权

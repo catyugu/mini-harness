@@ -14,6 +14,8 @@
     "@mini-harness/run-hooks": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "typebox": "1.3.27"
+    "typebox": "1.3.27",
+    "@mini-harness/skills": "workspace:*",
+    "@mini-harness/environment": "workspace:*"
   }
 }

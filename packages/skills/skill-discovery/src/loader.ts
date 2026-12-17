@@ -1,3 +1,5 @@
+import type { Skills } from '@mini-harness/skills';
+import type { Paths } from '@mini-harness/environment';
 import { constants, type Stats } from 'node:fs';
 import { open, opendir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -6,7 +8,7 @@ import { basename, dirname, join } from 'node:path';
 type Skill = { name: string; description: string; content: string; file: string; root: string };
 export type SkillRoots = (cwd: string) => readonly string[];
 
-export function defaultSkillRoots(appHome: string, userHome = homedir()): SkillRoots {
+export function defaultSkillRoots(appHome: Paths['home'], userHome = homedir()): SkillRoots {
   return (cwd) => [
     join(userHome, '.agents', 'skills'),
     join(appHome, 'skills'),
@@ -64,7 +66,7 @@ export function skillInstruction(skill: Skill) {
 }
 
 /** Roots are ordered from lowest to highest priority. Each scan shares a single budget. */
-export class SkillLoader {
+export class SkillLoader implements Skills {
   constructor(
     private readonly roots: SkillRoots,
     private readonly diagnose: (path: string, error: unknown) => void,

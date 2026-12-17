@@ -8,7 +8,7 @@
 
 - 工作区是工作目录，不是权限边界。[文件访问](packages/files/file-access/README.zh.md)可解析工作区外的绝对路径、链接和联接点。Shell 命令继承 Host 的环境、用户权限和网络访问能力。清理子进程不等于隔离。
 - 只读模式排除标记为 `access: 'normal'` 的工具，并约束后代对话。受信任的进程内 JavaScript 不受该策略隔离。安装或启用插件与替代服务前请审查代码。浏览器插件可以使用已认证的 API。
-- [技能](packages/skills/README.zh.md)可跟随指向发现目录外的链接。审查前不要信任仓库中的指令和链接资源。
+- [技能](packages/skills/skills/README.zh.md)可跟随指向发现目录外的链接。审查前不要信任仓库中的指令和链接资源。
 
 ## 审批
 

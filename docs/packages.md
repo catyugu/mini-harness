@@ -63,7 +63,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [file-upload](../packages/files/file-upload/README.md): Independent streaming uploads
 - [file-preview](../packages/files/file-preview/README.md): Previews and downloads
 - [git-diff](../packages/git-diff/README.md): Read-only change inspection
-- [skills](../packages/skills/README.md): Instruction discovery and loading
+- [skills](../packages/skills/skills/README.md): Instruction discovery and loading
 - [process](../packages/system/process/README.md): Process and PTY lifetime
 - [terminal](../packages/system/terminal/README.md): Commands and persistent terminals
 - [approval](../packages/system/terminal/approval/README.md): Approval requests and grants
