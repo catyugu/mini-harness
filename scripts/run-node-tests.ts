@@ -17,10 +17,19 @@ if (!tests.length) throw new Error('No Node tests found');
 // shared resource. Four files is the reviewed ceiling: higher values looked faster locally but
 // made Windows CI and small machines less predictable.
 const concurrency = '4';
-const result = spawnSync(process.execPath, ['--test', '--test-concurrency=' + concurrency, ...tests], {
-  // Test homes require physical paths. macOS exposes /private/var through the /var symlink.
-  env: { ...process.env, TMPDIR: realpathSync.native(tmpdir()) },
-  stdio: 'inherit',
-});
-if (result.error) throw result.error;
-process.exit(result.status ?? 1);
+// Browser unit suites still run under Node, but exercise the real browser export condition.
+for (const browser of [false, true]) {
+  const files = tests.filter((path) => path.endsWith('.browser.test.js') === browser);
+  if (!files.length) continue;
+  const result = spawnSync(
+    process.execPath,
+    [...(browser ? ['--conditions=browser'] : []), '--test', '--test-concurrency=' + concurrency, ...files],
+    {
+      // Test homes require physical paths. macOS exposes /private/var through the /var symlink.
+      env: { ...process.env, TMPDIR: realpathSync.native(tmpdir()) },
+      stdio: 'inherit',
+    },
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
