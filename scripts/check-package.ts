@@ -397,8 +397,8 @@ async function checkExamples(installation: InstalledPackage) {
       assert.ok(types);
       assert.match(await read(types[1]!), /function apply\(/);
       const release = await read('packages/' + name);
-      assert.match(release, /\/agent\/host · types: \S+ · default/);
-      assert.match(release, /\/agent\/frontend\/browser · types: \S+ · browser/);
+      assert.match(release, /\/turn-agent · types: \S+ · default/);
+      assert.match(release, /\/turn-agent\/frontend\/browser · types: \S+ · browser/);
       await read('packages/release/' + name + '@' + version + '/docs/reference/index.json', 'error');
       if (profile === 'web') {
         const entry = 'plugins/probe';
