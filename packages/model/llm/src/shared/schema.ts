@@ -1,3 +1,4 @@
+import { Check } from 'typebox/value';
 import { Type, type Static, type TObject } from 'typebox';
 
 /** Unresolved input selection; omitting the ID selects the provider's first visible model. */
@@ -52,6 +53,23 @@ export const ModelOptionsProperties = {
   model: Type.Optional(ModelSelectionSchema),
   thinkingLevel: Type.Optional(Type.Union([ThinkingLevelSchema, Type.Null()])),
 };
+
+/** Later explicit fields win. Null resets thinking, omission retains the prior choice. */
+export function modelOptions(inputs: readonly ModelOptions[]): ModelOptions | string {
+  const options: ModelOptions = {};
+  for (const { model, thinkingLevel } of inputs) {
+    if (thinkingLevel !== undefined) {
+      if (!Check(ModelOptionsProperties.thinkingLevel, thinkingLevel)) return 'Invalid thinking level';
+      options.thinkingLevel = thinkingLevel;
+    }
+    if (model !== undefined) {
+      if (!Check(ModelSelectionSchema, model)) return 'Invalid model choice';
+      options.model = model;
+    }
+  }
+  return options;
+}
+
 export const ResolvedModelOptionsSchema = Type.Object({
   model: ModelChoiceSchema,
   thinkingLevel: Type.Optional(ThinkingLevelSchema),

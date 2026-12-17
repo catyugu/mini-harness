@@ -4,6 +4,8 @@
 
 `@catyugu/mini-harness/llm` 定义原生消息、请求快照、流事件和目录契约。它选择作用域中的提供方适配器，不选择会话或凭据。[Pi](../provider-pi/README.zh.md) 自行管理认证，[会话](../../session/sessions/README.zh.md)负责持久化历史。
 
+用 `modelOptions(inputs)` 按顺序提取模型字段。后续显式字段优先，传入 `null` 可重置思考等级。字段无效时返回原因。
+
 ## 每个请求只解析一次
 
 `ModelSource` 与 `LlmAdapter` 配对，同时提供发现和传输能力。若只要覆盖传输，注入 `harnessModels` 并提供纯同步判断函数。不要在 `accepts` 中递归调用聚合解析。
