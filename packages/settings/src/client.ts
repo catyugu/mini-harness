@@ -1,3 +1,6 @@
+export const pluginSettings = 'settings.plugin';
+export const settingsSection = 'settings.section';
+
 import type { PluginIcon } from '@mini-harness/plugin-icon';
 
 declare module '@mini-harness/cordis' {

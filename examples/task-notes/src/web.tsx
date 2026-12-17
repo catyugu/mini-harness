@@ -1,6 +1,6 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
-import type {} from '@catyugu/mini-harness/settings/client';
+import { settingsSection } from '@catyugu/mini-harness/settings/client';
 import { ToolCard, toolView } from '@catyugu/mini-harness/tool-presentation/frontend/browser';
 import {
   browserPluginId,
@@ -56,10 +56,10 @@ export function apply(ctx: Context) {
   );
   const configuration = clientConfig(ctx, ConfigSchema);
   const form = new SettingsFormModel(configuration, [settingsTextField('label')], ctx.fiber.signal);
-  ctx.miniSlots.inject('settings.section', () =>
+  ctx.miniSlots.inject(settingsSection, () =>
     ctx.miniSlots.register(
       {
-        name: 'settings.section',
+        name: settingsSection,
         id,
         label: { en: 'Task notes', zh: '任务笔记' },
         store: form,

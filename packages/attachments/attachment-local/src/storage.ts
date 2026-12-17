@@ -7,6 +7,7 @@ import { syncDirectory } from '@mini-harness/atomic-file';
 import { requirePrivateDirectory } from '@mini-harness/local-secret';
 import { detectImageMimeType } from '@mini-harness/image-format';
 import { receive } from '@mini-harness/file-upload';
+import type { Paths } from '@mini-harness/environment';
 import type { Attachments } from '@mini-harness/attachments';
 
 function directory(parent: string, name: string) {
@@ -39,7 +40,7 @@ export class AttachmentStore implements Attachments {
   private readonly objects: string;
   private readonly tmp: string;
 
-  constructor(home: string) {
+  constructor(home: Paths['home']) {
     const root = directory(directory(home, 'attachments'), 'v1');
     this.objects = directory(root, 'file-objects');
     this.tmp = directory(root, 'tmp');

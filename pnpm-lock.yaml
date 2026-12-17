@@ -2636,6 +2636,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
       typebox:
         specifier: 1.3.27
         version: 1.3.27

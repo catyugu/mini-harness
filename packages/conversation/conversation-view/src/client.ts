@@ -1,3 +1,4 @@
+import type { SlotOptions } from '@mini-harness/ui-slots';
 import type { ViewMessage } from '@mini-harness/transcript-view';
 import type { LiveRecord } from '@mini-harness/record-presentation';
 
@@ -27,6 +28,8 @@ declare module '@mini-harness/ui-slots' {
     'conversation.hero.frame': { kind: 'hoc'; scope: 'optional-resource'; props: { hero: boolean } };
   }
 }
+
+export type EditorSelection = SlotOptions<'conversation.editor'>['select'];
 
 export type MessageFooterTarget =
   | {

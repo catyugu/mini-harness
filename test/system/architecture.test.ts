@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { marked } from 'marked';
 import {
   entryTarget,
   moduleReferences,
@@ -46,6 +47,37 @@ function references(file: string) {
     ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true),
   );
 }
+
+test('module bindings express an actual contract, including examples and code fences', () => {
+  const check = (file: string, code: string) =>
+    moduleReferences(ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true));
+  for (const form of ['import', 'export', 'import type', 'export type'])
+    assert.throws(
+      () => check('negative.ts', form + ' { /* comment */\n } from "plugin";'),
+      /empty module binding/,
+    );
+  check(
+    'valid.ts',
+    'export {}; import "./style.css"; import Owner, {} from "plugin"; export type { Service } from "owner";',
+  );
+  for (const file of globSync(['examples/*/src/**/*.ts', 'examples/*/src/**/*.tsx'], { cwd: root }))
+    references(join(root, file));
+  for (const file of globSync('**/*.md', {
+    cwd: root,
+    exclude: [
+      'vendor/**',
+      '**/node_modules/**',
+      '**/dist/**',
+      'coverage/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
+  }))
+    marked.walkTokens(marked.lexer(readFileSync(join(root, file), 'utf8')), (part) => {
+      if (part.type === 'code' && /^(tsx?|jsx?|typescript|javascript)$/.test(part.lang ?? ''))
+        check(file + (/x$/.test(part.lang!) ? '.tsx' : '.ts'), part.text);
+    });
+});
 
 test('workspace packages use declared public dependencies without cycles', () => {
   const graph = new Map<string, Set<string>>();

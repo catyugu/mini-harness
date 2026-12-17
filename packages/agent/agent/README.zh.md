@@ -9,20 +9,26 @@
 注入 `harnessAgent`、`harnessModels` 和 `harnessToolScheduler`。下面的示例不提供工具：
 
 ```ts
-import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ModelRequestSnapshot } from '@catyugu/mini-harness/llm';
-import type {} from '@catyugu/mini-harness/agent';
+import type { AgentPort } from '@catyugu/mini-harness/agent';
+import type { ModelCatalogPort, ModelRequestSnapshot } from '@catyugu/mini-harness/llm';
+import type { ToolScheduler } from '@catyugu/mini-harness/tool-execution';
 
-export function respond(ctx: Context, request: ModelRequestSnapshot, signal: AbortSignal) {
-  return ctx.harnessAgent.run({
+export function respond(
+  agent: AgentPort,
+  models: ModelCatalogPort,
+  scheduleTools: ToolScheduler,
+  request: ModelRequestSnapshot,
+  signal: AbortSignal,
+) {
+  return agent.run({
     signal,
     prepare() {
-      const binding = ctx.harnessModels.resolve(request.model);
+      const binding = models.resolve(request.model);
       if (!binding) throw new Error('Model unavailable');
       return {
         binding,
         request,
-        scheduleTools: ctx.harnessToolScheduler,
+        scheduleTools,
         tools: new Map(),
         execution: { bind: () => async () => {} },
       };

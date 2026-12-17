@@ -17,19 +17,18 @@ Rules for model-visible text, such as [system prompt sections](../subsystems/exe
 ### Example, bad
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis';
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
-import type {} from '@deepseek-ai/dsh-system-prompt';
+import type { ToolDefinition, ToolPort } from '@catyugu/mini-harness/tools';
+import type { PromptPort } from '@catyugu/mini-harness/prompt';
 
 declare const lspTool: Omit<ToolDefinition, 'description'>;
 
-export function apply(ctx: Context): void {
-  ctx.systemPrompt.section({
-    name: 'tool:lsp',
-    order: ctx.systemPrompt.getSectionOrder('TOOL_LSP'),
-    text: 'Positions are one-based line and character (UTF-16). findReferences includes the declaration.',
+export function register(tools: ToolPort, prompt: PromptPort): void {
+  prompt.register({
+    id: 'tool:lsp',
+    render: () =>
+      'Positions are one-based line and character (UTF-16). findReferences includes the declaration.',
   });
-  ctx.tools.register({ ...lspTool, description: 'Query a language server for precise code navigation.' });
+  tools.register({ ...lspTool, description: 'Query a language server for precise code navigation.' });
 }
 ```
 
@@ -38,13 +37,12 @@ The section describes only the `lsp` tool. It needs its own name, order, and lif
 ### Example
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis';
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
+import type { ToolDefinition, ToolPort } from '@catyugu/mini-harness/tools';
 
 declare const lspTool: Omit<ToolDefinition, 'description'>;
 
-export function apply(ctx: Context): void {
-  ctx.tools.register({
+export function register(tools: ToolPort): void {
+  tools.register({
     ...lspTool,
     description:
       'Query a language server for precise code navigation. line and character are one-based UTF-16 cursor coordinates. findReferences includes the declaration.',

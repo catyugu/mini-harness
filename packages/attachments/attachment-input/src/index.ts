@@ -1,6 +1,5 @@
-import type {} from '@mini-harness/attachments';
-import type {} from '@mini-harness/sessions';
-import type {} from '@mini-harness/conversation-submission';
+import type { Attachments } from '@mini-harness/attachments';
+import type { Sessions } from '@mini-harness/sessions';
 import { imageMimeType } from '@mini-harness/image-format';
 import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
@@ -71,12 +70,10 @@ function sameTarget(a: AttachmentTarget, b: AttachmentTarget) {
     a.sessionId === b.sessionId && a.workspaceId === b.workspaceId && a.sourceEntryId === b.sourceEntryId
   );
 }
-function mountDrafts(ctx: Context) {
+function mountDrafts(ctx: Context, sessions: Sessions, storage: Attachments) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/attachment-input/frontend/browser');
-  const sessions = ctx.harnessSessions;
   const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   const routes = ctx.harnessRoutes;
-  const storage = ctx.harnessAttachments;
   const drafts = new Map<string, Draft>();
 
   function check({ sessionId, workspaceId, sourceEntryId }: AttachmentTarget) {
@@ -298,5 +295,7 @@ function mountDrafts(ctx: Context) {
 
 export default {
   inject: ['harnessRoutes', 'harnessSessions', 'harnessWorkspaces', 'harnessAttachments'],
-  apply: mountDrafts,
+  apply(ctx) {
+    mountDrafts(ctx, ctx.harnessSessions, ctx.harnessAttachments);
+  },
 } satisfies Plugin.Object;

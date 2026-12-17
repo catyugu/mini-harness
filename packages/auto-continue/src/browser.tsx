@@ -1,5 +1,5 @@
 import { draftOption } from '@mini-harness/conversation-composer/client';
-import type {} from '@mini-harness/settings/client';
+import { pluginSettings } from '@mini-harness/settings/client';
 import { useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { SelectionPort } from '@mini-harness/session-selection/client';
@@ -30,9 +30,9 @@ const fields = (Object.keys(ConfigSchema.properties) as Field[]).map((field): Se
 });
 function settings(ctx: Context, config: ReturnType<typeof clientConfig<typeof ConfigSchema>>) {
   const form = new SettingsFormModel(config, fields, ctx.fiber.signal);
-  ctx.miniSlots.inject('settings.plugin', () =>
+  ctx.miniSlots.inject(pluginSettings, () =>
     ctx.miniSlots.register(
-      { name: 'settings.plugin', key: config.id, locale, store: form },
+      { name: pluginSettings, key: config.id, locale, store: form },
       function Configuration({ useStore, actions, t, formatError }) {
         const state = useStore((value) => value);
         return (

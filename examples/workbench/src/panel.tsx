@@ -1,10 +1,10 @@
-import type {} from '@catyugu/mini-harness/conversation-view/client';
+import type { MessageFooterTarget } from '@catyugu/mini-harness/conversation-view/client';
 import './panel.css';
 import { useState } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
 import type { PagesPort } from '@catyugu/mini-harness/ui-layout';
-import type {} from '@catyugu/mini-harness/settings/client';
+import { settingsSection } from '@catyugu/mini-harness/settings/client';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import type { ComposerModel } from '@catyugu/mini-harness/conversation-composer/client';
 import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
@@ -63,10 +63,10 @@ export async function apply(ctx: Context) {
       );
     }),
   );
-  slots.inject('settings.section', () =>
+  slots.inject(settingsSection, () =>
     slots.register(
       {
-        name: 'settings.section',
+        name: settingsSection,
         id: 'browser-panel',
         label: { en: 'Browser panel', zh: '浏览器面板' },
         inject: () => ({ enabled: status.replaceComposer }),
@@ -77,6 +77,8 @@ export async function apply(ctx: Context) {
       },
     ),
   );
+  const reusableText = (target: MessageFooterTarget) =>
+    target.type === 'assistant-turn' ? target.rawText : '';
   slots.inject('conversation.message-footer', () =>
     slots.register(
       {
@@ -86,8 +88,9 @@ export async function apply(ctx: Context) {
         inject: () => ({ insert: (text: string) => composer.insert(text) }),
       },
       function Footer({ target, insert, t }) {
-        return target.type === 'assistant-turn' && target.rawText ? (
-          <Button title={t('useMessage')} onClick={() => insert(target.rawText)}>
+        const text = reusableText(target);
+        return text ? (
+          <Button title={t('useMessage')} onClick={() => insert(text)}>
             {t('useMessage')}
           </Button>
         ) : null;

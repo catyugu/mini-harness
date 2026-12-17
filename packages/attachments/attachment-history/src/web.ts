@@ -4,8 +4,9 @@ import { HttpError } from '@mini-harness/transport';
 import { downloadRoute } from '@mini-harness/attachment-references/shared';
 import { attachmentReferences } from '@mini-harness/attachment-references';
 
-export function mountRoutes(ctx: Context) {
-  const sessions = ctx.harnessSessions;
+import type { Sessions } from '@mini-harness/sessions';
+
+export function mountRoutes(ctx: Context, sessions: Sessions) {
   const downloads = new Map<AbortController, { id: string; done: Promise<void> }>();
   async function drain(ids: readonly string[]) {
     const selected = new Set(ids);

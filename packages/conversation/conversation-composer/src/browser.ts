@@ -1,6 +1,6 @@
-import type {} from '@mini-harness/workspaces/client';
-import type {} from '@mini-harness/client-sessions/client';
-import type {} from '@mini-harness/session-selection/client';
+import type { WorkspacesData } from '@mini-harness/workspaces/client';
+import type { ClientSessions } from '@mini-harness/client-sessions/client';
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { hasPluginTask } from '@mini-harness/conversation-stream';
 import { Service, type Context } from '@mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm';
@@ -53,9 +53,13 @@ function inputError(key: keyof typeof errors) {
   return Object.assign(new Error(errors[key].en), errors[key]);
 }
 
-function createComposerModel(ctx: Context): ComposerModel {
+function createComposerModel(
+  ctx: Context,
+  selection: SelectionPort,
+  sessions: ClientSessions,
+  workspaces: WorkspacesData,
+): ComposerModel {
   const signal = ctx.fiber.signal;
-  const { miniSelection: selection, miniSessions: sessions } = ctx;
   const selected = selection.current;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
@@ -117,7 +121,7 @@ function createComposerModel(ctx: Context): ComposerModel {
   }
   function prune() {
     for (const [id, owner] of drafts) {
-      if (id.startsWith('workspace:') ? ctx.miniWorkspaces.find(id.slice(10)) : sessions.find(id)) continue;
+      if (id.startsWith('workspace:') ? workspaces.find(id.slice(10)) : sessions.find(id)) continue;
       if (owner.submitting) continue;
       finish(owner.input);
       if (owner.edit) finish(owner.edit);
@@ -125,7 +129,7 @@ function createComposerModel(ctx: Context): ComposerModel {
     }
   }
   ctx.effect(() => sessions.subscribe(prune));
-  ctx.effect(() => ctx.miniWorkspaces.subscribe(prune));
+  ctx.effect(() => workspaces.subscribe(prune));
   function discard() {
     if (entry().submitting) return;
     pendingEdit?.abort();
@@ -364,6 +368,9 @@ export default {
   inject: ['miniSelection', 'miniSessions', 'miniWorkspaces'],
   provide: ['miniComposer'],
   apply(ctx: Context) {
-    ctx.provide('miniComposer', Service.track(createComposerModel(ctx)));
+    ctx.provide(
+      'miniComposer',
+      Service.track(createComposerModel(ctx, ctx.miniSelection, ctx.miniSessions, ctx.miniWorkspaces)),
+    );
   },
 };

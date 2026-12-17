@@ -1,3 +1,4 @@
+import { settingsSection } from './client.ts';
 import css from './browser/style.module.css';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Context } from '@mini-harness/cordis';
@@ -19,17 +20,17 @@ function setup(ctx: Context) {
     {
       name: 'settings.section.view',
       scope: 'root',
-      children: { 'settings.section': { kind: 'list', scope: 'root' } },
+      children: { [settingsSection]: { kind: 'list', scope: 'root' } },
     },
     function SettingsSectionView({
       id,
       close,
       renderSlot,
     }: FactoryComponentPropsOf<'settings.section.view', 'settings.section'>) {
-      return renderSlot('settings.section', { close }, { only: id });
+      return renderSlot(settingsSection, { close }, { only: id });
     },
   );
-  const sections = slots.outlet('settings.section');
+  const sections = slots.outlet(settingsSection);
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   let state: DialogState | undefined;
   const source = {
@@ -74,10 +75,10 @@ function setup(ctx: Context) {
     update({ selected: id ?? rows[0]?.id, detail: id !== undefined });
   }
   ctx.provide('miniSettings', { open });
-  slots.inject('settings.section', () =>
+  slots.inject(settingsSection, () =>
     slots.register(
       {
-        name: 'settings.section',
+        name: settingsSection,
         id: 'general',
         label: { en: 'General', zh: '通用' },
         metadata: { icon: 'settings' },

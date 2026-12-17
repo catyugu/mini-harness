@@ -13,7 +13,7 @@ import {
   rename,
   rm,
   stat,
-  writeFile,
+  writeFile as write,
 } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { buffer as consume } from 'node:stream/consumers';
@@ -33,6 +33,11 @@ import {
   readProviderConfiguration,
 } from '../test/support/mock-provider.ts';
 
+async function writeFile(path: string, content: string | Uint8Array) {
+  if (typeof content === 'string' && /\.(?:[cm]?ts|tsx)$/.test(path))
+    moduleReferences(ts.createSourceFile(path, content, ts.ScriptTarget.Latest, true));
+  await write(path, content);
+}
 const execFile = promisify(exec);
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
@@ -173,7 +178,7 @@ async function checkExamples(installation: InstalledPackage) {
   const consumerDirectory = join(examples, 'shared-consumer');
   const sharedSpecifier = providerName + '/library';
   const targets = ['home', 'profile'] as const;
-  const typedModules = ['files', 'projection', 'memory-sessions', 'memory-attachments'];
+  const typedModules = ['files', 'projection', 'memory-sessions', 'memory-attachments', 'skills'];
   const hostModules = [...typedModules, ...targets];
   await mkdir(providerDirectory);
   await mkdir(consumerDirectory);
@@ -192,8 +197,9 @@ async function checkExamples(installation: InstalledPackage) {
   await writeFile(
     join(providerDirectory, 'library.ts'),
     `
-    import type {} from '@catyugu/mini-harness/cordis';
+    import type { Context } from '@catyugu/mini-harness/cordis';
     import './shared.css';
+    export function provideShared(ctx: Context) { ctx.provide('sharedFixture', shared); }
     export const shared = { value: 0 };
     declare module '@catyugu/mini-harness/cordis' {
       interface Context { sharedFixture: typeof shared }
@@ -204,10 +210,8 @@ async function checkExamples(installation: InstalledPackage) {
   await writeFile(
     join(providerDirectory, 'web.ts'),
     `
-    import type { Context } from '@catyugu/mini-harness/cordis';
-    import { shared } from './library.ts';
+    export {provideShared as apply} from './library.ts';
     export const provide = ['sharedFixture'];
-    export function apply(ctx: Context) { ctx.provide('sharedFixture', shared); }
   `,
   );
   const strict = ['--strict', '--target', 'ES2022', '--module', 'NodeNext', '--allowImportingTsExtensions'];
@@ -311,9 +315,40 @@ async function checkExamples(installation: InstalledPackage) {
     }} satisfies Plugin.Object;
   `,
   );
-  await execFile(process.execPath, [tsc, ...strict.slice(0, -1), ...typedModules.map((key) => key + '.ts')], {
-    cwd: providerDirectory,
-  });
+  await writeFile(
+    join(providerDirectory, 'skills.ts'),
+    `
+    import type { Plugin } from '@catyugu/mini-harness/cordis';
+    import type { Skills } from '@catyugu/mini-harness/skills';
+    const skills: Skills = { async list() { return [{name:'external-skill',description:'Installed Skills provider'}]; } };
+    export default {provide:['harnessSkills'],apply(ctx){ctx.provide('harnessSkills',skills)}} satisfies Plugin.Object;
+  `,
+  );
+  await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'skills.ts'], { cwd: providerDirectory });
+  await execFile(
+    process.execPath,
+    [
+      tsc,
+      ...strict.slice(0, -1),
+      ...typedModules.filter((key) => key !== 'skills').map((key) => key + '.ts'),
+    ],
+    {
+      cwd: providerDirectory,
+    },
+  );
+  // Compile the Skills provider separately, not in a global workspace that already augments Context.
+  await writeFile(
+    join(providerDirectory, 'unowned.ts'),
+    `
+    import type { Context } from '@catyugu/mini-harness/cordis';
+    declare const ctx: Context;
+    ctx.harnessSkills.list('.');
+  `,
+  );
+  await assert.rejects(
+    execFile(process.execPath, [tsc, ...strict, '--noEmit', 'unowned.ts'], { cwd: providerDirectory }),
+    (error: { stdout?: string }) => !!error.stdout?.includes("Property 'harnessSkills' does not exist"),
+  );
   const providerPack = await packInto(providerDirectory, work);
   await installDependencies(
     installed,
@@ -338,7 +373,7 @@ async function checkExamples(installation: InstalledPackage) {
     join(consumerDirectory, 'web.tsx'),
     `
     import type { Context } from '@catyugu/mini-harness/cordis';
-    import type {} from '@catyugu/mini-harness/ui-layout';
+    import type { SidebarFooterContribution } from '@catyugu/mini-harness/ui-layout';
     import { useState } from 'react';
     import { shared } from '${sharedSpecifier}';
     import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
@@ -375,8 +410,9 @@ async function checkExamples(installation: InstalledPackage) {
           const Accessory=useFactorySlot('accessory',({label})=><small>Default {label}</small>);
           return <Accessory label={label}/>;
         });
-      slots.inject('sidebar.footer', () => slots.register(
-        { name: 'sidebar.footer', id: 'shared-fixture' },
+      const footer: SidebarFooterContribution = {name:'sidebar.footer',id:'shared-fixture'};
+      slots.inject(footer.name, () => slots.register(
+        footer,
         function SharedFixture({renderFactorySlot}) {
           const [value, setValue] = useState(shared.value);
           return <>{renderFactorySlot('example.readout',{label:'one'})}{renderFactorySlot('example.readout',{label:'two'},{slots:{accessory:({label})=><small>Local {label}</small>}})}<button className="shared-fixture" onClick={() => setValue(++shared.value)}>Shared fixture {value}</button></>;
@@ -463,6 +499,7 @@ async function checkExamples(installation: InstalledPackage) {
   const { runTool }: typeof import('@mini-harness/tool-invocation') = await import(
     pathToFileURL(require.resolve(name + '/tool-invocation')).href
   );
+  await cli('headless', 'plugin', 'add', join(work, providerPack.filename), '--no-audit', '--no-fund');
   const headless = join(ensureProfile('headless', paths), 'package.json');
   const config = await readJsonFile(headless);
   config.miniHarness.inspect = { profiles: ['web'] };
@@ -473,6 +510,18 @@ async function checkExamples(installation: InstalledPackage) {
     const app = await bootProfile(profile, paths, { interactive: false, shutdown() {} });
     try {
       const { ctx } = app;
+      if (profile === 'headless') {
+        assert.equal(ctx.get('harnessRoutes'), undefined);
+        const baseline = await ctx.harnessSkills.list(paths.cwd);
+        await ctx.harnessProfile.update([
+          { id: 'skills', disabled: true },
+          { insert: [{ id: 'external-skills', name: providerName + '/skills' }] },
+        ]);
+        assert.equal((await ctx.harnessSkills.list(paths.cwd))[0]?.name, 'external-skill');
+        await ctx.harnessProfile.remove(['external-skills']);
+        await ctx.harnessProfile.update([{ id: 'skills', disabled: false }]);
+        assert.deepEqual(await ctx.harnessSkills.list(paths.cwd), baseline);
+      }
       const { id } = await ctx.harnessSessions.create();
       const caller = await ctx.harnessProfileScopes.resolve(`session:${id}`);
       const tool = caller
@@ -560,6 +609,7 @@ async function checkExamples(installation: InstalledPackage) {
           ...targets.map((key) => ({ id: 'scope-' + key, name: providerName + '/' + key })),
           { id: 'context-fixture', name: providerName + '/projection', disabled: true },
           { id: 'alternate-files', name: providerName + '/files', disabled: true },
+          { id: 'external-skills', name: providerName + '/skills', disabled: true },
           { id: 'shared-provider', name: providerName + '/frontend/browser', runtime: 'browser' },
           { id: 'shared-consumer', name: consumerName + '/frontend/browser', runtime: 'browser' },
         ],
@@ -789,7 +839,25 @@ async function checkExamples(installation: InstalledPackage) {
       await expect(nativeComposer).toHaveText('Keep this draft on unmount');
       await expect(attachment).toBeVisible();
       await attachment.click();
+      await configure([
+        { id: 'skills', disabled: true },
+        { id: 'external-skills', disabled: false },
+      ]);
+      const [workspace] = await (await get('/api/workspaces')).json();
+      const listSkills = async () =>
+        (await (await get('/api/workspaces/' + workspace.id + '/skills')).json()).map(
+          (s: { name: string }) => s.name,
+        );
+      assert.deepEqual(await listSkills(), ['external-skill']);
+      await nativeComposer.fill('/');
+      await page.getByRole('button', { name: 'Choose skill', exact: true }).click();
+      await expect(page.getByRole('option', { name: /Installed Skills provider/ })).toBeVisible();
       await nativeComposer.fill('');
+      await configure([
+        { id: 'external-skills', disabled: true },
+        { id: 'skills', disabled: false },
+      ]);
+      assert.ok(!(await listSkills()).includes('external-skill'));
       await expect(panelStyle).toHaveCount(0);
       assert.equal((await get(panel.browser)).status, 404);
       await configure([{ id: 'browser-panel', disabled: false }]);
@@ -1168,7 +1236,7 @@ async function checkPackage() {
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
-      import type {} from '@catyugu/mini-harness/ui-layout';
+      import type { MainPageContribution } from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {
         interface Context { example: { greet(name: string): string } }
@@ -1188,9 +1256,9 @@ async function checkPackage() {
       // @ts-expect-error TypeScript plugins declare their own services.
       ctx.undeclared;
 
-      ctx.miniSlots.inject('main', () => ctx.miniSlots.register({
-        name: 'main',
-        key: 'example',
+      const page: MainPageContribution = { name:'main', key:'example' };
+      ctx.miniSlots.inject(page.name, () => ctx.miniSlots.register({
+        ...page,
         children: { 'example.panel': { kind: 'single', scope: 'root' } },
       }, function ExamplePage({ renderSlot }) {
         return renderSlot('example.panel', {});

@@ -1,7 +1,6 @@
-import type {} from '@catyugu/mini-harness/session-selection/client';
+import type { SelectionPort } from '@catyugu/mini-harness/session-selection/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ComposerDraft } from '@catyugu/mini-harness/conversation-composer/client';
-import type { SessionState } from '@catyugu/mini-harness/client-sessions/client';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import { Button } from '@catyugu/mini-harness/ui-primitives';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@catyugu/mini-harness/ui-slots';
@@ -22,7 +21,7 @@ function Workbench({
 }: SlotViewProps &
   PropsLocale<'example-workbench'> & {
     useDraft: SnapshotSelector<Readonly<ComposerDraft>>;
-    useSession: SnapshotSelector<Readonly<SessionState> | undefined>;
+    useSession: SnapshotSelector<ReturnType<SelectionPort['current']['getSnapshot']>>;
     send(): void;
     setText(text: string): void;
   }) {

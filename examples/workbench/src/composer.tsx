@@ -1,5 +1,7 @@
-import type {} from '@catyugu/mini-harness/conversation-view/client';
+import type { EditorSelection } from '@catyugu/mini-harness/conversation-view/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
+
+const select: EditorSelection = () => true;
 
 export function replaceComposer(ctx: Context) {
   const model = ctx.miniComposer;
@@ -7,7 +9,7 @@ export function replaceComposer(ctx: Context) {
     ctx.miniSlots.register(
       {
         name: 'conversation.editor',
-        select: () => true,
+        select,
         priority: -1,
         inject: () => ({
           hooks: { draft: model },

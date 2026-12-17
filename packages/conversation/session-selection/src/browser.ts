@@ -1,5 +1,3 @@
-import type {} from '@mini-harness/workspaces/client';
-import type {} from '@mini-harness/ui-layout';
 import { selectedSession } from './current.ts';
 import { syncWorkspaceTabs } from './tabs.ts';
 import type { CurrentSession, SelectionPort, SelectionState } from './client.ts';
@@ -119,6 +117,6 @@ export default {
   provide: ['miniSelection'],
   apply(ctx: Context) {
     ctx.provide('miniSelection', new Selection(ctx));
-    ctx.inject(['miniTabs'], syncWorkspaceTabs);
+    ctx.inject(['miniTabs'], (scope) => syncWorkspaceTabs(scope, scope.miniTabs, scope.miniWorkspaces));
   },
 };

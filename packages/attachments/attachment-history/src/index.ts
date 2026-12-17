@@ -1,6 +1,6 @@
-import type {} from '@mini-harness/attachments';
-import type {} from '@mini-harness/sessions';
-import type {} from '@mini-harness/run-hooks';
+import type { Attachments } from '@mini-harness/attachments';
+import type { Sessions } from '@mini-harness/sessions';
+import type { InputContext } from '@mini-harness/run-hooks';
 import { imageMimeType } from '@mini-harness/image-format';
 import { addAbortSignal } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
@@ -14,11 +14,12 @@ import { mountRoutes } from './web.ts';
 export default {
   inject: ['harnessSessions'],
   apply(ctx) {
-    ctx.inject(['harnessRoutes'], mountRoutes);
+    const sessions: Sessions = ctx.harnessSessions;
+    ctx.inject(['harnessRoutes'], (scope) => mountRoutes(scope, sessions));
     ctx.inject(['harnessAttachments'], (scope) => {
       contributeFrontend(scope, 'browser', '@catyugu/mini-harness/attachment-history/frontend/browser');
-      const store = scope.harnessAttachments;
-      scope.on('runs/prepare-input', async (content, { original, signal }) => {
+      const store: Attachments = scope.harnessAttachments;
+      scope.on('runs/prepare-input', async (content, { original, signal }: InputContext) => {
         const images = [];
         for (const { id, name, mimeType } of storedFiles(original)) {
           if (!imageMimeType.test(mimeType)) continue;
@@ -31,7 +32,7 @@ export default {
         if (images.length) return [...content, ...images];
       });
       scope.on('runs/project-messages', (entries, { sessionId }) =>
-        ctx.harnessSessions.inspectLog(sessionId, (log) =>
+        sessions.inspectLog(sessionId, (log) =>
           entries.map((entry) => {
             const { entryId, message } = entry;
             if (!entryId || message.role !== 'user') return entry;

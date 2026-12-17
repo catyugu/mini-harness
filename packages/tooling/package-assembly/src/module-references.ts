@@ -6,6 +6,16 @@ export function moduleReferences(source: ts.SourceFile) {
     let literal: ts.Node | undefined;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       literal = node.moduleSpecifier;
+      const bindings = ts.isExportDeclaration(node)
+        ? node.exportClause
+        : !node.importClause?.name && node.importClause?.namedBindings;
+      if (
+        literal &&
+        bindings &&
+        (ts.isNamedImports(bindings) || ts.isNamedExports(bindings)) &&
+        !bindings.elements.length
+      )
+        throw new Error(source.fileName + ': empty module binding: ' + literal.getText(source));
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       literal = node.argument.literal;
     } else if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
