@@ -343,6 +343,7 @@ test('Inspect checks direct installations and source grants without import or ac
     'export const Config = { jsonSchema: ' +
       JSON.stringify({
         type: 'object',
+        'x-config-target': 'profile',
         required: ['secret'],
         properties: {
           secret: { type: 'string', default: 'never' },
@@ -376,7 +377,7 @@ test('Inspect checks direct installations and source grants without import or ac
   assert.match(await read('plugins/probe'), /local module[\s\S]+no package is implied/);
   assert.deepEqual(JSON.parse(await read('plugins/probe/config')), {
     publicOnly: { type: 'string', enum: ['a', 'b'], editable: false },
-    nested: { type: 'object', editable: true },
+    nested: { type: 'object', editable: true, writeTargets: ['profile'] },
     ref: { schema: 'unavailable', editable: false },
   });
   assert.match(await read('plugins/other/config'), /disabled/);

@@ -96,6 +96,7 @@ function publicSchema(fields: ReturnType<typeof configurationFields>) {
             ? anyOf.map((field) => field?.const)
             : [];
         const info: Record<string, unknown> = { editable: editable === true };
+        if (editable === true) info.writeTargets = fields.target ? [fields.target] : ['home', 'profile'];
         if (typeof type === 'string' && /^(boolean|integer|number|string|object|array|null)$/.test(type))
           info.type = type;
         if (

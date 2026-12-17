@@ -19,3 +19,5 @@ Use `settings.section` for a page, `settings.general.item` for a preference with
 ## Check conflicts and restore
 
 The first edit captures the accepted version. Saving applies only staged changes to the authored override. Resetting a field removes its override. A stale save preserves the draft; successful save or restore clears it. Leaving the form discards it. Verify persistence after reload, inherited values after reset, draft survival across a language switch, and removal of the page on disable. See [Settings](../../packages/settings/README.md).
+
+Look up `plugins/<id>/config` in Inspect. An editable field’s `writeTargets` lists the layers its declaration allows, not an authorization for this request. Without `x-config-target` either `home` or `profile` is valid; saving to a forbidden layer must fail without changing the other layer.

@@ -8,7 +8,7 @@ export async function readDirectory(
   scope: DirectoryScope,
   path: string,
   signal: AbortSignal,
-) {
+): Promise<FileEntry[]> {
   const entries = await files.tree(
     {
       id: scope.workspaceId,
@@ -25,7 +25,10 @@ export async function readDirectory(
       path: path === '.' ? name : path + '/' + name,
     }));
 }
-export type FileEntry = Awaited<ReturnType<typeof readDirectory>>[number];
+type ListedFile = Awaited<ReturnType<Context['remote.files']['tree']>>[number];
+export interface FileEntry extends ListedFile {
+  path: string;
+}
 export interface DirectoryResource {
   workspaceId: string;
   path: string;

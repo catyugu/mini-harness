@@ -755,6 +755,9 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       assert.ok((await lookup('en/slots')).includes('en/slots/sidebar.actions'));
       assert.ok((await lookup('en/slots/sidebar.actions')).includes('types → browser'));
       assert.ok((await lookup('en/slots/app.root')).includes('app.root'));
+      const factory = await lookup('en/factories/files.tree');
+      assert.ok(factory.includes('occurrence') && factory.includes('accessory') && factory.includes('DirectoryProps'));
+      assert.ok(!(await lookup('en/slots')).includes('slots/accessory'));
       assert.ok((await lookup('en/modules/settings/client')).includes('en/slots/settings.plugin'));
       assert.ok((await lookup('en/slots/settings.plugin')).includes('Browser slot'));
       assert.ok((await lookup('en/modules/ui-layout')).includes('types → browser'));

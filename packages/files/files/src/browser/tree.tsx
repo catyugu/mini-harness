@@ -5,7 +5,7 @@ import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-primitives';
 import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { FileEntry, DirectorySnapshot } from './data.ts';
 
-interface DirectoryProps extends DirectorySnapshot {
+export interface DirectoryProps extends DirectorySnapshot {
   path: string;
   preview(path: string): void;
   canPreview: boolean;
