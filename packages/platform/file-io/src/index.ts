@@ -3,6 +3,8 @@ import {
   closeSync,
   constants,
   fsyncSync,
+  existsSync,
+  readFileSync,
   mkdirSync,
   openSync,
   renameSync,
@@ -36,4 +38,13 @@ export function syncDirectory(path: string) {
   } finally {
     closeSync(handle);
   }
+}
+
+export function readJson<T>(file: string, fallback: T): T {
+  if (!existsSync(file)) return structuredClone(fallback);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function writeJson(file: string, value: unknown) {
+  writeAtomic(file, JSON.stringify(value, null, 2) + '\n');
 }

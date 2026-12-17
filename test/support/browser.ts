@@ -3,7 +3,7 @@ import { parse } from 'yaml';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 import type { PatchOptions } from '@mini-harness/cordis-include';
 import { createFixturePaths, createMockProvider } from './mock-provider.ts';
 

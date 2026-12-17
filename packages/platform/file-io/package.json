@@ -1,12 +1,9 @@
 {
-  "name": "@mini-harness/json-file",
+  "name": "@mini-harness/file-io",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
-  },
-  "dependencies": {
-    "@mini-harness/atomic-file": "workspace:*"
   }
 }

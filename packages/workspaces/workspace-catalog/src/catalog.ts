@@ -6,7 +6,7 @@ import { lstatSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { withLease, tryLease } from '@mini-harness/file-lease';
-import { readJson, writeJson } from '@mini-harness/json-file';
+import { readJson, writeJson } from '@mini-harness/file-io';
 import { type getPaths } from '@mini-harness/environment';
 
 import type { WorkspaceRecord } from '@mini-harness/workspaces';

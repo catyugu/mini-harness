@@ -6,8 +6,7 @@ This directory is not an import address. Each independent contract has one owner
 
 - `@catyugu/mini-harness/path-containment`: Lexical path containment, not symlink confinement.
 - `@catyugu/mini-harness/immutable-json`: Freeze owned JSON values.
-- `@catyugu/mini-harness/atomic-file`: Atomic file replacement and directory sync, not a multi-file transaction.
-- `@catyugu/mini-harness/json-file`: Read and serialize JSON files.
+- [file-io](file-io/README.md): Atomically replaces a file, syncs a directory, and reads or writes JSON.
 - `@catyugu/mini-harness/file-lease`: Cross-instance native file lease; release on disposal or process exit.
 - `@catyugu/mini-harness/local-secret`: Read and write owner-only credentials.
 - `@catyugu/mini-harness/content-digest`: SHA-256 over bytes, without deciding what the digest identifies.

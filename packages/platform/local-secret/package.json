@@ -7,6 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mini-harness/json-file": "workspace:*"
+    "@mini-harness/file-io": "workspace:*"
   }
 }

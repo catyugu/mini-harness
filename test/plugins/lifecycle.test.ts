@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 
 test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
   const mock = await createMockProvider();

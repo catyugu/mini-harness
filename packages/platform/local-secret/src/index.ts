@@ -1,6 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 
 const windows = process.platform === 'win32';
 

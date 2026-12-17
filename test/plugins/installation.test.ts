@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { createFixturePaths } from '../support/mock-provider.ts';
 import { parseNpmPackResult } from '../../scripts/npm-pack.ts';

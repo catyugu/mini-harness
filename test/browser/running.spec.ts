@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { join } from 'node:path';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 import type { PatchOptions } from '@mini-harness/cordis-include';
 import {
   addWebProfileEntries,

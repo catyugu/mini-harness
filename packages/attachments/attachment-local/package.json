@@ -9,7 +9,7 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/file-io": "workspace:*",
     "@mini-harness/attachments": "workspace:*",
     "@mini-harness/content-digest": "workspace:*",
     "@mini-harness/cordis": "workspace:*",

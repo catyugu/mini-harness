@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { syncDirectory } from '@mini-harness/atomic-file';
+import { syncDirectory } from '@mini-harness/file-io';
 import { sessionIdPattern } from '@mini-harness/session-store';
 import type { Identity } from './catalog.ts';
 

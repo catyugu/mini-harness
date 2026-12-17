@@ -15,7 +15,7 @@ import { logHeader, checkedEntry, digest, sessionLogVersion } from '@mini-harnes
 import type { SessionEntry } from '@mini-harness/session-log';
 import type { SessionRecord } from '@mini-harness/session-data';
 import type { SessionReader, SessionSnapshot } from '@mini-harness/session-store';
-import { syncDirectory } from '@mini-harness/atomic-file';
+import { syncDirectory } from '@mini-harness/file-io';
 
 interface RecordAddress {
   offset: number;

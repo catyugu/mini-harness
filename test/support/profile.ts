@@ -1,6 +1,6 @@
 import { bootProfile, ensureProfile, initializeProfile, profileFile } from '@mini-harness/profile';
 import { readProfile } from '@mini-harness/cordis-include';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 import type { Paths } from '@mini-harness/environment';
 import type { ProfileEntry, ProfileEntryInput } from '@mini-harness/cordis-include/profile';
 import { join } from 'node:path';

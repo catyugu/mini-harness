@@ -57,9 +57,6 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:packages/agent/agent
-      '@mini-harness/atomic-file':
-        specifier: workspace:*
-        version: link:packages/platform/atomic-file
       '@mini-harness/browser-profile':
         specifier: workspace:*
         version: link:packages/app/browser-profile
@@ -87,6 +84,9 @@ importers:
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:packages/app/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:packages/platform/file-io
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:packages/platform/file-lease
@@ -99,9 +99,6 @@ importers:
       '@mini-harness/input':
         specifier: workspace:*
         version: link:packages/conversation/input
-      '@mini-harness/json-file':
-        specifier: workspace:*
-        version: link:packages/platform/json-file
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:packages/model/llm
@@ -446,9 +443,6 @@ importers:
 
   packages/app/profile:
     dependencies:
-      '@mini-harness/atomic-file':
-        specifier: workspace:*
-        version: link:../../platform/atomic-file
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -461,9 +455,9 @@ importers:
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:../environment
-      '@mini-harness/json-file':
+      '@mini-harness/file-io':
         specifier: workspace:*
-        version: link:../../platform/json-file
+        version: link:../../platform/file-io
       '@mini-harness/path-containment':
         specifier: workspace:*
         version: link:../../platform/path-containment
@@ -737,9 +731,6 @@ importers:
 
   packages/attachments/attachment-local:
     dependencies:
-      '@mini-harness/atomic-file':
-        specifier: workspace:*
-        version: link:../../platform/atomic-file
       '@mini-harness/attachments':
         specifier: workspace:*
         version: link:../attachments
@@ -752,6 +743,9 @@ importers:
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:../../app/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
       '@mini-harness/file-upload':
         specifier: workspace:*
         version: link:../../files/file-upload
@@ -2152,9 +2146,9 @@ importers:
 
   packages/platform/abort-wait: {}
 
-  packages/platform/atomic-file: {}
-
   packages/platform/content-digest: {}
+
+  packages/platform/file-io: {}
 
   packages/platform/file-lease:
     dependencies:
@@ -2169,17 +2163,11 @@ importers:
 
   packages/platform/immutable-json: {}
 
-  packages/platform/json-file:
-    dependencies:
-      '@mini-harness/atomic-file':
-        specifier: workspace:*
-        version: link:../atomic-file
-
   packages/platform/local-secret:
     dependencies:
-      '@mini-harness/json-file':
+      '@mini-harness/file-io':
         specifier: workspace:*
-        version: link:../json-file
+        version: link:../file-io
 
   packages/platform/localized-text: {}
 
@@ -2199,9 +2187,6 @@ importers:
 
   packages/plugins/home-plugin-data:
     dependencies:
-      '@mini-harness/atomic-file':
-        specifier: workspace:*
-        version: link:../../platform/atomic-file
       '@mini-harness/content-digest':
         specifier: workspace:*
         version: link:../../platform/content-digest
@@ -2217,12 +2202,12 @@ importers:
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:../../app/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../platform/file-lease
-      '@mini-harness/json-file':
-        specifier: workspace:*
-        version: link:../../platform/json-file
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
@@ -2584,24 +2569,21 @@ importers:
 
   packages/session/session-fs:
     dependencies:
-      '@mini-harness/atomic-file':
-        specifier: workspace:*
-        version: link:../../platform/atomic-file
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:../../app/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../platform/file-lease
       '@mini-harness/immutable-json':
         specifier: workspace:*
         version: link:../../platform/immutable-json
-      '@mini-harness/json-file':
-        specifier: workspace:*
-        version: link:../../platform/json-file
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
@@ -3357,12 +3339,12 @@ importers:
       '@mini-harness/file-access':
         specifier: workspace:*
         version: link:../../files/file-access
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../platform/file-lease
-      '@mini-harness/json-file':
-        specifier: workspace:*
-        version: link:../../platform/json-file
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
@@ -3428,9 +3410,6 @@ importers:
       '@mini-harness/abort-wait':
         specifier: workspace:*
         version: link:../../packages/platform/abort-wait
-      '@mini-harness/atomic-file':
-        specifier: workspace:*
-        version: link:../../packages/platform/atomic-file
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../cordis
@@ -3440,6 +3419,9 @@ importers:
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:../../packages/app/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../packages/platform/file-io
       '@mini-harness/file-lease':
         specifier: workspace:*
         version: link:../../packages/platform/file-lease

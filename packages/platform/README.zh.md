@@ -6,8 +6,7 @@
 
 - `@catyugu/mini-harness/path-containment`: 按字面判断路径包含关系，不隔离符号链接.
 - `@catyugu/mini-harness/immutable-json`: 冻结拥有的 JSON 值.
-- `@catyugu/mini-harness/atomic-file`: 原子替换文件和同步目录，不提供跨文件事务.
-- `@catyugu/mini-harness/json-file`: 读取和序列化 JSON 文件.
+- [file-io](file-io/README.zh.md): 原子替换单个文件、同步目录和读写 JSON。
 - `@catyugu/mini-harness/file-lease`: 跨实例原生文件租约，释放句柄或进程退出后解锁.
 - `@catyugu/mini-harness/local-secret`: 读写仅属主可访问的凭据.
 - `@catyugu/mini-harness/content-digest`: 对字节计算 SHA-256，不决定摘要所标识的业务对象.

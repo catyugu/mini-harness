@@ -4,8 +4,7 @@ import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
-import { writeAtomic } from '@mini-harness/atomic-file';
-import { writeJson } from '@mini-harness/json-file';
+import { writeAtomic, writeJson } from '@mini-harness/file-io';
 import type { ProviderModelDefinition } from '@mini-harness/pi-administration/shared';
 
 export interface MockProvider {

@@ -10,7 +10,7 @@ import { waitFor } from '@mini-harness/abort-wait';
 import { DomainError } from '@mini-harness/operation-error';
 import { withLease } from '@mini-harness/file-lease';
 import { freezeJson } from '@mini-harness/immutable-json';
-import { writeAtomic } from '@mini-harness/atomic-file';
+import { writeAtomic } from '@mini-harness/file-io';
 import type { Paths } from '@mini-harness/environment';
 import { resolveModule } from '@mini-harness/module-resolution';
 import {
