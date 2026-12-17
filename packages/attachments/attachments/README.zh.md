@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-选择、拖放、粘贴文件，或使用 `/file`，即可开始[流式上传](../file-upload/README.zh.md)。每个文件可分别取消、重试或移除。所有保留的文件就绪后才能发送。切换对话会保留草稿；`/discard` 会关闭草稿。用 `@` 引用工作区的当前路径，不会生成附件。[文件预览](../file-preview/README.zh.md)可打开原件。
+选择、拖放、粘贴文件，或使用 `/file`，即可开始[流式上传](../../files/file-upload/README.zh.md)。每个文件可分别取消、重试或移除。所有保留的文件就绪后才能发送。切换对话会保留草稿；`/discard` 会关闭草稿。用 `@` 引用工作区的当前路径，不会生成附件。[文件预览](../../files/file-preview/README.zh.md)可打开原件。
 
 ## 存储与访问
 

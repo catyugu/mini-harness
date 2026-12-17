@@ -12,4 +12,4 @@
 
 ## 编辑与移除
 
-[会话助手](../../packages/client/session-helper/README.zh.md)按预期叶节点提交编辑。独立分叉复制选中历史和最新带键状态，不复制执行记录。分叉直接复制[附件](../../packages/files/attachments/README.zh.md)引用，不访问原件存储。删除源对话不会使独立分叉失效。删除所有者会等待子孙对话收尾。存储提供者一次提交隐藏整棵树，随后回收其资源。
+[会话助手](../../packages/client/session-helper/README.zh.md)按预期叶节点提交编辑。独立分叉复制选中历史和最新带键状态，不复制执行记录。分叉直接复制[附件](../../packages/attachments/attachments/README.zh.md)引用，不访问原件存储。删除源对话不会使独立分叉失效。删除所有者会等待子孙对话收尾。存储提供者一次提交隐藏整棵树，随后回收其资源。

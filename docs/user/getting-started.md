@@ -30,7 +30,7 @@ Closing the terminal does not stop a detached instance. **Stop all instances wit
 
 1. In **Settings → Model**, configure a [provider](../../packages/model/provider-pi/README.md), add or fetch models and save. Local credential status is not a successful API request. Pick a configured model below the composer. For a local exercise without credentials, try the [echo example](../../examples/model-provider/README.md).
 2. Register a project in the sidebar or use the initial `default-workspace`. **Removing a workspace permanently deletes its conversation trees, not the project directory.** Workspace files and Git changes are separate panel entries.
-3. Send the first message to create a conversation. Dropping, pasting or choosing a file, including through `/file`, starts [uploading](../../packages/files/attachments/README.md) immediately. Cancel, retry or remove each file separately. There is no per-message count or size limit; files must finish before sending. Use `@` for a live workspace path, not a stored copy.
+3. Send the first message to create a conversation. Dropping, pasting or choosing a file, including through `/file`, starts [uploading](../../packages/attachments/attachments/README.md) immediately. Cancel, retry or remove each file separately. There is no per-message count or size limit; files must finish before sending. Use `@` for a live workspace path, not a stored copy.
 
 ## Send, stop or compact
 

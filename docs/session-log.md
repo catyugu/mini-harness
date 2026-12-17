@@ -2,7 +2,7 @@
 
 English | [中文](session-log.zh.md)
 
-[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, projections and writer lifetime. [Session FS](../packages/session/session-fs/README.md) owns the catalog and log files. [Attachments](../packages/files/attachments/README.md) owns originals. A model adapter receives a projection, not a writable history.
+[Sessions](../packages/session/sessions/README.md) owns record identity, ancestry, projections and writer lifetime. [Session FS](../packages/session/session-fs/README.md) owns the catalog and log files. [Attachments](../packages/attachments/attachments/README.md) owns originals. A model adapter receives a projection, not a writable history.
 
 ## Files under Harness Home
 

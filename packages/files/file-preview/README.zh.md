@@ -9,7 +9,7 @@ ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' });
 ```
 
 - `workspace` 使用工作区 ID 和相对路径，由[工作区](../../workspaces/README.zh.md)选择文件访问服务。再次打开相同的规范路径会选中已有标签页。
-- `attachment` 使用原会话和附件 ID。媒体在查看器中打开，其他附件使用标签页或对话框。关闭预览不会删除[附件服务](../attachments/README.zh.md)保存的数据。
+- `attachment` 使用原会话和附件 ID。媒体在查看器中打开，其他附件使用标签页或对话框。关闭预览不会删除[附件服务](../../attachments/attachments/README.zh.md)保存的数据。
 - `memory` 使用调用方持有的数据、稳定键和中止信号。中止时关闭标签页或对话框。不同调用方生命周期之间不共享数据。
 
 ## 读取与导航

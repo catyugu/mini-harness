@@ -2,7 +2,7 @@
 
 [English](session-log.md) | 中文
 
-[会话](../packages/session/sessions/README.zh.md)负责记录身份、祖先关系、投影和写入器生命周期。[会话文件存储](../packages/session/session-fs/README.zh.md)负责目录表和日志文件。[附件服务](../packages/files/attachments/README.zh.md)负责上传原件。模型适配器接收投影，不能直接写入历史。
+[会话](../packages/session/sessions/README.zh.md)负责记录身份、祖先关系、投影和写入器生命周期。[会话文件存储](../packages/session/session-fs/README.zh.md)负责目录表和日志文件。[附件服务](../packages/attachments/attachments/README.zh.md)负责上传原件。模型适配器接收投影，不能直接写入历史。
 
 ## Harness Home 内的文件
 

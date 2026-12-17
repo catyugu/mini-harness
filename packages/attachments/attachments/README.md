@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Choose, drop, or paste files, or use `/file`, to start [streaming uploads](../file-upload/README.md). Cancel, retry, or remove each file separately. All remaining files must be ready before sending. Switching conversations preserves the draft; `/discard` closes it. Use `@` for a live workspace path, not an attachment. [File Preview](../file-preview/README.md) opens originals.
+Choose, drop, or paste files, or use `/file`, to start [streaming uploads](../../files/file-upload/README.md). Cancel, retry, or remove each file separately. All remaining files must be ready before sending. Switching conversations preserves the draft; `/discard` closes it. Use `@` for a live workspace path, not an attachment. [File Preview](../../files/file-preview/README.md) opens originals.
 
 ## Storage and access
 
