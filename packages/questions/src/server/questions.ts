@@ -77,9 +77,8 @@ function setupQuestions(ctx: Context) {
   const waiting = new Map<string, { id: string; deadline: number; finish(reply?: string): void }>();
   ctx.on(
     'conversation/waiting-for-user',
-    (id) =>
-      (!sessions.logError(id) &&
-        batches(id).some(({ state }) => state === 'waiting' || state === 'pending')) ||
+    (id, leafId) =>
+      (leafId !== null && batches(id).some(({ state }) => state === 'waiting' || state === 'pending')) ||
       undefined,
   );
 
@@ -134,7 +133,7 @@ function setupQuestions(ctx: Context) {
     return sessions.inspectLog(id, (log) =>
       projectQuestions(
         log,
-        execution.settlements(id),
+        () => execution.settlements(id),
         execution.currentRun(id)?.id,
         (key) => waiting.get(key)?.deadline,
       ),

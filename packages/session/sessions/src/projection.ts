@@ -92,26 +92,20 @@ export function defineProjection<
     else {
       const branch: SessionEntry[] = [];
       let ancestor = leafId;
-      while (ancestor !== null && ancestor !== cached?.leafId) {
+      let reusable = cached?.leafId;
+      while (ancestor !== null && ancestor !== reusable) {
         const entry = log.entry(ancestor);
         if (!entry || entry.type !== 'plugin-record' || entry.category !== undefined)
           throw new DomainError('invalid_input', 'Unknown session branch');
+        // An older suffix needs a full fold. Continue towards the root without retracing it.
+        if (cached && entry.seq <= cached.sequence) reusable = undefined;
         branch.push(entry);
         ancestor = entry.parentId;
       }
-      const sequence = cached?.sequence ?? 0;
-      if (cached && (ancestor !== cached.leafId || branch.some((entry) => entry.seq <= sequence))) {
+      if (cached && ancestor !== reusable) {
         cached = undefined;
         states.delete(log);
         ancestry = new Set([null]);
-        branch.length = 0;
-        for (ancestor = leafId; ancestor !== null; ) {
-          const entry = log.entry(ancestor);
-          if (!entry || entry.type !== 'plugin-record' || entry.category !== undefined)
-            throw new DomainError('invalid_input', 'Unknown session branch');
-          branch.push(entry);
-          ancestor = entry.parentId;
-        }
       }
       for (const entry of branch) ancestry.add(entry.id);
       entries = definition.source === 'branch' ? branch.reverse() : log.entries(cached?.sequence ?? 0);

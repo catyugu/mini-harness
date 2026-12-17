@@ -46,7 +46,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
   }
   const { ctx, sessions } = fixture(t, new UncertainWrite());
   const session = await sessions.create();
-  assert.equal(sessions.modifiedAt(session), session.createdAt);
+  assert.equal(sessions.historyPosition(session.id)?.modifiedAt, session.createdAt);
   const log = sessions.log(session.id);
   const commits: SessionEntry[] = [];
   ctx.on('session/changed', ({ commit }) => {
@@ -63,7 +63,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
   const [recovered] = sessions.log(session.id).branch();
   assert.ok(recovered);
   assert.equal(recovered.seq, 1);
-  assert.equal(sessions.modifiedAt(session), recovered.timestamp);
+  assert.equal(sessions.historyPosition(session.id)?.modifiedAt, recovered.timestamp);
   assert.deepEqual(commits, []);
 });
 

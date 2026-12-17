@@ -318,12 +318,10 @@ function setup(ctx: Context) {
   ctx.once('harness/open', () => {
     if (!config().resumeOnStartup) return;
     for (const session of sessions.list()) {
-      if (
-        sessions.logError(session.id) ||
-        Date.now() - Date.parse(sessions.modifiedAt(session)) > config().resumeWindowMs
-      )
-        continue;
+      if (sessions.logError(session.id)) continue;
       try {
+        const position = sessions.historyPosition(session.id);
+        if (!position || Date.now() - Date.parse(position.modifiedAt) > config().resumeWindowMs) continue;
         const latest = runs.info(session.id);
         if (latest?.state === 'interrupted') plan(latest);
       } catch (error) {

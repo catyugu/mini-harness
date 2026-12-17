@@ -7,9 +7,17 @@ import type {
   SessionEntry,
   SessionLogPort,
   SessionLogReader,
+  SessionHistoryPosition,
   StoredData,
 } from './log-api.ts';
-export type { SessionLogPort, SessionEntry, LogRecord, SessionCommit, PluginRecord } from './log-api.ts';
+export type {
+  SessionHistoryPosition,
+  SessionLogPort,
+  SessionEntry,
+  LogRecord,
+  SessionCommit,
+  PluginRecord,
+} from './log-api.ts';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 
@@ -43,14 +51,6 @@ export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 't
   initial?: SessionInitialization;
 }
 
-/** In-memory topology of the selected path. */
-export interface SessionHistoryPosition {
-  readonly sequence: number;
-  readonly leafId: string | null;
-  ancestors(): Iterable<string>;
-  hasRecords(namespace: string): boolean;
-}
-
 /** Resources that must settle before a session log or its storage can be removed. */
 export interface SessionResources {
   busy?(id: string): boolean;
@@ -68,7 +68,6 @@ export interface Sessions {
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];
   descendants(ids: string[]): string[];
-  modifiedAt(record: SessionRecord): string;
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
   /** Replaced when the stored history is reopened or recovered. */

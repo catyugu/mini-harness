@@ -120,7 +120,7 @@ export class SessionRegistry implements Sessions {
 
   private load(view: SessionView, reader: SessionReader) {
     const { id } = view.snapshot.record;
-    const history = new SessionHistory(id);
+    const history = new SessionHistory(view.snapshot.record);
     history.loadEntries(reader.read());
     this.recent.delete(id);
     view.projection = { revision: reader.revision, index: history.index };
@@ -309,7 +309,7 @@ export class SessionRegistry implements Sessions {
       }
       const { session, owner } = this.newSession(creation, origin, id);
       const initialRecords = initial?.prepare(session) ?? [];
-      const history = new SessionHistory(session.id);
+      const history = new SessionHistory(session);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
           if (this.views.get(origin.sessionId)?.snapshot.generation !== source?.generation)
@@ -620,12 +620,6 @@ export class SessionRegistry implements Sessions {
 
   descendants(ids: string[]) {
     return this.ownedTree(ids).map(({ record }) => record.id);
-  }
-
-  modifiedAt(record: SessionRecord) {
-    if (this.views.get(record.id)?.error) return record.createdAt;
-    const latest = this.indexed(record.id, (index) => index.modifiedAt);
-    return latest && latest > record.createdAt ? latest : record.createdAt;
   }
 
   export(ids: string[]) {

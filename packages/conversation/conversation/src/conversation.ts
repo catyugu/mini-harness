@@ -44,7 +44,7 @@ import {
 import { ActiveRun, SessionReplay, recordOwner } from './events.ts';
 import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
-import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';
+import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
 import { entryIdPattern } from '@mini-harness/sessions/log-api';
 import type { BranchSelectionInput, ConversationPort, RevisionInput, RunSubmission } from './index.ts';
@@ -246,19 +246,22 @@ class Conversation implements ConversationPort {
       error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
     );
 
-  private runHistory(id: string, position: SessionHistoryPosition) {
-    return runProjection.indexed(position, (after) =>
-      this.registry.pluginRecords(id, runNamespace, { after }),
-    );
+  private runs(id: string, position = this.registry.historyPosition(id)) {
+    if (position?.hasRecords(runNamespace))
+      return runHistory(position, (after) => this.registry.pluginRecords(id, runNamespace, { after }));
+  }
+
+  private liveInfo(id: string) {
+    const run = this.activeRuns.get(id);
+    return run && this.projectRun(run, run.handle.snapshot());
   }
 
   info(id: string) {
-    const run = this.activeRuns.get(id);
-    if (run) return this.projectRun(run, run.handle.snapshot());
-    if (this.registry.logError(id)) return;
-    const position = this.registry.historyPosition(id);
-    const runs = position && this.runHistory(id, position);
-    const latest = runs?.history.latest(runs.branch);
+    return this.liveInfo(id) ?? (this.registry.logError(id) ? undefined : this.latest(id));
+  }
+
+  private latest(id: string, position?: SessionHistoryPosition) {
+    const latest = this.runs(id, position)?.latest;
     if (
       (latest?.state === 'failed' || latest?.state === 'interrupted') &&
       (latest.inputEntryId !== null ||
@@ -287,13 +290,10 @@ class Conversation implements ConversationPort {
   }
 
   settlements(id: string) {
-    const position = this.registry.historyPosition(id);
     return (
-      (position &&
-        this.runHistory(id, position)
-          .history.settlements()
-          .map(({ data }) => data)) ??
-      []
+      this.runs(id)
+        ?.settlements()
+        .map(({ data }) => data) ?? []
     );
   }
 
@@ -343,10 +343,19 @@ class Conversation implements ConversationPort {
     if (this.registry.get(id)) this.replay(id).publish({ type: 'summary', ...this.status(id) });
   }
 
-  private status(id: string, info = this.info(id), active = this.laneTask(id)?.snapshot()) {
+  private status(source: string | SessionLogReader, info?: RunInfo, active?: TaskSnapshot) {
+    const id = typeof source === 'string' ? source : source.sessionId;
+    active ??= this.laneTask(id)?.snapshot();
     const record = this.registry.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
-    const modified = this.registry.modifiedAt(record);
+    const logError = this.registry.logError(id);
+    const position = logError
+      ? undefined
+      : typeof source === 'string'
+        ? this.registry.historyPosition(id)
+        : source.position;
+    const modifiedAt = position?.modifiedAt ?? record.createdAt;
+    info ??= this.liveInfo(id) ?? (position && this.latest(id, position));
     const run = info && {
       id: info.id,
       state: info.state,
@@ -365,12 +374,12 @@ class Conversation implements ConversationPort {
           }
         : undefined;
     const scope = scopeTarget(this.ctx, this.registry.runScope(id));
-    const logError = this.registry.logError(id);
     return {
       summary: {
         ...record,
-        updatedAt: lastRun && lastRun > modified ? lastRun : modified,
-        waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', id) === true,
+        updatedAt: lastRun && lastRun > modifiedAt ? lastRun : modifiedAt,
+        waitingForUser:
+          scope.bail(scope, 'conversation/waiting-for-user', id, position?.leafId ?? null) === true,
         ...(logError === undefined ? {} : { logError }),
         ...(run === undefined ? {} : { run }),
         ...(task === undefined ? {} : { task }),
@@ -577,7 +586,7 @@ class Conversation implements ConversationPort {
         if (!position) continue;
         const inbox = recoverInbox(this.registry, id, position);
         // Indexes identify candidates only. A peer may settle before we obtain the writer.
-        if (this.runHistory(id, position).history.unfinished()) this.recoverRun(this.registry.log(id));
+        if (this.runs(id, position)?.unfinished) this.recoverRun(this.registry.log(id));
         if (
           !inbox.paused &&
           (inbox.pending.size > 0 ||
@@ -593,7 +602,7 @@ class Conversation implements ConversationPort {
   }
 
   private recoverRun(log: SessionLogPort) {
-    const run = runProjection(log).history.unfinished();
+    const run = this.runs(log.sessionId, log.position)?.unfinished;
     if (!run) return;
     const interrupted: RunInfo = {
       ...run,
@@ -698,11 +707,7 @@ class Conversation implements ConversationPort {
 
   history(id: string, leafId?: string | null) {
     this.registry.assertAvailable(id);
-    const position = this.registry.historyPosition(id);
-    return this.registry.inspectLog(id, (log) => {
-      const runs = position && this.runHistory(id, position);
-      return this.timeline.history(log, runs?.history, leafId);
-    });
+    return this.registry.inspectLog(id, (log) => this.timeline.history(log, leafId));
   }
 
   private inputs(id: string) {
@@ -710,22 +715,22 @@ class Conversation implements ConversationPort {
   }
 
   snapshot(id: string): SessionSnapshot {
-    const history = this.history(id);
-    const status = this.status(id);
-    const replay = this.replay(id);
-    return {
-      ...history,
-      inputs: this.inputs(id),
-      ...replay.activity(),
-      ...status,
-      epoch: replay.epoch,
-      sequence: replay.sequence,
-    };
+    this.registry.assertAvailable(id);
+    return this.registry.inspectLog(id, (log) => {
+      const replay = this.replay(id);
+      return {
+        ...this.timeline.history(log),
+        inputs: inboxProjection(log).inputs(),
+        ...replay.activity(),
+        ...this.status(log),
+        epoch: replay.epoch,
+        sequence: replay.sequence,
+      };
+    });
   }
 
   result(id: string, runId: string) {
-    const position = this.registry.historyPosition(id);
-    const run = position && this.runHistory(id, position).history.settlement(runId);
+    const run = this.runs(id)?.settlement(runId);
     if (!run) return;
     const answer = runAnswer(this.registry, run);
     return answer === undefined ? { run } : { run, answer };

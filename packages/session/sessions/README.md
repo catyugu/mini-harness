@@ -21,7 +21,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 `create` invokes `session/initialize` before publication. Unclaimed options fail. An initialization key makes retries idempotent. Automatic titles cannot overwrite manual titles. Use `scope(id)` for standing providers and `runScope(id)` for execution. `workingDirectory(id)` uses the startup directory only for an unbound conversation; a missing bound workspace is an error.
 
-`log(id)` supplies record operations; never open a second writer. `inspectLog` and `historyPosition` provide read-only access. `pluginRecords` queries one namespace across branches; filter by key or prefix before limiting. `entry` reads a committed record by ID. `appendAt` verifies the expected leaf before branching. See [native storage](../../../docs/session-log.md).
+`log(id)` supplies record operations; never open a second writer. `inspectLog` exposes committed records. Its reader’s `position` and `historyPosition(id)` share a read-only index for the same revision: leaf, sequence, ancestry and last activity. Do not reuse it across revisions. `pluginRecords` queries one namespace across branches; filter by key or prefix before limiting. `entry` reads a committed record by ID. `appendAt` verifies the expected leaf before branching. See [native storage](../../../docs/session-log.md).
 
 ## Derived views
 

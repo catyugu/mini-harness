@@ -136,7 +136,8 @@ declare module '@mini-harness/cordis' {
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;
     'conversation/input-restriction-changed'(sessionId: string): void;
-    'conversation/waiting-for-user'(sessionId: string): true | void;
+    /** Query scoped observers with the committed leaf, including null for an empty branch. */
+    'conversation/waiting-for-user'(sessionId: string, leafId: string | null): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/ended'(run: RunInfo): void | Promise<void>;
     'runs/setup'(target: Context, sessionId: string, signal: AbortSignal): void | Promise<void>;

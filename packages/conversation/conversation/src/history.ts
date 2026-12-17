@@ -16,7 +16,7 @@ type ProjectTool = (
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { RunHistoryEntry } from './shared/stream.ts';
 
-import type { RunHistory } from './run-records.ts';
+import { runHistory, runNamespace } from './run-records.ts';
 
 type TimelineRow = { seq: number; entries: HistoryEntry[] };
 
@@ -42,10 +42,15 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
         ...(selection ? { selection } : {}),
       };
     },
-    history(log: SessionLogReader, runs?: RunHistory, leafId = log.leafId) {
+    history(log: SessionLogReader, leafId = log.leafId) {
       const { rows, ancestry } = read(log, leafId);
       const selection = transcriptSelection(log, leafId);
-      const settlements = runs?.settlements({ leafId, contains: (id) => ancestry.has(id) }) ?? [];
+      const settlements = log.position.hasRecords(runNamespace)
+        ? runHistory(log.position, (after) => log.entries(after)).settlements({
+            leafId,
+            ancestry,
+          })
+        : [];
       const timeline = new Map<string, RunHistoryEntry>();
       let index = 0;
       function advance(before: number) {

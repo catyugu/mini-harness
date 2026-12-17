@@ -47,7 +47,19 @@ export function recordIn<Data>(
   if (entry?.type === 'plugin-record' && entry.namespace === namespace) return entry as PluginEntry<Data>;
 }
 
+/** In-memory topology of the selected path. */
+export interface SessionHistoryPosition {
+  /** Timestamp of the last committed entry, never earlier than creation. */
+  readonly modifiedAt: string;
+  readonly sequence: number;
+  readonly leafId: string | null;
+  ancestors(): Iterable<string>;
+  hasRecords(namespace: string): boolean;
+}
+
 export interface SessionLogReader {
+  /** The same read-only revision used by indexed queries on this log. */
+  readonly position: SessionHistoryPosition;
   readonly sessionId: string;
   readonly leafId: string | null;
   entries(after?: number): SessionEntry[];

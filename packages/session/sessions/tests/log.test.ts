@@ -171,6 +171,11 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
   writer.append({ ...note('replacement'), namespace: 'indexed', category: 'execution', key: 'latest' });
   assert.deepEqual(read(), ['replacement']);
   assert.equal(reads, 3);
+  assert.equal(writer.position, restored.historyPosition(id));
+  assert.deepEqual(
+    indexed.indexed(writer.position, () => assert.fail('Already folded')),
+    ['replacement'],
+  );
 });
 
 test('failed projection folds rebuild from committed history before retry', async (t) => {
