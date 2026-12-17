@@ -312,11 +312,12 @@ test('unbound conversations use the startup directory and read committed uploads
   const same = await uploads.put(draftId, target, { name: 'copy.txt', mimeType: 'text/plain', bytes }, 1);
   assert.deepEqual(staged(), [bytes.length], 'same-content staged files share one original');
   const selector = uploadSelection(draftId, [note]);
+  const messageId = 'streaming-fixture';
   const submit = (credential = uploads.credential, input = selector, id = session.id) =>
     request(
       '/sessions/' + id + '/runs',
       'POST',
-      { target: { leafId: null }, message: 'Read attachment', messageId: 'streaming-fixture', ...input },
+      { target: { leafId: null }, message: 'Read attachment', messageId, ...input },
       credential,
     );
   const another = uploadClient({ base, headers });
@@ -364,6 +365,7 @@ test('unbound conversations use the startup directory and read committed uploads
     {
       target: { leafId: null },
       message: 'Invalid model',
+      messageId,
       model: { provider: 'missing', id: 'absent' },
       ...selector,
     },
@@ -375,7 +377,6 @@ test('unbound conversations use the startup directory and read committed uploads
     404,
   );
   const lost = new AbortController();
-  const messageId = 'streaming-fixture';
   const detach = app.runtime.ctx.on('session/changed', ({ id, commit }) => {
     if (
       id === session.id &&
@@ -410,19 +411,20 @@ test('unbound conversations use the startup directory and read committed uploads
   const repeated = await submit();
   assert.equal(repeated.status, 202);
   assert.equal(repeated.body.messageId, messageId);
-  assert.equal((await uploads.request(uploads.path(draftId), { method: 'DELETE' })).status, 200);
-  assert.equal((await submit()).body.messageId, messageId, 'a closed draft cannot break a durable replay');
   const replay = await request(
     '/sessions/' + session.id + '/runs',
     'POST',
     {
       target: { leafId: (await request('/sessions/' + session.id + '/history')).body.leafId },
       message: 'Second use',
+      messageId: 'distinct-followup',
       ...selector,
     },
     uploads.credential,
   );
-  assert.equal(replay.status, 403);
+  assert.equal(replay.status, 409, 'the same open draft cannot feed another message');
+  assert.equal((await uploads.request(uploads.path(draftId), { method: 'DELETE' })).status, 200);
+  assert.equal((await submit()).body.messageId, messageId, 'a closed draft cannot break a durable replay');
   assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
   const { body: history } = await request('/sessions/' + session.id + '/history');
   assert.equal(history.timeline.filter(({ role }: { role?: string }) => role === 'user').length, 1);

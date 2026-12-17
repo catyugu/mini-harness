@@ -231,6 +231,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       await submit(
         {
           message: text,
+          messageId: draftId,
           draftId,
           ...submitted.options,
           ...(references.size ? { references: Object.fromEntries(references) } : {}),

@@ -157,20 +157,18 @@ async function runAgent(
     if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
     const { capabilities } = binding;
     const projectMessages = async (entries: readonly ProjectedMessage[], requestSignal: AbortSignal) => {
-      const hooks = ctx.events.listeners('runs/project-messages', target);
+      const hooks = [
+        ...ctx.events.listeners('runs/project-messages', target),
+        ...ctx.events.listeners('runs/augment-messages', target),
+      ];
       const projected = await applyTransforms(hooks, hooks.length ? structuredClone(entries) : entries, {
         ...step,
         signal: requestSignal,
       });
-      const messages = projected.map(({ message }) => message);
-      const prefix = new Set(projected.flatMap((entry) => entry.prefix ?? []));
-      if (prefix.size)
-        messages.unshift({
-          role: 'user',
-          timestamp: 0,
-          content: [{ type: 'text', text: [...prefix].join('\n') }],
-        });
-      return prepareModelMessages(capabilities, messages);
+      return prepareModelMessages(
+        capabilities,
+        projected.map(({ message }) => message),
+      );
     };
     const tools = ctx.get('harnessTools')?.list(id) ?? [];
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({

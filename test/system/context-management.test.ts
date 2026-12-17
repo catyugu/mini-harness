@@ -213,7 +213,10 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     ).status,
     200,
   );
-  await sendRun(ctx, session.id, 'Earlier analysis. '.repeat(1800));
+  const earlier = await stagedInput(ctx, [
+    { name: 'earlier.txt', mimeType: 'text/plain', bytes: Buffer.from('Old context') },
+  ]);
+  await sendRun(ctx, session.id, 'Earlier analysis. '.repeat(1800), undefined, { compose: () => [earlier] });
   assert.equal(checkpoints, 0, 'The first user message must reach the model before being compressed');
   const attachment = {
     name: 'sample.png',
@@ -239,6 +242,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   const prepared = requestSnapshot(log, entry.id);
   assert.deepEqual(prepared.messages.at(-1), submitted.message);
   assert.match(JSON.stringify(prepared.messages), /Read-only original uploads/);
+  assert.ok(!JSON.stringify(prepared.messages).includes(earlier.data[0]!.id));
   assert.doesNotMatch(JSON.stringify(entry.messagesPatch), /iVBORw0KGgo=/);
   assert.ok(submitted.message.content.some((part) => part.type === 'image'));
   const counts = prepared.inputMeasurement;

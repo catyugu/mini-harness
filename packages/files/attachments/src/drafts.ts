@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
 import type { StagedFile } from './index.ts';
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import { isUserRecord, transcriptMessage } from '@mini-harness/conversation';
+import { isUserRecord, transcriptMessage, type InputTarget } from '@mini-harness/conversation';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { sha256 } from '@mini-harness/platform/content-address';
@@ -59,6 +59,7 @@ interface Draft {
   owner: string;
   items: Map<string, UploadItem>;
   closing?: Promise<void>;
+  messageId?: string;
   touched: number;
 }
 
@@ -279,11 +280,14 @@ function mountDrafts(ctx: Context) {
     return { active: true };
   });
 
-  function claim(reference: string, target: AttachmentTarget, draftId: string, client: string) {
+  function claim(reference: string, target: InputTarget) {
+    const { client, draftId, messageId } = target;
     const draft = owned(client, draftId);
     if (!draft || !sameTarget(draft.target, target))
       throw new HttpError('forbidden', 'Unknown draft or target');
     requireOpen(draft);
+    if (draft.messageId !== undefined && draft.messageId !== messageId)
+      throw new HttpError('conflict', 'Draft belongs to another submission');
     check(target);
     const saved =
       target.sessionId && target.sourceEntryId
@@ -306,6 +310,7 @@ function mountDrafts(ctx: Context) {
     const files = receipts.map(({ file }) => file);
     const names = files.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
     for (const item of items) item.staged?.publish();
+    draft.messageId = messageId;
     return {
       key: contentKey,
       data: files,
@@ -313,8 +318,8 @@ function mountDrafts(ctx: Context) {
       imageCount: files.filter(({ mimeType }) => imageMimeType.test(mimeType)).length,
     };
   }
-  ctx.on('conversation/compose', (key, reference, { draftId, client, ...target }) =>
-    key === contentKey ? claim(reference, target, draftId, client) : undefined,
+  ctx.on('conversation/compose', (key, reference, target) =>
+    key === contentKey ? claim(reference, target) : undefined,
   );
   ctx.effect(() =>
     sessions.registerResources({

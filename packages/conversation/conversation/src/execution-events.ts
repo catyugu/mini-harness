@@ -29,8 +29,6 @@ export interface ProjectedMessage {
   readonly message: NativeMessage;
   /** Keep the source when rewriting a message; omit it for synthetic input. */
   readonly entryId?: string;
-  /** Request-only text associated with this message; discarded with it. */
-  readonly prefix?: readonly string[];
 }
 
 type MessageProjection = Transform<readonly ProjectedMessage[], StepContext>;
@@ -96,6 +94,8 @@ declare module '@mini-harness/cordis' {
     'runs/prepare-input': InputPreparation;
     /** Repeatable message projection, including ephemeral message contributions. */
     'runs/project-messages': MessageProjection;
+    /** Add request-only messages after selection and rewrites, including on compaction candidates. */
+    'runs/augment-messages': MessageProjection;
     /** Select the default mode of a user submission without an explicit mode. */
     'runs/default-message-mode'(this: Context): MessageMode | undefined;
   }

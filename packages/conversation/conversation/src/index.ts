@@ -40,6 +40,7 @@ export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
 
 export interface InputTarget {
   readonly draftId: string;
+  readonly messageId: string;
   readonly workspaceId: string | null;
   readonly sessionId?: string;
   readonly sourceEntryId?: string;

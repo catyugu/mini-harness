@@ -19,24 +19,28 @@ function setupRoutes(ctx: Context) {
     harnessConversation: execution,
   } = ctx;
   // Resolve a contribution only after the durable message key is known to be new.
-  function submit<T extends { draftId?: string; references?: Record<string, string> }, R>(
+  function submit<T extends { draftId?: string; messageId?: string; references?: Record<string, string> }, R>(
     request: RouteRequest,
     input: T,
-    context: Omit<InputTarget, 'client' | 'draftId'>,
+    context: Omit<InputTarget, 'client' | 'draftId' | 'messageId'>,
     accept: (data: Omit<T, 'draftId' | 'references'> & { compose: () => InputPart[] }) => R | Promise<R>,
   ) {
     const { draftId, references, ...fields } = input;
-    const compose = () =>
-      Object.entries(references ?? {}).map(([key, reference]) => {
-        if (!draftId) throw new DomainError('invalid_input', 'Missing draft identity');
-        request.signal.throwIfAborted();
-        const client = requestClient(request.request.headers);
-        const part = ctx.bail('conversation/compose', key, reference, { ...context, draftId, client });
+    const messageId = fields.messageId ?? draftId;
+    const compose = () => {
+      const parts = Object.entries(references ?? {});
+      if (!parts.length) return [];
+      if (!draftId || !messageId) throw new DomainError('invalid_input', 'Missing draft identity');
+      request.signal.throwIfAborted();
+      const target = { ...context, draftId, messageId, client: requestClient(request.request.headers) };
+      return parts.map(([key, reference]) => {
+        const part = ctx.bail('conversation/compose', key, reference, target);
         if (!part || part.key !== key)
           throw new DomainError('invalid_input', 'Message content provider unavailable');
         return part;
       });
-    return accept({ ...fields, compose });
+    };
+    return accept({ ...fields, ...(messageId === undefined ? {} : { messageId }), compose });
   }
   function target(sessionId: string) {
     return { sessionId, workspaceId: sessions.assertAvailable(sessionId).workspaceId };

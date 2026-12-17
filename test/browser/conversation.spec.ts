@@ -133,7 +133,10 @@ test('workspace references and uploaded files preserve draft identity and previe
   await page.route(create, async (route) => {
     const response = await route.fetch();
     expect(response.status()).toBe(201);
-    accepted.resolve(route.request().postDataJSON().messageId);
+    const input = route.request().postDataJSON();
+    const reused = await route.fetch({ postData: { ...input, messageId: input.messageId + '-other' } });
+    expect(reused.status(), 'a second create cannot use the still-open draft').toBe(409);
+    accepted.resolve(input.messageId);
     await route.abort('connectionreset');
   });
   const send = page.getByRole('button', { name: 'Send', exact: true });
