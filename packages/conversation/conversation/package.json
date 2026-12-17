@@ -28,7 +28,6 @@
     "@mini-harness/agent": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
@@ -41,6 +40,12 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/abort-wait": "workspace:*",
+    "@mini-harness/content-digest": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/immutable-json": "workspace:*",
+    "@mini-harness/localized-text": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { LocalizedText } from '@mini-harness/platform/presentation';
+import type { LocalizedText } from '@mini-harness/localized-text';
 import type { Observable } from '@mini-harness/ui-runtime';
 import type {
   FactoryName,

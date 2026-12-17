@@ -1,4 +1,4 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { Context } from '@mini-harness/cordis';
 import { reasoningRecords } from './reasoning.ts';
 

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import type { LlmRequest } from '@mini-harness/llm';
-import { waitFor } from '@mini-harness/platform/wait';
+import { waitFor } from '@mini-harness/abort-wait';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { sendRun } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';

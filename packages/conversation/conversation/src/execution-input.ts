@@ -1,8 +1,8 @@
 import { branchEntry } from '@mini-harness/sessions/projection';
 import type { Context } from '@mini-harness/cordis';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm';
-import { DomainError } from '@mini-harness/platform/errors';
-import { waitFor } from '@mini-harness/platform/wait';
+import { DomainError } from '@mini-harness/operation-error';
+import { waitFor } from '@mini-harness/abort-wait';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { deliverEvents, toolAcknowledgements } from './session-events.ts';

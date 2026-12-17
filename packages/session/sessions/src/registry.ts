@@ -8,9 +8,9 @@ import {
 } from './log-api.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordOwner } from './shared/display-record.ts';
-import { DomainError } from '@mini-harness/platform/errors';
-import { freezeJson } from '@mini-harness/platform/json';
-import type { Paths } from '@mini-harness/platform';
+import { DomainError } from '@mini-harness/operation-error';
+import { freezeJson } from '@mini-harness/immutable-json';
+import type { Paths } from '@mini-harness/environment';
 import { createHash, randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type {

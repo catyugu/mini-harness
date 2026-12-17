@@ -26,7 +26,6 @@
   },
   "dependencies": {
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/file-upload": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
@@ -36,6 +35,12 @@
     "react": "19.3.1",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*"
+    "@mini-harness/workspaces": "workspace:*",
+    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/content-digest": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/image-format": "workspace:*",
+    "@mini-harness/local-secret": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

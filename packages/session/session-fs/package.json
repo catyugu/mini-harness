@@ -9,8 +9,13 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/file-lease": "workspace:*",
+    "@mini-harness/immutable-json": "workspace:*",
+    "@mini-harness/json-file": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

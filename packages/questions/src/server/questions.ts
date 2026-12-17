@@ -1,12 +1,12 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { questionRemote } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/conversation';
 import type { RoutePort } from '@mini-harness/transport';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { defineTool, type ToolResult } from '@mini-harness/tools';
-import { defineConfig } from '@mini-harness/platform/config';
+import { defineConfig } from '@mini-harness/plugin-config';
 import type { QuestionsSnapshot } from '../shared/endpoints.ts';
 import {
   ConfigSchema,

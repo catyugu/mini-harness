@@ -1,6 +1,6 @@
 import { ConfigSchema } from '../shared/state.ts';
-import { DomainError } from '@mini-harness/platform/errors';
-import { defineConfig } from '@mini-harness/platform/config';
+import { DomainError } from '@mini-harness/operation-error';
+import { defineConfig } from '@mini-harness/plugin-config';
 import { Check } from 'typebox/value';
 import { ratioIssue, type ContextSettings } from '../shared/state.ts';
 

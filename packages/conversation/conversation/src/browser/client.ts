@@ -1,4 +1,4 @@
-import type { LocalizedText } from '@mini-harness/platform/presentation';
+import type { LocalizedText } from '@mini-harness/localized-text';
 import type { ViewMessage } from '../shared/message.ts';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { RevisionTarget, RunSubmission } from '../index.ts';

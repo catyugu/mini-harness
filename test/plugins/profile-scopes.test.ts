@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { initializeProfile } from '@mini-harness/profile';
-import { writeJson } from '@mini-harness/platform/json';
-import { getPaths } from '@mini-harness/platform/paths';
+import { writeJson } from '@mini-harness/json-file';
+import { getPaths } from '@mini-harness/environment';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
-import { defineConfig } from '@mini-harness/platform/config';
+import { defineConfig } from '@mini-harness/plugin-config';
 import { type ScopeResolver } from '@mini-harness/scopes';
 import { createScopeKey, scopeChainOf, scopeOf, scopeTarget, tagScope } from '@mini-harness/scopes';
 

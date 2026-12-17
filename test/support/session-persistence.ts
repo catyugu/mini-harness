@@ -1,7 +1,7 @@
 import type { Plugin } from '@mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { randomUUID } from 'node:crypto';
-import { freezeJson } from '@mini-harness/platform/json';
+import { freezeJson } from '@mini-harness/immutable-json';
 import type {
   SessionPersistence,
   SessionRecord,

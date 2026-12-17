@@ -1,10 +1,11 @@
+import { imageMimeType } from '@mini-harness/image-format';
 import css from './style.module.css';
 import { useState, useEffect } from 'react';
 import { api } from '@mini-harness/transport/client';
 import type { FilePreviewPort } from '@mini-harness/file-preview';
 import type { UploadResource } from './drafts.ts';
 import type { Translate } from '@mini-harness/ui-slots';
-import { attachmentUrl, imageMimeType, storedFiles } from '../shared.ts';
+import { attachmentUrl, storedFiles } from '../shared.ts';
 import type { Context } from '@mini-harness/cordis';
 import { en, zh } from './locale.ts';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';

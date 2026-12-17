@@ -7,10 +7,10 @@ import {
   deliveredToolResult,
   type RunInfo,
 } from '@mini-harness/conversation';
-import { defineConfig } from '@mini-harness/platform/config';
-import { DomainError } from '@mini-harness/platform/errors';
+import { defineConfig } from '@mini-harness/plugin-config';
+import { DomainError } from '@mini-harness/operation-error';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { ConfigSchema, continuation, modes, type Mode } from './index.ts';
 import { marked, Guard } from './guard.ts';
 

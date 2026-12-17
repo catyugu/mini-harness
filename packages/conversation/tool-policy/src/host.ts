@@ -1,4 +1,4 @@
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import type { Plugin } from '@mini-harness/cordis';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { ConversationPermission, EffectivePermission } from './index.ts';

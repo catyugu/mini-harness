@@ -1,6 +1,6 @@
 import { Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { applicationResources } from '@mini-harness/scopes';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { WorkspaceCatalog } from './catalog.ts';
 
 function setup(ctx: Context) {

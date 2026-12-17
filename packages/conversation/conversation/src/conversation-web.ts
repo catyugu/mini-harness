@@ -1,9 +1,9 @@
 import { requestClient, type RouteRequest } from '@mini-harness/transport';
-import { sha256 } from '@mini-harness/platform/content-address';
+import { sha256 } from '@mini-harness/content-digest';
 import type { InputTarget } from './index.ts';
 import type { InputPart } from '@mini-harness/input';
-import { DomainError } from '@mini-harness/platform/errors';
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { DomainError } from '@mini-harness/operation-error';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { conversationEndpoints, executionEndpoints as endpoints } from './shared/endpoints.ts';
 import { searchSessions } from './search.ts';

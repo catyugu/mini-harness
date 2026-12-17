@@ -10,7 +10,7 @@ import {
 } from '@mini-harness/sessions/log-api';
 import { defaultMessageMode, messageModes, type MessageMode, type InboxEntry } from './shared/stream.ts';
 
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import type { ModelOptions } from '@mini-harness/llm';
 import { presentationParts, type MessageOrigin } from '@mini-harness/input';
 import type { PreparedInput } from './execution-api.ts';

@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import type { PluginIcon } from '@mini-harness/platform/presentation';
+import type { PluginIcon } from '@mini-harness/plugin-icon';
 import { Icon } from './icon-view.tsx';
 import css from './button.module.css';
 

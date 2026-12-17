@@ -50,7 +50,6 @@
     "@mini-harness/profile": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugins": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
@@ -72,7 +71,16 @@
     "@mini-harness/build": "workspace:*",
     "vite": "7.3.8",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/abort-wait": "workspace:*",
+    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/content-digest": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/file-lease": "workspace:*",
+    "@mini-harness/immutable-json": "workspace:*",
+    "@mini-harness/json-file": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/plugin-config": "workspace:*"
   },
   "repository": {
     "type": "git",

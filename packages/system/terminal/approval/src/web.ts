@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import type { ProfileScopes } from '@mini-harness/scopes';
 import { approvalRemote } from './index.ts';
 import type { RoutePort } from '@mini-harness/transport';

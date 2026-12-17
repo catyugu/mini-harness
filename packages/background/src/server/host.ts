@@ -1,6 +1,6 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { Type } from 'typebox';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { defineTool } from '@mini-harness/tools';
 import { Background } from './work.ts';
 

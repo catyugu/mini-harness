@@ -1,5 +1,5 @@
 import type { LocaleDictOf, LocaleFace, LocaleNamespace, TranslateNS } from '@mini-harness/ui-slots';
-import type { LocalizedText } from '@mini-harness/platform/presentation';
+import type { LocalizedText } from '@mini-harness/localized-text';
 
 export type LocaleId = 'en' | 'zh';
 export interface LocaleSnapshot {

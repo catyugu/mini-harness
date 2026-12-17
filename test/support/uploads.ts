@@ -4,7 +4,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { sha256 } from '@mini-harness/platform/content-address';
+import { sha256 } from '@mini-harness/content-digest';
 import type { InputPart } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
 

@@ -1,4 +1,4 @@
-import type { LocalizedText } from '@mini-harness/platform/presentation';
+import type { LocalizedText } from '@mini-harness/localized-text';
 
 export interface RecordOwner {
   pluginId: string;

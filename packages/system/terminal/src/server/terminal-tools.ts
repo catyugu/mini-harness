@@ -1,6 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/tools';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { Type, type Static, type TSchema } from 'typebox';
 import type { ApprovalService } from '@mini-harness/approval';
 import type { TerminalAccess } from './terminal.ts';

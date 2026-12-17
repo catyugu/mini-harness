@@ -17,7 +17,6 @@
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
@@ -30,6 +29,8 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
     "@mini-harness/tool-presentation": "workspace:*",
-    "@mini-harness/conversation": "workspace:*"
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/image-format": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

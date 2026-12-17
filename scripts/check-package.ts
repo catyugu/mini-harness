@@ -741,9 +741,9 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
           assert.ok(root.includes(lang + '/cookbook/' + key), key);
         assert.ok((await lookup(lang + '/cookbook/adding-a-model-provider')).includes(lang + '/modules/llm/ModelSource'));
         const guide = await lookup(lang + '/cookbook/adding-a-settings-page');
-        for (const path of ['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/platform/config/defineConfig'])
+        for (const path of ['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/plugin-config/defineConfig'])
           assert.ok(guide.includes(lang + '/' + path), path);
-        assert.match(await lookup(lang + '/modules/platform/config/defineConfig'), /x-public.*x-editable/);
+        assert.match(await lookup(lang + '/modules/plugin-config/defineConfig'), /x-public.*x-editable/);
       }
       assert.ok((await lookup('en/examples/greeting-service/src/tool.ts')).includes('scoped_greeting'));
       assert.ok((await lookup('zh/services/harnessTools')).includes('zh/modules/tools/ToolPort'));

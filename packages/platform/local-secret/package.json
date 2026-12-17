@@ -1,0 +1,12 @@
+{
+  "name": "@mini-harness/local-secret",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mini-harness/json-file": "workspace:*"
+  }
+}

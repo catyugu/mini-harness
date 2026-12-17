@@ -17,7 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { getPaths } from '@mini-harness/platform/paths';
+import { getPaths } from '@mini-harness/environment';
 import type {
   SessionEntry,
   SessionRecord,

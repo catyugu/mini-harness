@@ -1,5 +1,5 @@
 import { thinkingLevels } from '@mini-harness/llm';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { mapValues } from '@mini-harness/cosmokit';
 import { Check } from 'typebox/value';
 import { CompatSchemasByApi } from '@earendil-works/pi-ai/providers/compat-schema';

@@ -1,7 +1,7 @@
 import type { Static } from '@mini-harness/transport/endpoint';
 import type { Context } from '@mini-harness/cordis';
-import { contributeFrontend } from '@mini-harness/platform/modules';
-import { defineConfig } from '@mini-harness/platform/config';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import { defineConfig } from '@mini-harness/plugin-config';
 import { LocaleConfigSchema } from './index.ts';
 
 /** Preferences are persisted by the Profile editor in Harness Home. */

@@ -1,13 +1,14 @@
+import { imageMimeType } from '@mini-harness/image-format';
 import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { isUserRecord, transcriptMessage, type InputTarget } from '@mini-harness/conversation';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@mini-harness/cordis';
-import { sha256 } from '@mini-harness/platform/content-address';
+import { sha256 } from '@mini-harness/content-digest';
 import { HttpError, requestClient, type RouteRequest } from '@mini-harness/transport';
 import { Check, Type, type Static } from '@mini-harness/transport/endpoint';
-import { draftBase, contentKey, storedFiles, imageMimeType, type StoredFile } from './shared.ts';
+import { draftBase, contentKey, storedFiles, type StoredFile } from './shared.ts';
 
 const endpoint = `/api${draftBase}/:draft` as const;
 const identity = Type.String({ pattern: '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' });

@@ -3,7 +3,7 @@ import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared
 import type { ProjectionPort } from './projections.ts';
 import type { RemoteProvider } from './shared/remote.ts';
 
-import { DomainError, type ErrorCode } from '@mini-harness/platform/errors';
+import { DomainError, type ErrorCode } from '@mini-harness/operation-error';
 
 export const errorStatus = {
   invalid_input: 400,

@@ -1,4 +1,4 @@
-import type { PluginIcon } from '@mini-harness/platform/presentation';
+import type { PluginIcon } from '@mini-harness/plugin-icon';
 
 const paths = {
   light:

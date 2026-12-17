@@ -1,11 +1,7 @@
 import { lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  readLocalSecret,
-  requirePrivateDirectory,
-  writeLocalSecret,
-} from '@mini-harness/platform/local-secret';
-import { acquireLease, tryLease } from '@mini-harness/platform/lease';
+import { readLocalSecret, requirePrivateDirectory, writeLocalSecret } from '@mini-harness/local-secret';
+import { acquireLease, tryLease } from '@mini-harness/file-lease';
 
 export type Control = { id: string; port: number; key: string };
 

@@ -15,9 +15,9 @@
   "dependencies": {
     "react": "19.3.1",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "react-dom": "19.3.1",
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/localized-text": "workspace:*"
   }
 }

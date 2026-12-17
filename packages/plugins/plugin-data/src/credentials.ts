@@ -5,11 +5,11 @@ import { basename, dirname } from 'node:path';
 import { watch, readFileSync, lstatSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
-import { DomainError } from '@mini-harness/platform/errors';
-import { tryLease, acquireLease } from '@mini-harness/platform/lease';
-import { sha256 } from '@mini-harness/platform/content-address';
-import { writeAtomic } from '@mini-harness/platform/json';
-import { writableNode } from '@mini-harness/platform/yaml';
+import { DomainError } from '@mini-harness/operation-error';
+import { tryLease, acquireLease } from '@mini-harness/file-lease';
+import { sha256 } from '@mini-harness/content-digest';
+import { writeAtomic } from '@mini-harness/atomic-file';
+import { writableNode } from '@mini-harness/yaml-edit';
 
 import type { CredentialPort, CredentialRecord } from './index.ts';
 

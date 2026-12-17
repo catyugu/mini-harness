@@ -2,7 +2,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from 
 import { dirname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import koffi from 'koffi';
-import { DomainError } from './errors.ts';
+import { DomainError } from '@mini-harness/operation-error';
 
 type Mode = 'exclusive' | 'shared';
 

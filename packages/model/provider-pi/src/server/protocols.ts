@@ -1,5 +1,5 @@
 import type { ProviderStreams } from '@earendil-works/pi-ai';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../index.ts';
 import type { ProviderConnection } from './provider-settings.ts';
 

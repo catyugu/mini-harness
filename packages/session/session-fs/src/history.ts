@@ -18,7 +18,7 @@ import type {
   SessionReader,
   SessionSnapshot,
 } from '@mini-harness/sessions/persistence';
-import { syncDirectory } from '@mini-harness/platform/json';
+import { syncDirectory } from '@mini-harness/atomic-file';
 
 interface RecordAddress {
   offset: number;

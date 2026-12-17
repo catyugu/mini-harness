@@ -3,8 +3,8 @@ import { TextDecoder } from 'node:util';
 import { Type } from 'typebox';
 import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools';
 import { FileTypeError, type FileReader, type FileView } from '@mini-harness/file-access';
-import { DomainError } from '@mini-harness/platform/errors';
-import { detectImageMimeType } from '@mini-harness/platform/media';
+import { DomainError } from '@mini-harness/operation-error';
+import { detectImageMimeType } from '@mini-harness/image-format';
 import { FileSearch, readLimited } from './search.ts';
 
 const grepDefaults = { path: '.', literal: false, ignoreCase: false, limit: 100, context: 0 };

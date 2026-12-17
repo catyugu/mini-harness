@@ -1,4 +1,4 @@
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { SessionHistory, isHistoryNode } from './history.ts';
 import type { LogRecord, SessionCommit, SessionLogPort } from './log-api.ts';
 import type { SessionPersistence, SessionSnapshot, SessionWriter } from './persistence.ts';

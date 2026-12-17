@@ -1,9 +1,10 @@
+import { imageMimeType } from '@mini-harness/image-format';
 import { addAbortSignal } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import type { Plugin } from '@mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
-import { contributeFrontend } from '@mini-harness/platform/modules';
-import { imageMimeType, storedFiles } from './shared.ts';
+import { DomainError } from '@mini-harness/operation-error';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import { storedFiles } from './shared.ts';
 import { originals } from './references.ts';
 import { mountRoutes } from './web.ts';
 

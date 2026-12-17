@@ -1,5 +1,5 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
-import { DomainError } from '@mini-harness/platform/errors';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import { DomainError } from '@mini-harness/operation-error';
 import { gitRemote } from '../index.ts';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { ProcessPort } from '@mini-harness/process';

@@ -1,7 +1,7 @@
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { filterKeys } from '@mini-harness/cosmokit';
 import { assertData } from '@mini-harness/cordis-include/profile';
-import { configurationFields } from '@mini-harness/platform/config';
+import { configurationFields } from '@mini-harness/plugin-config';
 import { entryAddress } from '@mini-harness/scopes';
 import { ValidationError, type Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';

@@ -1,4 +1,4 @@
-import { freezeJson } from '@mini-harness/platform/json';
+import { freezeJson } from '@mini-harness/immutable-json';
 import { deliveredToolResult, toolExecution } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import { runTermination, mergeTimeline } from './shared/stream.ts';

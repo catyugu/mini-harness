@@ -12,7 +12,7 @@ Use `./host` for Host activation and `./frontend/browser` for browser activation
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', 'example-package/frontend/browser');

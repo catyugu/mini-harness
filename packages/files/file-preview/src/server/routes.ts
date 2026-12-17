@@ -1,4 +1,4 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { previewRemote } from '../index.ts';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { PromptSection } from '@mini-harness/prompt';

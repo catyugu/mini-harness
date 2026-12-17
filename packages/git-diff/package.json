@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/process": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/transport": "workspace:*",
@@ -26,6 +25,8 @@
     "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

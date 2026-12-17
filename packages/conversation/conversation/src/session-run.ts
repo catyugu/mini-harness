@@ -17,7 +17,7 @@ import {
   type StepContext,
   type ToolPresentationActivity,
 } from './execution-events.ts';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import type { Sessions } from '@mini-harness/sessions';
 import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';

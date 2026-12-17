@@ -1,10 +1,10 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { executeToolCalls } from '@mini-harness/tools/execution';
 import { requestModel } from '@mini-harness/llm/request';
 import { ConfigSchema } from './config.ts';
-import { defineConfig } from '@mini-harness/platform/config';
+import { defineConfig } from '@mini-harness/plugin-config';
 import type { Plugin } from '@mini-harness/cordis';
 
 class AgentLoop implements AgentPort {

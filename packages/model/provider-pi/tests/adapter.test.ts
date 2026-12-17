@@ -8,7 +8,7 @@ import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { PiModels } from '../src/server/pi-adapter.ts';
 import { PiCredentials } from '../src/server/credentials.ts';
 import { Provider } from '../src/server/provider.ts';
-import type { Paths } from '@mini-harness/platform';
+import type { Paths } from '@mini-harness/environment';
 import { MiniHarnessRuntime } from '../../../../test/support/profile.ts';
 import type { ModelChoice } from '@mini-harness/llm';
 import {

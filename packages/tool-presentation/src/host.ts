@@ -1,4 +1,4 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { Context } from '@mini-harness/cordis';
 import { isTextImageContent } from '@mini-harness/llm';
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';

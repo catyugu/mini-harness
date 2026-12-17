@@ -8,7 +8,7 @@
 
 [共享 Schema](../../examples/task-notes/src/shared.ts) 中的 `author` 只标了 `x-public: true`，因此公开但只读。`label` 还标了 `x-editable: true`，所以允许编辑。两个标记都作用于整个顶层字段。缺少 `x-public: true` 时，即使标了可编辑，字段也不会公开。
 
-[Host](../../examples/task-notes/src/plugin.ts) 先补上私有的 `credentialKey`，再调用 `@catyugu/mini-harness/platform/config` 的 `defineConfig`。私有默认值不能打进浏览器包，凭据应交给插件密钥服务保存。参见 `modules/platform/config/defineConfig`。只有所有字段都公开且可编辑时才用 `publicConfigSchema`。通过 `apply(ctx, config)` 或 `ctx.fiber.effectiveConfig` 读取已接受的值。
+[Host](../../examples/task-notes/src/plugin.ts) 先补上私有的 `credentialKey`，再调用 `@catyugu/mini-harness/plugin-config` 的 `defineConfig`。私有默认值不能打进浏览器包，凭据应交给插件密钥服务保存。参见 `modules/plugin-config/defineConfig`。只有所有字段都公开且可编辑时才用 `publicConfigSchema`。通过 `apply(ctx, config)` 或 `ctx.fiber.effectiveConfig` 读取已接受的值。
 
 ## 只建立一次表单绑定
 

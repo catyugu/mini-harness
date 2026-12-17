@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { DomainError } from '@mini-harness/platform/errors';
-import { waitFor } from '@mini-harness/platform/wait';
+import { DomainError } from '@mini-harness/operation-error';
+import { waitFor } from '@mini-harness/abort-wait';
 import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';

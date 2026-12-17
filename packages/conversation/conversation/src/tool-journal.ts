@@ -1,5 +1,5 @@
 import { branchEntry } from '@mini-harness/sessions/projection';
-import { freezeJson } from '@mini-harness/platform/json';
+import { freezeJson } from '@mini-harness/immutable-json';
 import type { NativeToolMessage } from '@mini-harness/llm';
 import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
 import type { SessionEventIdentity, ToolAcknowledgementSource } from './session-events.ts';

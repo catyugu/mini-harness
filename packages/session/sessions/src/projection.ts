@@ -1,4 +1,4 @@
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { RecordPresentation, SessionDisplayRecord } from './shared/display-record.ts';
 import type { SessionEntry } from './log-api.ts';

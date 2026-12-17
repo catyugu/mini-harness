@@ -1,8 +1,8 @@
 import type { Context } from '@mini-harness/cordis';
 import type { ConversationPort } from '@mini-harness/conversation';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions';
-import { DomainError } from '@mini-harness/platform/errors';
-import { waitFor } from '@mini-harness/platform/wait';
+import { DomainError } from '@mini-harness/operation-error';
+import { waitFor } from '@mini-harness/abort-wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import { executePreparedTool, prepareTool } from '@mini-harness/tools/invocation';
 import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools';

@@ -5,7 +5,7 @@ import {
   endpoint,
   type Remote,
 } from '@mini-harness/transport/endpoint';
-import { publicConfigSchema } from '@mini-harness/platform/config';
+import { publicConfigSchema } from '@mini-harness/plugin-config';
 
 export const modes = ['off', 'recovery', 'loop'] as const;
 const mode = Type.Enum(modes);

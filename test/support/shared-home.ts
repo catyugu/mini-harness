@@ -3,7 +3,7 @@ import { historicalMessage, seedRunningRun } from './runs.ts';
 import { once } from 'node:events';
 import { bootProfile } from '@mini-harness/profile';
 import { savedInput } from './uploads.ts';
-import { getPaths } from '@mini-harness/platform/paths';
+import { getPaths } from '@mini-harness/environment';
 
 const paths = getPaths();
 const { ctx } = await bootProfile('headless', paths, { interactive: false, shutdown() {} });

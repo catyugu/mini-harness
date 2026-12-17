@@ -5,7 +5,7 @@ import {
   type OutputOf,
   type Remote,
 } from '@mini-harness/transport/endpoint';
-import { publicConfigSchema } from '@mini-harness/platform/config';
+import { publicConfigSchema } from '@mini-harness/plugin-config';
 import type { ApprovalRequest } from '@mini-harness/approval';
 
 export const shellIds = ['sh', 'bash', 'zsh', 'pwsh', 'powershell', 'cmd'] as const;

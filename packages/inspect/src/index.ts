@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import { configurationFields } from '@mini-harness/platform/config';
+import { configurationFields } from '@mini-harness/plugin-config';
 import type { ToolDefinition, ToolResult } from '@mini-harness/tools';
 import { installed, packageName } from './installed.ts';
 

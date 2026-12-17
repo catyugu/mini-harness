@@ -12,7 +12,7 @@ Host 激活使用 `./host`，浏览器激活使用 `./frontend/browser`。确有
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', 'example-package/frontend/browser');

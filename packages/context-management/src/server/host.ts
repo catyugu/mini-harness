@@ -1,4 +1,4 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { modelContext } from '@mini-harness/conversation/model-context';
 import { deliveredMessage, transcriptMessage, originalToolExecution } from '@mini-harness/conversation';
 import type { ConversationPort, ProjectedMessage } from '@mini-harness/conversation';
@@ -9,7 +9,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@mini-harness/llm';
 import { prepareModelMessages } from '@mini-harness/llm';
 import { defineTool } from '@mini-harness/tools';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { Type } from 'typebox';
 import type { ContextSettings, ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';

@@ -1,4 +1,4 @@
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import type { InputPart, PreparedMessage } from './index.ts';
 
 export function prepareInput(text: unknown, parts: readonly InputPart[] = []) {

@@ -1,4 +1,4 @@
-import type { LocalizedText } from '@mini-harness/platform/presentation';
+import type { LocalizedText } from '@mini-harness/localized-text';
 import { Service, type Context } from '@mini-harness/cordis';
 import { remove as removeItem } from '@mini-harness/cosmokit';
 import { createNotifier } from '@mini-harness/ui-runtime';

@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { Context, Plugin } from '@mini-harness/cordis';
-import { contributeFrontend } from '@mini-harness/platform/modules';
-import { defineConfig } from '@mini-harness/platform/config';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import { defineConfig } from '@mini-harness/plugin-config';
 import { isRunning, transcriptSelection } from '@mini-harness/conversation';
 import type { ModelChoice } from '@mini-harness/llm';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionInitialization } from '@mini-harness/sessions';
 import { TaskPool } from '@mini-harness/tasks';

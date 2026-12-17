@@ -1,5 +1,5 @@
 import { explicitFileReader, fileView } from '@mini-harness/file-access';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import type { Sessions } from '@mini-harness/sessions';
 import { resolve } from 'node:path';
 import type { Context, Plugin } from '@mini-harness/cordis';

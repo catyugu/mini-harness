@@ -1,6 +1,6 @@
 import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
-import { freezeJson } from '@mini-harness/platform/json';
+import { freezeJson } from '@mini-harness/immutable-json';
 import type { Context } from '@mini-harness/cordis';
 import { entryFiber } from '@mini-harness/cordis-loader';
 import { entryAddress } from '@mini-harness/scopes';

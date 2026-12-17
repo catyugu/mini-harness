@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
-import { writeJson } from '@mini-harness/platform/json';
+import { writeJson } from '@mini-harness/json-file';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { createFixturePaths } from '../support/mock-provider.ts';
 import { parseNpmPackResult } from '../../scripts/npm-pack.ts';
@@ -152,16 +152,16 @@ test(
     const id = 'npm-plugin';
     const files = {
       'server/entry.mjs': `
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 export const inject = ["harnessRoutes"];
-import { defineConfig } from '@catyugu/mini-harness/platform/config';
+import { defineConfig } from '@catyugu/mini-harness/plugin-config';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
 import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { contributeFrontend(ctx, 'browser', '${name}/frontend/browser'); ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'server/standalone.mjs': `
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
-import { defineConfig } from '@catyugu/mini-harness/platform/config';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
+import { defineConfig } from '@catyugu/mini-harness/plugin-config';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standalone/frontend/browser'); }
 `,
@@ -312,7 +312,7 @@ test('local modules mount and unmount without a separate installer', async (t) =
     join(folder, 'plugin.js'),
     `
 export const inject = ['harnessRoutes'];
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 export function apply(ctx, config) {
   contributeFrontend(ctx, 'browser', 'local-module/frontend/browser');
   ctx.harnessRoutes.raw('POST', '/api/extensions/local-module/echo', async ({ body }) => ({ echo: await body() }));
@@ -364,7 +364,7 @@ test('browser entries receive and edit only their public configuration', async (
   writeClientFixture(folder, 'export default () => {}');
   writeFileSync(
     join(folder, 'plugin.js'),
-    "import { defineConfig } from '@catyugu/mini-harness/platform/config';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nimport { contributeFrontend } from '@catyugu/mini-harness/platform/modules';\nexport function apply(ctx) { contributeFrontend(ctx, 'browser', 'config-visibility/frontend/browser'); }\n",
+    "import { defineConfig } from '@catyugu/mini-harness/plugin-config';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nimport { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';\nexport function apply(ctx) { contributeFrontend(ctx, 'browser', 'config-visibility/frontend/browser'); }\n",
   );
   writeFileSync(
     join(folder, 'schema.json'),

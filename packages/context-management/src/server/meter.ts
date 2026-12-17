@@ -9,7 +9,7 @@ import type {
 } from '@mini-harness/llm';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { defineProjection } from '@mini-harness/sessions/projection';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 
 function units(character: string) {
   const point = character.codePointAt(0)!;

@@ -14,10 +14,11 @@
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/prompt": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

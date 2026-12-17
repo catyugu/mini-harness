@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/platform/config';
+import { publicConfigSchema } from '@mini-harness/plugin-config';
 
 export const ConfigSchema = publicConfigSchema(
   Type.Object(

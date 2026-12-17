@@ -1,5 +1,5 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
-import { waitFor } from '@mini-harness/platform/wait';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import { waitFor } from '@mini-harness/abort-wait';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { workspaceRemote } from '../shared/endpoints.ts';
 export default {

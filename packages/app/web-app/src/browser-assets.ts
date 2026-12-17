@@ -4,10 +4,10 @@ import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { resolveModule } from '@mini-harness/module-resolution';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@mini-harness/cordis';
-import { configurationFields } from '@mini-harness/platform/config';
+import { configurationFields } from '@mini-harness/plugin-config';
 
 export const publicRoot = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/public'));
 export const mimeTypes = new Map([

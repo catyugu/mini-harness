@@ -1,6 +1,6 @@
-import { contributeFrontend } from '@mini-harness/platform/modules';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { ConfigSchema } from './index.ts';
-import { defineConfig } from '@mini-harness/platform/config';
+import { defineConfig } from '@mini-harness/plugin-config';
 import { type MessageMode } from '@mini-harness/conversation/stream';
 import type { Context } from '@mini-harness/cordis';
 

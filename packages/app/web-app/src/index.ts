@@ -1,9 +1,9 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import type { CliDeclaration } from '@mini-harness/profile';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { assertData, type profileEntries } from '@mini-harness/cordis-include/profile';
-import { defineConfig } from '@mini-harness/platform/config';
+import { defineConfig } from '@mini-harness/plugin-config';
 import { Check, Type, type Static } from '@mini-harness/transport/endpoint';
 import { webServer } from './server.ts';
 

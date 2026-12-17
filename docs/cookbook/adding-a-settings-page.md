@@ -8,7 +8,7 @@ Follow the [Task notes project](../../examples/task-notes/README.md). Share only
 
 In the [shared schema](../../examples/task-notes/src/shared.ts), `author` has `x-public: true` and is read-only. Only `label` also has `x-editable: true`. Both flags apply to the entire top-level value. A field without `x-public: true` stays private even if marked editable.
 
-The [Host](../../examples/task-notes/src/plugin.ts) adds the private `credentialKey` before calling `defineConfig` from `@catyugu/mini-harness/platform/config`. Keep private defaults out of the browser bundle and credentials in plugin secrets. See `modules/platform/config/defineConfig`. Use `publicConfigSchema` only if every field is public and editable. Read the accepted value in `apply(ctx, config)` or `ctx.fiber.effectiveConfig`.
+The [Host](../../examples/task-notes/src/plugin.ts) adds the private `credentialKey` before calling `defineConfig` from `@catyugu/mini-harness/plugin-config`. Keep private defaults out of the browser bundle and credentials in plugin secrets. See `modules/plugin-config/defineConfig`. Use `publicConfigSchema` only if every field is public and editable. Read the accepted value in `apply(ctx, config)` or `ctx.fiber.effectiveConfig`.
 
 ## Bind a form once
 

@@ -9,7 +9,9 @@
   "dependencies": {
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/tools": "workspace:*"
+    "@mini-harness/tools": "workspace:*",
+    "@mini-harness/module-resolution": "workspace:*",
+    "@mini-harness/path-containment": "workspace:*",
+    "@mini-harness/plugin-config": "workspace:*"
   }
 }

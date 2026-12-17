@@ -1,5 +1,5 @@
-import { DomainError } from '@mini-harness/platform/errors';
-import { freezeJson } from '@mini-harness/platform/json';
+import { DomainError } from '@mini-harness/operation-error';
+import { freezeJson } from '@mini-harness/immutable-json';
 import { randomBytes } from 'node:crypto';
 import { validateRecordPresentation } from './projection.ts';
 import {

@@ -1,4 +1,4 @@
-import { tryLease } from '@mini-harness/platform/lease';
+import { tryLease } from '@mini-harness/file-lease';
 import { bootProfile } from '@mini-harness/profile';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { exportHistory } from '@mini-harness/sessions/jsonl';

@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

@@ -1,11 +1,17 @@
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import type { Paths } from './index.ts';
-import { relative, isAbsolute, join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 
-export function containsPath(root: string, candidate: string) {
-  const name = relative(root, candidate);
-  return !isAbsolute(name) && name !== '..' && !name.startsWith('..' + sep);
+/** Runtime paths are data, not a dependency on the filesystem adapter. */
+export interface Paths {
+  home: string;
+  cwd: string;
+}
+
+declare module '@mini-harness/cordis' {
+  interface Context {
+    harnessState: { paths: Paths };
+  }
 }
 
 export function getPaths(cwd: string = process.cwd(), env: NodeJS.ProcessEnv = process.env): Paths {

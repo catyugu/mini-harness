@@ -1,7 +1,7 @@
 import { Context, FiberState, Service, type Plugin } from '@mini-harness/cordis';
 import { type EntryComposition, type EntryOptions } from '@mini-harness/cordis-loader';
-import { DomainError } from '@mini-harness/platform/errors';
-import { waitFor } from '@mini-harness/platform/wait';
+import { DomainError } from '@mini-harness/operation-error';
+import { waitFor } from '@mini-harness/abort-wait';
 import type { ProfileScopes, ScopeBinding, ScopeResolver } from './index.ts';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import {

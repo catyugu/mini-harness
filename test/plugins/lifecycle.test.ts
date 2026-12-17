@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { MiniHarnessRuntime, storedProfile } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
-import { writeJson } from '@mini-harness/platform/json';
+import { writeJson } from '@mini-harness/json-file';
 
 test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
   const mock = await createMockProvider();
@@ -46,7 +46,7 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
     `
 export const inject = ["harnessProfile","harnessTools"];
 
-import { defineConfig } from '@catyugu/mini-harness/platform/config';
+import { defineConfig } from '@catyugu/mini-harness/plugin-config';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')), (config) => config.count === 5 ? 'Five is reserved' : undefined);
 

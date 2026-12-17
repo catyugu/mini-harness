@@ -6,7 +6,7 @@ import type {
   NativeUserMessage,
 } from '@mini-harness/llm';
 import { prepareModelMessages } from '@mini-harness/llm';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { measure, messageTokens, tokenPrefix, totalTokens } from './meter.ts';
 
 const title = 'Summary of earlier conversation:\n';

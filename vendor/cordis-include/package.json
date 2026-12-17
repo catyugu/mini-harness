@@ -8,8 +8,15 @@
     "./profile": "./src/profile.ts"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/abort-wait": "workspace:*",
+    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/file-lease": "workspace:*",
+    "@mini-harness/immutable-json": "workspace:*",
+    "@mini-harness/module-resolution": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/yaml-edit": "workspace:*"
   }
 }

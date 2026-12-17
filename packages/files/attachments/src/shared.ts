@@ -1,5 +1,4 @@
 export const contentKey = 'attachments';
-export { imageMimeType } from '@mini-harness/platform/media';
 export interface StoredFile {
   readonly name: string;
   readonly mimeType: string;

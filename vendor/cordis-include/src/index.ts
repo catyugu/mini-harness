@@ -6,12 +6,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
 import { Context, FiberState, Service, type Plugin } from '@mini-harness/cordis';
 import { EntryUpdateError, isJsExpr, type EntryComposition } from '@mini-harness/cordis-loader';
-import { waitFor } from '@mini-harness/platform/wait';
-import { DomainError } from '@mini-harness/platform/errors';
-import { withLease } from '@mini-harness/platform/lease';
-import { freezeJson, writeAtomic } from '@mini-harness/platform/json';
-import type { Paths } from '@mini-harness/platform';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { waitFor } from '@mini-harness/abort-wait';
+import { DomainError } from '@mini-harness/operation-error';
+import { withLease } from '@mini-harness/file-lease';
+import { freezeJson } from '@mini-harness/immutable-json';
+import { writeAtomic } from '@mini-harness/atomic-file';
+import type { Paths } from '@mini-harness/environment';
+import { resolveModule } from '@mini-harness/module-resolution';
 import {
   entryRuntime,
   profileEntries,
@@ -26,7 +27,7 @@ import {
 } from './profile.ts';
 import { applyPatches, type EntryOwner, type PatchOptions } from './patch.ts';
 import { entryDocument, stringifyEntryYaml } from './yaml.ts';
-import { writableNode, type NodePath } from '@mini-harness/platform/yaml';
+import { writableNode, type NodePath } from '@mini-harness/yaml-edit';
 
 export type { PatchOptions } from './patch.ts';
 

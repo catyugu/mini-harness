@@ -1,7 +1,7 @@
 import { eventMessage } from './session-events.ts';
 import { deliveredMessage } from './transcript.ts';
 import { defineProjection } from '@mini-harness/sessions/projection';
-import { freezeJson } from '@mini-harness/platform/json';
+import { freezeJson } from '@mini-harness/immutable-json';
 import {
   RequestMessages,
   type InputMeasurement,

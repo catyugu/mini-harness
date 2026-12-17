@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Plugin } from '@mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { scopeOf } from '@mini-harness/scopes';
 import { parsePi, type PiConfig } from './provider-settings.ts';
 import { PiModels } from './pi-adapter.ts';
