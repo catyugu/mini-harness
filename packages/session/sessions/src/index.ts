@@ -75,7 +75,9 @@ export interface Sessions {
   entry(id: string, entryId: string): SessionEntry | undefined;
   /** Select records by key or prefix before reading their payloads. */
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
-  logError(id: string): string | undefined;
+  metadata(
+    id: string,
+  ): { record: SessionRecord; runScope: ScopeKey; logError: string | undefined } | undefined;
   diagnostics(): { id: string; message: string }[];
   /** Create a fresh session with initial state and optional caller records. */
   create(input?: SessionCreation, initial?: SessionInitialization): Promise<SessionRecord>;

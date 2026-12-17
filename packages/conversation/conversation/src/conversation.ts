@@ -1,4 +1,4 @@
-import type { LogRecord } from '@mini-harness/sessions/log-api';
+import { isDeepStrictEqual } from 'node:util';
 import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
@@ -36,6 +36,7 @@ import {
   replayedSubmission,
 } from './inbox.ts';
 import {
+  defaultMessageMode,
   isRunning,
   type SessionEvent as ConversationEvent,
   type SessionSnapshot,
@@ -46,7 +47,7 @@ import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
-import { entryIdPattern } from '@mini-harness/sessions/log-api';
+import { type LogRecord, entryIdPattern } from '@mini-harness/sessions/log-api';
 import type { BranchSelectionInput, ConversationPort, RevisionInput, RunSubmission } from './index.ts';
 
 const lanePrefix = 'conversation:';
@@ -257,7 +258,7 @@ class Conversation implements ConversationPort {
   }
 
   info(id: string) {
-    return this.liveInfo(id) ?? (this.registry.logError(id) ? undefined : this.latest(id));
+    return this.liveInfo(id) ?? (this.registry.metadata(id)?.logError ? undefined : this.latest(id));
   }
 
   private latest(id: string, position?: SessionHistoryPosition) {
@@ -334,7 +335,9 @@ class Conversation implements ConversationPort {
       presentTool(this.ctx, this.registry.runScope(source.sessionId), source, activity),
     );
     for (const [id, replay] of [...this.replays]) {
-      if (!replay.watched || !this.registry.get(id) || this.registry.logError(id)) continue;
+      if (!replay.watched) continue;
+      const metadata = this.registry.metadata(id);
+      if (!metadata || metadata.logError) continue;
       this.publishSnapshot(id);
     }
   }
@@ -346,14 +349,12 @@ class Conversation implements ConversationPort {
   private status(source: string | SessionLogReader, info?: RunInfo, active?: TaskSnapshot) {
     const id = typeof source === 'string' ? source : source.sessionId;
     active ??= this.laneTask(id)?.snapshot();
-    const record = this.registry.get(id);
-    if (!record) throw new DomainError('not_found', 'Conversation not found');
-    const logError = this.registry.logError(id);
-    const position = logError
-      ? undefined
-      : typeof source === 'string'
-        ? this.registry.historyPosition(id)
-        : source.position;
+    const metadata = this.registry.metadata(id);
+    if (!metadata) throw new DomainError('not_found', 'Conversation not found');
+    const { record, runScope, logError } = metadata;
+    let position: SessionHistoryPosition | undefined;
+    if (!logError)
+      position = typeof source === 'string' ? this.registry.historyPosition(id) : source.position;
     const modifiedAt = position?.modifiedAt ?? record.createdAt;
     info ??= this.liveInfo(id) ?? (position && this.latest(id, position));
     const run = info && {
@@ -373,7 +374,7 @@ class Conversation implements ConversationPort {
             cancellationRequested: active.cancellationRequested,
           }
         : undefined;
-    const scope = scopeTarget(this.ctx, this.registry.runScope(id));
+    const scope = scopeTarget(this.ctx, runScope);
     return {
       summary: {
         ...record,
@@ -394,12 +395,8 @@ class Conversation implements ConversationPort {
 
   async create(input: Omit<RunSubmission, 'target'> & Pick<SessionCreation, 'workspaceId' | 'options'>) {
     const { workspaceId, options, ...message } = input;
-    const origin = message.origin ?? { source: 'user' as const };
-    const scope = workspaceId ? this.ctx.harnessProfileScopes.context(`workspace:${workspaceId}`) : this.ctx;
-    const mode = message.mode ?? this.ctx.bail(scope, 'runs/default-message-mode') ?? 'interrupt';
     this.assertOpen();
-    const submission = { ...message, origin, mode };
-    const identity = submissionIdentity(submission);
+    const identity = submissionIdentity({ ...message, origin: message.origin ?? { source: 'user' } });
     const session = await this.registry.create(
       {
         ...(workspaceId === undefined ? {} : { workspaceId }),
@@ -408,18 +405,20 @@ class Conversation implements ConversationPort {
       {
         key: 'conversation:' + identity.messageId,
         prepare: (session) => {
-          const record = prepareInboxSubmission(submission, mode, identity);
           const scope = session.workspaceId
             ? this.ctx.harnessProfileScopes.context(`workspace:${session.workspaceId}`)
             : this.ctx;
-          if (origin.source === 'user') this.validateInput(scope, record.data.item);
+          const mode =
+            message.mode ?? this.ctx.bail(scope, 'runs/default-message-mode') ?? defaultMessageMode;
+          const record = prepareInboxSubmission(message, mode, identity);
+          if (identity.origin.source === 'user') this.validateInput(scope, record.data.item);
           return [record];
         },
       },
     );
-    if (submission.fingerprint !== undefined)
+    if (message.fingerprint !== undefined)
       this.registry.inspectLog(session.id, (log) =>
-        replayedSubmission(log, identity.messageId, submission.fingerprint),
+        replayedSubmission(log, identity.messageId, message.fingerprint),
       );
     this.wake(session.id);
     return { session: this.summary(session.id), messageId: identity.messageId };
@@ -494,15 +493,23 @@ class Conversation implements ConversationPort {
     return this.enqueue(log, prepareInboxSubmission(input, mode, identity));
   }
 
+  private validateDelivery(
+    log: SessionLogReader,
+    input: PreparedInput | SessionEvent,
+    revision?: { parentId: string | null },
+  ) {
+    this.validateInput(
+      this.ctx.harnessProfileScopes.context(`session:${log.sessionId}`),
+      input,
+      transcriptSelection(log, revision ? revision.parentId : log.leafId),
+    );
+  }
+
   private enqueue(log: SessionLogPort, record: ReturnType<typeof prepareInboxSubmission>) {
     const { sessionId: id } = log;
     const { item } = record.data;
     if (item.origin.source === 'user' || (item.origin.source === 'plugin' && item.origin.taskId))
-      this.validateInput(
-        this.ctx.harnessProfileScopes.context(`session:${id}`),
-        item,
-        transcriptSelection(log, item.revision ? item.revision.parentId : log.leafId),
-      );
+      this.validateDelivery(log, item, item.revision);
     log.append(record);
     this.wake(id);
     return item.id;
@@ -560,14 +567,7 @@ class Conversation implements ConversationPort {
       const work = pendingWork(log, inbox);
       if (!work.inputs.size && !work.events.size) return;
       // Retry only when the previous executor advanced pending work or new work arrived.
-      if (
-        previous &&
-        work.inputs.size === previous.inputs.size &&
-        work.events.size === previous.events.size &&
-        [...work.inputs].every((id) => previous.inputs.has(id)) &&
-        [...work.events].every((id) => previous.events.has(id))
-      )
-        return;
+      if (previous && isDeepStrictEqual(work, previous)) return;
       return this.launch(id, log, work);
     } catch (error) {
       if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
@@ -580,7 +580,7 @@ class Conversation implements ConversationPort {
 
   recover() {
     for (const { id } of this.registry.list()) {
-      if (this.laneTask(id) || this.registry.logError(id)) continue;
+      if (this.laneTask(id) || this.registry.metadata(id)?.logError) continue;
       try {
         const position = this.registry.historyPosition(id);
         if (!position) continue;
@@ -636,17 +636,18 @@ class Conversation implements ConversationPort {
     assertHistoryPointer(leafId);
     this.assertIdle(id);
     assertHistoryPointer(expectedLeafId);
-    this.registry.inspectLog(id, (log) => {
-      assertNoPendingInput(log);
-      if (log.leafId !== expectedLeafId)
-        throw new DomainError(
-          'conflict',
-          'Conversation changed; refresh before editing or selecting history',
-        );
-      if (leafId !== null && !branchEntry(log, leafId, leafId))
-        throw new DomainError('invalid_input', 'Unknown session branch');
-    });
-    if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
+    if (leafId === expectedLeafId)
+      return this.registry.inspectLog(id, (log) => {
+        assertNoPendingInput(log);
+        if (log.leafId !== expectedLeafId)
+          throw new DomainError(
+            'conflict',
+            'Conversation changed; refresh before editing or selecting history',
+          );
+      });
+    const log = this.registry.log(id);
+    assertNoPendingInput(log);
+    log.select(leafId, expectedLeafId);
   }
 
   toolCallParent(id: string, runId: string, callId: string) {
@@ -680,15 +681,10 @@ class Conversation implements ConversationPort {
       return;
     }
     const options = prepareModelOptions(requested);
-    const scope = this.ctx.harnessProfileScopes.context(`session:${id}`);
     if (run.inputEntryId === null) {
       const input = failedSubmission(log, runId);
       if (!input) throw new DomainError('conflict', 'No failed delivery to retry');
-      this.validateInput(
-        scope,
-        { ...input, ...options },
-        transcriptSelection(log, input.revision ? input.revision.parentId : log.leafId),
-      );
+      this.validateDelivery(log, { ...input, ...options }, input.revision);
       new Inbox(log).retry(input.id, options);
       this.wake(id);
       return;
@@ -700,7 +696,7 @@ class Conversation implements ConversationPort {
       text: requested.message,
       ...options,
     };
-    this.validateInput(scope, event, transcriptSelection(log));
+    this.validateDelivery(log, event);
     new Inbox(log).resume();
     this.postEvent(id, event);
   }

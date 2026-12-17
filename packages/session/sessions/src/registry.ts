@@ -39,7 +39,7 @@ import {
 interface SessionView {
   snapshot: SessionSnapshot;
   scope?: ScopeKey;
-  projection?: { revision: string; index: HistoryIndex; history?: SessionHistory };
+  projection?: { revision: string; index: HistoryIndex };
   error?: string;
 }
 
@@ -50,7 +50,7 @@ export class SessionRegistry implements Sessions {
   private readonly resources = new Set<SessionResources>();
   private readonly deletions = new Set<Promise<string[]>>();
   private readonly writers = new Map<string, SessionLog>();
-  private readonly recent = new Set<string>();
+  private readonly recent = new Map<string, SessionHistory>();
   private closing = false;
   private resourceTransaction = Promise.resolve();
 
@@ -384,8 +384,10 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  logError(id: string) {
-    return this.view(id)?.error;
+  metadata(id: string) {
+    const view = this.view(id);
+    if (view)
+      return { record: { ...view.snapshot.record }, runScope: this.scopeFor(view), logError: view.error };
   }
 
   diagnostics() {
@@ -433,18 +435,13 @@ export class SessionRegistry implements Sessions {
     return this.accessHistory(id, () => {
       using reader = this.persistence.open(view.snapshot);
       const cached = view.projection?.revision === reader.revision ? view.projection : undefined;
-      if (indexed && cached && !cached.history) return indexed(cached.index, reader);
-      const history = cached?.history ?? this.load(view, reader);
+      const full = cached && this.recent.get(id);
+      if (indexed && cached && !full) return indexed(cached.index, reader);
+      const history = full ?? this.load(view, reader);
       if (!indexed) {
-        view.projection!.history = history;
         this.recent.delete(id);
-        this.recent.add(id);
-        if (this.recent.size > 32) {
-          const oldest = this.recent.values().next().value!;
-          this.recent.delete(oldest);
-          const projection = this.views.get(oldest)?.projection;
-          if (projection) delete projection.history;
-        }
+        this.recent.set(id, history);
+        if (this.recent.size > 32) this.recent.delete(this.recent.keys().next().value!);
       }
       return read(history);
     });
@@ -504,10 +501,6 @@ export class SessionRegistry implements Sessions {
   }
 
   log(id: string): SessionLogPort {
-    return this.writer(id);
-  }
-
-  private writer(id: string): SessionLog {
     const existing = this.writers.get(id);
     if (existing) return existing;
     const record = this.available(id);

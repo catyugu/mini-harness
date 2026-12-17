@@ -51,7 +51,7 @@ export async function searchSessions(sessions: Sessions, query: string, signal: 
       signal.throwIfAborted();
     }
     let hit = find(id, 'title', title);
-    if (!hit && !sessions.logError(id)) {
+    if (!hit && !sessions.metadata(id)?.logError) {
       const messages = sessions.inspectLog(id, (log) => searchMessages(log));
       for (let index = messages.length - 1; index >= 0; index--) {
         hit = find(id, 'message', messages[index]!);

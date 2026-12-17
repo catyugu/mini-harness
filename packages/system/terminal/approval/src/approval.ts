@@ -114,7 +114,7 @@ function setup(ctx: Context) {
         signal.throwIfAborted();
         assertAllowed();
         sessions.assertAvailable(sessionId);
-        if (sessions.logError(sessionId))
+        if (sessions.metadata(sessionId)?.logError)
           throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
       }
       validate();

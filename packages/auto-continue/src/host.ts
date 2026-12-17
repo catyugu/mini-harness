@@ -318,7 +318,7 @@ function setup(ctx: Context) {
   ctx.once('harness/open', () => {
     if (!config().resumeOnStartup) return;
     for (const session of sessions.list()) {
-      if (sessions.logError(session.id)) continue;
+      if (sessions.metadata(session.id)?.logError) continue;
       try {
         const position = sessions.historyPosition(session.id);
         if (!position || Date.now() - Date.parse(position.modifiedAt) > config().resumeWindowMs) continue;

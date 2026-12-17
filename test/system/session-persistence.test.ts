@@ -216,7 +216,7 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
   renameSync(healthyFile, healthyFile + '.old');
   writeFileSync(healthyFile, replacement);
   assert.throws(() => restored.export([healthy.id]), /log is unavailable/);
-  assert.match(restored.logError(healthy.id) ?? '', /replaced/);
+  assert.match(restored.metadata(healthy.id)?.logError ?? '', /replaced/);
 });
 
 test(
@@ -281,7 +281,7 @@ test(
     assert.equal(sessions.list().length, 3);
     assert.equal(position(), 2);
     assert.throws(() => sessions.log(child), { code: 'conflict' });
-    assert.equal(sessions.logError(child), undefined);
+    assert.equal(sessions.metadata(child)?.logError, undefined);
     await assert.rejects(sessions.delete([owner]), { code: 'conflict' });
     assert.deepEqual(sessions.descendants([owner]), [owner, child]);
     if (process.platform !== 'win32')
