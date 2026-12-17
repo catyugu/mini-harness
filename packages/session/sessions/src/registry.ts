@@ -5,27 +5,27 @@ import {
   type SessionLogPort,
   type SessionLogReader,
   type LogRecord,
-} from './log-api.ts';
+} from '@mini-harness/session-log';
 import type { Context } from '@mini-harness/cordis';
-import type { RecordOwner } from './shared/display-record.ts';
-import { DomainError } from '@mini-harness/platform/errors';
-import { freezeJson } from '@mini-harness/platform/json';
-import type { Paths } from '@mini-harness/platform';
+import type { RecordOwner } from '@mini-harness/record-presentation';
+import { DomainError } from '@mini-harness/operation-error';
+import { freezeJson } from '@mini-harness/immutable-json';
+import type { Paths } from '@mini-harness/environment';
 import { createHash, randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type {
   PluginRecordQuery,
   SessionCreation,
   SessionForkOptions,
-  SessionHistoryPosition,
   SessionInitialization,
   SessionRecords,
   SessionResources,
   Sessions,
 } from './index.ts';
+import type { SessionHistoryPosition } from '@mini-harness/session-log';
 import { createScopeKey, scopeParentOf, type ScopeKey } from '@mini-harness/scopes';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
-import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
+import type { SessionOrigin, SessionRecord } from '@mini-harness/session-data';
 import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import {
@@ -34,7 +34,7 @@ import {
   type SessionPersistence,
   type SessionReader,
   type SessionSnapshot,
-} from './persistence.ts';
+} from '@mini-harness/session-store';
 
 interface SessionView {
   snapshot: SessionSnapshot;

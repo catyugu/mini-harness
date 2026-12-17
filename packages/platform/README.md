@@ -1,19 +1,25 @@
-# Platform
+# Platform capabilities
 
 English | [中文](README.zh.md)
 
-`@catyugu/mini-harness/platform` exposes the `Paths` contract and `harnessState.paths`. Its subpaths supply OS and filesystem operations, not an activation entry or central plugin API. Storage formats and policy belong to the consumer.
+This directory is not an import address. Each independent contract has one owner.
 
-## Choose a subpath
+- `@catyugu/mini-harness/environment`: Home and working directory identity.
+- `@catyugu/mini-harness/path-containment`: Lexical path containment, not symlink confinement.
+- `@catyugu/mini-harness/module-resolution`: Resolve ESM from a declaring module.
+- `@catyugu/mini-harness/frontend-contribution`: Attach a browser companion for one Fiber lifetime.
+- `@catyugu/mini-harness/immutable-json`: Freeze owned JSON values.
+- `@catyugu/mini-harness/atomic-file`: Atomic file replacement and directory sync, not a multi-file transaction.
+- `@catyugu/mini-harness/json-file`: Read and serialize JSON files.
+- `@catyugu/mini-harness/file-lease`: Cross-instance native file lease; release on disposal or process exit.
+- `@catyugu/mini-harness/local-secret`: Read and write owner-only credentials.
+- `@catyugu/mini-harness/content-digest`: SHA-256 over bytes, without deciding what the digest identifies.
+- `@catyugu/mini-harness/image-format`: Recognize image media types and byte signatures.
+- `@catyugu/mini-harness/operation-error`: Classify errors safe to show to callers.
+- `@catyugu/mini-harness/plugin-config`: Define and project public configuration schema fields.
+- `@catyugu/mini-harness/localized-text`: Describe translatable text without a renderer.
+- `@catyugu/mini-harness/plugin-icon`: Describe a symbolic or inline icon without a renderer.
+- `@catyugu/mini-harness/abort-wait`: Cancel a wait, not the operation.
+- `@catyugu/mini-harness/yaml-edit`: Edit YAML without changing other aliases.
 
-- `platform/paths`: `getPaths` resolves Home and cwd. `ensurePaths` creates only Home. `containsPath` checks lexical containment, not symlink confinement.
-- `platform/json`: `readJson` clones its fallback only for missing files. Validate parsed data. `writeAtomic` and `writeJson` sync and rename a private temporary file; they do not lock domains or transact across files.
-- `platform/errors`: `DomainError` carries an operational code and a client-safe message. Boundary owners choose the transport or view representation.
-- `platform/wait`: `waitFor` cancels a caller’s wait, not the owner’s settlement.
-- `platform/modules`: resolve ESM addresses and register `contributeFrontend(ctx, platform, module)` for the current activation without importing the frontend. Its Loader entry anchors configuration and module resolution.
-- `platform/config` exposes public field schemas through `configurationFields`. Settings derives the editable subset from `x-editable`.
-- `platform/yaml` provides `writableNode` for independent edits to aliases in credential and Profile documents.
-
-`MINI_HARNESS_HOME` overrides `~/.mini-harness`. [Workspaces](../workspaces/README.md) owns canonical identity, [Sessions](../session/sessions/README.md) owns recovery and [File access](../files/file-access/README.md) supplies a rooted view. Use [Process](../system/process/README.md) to own child processes.
-
-`platform/lease` uses the existing Koffi dependency to lock a persistent private sidecar with `flock` on Unix and `LockFileEx` on Windows. `tryLease` never waits; dispose its handle or let process exit release the kernel lock. `acquireLease` waits asynchronously with a deadline and optional cancellation. Use `withLease` only for short synchronous changes; it stops retrying after 40 ms. Never replace a live sidecar, hold a document lease across network requests or infer ownership from the file’s presence.
+Lease sidecars persist. `tryLease` never waits; `acquireLease` supports a deadline and cancellation; synchronous `withLease` retries for up to 40 ms. Do not replace a locked sidecar or hold a document lease across a network wait.

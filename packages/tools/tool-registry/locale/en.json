@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/tool-registry": {
+      "title": "Tool registry",
+      "description": "Register and resolve scoped tools."
+    }
+  }
+}

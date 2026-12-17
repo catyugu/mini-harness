@@ -1,0 +1,21 @@
+{
+  "name": "@mini-harness/attachment-local",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/attachments": "workspace:*",
+    "@mini-harness/content-digest": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/file-upload": "workspace:*",
+    "@mini-harness/image-format": "workspace:*",
+    "@mini-harness/local-secret": "workspace:*"
+  }
+}

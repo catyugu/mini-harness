@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { presentationParts } from '../src/index.ts';
-import { prepareInput } from '../src/prepare.ts';
+import { presentationParts } from '../src/shared.ts';
+import { prepareInput } from '../src/index.ts';
 
 test('input preparation preserves user text, counted media and separately owned parts', () => {
   const data = Array.from({ length: 12 }, (_, index) => ({ name: 'item-' + index }));

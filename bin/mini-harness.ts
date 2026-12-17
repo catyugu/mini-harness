@@ -20,7 +20,7 @@ import { once } from 'node:events';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
+import { getPaths, ensurePaths } from '@mini-harness/environment';
 
 const executable = fileURLToPath(import.meta.url);
 const launcherHelp = `mini-harness — minimal native agent harness

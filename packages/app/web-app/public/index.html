@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <!-- MINI_HARNESS_IMPORT_MAP -->
-    <meta name="editor-style" content="EDITOR_STYLE_NONCE" />
+    <meta name="editor-style" content="PAGE_NONCE" />
     <meta charset="utf-8" />
     <meta
       name="viewport"
@@ -22,6 +22,9 @@
   <body>
     <p id="startupStatus" role="alert" hidden></p>
     <div id="viewRoot"></div>
-    <script type="module" src="BOOTSTRAP_URL"></script>
+    <script type="module" nonce="PAGE_NONCE">
+      import { start } from '@catyugu/mini-harness/web-app/client';
+      start();
+    </script>
   </body>
 </html>

@@ -1,0 +1,46 @@
+import { Type, type Static } from 'typebox';
+import { publicConfigSchema } from '@mini-harness/plugin-config';
+import type { ContextStateSchema } from './shared/endpoints.ts';
+
+export type ContextSettings = Static<typeof ConfigSchema>;
+export type ContextState = Static<typeof ContextStateSchema>;
+export type TokenTotals = NonNullable<ContextState['usage']>;
+
+export function ratioIssue({ retainRatio, targetRatio, triggerRatio }: ContextSettings) {
+  if (!(0 < retainRatio && retainRatio < targetRatio && targetRatio < triggerRatio && triggerRatio < 1))
+    return 'Use 0 < retain < target < trigger < 100%.';
+}
+
+const fields = {
+  autoCompact: Type.Boolean({ default: true }),
+  triggerRatio: Type.Number({
+    default: 0.8,
+    exclusiveMinimum: 0,
+    exclusiveMaximum: 1,
+  }),
+  targetRatio: Type.Number({
+    default: 0.6,
+    exclusiveMinimum: 0,
+    exclusiveMaximum: 1,
+  }),
+  retainRatio: Type.Number({
+    default: 0.16,
+    exclusiveMinimum: 0,
+    exclusiveMaximum: 1,
+  }),
+  summaryModel: Type.Union(
+    [
+      Type.Null(),
+      Type.Object(
+        {
+          provider: Type.String({ minLength: 1, maxLength: 160 }),
+          id: Type.String({ minLength: 1, maxLength: 160 }),
+        },
+        { additionalProperties: false },
+      ),
+    ],
+    { default: null },
+  ),
+};
+
+export const ConfigSchema = publicConfigSchema(Type.Object(fields, { additionalProperties: false }));

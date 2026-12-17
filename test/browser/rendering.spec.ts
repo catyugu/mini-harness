@@ -50,7 +50,7 @@ test('keeps record and message-footer occurrences across History re-renders', as
         import { existsSync } from 'node:fs';
         import { setTimeout } from 'node:timers/promises';
         export const inject = ['harnessSessions', 'harnessTools'];
-        import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+        import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
         export const apply = (ctx) => {
           contributeFrontend(ctx, 'browser', 'binding-probe/frontend/browser');
           ctx.on('runs/tool-result', async (_content, { sessionId, tool }) => {
@@ -284,7 +284,7 @@ Below display math`,
     import { existsSync } from 'node:fs';
     import { setTimeout } from 'node:timers/promises';
     export const inject = ["harnessSessions"];
-    import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+    import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
     export const apply = (ctx) => {
           contributeFrontend(ctx, 'browser', 'bad-renderer/frontend/browser');
           ctx.on("runs/tool-result", async (_content, { sessionId, tool }) => {
@@ -305,7 +305,7 @@ Below display math`,
         folder,
         `
     import { useEffect, useState } from "react";
-    import { ToolCard } from '@catyugu/mini-harness/tool-presentation/client';
+    import { ToolCard } from '@catyugu/mini-harness/tool-presentation/frontend/browser';
     export const inject = ["miniSlots", "locale"];
 
     function BrokenOutput() {

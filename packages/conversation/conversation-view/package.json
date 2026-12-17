@@ -1,0 +1,34 @@
+{
+  "name": "@mini-harness/conversation-view",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": {
+      "types": "./src/client.ts"
+    },
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    },
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "@mini-harness/client-sessions": "workspace:*",
+    "@mini-harness/conversation-composer": "workspace:*",
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/input": "workspace:*",
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/session-data": "workspace:*",
+    "@mini-harness/transcript-view": "workspace:*",
+    "@mini-harness/ui-layout": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*",
+    "@mini-harness/workspace-links": "workspace:*"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/session-approval",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/approval": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/plugin-config": "workspace:*",
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/tools": "workspace:*"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/context-http": {
+      "title": "Context management API",
+      "description": "Expose context inspection, configuration and compaction."
+    }
+  }
+}

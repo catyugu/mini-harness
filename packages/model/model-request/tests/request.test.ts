@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { requestModel } from '../src/index.ts';
+import type {
+  LlmRequest,
+  ModelBinding,
+  ModelAttemptMetrics,
+  NativeAssistantMessage,
+} from '@mini-harness/llm';
+
+function request(signal: AbortSignal): LlmRequest {
+  return { model: { provider: 'test', id: 'model' }, systemPrompt: '', messages: [], signal };
+}
+
+const selected: Omit<ModelBinding, 'stream'> = {
+  model: { provider: 'test', id: 'model' },
+  capabilities: {
+    id: 'model',
+    name: 'Test',
+    input: ['text'],
+    thinkingLevels: [],
+    contextWindow: 8192,
+    maxTokens: 512,
+  },
+  async countInputTokens() {
+    return undefined;
+  },
+};
+
+const answer: NativeAssistantMessage = {
+  role: 'assistant',
+  content: [],
+  stopReason: 'stop',
+  timestamp: 0,
+  usage: { input: 12, output: 3, cacheRead: 10, cacheWrite: 2, totalTokens: 27 },
+};
+
+test('cancellation records metrics only for stream invocations that started', async () => {
+  const controller = new AbortController();
+  const attempts: ModelAttemptMetrics[] = [];
+  let requests = 0;
+  const binding: ModelBinding = {
+    ...selected,
+    async stream({ signal }) {
+      controller.abort();
+      signal.throwIfAborted();
+    },
+  };
+  function onRequest() {
+    requests++;
+    return (metrics: ModelAttemptMetrics) => attempts.push(metrics);
+  }
+
+  assert.equal(
+    (await requestModel(binding, request(AbortSignal.abort()), { onRequest })).stopReason,
+    'aborted',
+  );
+  assert.equal(requests, 0);
+  assert.equal(attempts.length, 0);
+
+  const stoppedBeforeStream = new AbortController();
+  const beforeStream = await requestModel(binding, request(stoppedBeforeStream.signal), {
+    onRequest() {
+      stoppedBeforeStream.abort();
+      return onRequest();
+    },
+  });
+  assert.equal(beforeStream.stopReason, 'aborted');
+  assert.equal(requests, 1);
+  assert.equal(attempts.length, 0);
+  assert.equal(controller.signal.aborted, false);
+
+  assert.equal(
+    (await requestModel(binding, request(controller.signal), { onRequest })).stopReason,
+    'aborted',
+  );
+  assert.equal(requests, 2);
+  assert.equal(attempts.length, 1);
+  const [attempt] = attempts;
+  assert.ok(attempt);
+  assert.equal(attempt.usage, undefined);
+});
+
+test('recovery opens a separate request version within the bounded retry budget', async () => {
+  const versions: { systemPrompt: string; attempts: ModelAttemptMetrics[] }[] = [];
+  const prompts: string[] = [];
+  const binding: ModelBinding = {
+    ...selected,
+    async stream({ systemPrompt }, emit) {
+      prompts.push(systemPrompt);
+      const { usage, ...response } = answer;
+      const message: NativeAssistantMessage = {
+        ...response,
+        stopReason: 'error',
+        errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
+        ...(systemPrompt !== 'original' && usage ? { usage } : {}),
+      };
+      emit({ type: 'done', message });
+    },
+  };
+  const original = { ...request(new AbortController().signal), systemPrompt: 'original' };
+  await assert.rejects(
+    requestModel(binding, { ...original, thinkingLevel: 'off' }, { onRequest: () => assert.fail() }),
+    /does not support/,
+  );
+  await assert.rejects(
+    requestModel(binding, original, {
+      async recover(snapshot) {
+        return { ...snapshot, thinkingLevel: 'high' };
+      },
+      onRequest(snapshot) {
+        assert.equal(snapshot.thinkingLevel, undefined);
+        return undefined;
+      },
+    }),
+    /does not support/,
+  );
+  assert.deepEqual(prompts.splice(0), ['original']);
+  const result = await requestModel(binding, original, {
+    onRequest({ systemPrompt }) {
+      const attempts: ModelAttemptMetrics[] = [];
+      versions.push({ systemPrompt, attempts });
+      return (metrics) => attempts.push(metrics);
+    },
+    async recover(failed, failure) {
+      assert.equal('signal' in failed, false);
+      assert.ok(failure.signal);
+      return { ...failed, systemPrompt: 'recovered' };
+    },
+    retry: () => 0,
+  });
+
+  assert.equal(result.stopReason, 'error');
+  assert.deepEqual(prompts, ['original', ...Array<string>(4).fill('recovered')]);
+  assert.deepEqual(
+    versions.map(({ systemPrompt, attempts }) => ({
+      systemPrompt,
+      usage: attempts.map(({ usage }) => usage),
+    })),
+    [
+      { systemPrompt: 'original', usage: [undefined] },
+      { systemPrompt: 'recovered', usage: Array(4).fill(answer.usage) },
+    ],
+  );
+});

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/tool-registry": {
+      "title": "工具注册表",
+      "description": "在作用域内注册和解析工具。"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@mini-harness/conversation-composer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": {
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
+    },
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/conversation-submission": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/localized-text": "workspace:*",
+    "@mini-harness/transcript-view": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/client-sessions": "workspace:*",
+    "@mini-harness/session-selection": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
+  }
+}

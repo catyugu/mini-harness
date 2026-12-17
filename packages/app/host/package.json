@@ -7,7 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/profile": "workspace:*"
+    "@mini-harness/profile": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/file-lease": "workspace:*",
+    "@mini-harness/local-secret": "workspace:*"
   }
 }

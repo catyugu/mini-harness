@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/tool-policy-http": {
+      "title": "Tool access API",
+      "description": "Expose effective conversation tool access and permission updates."
+    }
+  }
+}

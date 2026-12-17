@@ -1,11 +1,8 @@
 export const en = {
-  queued: 'Queued',
   waiting: 'Waiting',
   interrupted: 'Interrupted',
   cancelling: 'Cancelling',
-  accepted: 'Accepted',
   hoursMinutes: '{hours} h {minutes} min',
-  minutesSeconds: '{minutes} min {seconds} s',
   seconds: '{seconds} s',
   waitingOutput: 'Waiting for output…',
   noOutput: 'No output',
@@ -25,13 +22,10 @@ export const en = {
   viewTask: 'View task',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
-  queued: '已排队',
   waiting: '等待中',
   interrupted: '已中断',
   cancelling: '正在取消',
-  accepted: '已接受',
   hoursMinutes: '{hours} 小时 {minutes} 分',
-  minutesSeconds: '{minutes} 分 {seconds} 秒',
   seconds: '{seconds} 秒',
   waitingOutput: '等待输出…',
   noOutput: '没有输出',

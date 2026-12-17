@@ -1,6 +1,6 @@
 import { scopeComposition } from '../support/profile.ts';
 import type { Context } from '@mini-harness/cordis';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import { seedInboxPause, sendRun, toolJson, toolRecords, sessionTools } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import { pendingApproval, decideApproval } from '../support/approval.ts';
@@ -11,7 +11,7 @@ import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts
 import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import type { StreamEvent } from '@mini-harness/conversation/stream';
+import type { StreamEvent } from '@mini-harness/conversation-stream';
 import { realpath } from 'node:fs/promises';
 
 type Request = Awaited<ReturnType<typeof fixture>>['request'];
@@ -202,7 +202,7 @@ test('independent shell calls use one task, retain output channels and do not du
   );
   assert.doesNotMatch(JSON.stringify(result), /task-output/);
   await ctx.harnessSessions.delete([session.id]);
-  assert.equal((await request(base)).status, 404);
+  await request.expect(404, base);
 });
 
 test(
@@ -309,7 +309,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.message, command);
   assert.deepEqual(first.title, { en: 'Dangerous command: recursive removal', zh: '危险命令：递归删除' });
-  assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'automatic' })).status, 400);
+  await request.expect(400, '/approvals', 'POST', { id: first.id, choice: 'automatic' });
   await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);

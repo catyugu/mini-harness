@@ -29,7 +29,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 派生视图
 
-使用 `@catyugu/mini-harness/sessions/projection` 的 `defineProjection`。按需选择物理顺序（`log`）、选中历史（`branch`）或历史与关联的运行记录（`branch-log`）。驱动负责跟踪祖先关系、游标和来源变化。`indexed(position, read)` 可以配合 `after` 只查询新增的命名空间记录。不要另建日志缓存。
+使用 `@catyugu/mini-harness/session-projection` 的 `defineProjection`。按需选择物理顺序（`log`）、选中历史（`branch`）或历史与关联的运行记录（`branch-log`）。驱动负责跟踪祖先关系、游标和来源变化。`indexed(position, read)` 可以配合 `after` 只查询新增的命名空间记录。不要另建日志缓存。
 
 ## 生命周期
 
@@ -37,7 +37,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 提供持久化
 
-从 `@catyugu/mini-harness/sessions/persistence` 导入 `SessionPersistence`、`SessionReader` 和 `SessionWriter`。在应用内同步注册唯一的 `harnessSessionPersistence` 提供者。把替代包安装到 Profile，停止应用，在重启前一起修改两个条目。此例假定该包实现了契约并能读取目标数据，不会自动迁移存储。
+从 `@catyugu/mini-harness/session-store` 导入 `SessionPersistence`、`SessionReader` 和 `SessionWriter`。在应用内同步注册唯一的 `harnessSessionPersistence` 提供者。把替代包安装到 Profile，停止应用，在重启前一起修改两个条目。此例假定该包实现了契约并能读取目标数据，不会自动迁移存储。
 
 ```yaml
 - id: session-fs

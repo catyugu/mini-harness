@@ -1,52 +1,16 @@
-import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
+import { ownedRecord } from '@mini-harness/live-record';
+import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/session-log';
 import { randomUUID } from 'node:crypto';
-import { freezeJson } from '@mini-harness/platform/json';
-import type { Context } from '@mini-harness/cordis';
-import { entryFiber } from '@mini-harness/cordis-loader';
-import { entryAddress } from '@mini-harness/scopes';
-import { validateRecordPresentation } from '@mini-harness/sessions/projection';
-import type {
-  LiveRecord,
-  RecordOwner,
-  RecordPresentation,
-  RecordPublisher,
-} from '@mini-harness/sessions/display-record';
-import { Check } from 'typebox/value';
-import { LiveRecordSchema } from './shared/wire.ts';
+import { freezeJson } from '@mini-harness/immutable-json';
+import { validateRecordPresentation } from '@mini-harness/session-record-view';
+import type { RecordOwner, RecordPresentation, RecordPublisher } from '@mini-harness/record-presentation';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
-import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
-
-export function recordOwner(context: Context): RecordOwner {
-  const entry = entryFiber(context);
-  if (!entry) {
-    const id = 'fiber-' + context.fiber.uid;
-    return { pluginId: id, instanceId: id };
-  }
-  const { id, scope } = entryAddress(entry);
-  return { pluginId: id, instanceId: scope ? scope + '/' + id : id };
-}
-
-export function ownedRecord(
-  owner: RecordOwner,
-  draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>,
-): LiveRecord {
-  const { id, kind, title, content, activity } = draft;
-  const record = JSON.parse(
-    JSON.stringify({
-      type: 'record',
-      id,
-      kind,
-      title,
-      content,
-      activity,
-      plugin: owner.pluginId,
-      instanceId: owner.instanceId,
-    }),
-  ) as LiveRecord;
-  if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
-  validateRecordPresentation({}, { ...record, owner });
-  return record;
-}
+import {
+  applyActivity,
+  type SessionActivity,
+  type SessionEvent,
+  type StreamEvent,
+} from '@mini-harness/conversation-stream';
 
 interface ReplayListener {
   emit(event: SessionEvent): void;

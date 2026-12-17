@@ -3,9 +3,10 @@ import { mkdtempSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { writeAtomic, writeJson } from '@mini-harness/platform/json';
-import type { ProviderModelDefinition } from '@mini-harness/provider-pi';
+import { getPaths, ensurePaths } from '@mini-harness/environment';
+import { writeAtomic } from '@mini-harness/atomic-file';
+import { writeJson } from '@mini-harness/json-file';
+import type { ProviderModelDefinition } from '@mini-harness/pi-administration/shared';
 
 export interface MockProvider {
   url: string;

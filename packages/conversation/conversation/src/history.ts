@@ -1,20 +1,21 @@
-import { freezeJson } from '@mini-harness/platform/json';
-import { deliveredToolResult, toolExecution } from './tool-journal.ts';
+import { freezeJson } from '@mini-harness/immutable-json';
+import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
 import { displayMessage } from './message-view.ts';
-import { runTermination, mergeTimeline } from './shared/stream.ts';
-import type { HistoryEntry } from './shared/message.ts';
-import { toolCall, transcriptMessage, transcriptSelection } from './transcript.ts';
-import { eventDelivery } from './session-events.ts';
-import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
-import type { ToolPresentationActivity } from './execution-events.ts';
-import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import { runTermination, mergeTimeline } from '@mini-harness/conversation-stream';
+import type { HistoryEntry } from '@mini-harness/transcript-view';
+import { toolCall, transcriptMessage, transcriptSelection } from '@mini-harness/session-transcript';
+import { eventDelivery } from '@mini-harness/session-event-delivery';
+import { defineProjection } from '@mini-harness/session-projection';
+import { displayRecords } from '@mini-harness/session-record-view';
+import type { ToolPresentationActivity } from '@mini-harness/tool-display';
+import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
 
 type ProjectTool = (
   source: { sessionId: string; runId: string },
   activity: Extract<ToolPresentationActivity, { type: 'history' }>,
 ) => SessionDisplayRecord | undefined | void;
-import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
-import type { RunHistoryEntry } from './shared/stream.ts';
+import type { SessionEntry, SessionLogReader } from '@mini-harness/session-log';
+import type { RunHistoryEntry } from '@mini-harness/conversation-stream';
 
 import { runHistory, runNamespace } from './run-records.ts';
 

@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/transport/runtime": {
-      "title": "Transport",
-      "description": "Notify the browser when server data changes."
-    }
-  }
-}

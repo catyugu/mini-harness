@@ -17,9 +17,9 @@ const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 const portable = (path: string) => path.split(sep).join('/');
 
 /** The staged manifest, not workspace conventions, defines the available imports. */
-export function writeReference(directory: string) {
+export function writeReference(directory: string, packageRoots: ReadonlyMap<string, string>) {
   const root = resolve(directory);
-  const { name, exports }: { name: string; exports: Record<string, Export> } = JSON.parse(
+  const { exports }: { exports: Record<string, Export> } = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
   );
   const owners = new Map<string, string>();
@@ -107,7 +107,19 @@ export function writeReference(directory: string) {
     }
   }
 
-  // Follow aliases to the original declarations. Keep an external export at its public boundary.
+  const registries = new Map([
+    ['./cordis/Context', 'services'],
+    ['./cordis/Events', 'events'],
+    ['./ui-slots/SlotMap', 'slots'],
+    ['./ui-slots/SlotFactoryMap', 'factories'],
+  ]);
+  const canonical = new Map<ts.Symbol, string>();
+  const directories = new Set(packageRoots.values());
+  function declaringPackage(file: string) {
+    for (let dir = dirname(resolve(file)); dir.startsWith(root + sep); dir = dirname(dir))
+      if (directories.has(dir)) return dir;
+  }
+  // Inspect the original TS symbol: an aliased value or type still belongs to its defining package.
   for (const [entry, target] of Object.entries(exports)) {
     if (typeof target === 'string') continue;
     const source = program.getSourceFile(resolve(root, target.types));
@@ -132,33 +144,31 @@ export function writeReference(directory: string) {
       const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
       if (!symbol.declarations?.length) throw new Error(entry + ': unresolved ' + item.name);
       const local = symbol.declarations.filter((node) => inside(node.getSourceFile()));
+      const owner = packageRoots.get(entry);
+      if (owner) {
+        if (!local.some((node) => declaringPackage(node.getSourceFile().fileName) === owner))
+          throw new Error(entry + ': forwards ' + item.name + ' from another package');
+        const address = entry + '/' + item.name;
+        const previous = canonical.get(symbol);
+        if (previous && previous !== address) throw new Error(address + ': already published at ' + previous);
+        canonical.set(symbol, address);
+      }
+      // A declaration merge can span packages. Index the original registry symbol,
+      // not an interface that happens to have the same spelling in a source file.
+      const group = registries.get(entry + '/' + item.name);
+      if (group)
+        for (const node of local) {
+          if (!ts.isInterfaceDeclaration(node)) continue;
+          const owner = owners.get(resolve(node.getSourceFile().fileName));
+          // Core Cordis infrastructure is not a Harness capability contribution.
+          if (owner && (group === 'slots' || group === 'factories' || owner !== './cordis'))
+            addMembers(node, group, owner);
+        }
       const declarations = local.length ? local : (item.declarations ?? []);
       const address = 'modules/' + entry.slice(2) + '/' + item.name;
       if (!declarations.length || definitions[address] || Object.hasOwn(modules, address.slice(8)))
         throw new Error(entry + ': missing or ambiguous export ' + item.name);
       definitions[address] = [...new Set(declarations.map((node) => index(node, entry)))];
-    }
-  }
-
-  for (const [file, entry] of owners) {
-    for (const statement of program.getSourceFile(file)!.statements) {
-      if (entry === './ui-slots' && ts.isInterfaceDeclaration(statement) && statement.name.text === 'SlotMap')
-        addMembers(statement, 'slots', entry);
-      if (
-        !ts.isModuleDeclaration(statement) ||
-        !ts.isStringLiteral(statement.name) ||
-        !statement.body ||
-        !ts.isModuleBlock(statement.body)
-      )
-        continue;
-      const contract = statement.name.text;
-      for (const type of statement.body.statements) {
-        if (!ts.isInterfaceDeclaration(type)) continue;
-        const kind = type.name.text;
-        if (contract === name + '/cordis' && kind === 'Context') addMembers(type, 'services', entry);
-        if (contract === name + '/cordis' && kind === 'Events') addMembers(type, 'events', entry);
-        if (contract === name + '/ui-slots' && kind === 'SlotMap') addMembers(type, 'slots', entry);
-      }
     }
   }
 

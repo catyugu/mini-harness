@@ -1,60 +1,37 @@
-import type { Api, Model } from '@earendil-works/pi-ai';
-import { thinkingLevels } from '@mini-harness/llm';
-import { Type, type Static } from 'typebox';
-import { ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
-import { ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
+import type { Plugin } from '@mini-harness/cordis';
+import { DomainError } from '@mini-harness/operation-error';
+import { scopeOf } from '@mini-harness/scopes';
+import { parsePi, type PiConfig } from './server/provider-settings.ts';
+import { PiModels } from './server/pi-adapter.ts';
+import { PiCredentials } from './server/credentials.ts';
+import { ProviderCollection } from './server/provider-administration.ts';
 
-export const modelDefaults = { contextWindow: 128000, maxTokens: 8192 } as const;
-export const maxModelTokens = 10000000;
+const Config: StandardSchemaV1<unknown, PiConfig> = {
+  '~standard': {
+    version: 1,
+    vendor: 'mini-harness',
+    validate(value) {
+      try {
+        return { value: parsePi(value) };
+      } catch (error) {
+        if (error instanceof DomainError) return { issues: [{ message: error.message }] };
+        throw error;
+      }
+    },
+  },
+};
 
-const wire = Type.String({ minLength: 1 });
-const levels = Type.Object(
-  {
-    ...Type.Partial(Type.Record(Type.Enum(thinkingLevels), wire)).properties,
-    off: Type.Optional(Type.Union([wire, Type.Null()])),
+export default {
+  Config,
+  inject: ['harnessCredentials', 'harnessProfile', 'harnessModels'],
+  provide: ['harnessProviderAdministration'],
+  async apply(ctx, config) {
+    const pi = new PiModels(new PiCredentials(ctx.harnessCredentials));
+    const collection = new ProviderCollection(ctx, pi);
+    ctx.effect(() => () => pi.credentials.document.idle());
+    await collection.update(config);
+    ctx.on('internal/update', (next: PiConfig) => collection.update(next));
+    if (!scopeOf(ctx)) ctx.provide('harnessProviderAdministration', collection);
   },
-  { additionalProperties: false },
-);
-const compat = Type.Unsafe<NonNullable<Model<Api>['compat']>>({
-  ...ProviderCompatSchema,
-  additionalProperties: false,
-});
-const cost = Type.Unsafe<NonNullable<Model<Api>['cost']>>(ModelCostSchema);
-export const ProviderModelSchema = Type.Object(
-  {
-    id: Type.String(),
-    name: Type.String({ minLength: 1, maxLength: 160 }),
-    input: Type.Array(Type.Enum(['text', 'image']), { minItems: 1, uniqueItems: true }),
-    contextWindow: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
-    maxTokens: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
-    thinkingLevels: Type.Optional(levels),
-    compat: Type.Optional(compat),
-    cost: Type.Optional(cost),
-    templateId: Type.Optional(Type.String()),
-  },
-  { additionalProperties: false },
-);
-const ProviderInfoSchema = Type.Object({
-  id: Type.String(),
-  version: Type.String(),
-  name: Type.String(),
-  enabled: Type.Boolean(),
-  configured: Type.Boolean(),
-  storedCredential: Type.Boolean(),
-  canSetKey: Type.Boolean(),
-  custom: Type.Boolean(),
-  baseUrl: Type.String(),
-  api: Type.String(),
-  models: Type.Array(ProviderModelSchema),
-  defaultBaseUrl: Type.String(),
-  endpointCustomized: Type.Boolean(),
-  modelsCustomized: Type.Boolean(),
-});
-export const ProviderDirectorySchema = Type.Object({
-  providers: Type.Array(ProviderInfoSchema),
-  protocols: Type.Array(Type.Object({ api: Type.String(), label: Type.String() })),
-});
-export type ProviderModelDefinition = Static<typeof ProviderModelSchema>;
-export type ProviderInfo = Static<typeof ProviderInfoSchema>;
-export type ProviderDirectory = Static<typeof ProviderDirectorySchema>;
-export type ProtocolInfo = ProviderDirectory['protocols'][number];
+} satisfies Plugin.Object<PiConfig>;

@@ -1,0 +1,175 @@
+import { useDialogTask, keepComposing } from '../dialog-task.ts';
+import css from '../style.module.css';
+import { useEffect, useRef, useState } from 'react';
+import type { WorkspaceRecord } from '@mini-harness/workspaces';
+import type { DirectoryListing, WorkspacesData } from '@mini-harness/workspaces/client';
+import type { PropsLocale } from '@mini-harness/ui-slots';
+import { Button, FileTypeIcon, Input, MenuItemButton, Modal } from '@mini-harness/ui-primitives';
+
+type Copy = Pick<PropsLocale<'conversation'>, 't' | 'formatError'>;
+
+export function WorkspacePicker({
+  path: initialPath,
+  create,
+  browse,
+  close,
+  onAdd,
+  t,
+  formatError,
+}: Copy &
+  Pick<WorkspacesData, 'create' | 'browse'> & {
+    path: string;
+    close(): void;
+    onAdd(record: WorkspaceRecord): void;
+  }) {
+  const [path, setPath] = useState(initialPath);
+  const [listing, setListing] = useState<DirectoryListing>();
+  const [busy, setBusy] = useState(false);
+  const { saving, status, setStatus, submit, lifetime } = useDialogTask();
+  const request = useRef<AbortController>(undefined);
+  async function load(path: string) {
+    request.current?.abort();
+    request.current = new AbortController();
+    const signal = AbortSignal.any([lifetime.current!.signal, request.current.signal]);
+    setBusy(true);
+    setStatus(undefined);
+    try {
+      const next = await browse(path, signal);
+      if (!signal.aborted) {
+        setListing(next);
+        setPath(next.path);
+      }
+    } catch (error) {
+      if (!signal.aborted) setStatus(error);
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void load(initialPath);
+  }, []);
+  return (
+    <Modal open title={t('addWorkspace')} closeLabel={t('close')} onClose={close}>
+      <form
+        className={css['workspace-form']!}
+        onKeyDown={keepComposing}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setStatus(undefined);
+          void submit(
+            () => create(path.trim()),
+            (record) => {
+              close();
+              onAdd(record);
+            },
+          );
+        }}
+      >
+        <label>
+          <span>{t('absolutePath')}</span>
+          <Input
+            name="path"
+            required
+            value={path}
+            onChange={({ currentTarget }) => {
+              request.current?.abort();
+              setPath(currentTarget.value);
+              setListing(undefined);
+              setBusy(false);
+            }}
+          />
+        </label>
+        <footer>
+          <Button
+            variant="ghost"
+            disabled={!listing?.parent}
+            onClick={() => {
+              if (listing?.parent) void load(listing.parent);
+            }}
+          >
+            {t('up')}
+          </Button>
+          <Button onClick={() => void load(path)}>{t('browse')}</Button>
+        </footer>
+        <div
+          className={css['directory-list']!}
+          aria-label={t('subdirectories')}
+          aria-busy={busy || undefined}
+        >
+          {listing?.directories.map((entry) => (
+            <MenuItemButton key={entry.path} onClick={() => void load(entry.path)}>
+              <FileTypeIcon path={entry.path} kind="folder" />
+              <span>{entry.name}</span>
+            </MenuItemButton>
+          ))}
+          {listing && !listing.directories.length && t('noSubdirectories')}
+        </div>
+        <p role="status">{status === undefined ? '' : formatError(status)}</p>
+        <Button variant="primary" type="submit" disabled={saving}>
+          {t('addWorkspace')}
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
+export function RenameWorkspace({
+  record,
+  save,
+  close,
+  t,
+  formatError,
+}: Copy & {
+  record: WorkspaceRecord;
+  save(id: string, name: string): Promise<void>;
+  close(): void;
+}) {
+  const [name, setName] = useState(record.name);
+  const { saving, status, setStatus, submit } = useDialogTask();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.select();
+  }, []);
+  const disabled = saving || !name.trim() || name.trim() === record.name;
+  return (
+    <Modal
+      open
+      title={t('renameWorkspace')}
+      closeLabel={t('close')}
+      onClose={close}
+      className={css['workspace-rename-dialog']!}
+    >
+      <form
+        className={css['workspace-rename-form']!}
+        onKeyDown={keepComposing}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!disabled) void submit(() => save(record.id, name.trim()), close);
+        }}
+      >
+        <Input
+          ref={input}
+          name="name"
+          required
+          maxLength={140}
+          autoComplete="off"
+          aria-label={t('workspaceName')}
+          value={name}
+          onChange={({ currentTarget }) => {
+            setName(currentTarget.value);
+            setStatus(undefined);
+          }}
+        />
+        <p role="status">{status === undefined ? '' : formatError(status)}</p>
+        <footer>
+          <Button variant="ghost" onClick={close}>
+            {t('cancel')}
+          </Button>
+          <Button variant="primary" type="submit" disabled={disabled}>
+            {t('rename')}
+          </Button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}

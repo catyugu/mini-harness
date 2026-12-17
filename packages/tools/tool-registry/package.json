@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/tool-registry",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/tools": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/tool-invocation": "workspace:*"
+  }
+}

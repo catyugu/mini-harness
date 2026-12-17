@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/session-approval": {
+      "title": "Approval",
+      "description": "Confirm dangerous commands and interactive terminals. Disabling this plugin removes approval prompts."
+    }
+  }
+}

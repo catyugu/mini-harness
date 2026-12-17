@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-`@catyugu/mini-harness/agent` runs a native model-and-tool loop and returns its final assistant message. The caller owns the model-visible context. [Conversation](../../conversation/conversation/README.md) adds admission, persistence, model selection and replay.
+`@catyugu/mini-harness/agent` defines the type-only agent port. The [default implementation](../turn-agent/README.md) runs the model-and-tool loop and returns its final assistant message. The caller owns the model-visible context. [Conversation](../../conversation/conversation/README.md) adds admission, persistence, model selection and replay.
 
 ## Run a turn
 
@@ -11,7 +11,7 @@ Inject `harnessAgent`, `harnessModels` and `harnessToolScheduler`. This example 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@catyugu/mini-harness/llm';
-import '@catyugu/mini-harness/agent';
+import type {} from '@catyugu/mini-harness/agent';
 
 export function respond(ctx: Context, request: ModelRequestSnapshot, signal: AbortSignal) {
   return ctx.harnessAgent.run({

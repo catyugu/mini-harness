@@ -8,9 +8,9 @@ import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { PiModels } from '../src/server/pi-adapter.ts';
 import { PiCredentials } from '../src/server/credentials.ts';
 import { Provider } from '../src/server/provider.ts';
-import type { Paths } from '@mini-harness/platform';
+import type { Paths } from '@mini-harness/environment';
 import { MiniHarnessRuntime } from '../../../../test/support/profile.ts';
-import type { ModelChoice } from '@mini-harness/llm';
+import type { ModelChoice, LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 import {
   createFixturePaths,
   createMockProvider,
@@ -19,7 +19,6 @@ import {
   writeProviderConfiguration,
 } from '../../../../test/support/mock-provider.ts';
 import { parseProvider, type PiConfig } from '../src/server/provider-settings.ts';
-import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 
 async function fixtureModels(paths: Paths) {
   const runtime = new MiniHarnessRuntime(paths);

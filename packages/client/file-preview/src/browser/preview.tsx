@@ -1,19 +1,27 @@
 import css from './style.module.css';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime';
-import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
+import {
+  createResourceProvider,
+  type ResourceProvider,
+  createNotifier,
+  type Observable,
+} from '@mini-harness/ui-runtime';
 import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
+import {
+  isCanonicalWorkspacePath,
+  normalizeWorkspacePath,
+  codeExtensions,
+  extension,
+} from '@mini-harness/workspaces';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
-import { codeExtensions, extension } from '@mini-harness/workspaces';
-import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
+import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';
 import type { FileTreePort } from '@mini-harness/files';
-import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview';
+import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview/shared';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
-import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
+import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 
 type PreviewProps = PropsLocale<'preview'> &
   InjectFace<ReturnType<typeof previewInjection>> & {

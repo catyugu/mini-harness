@@ -4,13 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/native.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

@@ -1,12 +1,8 @@
 {
   "meta": {
-    "@catyugu/mini-harness/provider-pi/host": {
+    "@catyugu/mini-harness/provider-pi": {
       "title": "Pi",
       "description": "Manage the native model catalog and custom provider connections."
-    },
-    "@catyugu/mini-harness/provider-pi/web": {
-      "title": "Model administration",
-      "description": "Configure models and provider credentials in the browser."
     }
   }
 }

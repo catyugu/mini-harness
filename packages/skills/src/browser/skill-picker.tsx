@@ -2,7 +2,7 @@ import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
-import { ToolCard, toolView } from '@mini-harness/tool-presentation/client';
+import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
 
 export const setup = (ctx: Context) => {
   const remote = ctx['remote.skills'];

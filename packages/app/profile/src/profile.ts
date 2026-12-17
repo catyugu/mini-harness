@@ -11,11 +11,12 @@ import {
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
-import { writeJson, writeAtomic } from '@mini-harness/platform/json';
-import { containsPath } from '@mini-harness/platform/paths';
+import { writeJson } from '@mini-harness/json-file';
+import { writeAtomic } from '@mini-harness/atomic-file';
+import { containsPath } from '@mini-harness/path-containment';
 import { pluginModule } from '@mini-harness/cordis-loader';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
-import type { Paths } from '@mini-harness/platform';
+import type { Paths } from '@mini-harness/environment';
 import {
   loaderEntries,
   profileDirectory,

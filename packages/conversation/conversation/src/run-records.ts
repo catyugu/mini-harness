@@ -1,10 +1,11 @@
-import { defineProjection } from '@mini-harness/sessions/projection';
-import { recordIn, type PluginEntry } from '@mini-harness/sessions/log-api';
-import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
-import { isUserRecord, transcriptMessage } from './transcript.ts';
-import { eventDelivery } from './session-events.ts';
-import { deliveredAnswer } from './shared/message.ts';
-import { isRunning, type RunInfo } from './shared/stream.ts';
+import { defineProjection } from '@mini-harness/session-projection';
+import { recordIn, type PluginEntry } from '@mini-harness/session-log';
+import type { SessionHistoryPosition } from '@mini-harness/session-log';
+import type { Sessions } from '@mini-harness/sessions';
+import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
+import { eventDelivery } from '@mini-harness/session-event-delivery';
+import { deliveredAnswer } from '@mini-harness/transcript-view';
+import { isRunning, type RunInfo } from '@mini-harness/conversation-stream';
 
 export const runNamespace = 'runs/history';
 type Branch = { leafId: string | null; ancestry: ReadonlySet<string | null> };

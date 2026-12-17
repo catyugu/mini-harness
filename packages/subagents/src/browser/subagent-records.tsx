@@ -1,12 +1,13 @@
 import css from './style.module.css';
-import type { ClientSessions, SelectionPort } from '@mini-harness/conversation/client';
+import type { ClientSessions } from '@mini-harness/client-sessions/client';
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ToolCard, toolView, type ToolView } from '@mini-harness/tool-presentation/client';
+import { ToolCard, toolView, type ToolView } from '@mini-harness/tool-presentation/frontend/browser';
 import type { SlotComponentPropsOf, PropsLocale, InjectFace, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from '@mini-harness/cordis';
-import { isRunning, type RunSummary } from '@mini-harness/conversation/stream';
+import { isRunning, type RunSummary } from '@mini-harness/conversation-stream';
 import { Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {

@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The optional Web entry `plugins` loads `@catyugu/mini-harness/plugins/ui-plugins`. It reports activation errors, dependencies, configuration views and available local packages. Set `disabled: true` to withdraw the page and endpoints without disabling the Loader or Web server.
+The optional Web entry `plugins` loads `@catyugu/mini-harness/plugins`. It reports activation errors, dependencies, configuration views and available local packages. Set `disabled: true` to withdraw the page and endpoints without disabling the Loader or Web server.
 
 ## Where controls appear
 

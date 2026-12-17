@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/turn-agent": {
+      "title": "Agent",
+      "description": "Model and tool execution loop"
+    }
+  }
+}

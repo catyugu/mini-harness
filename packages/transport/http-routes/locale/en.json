@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/http-routes": {
+      "title": "Transport",
+      "description": "Notify the browser when server data changes."
+    }
+  }
+}

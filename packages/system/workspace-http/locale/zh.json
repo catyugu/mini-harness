@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/workspace-http": {
+      "title": "工作区 Web",
+      "description": "为浏览器提供工作区列表与目录操作。"
+    }
+  }
+}

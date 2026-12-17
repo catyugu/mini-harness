@@ -1,5 +1,5 @@
 import type { ProcessPort } from '@mini-harness/process';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { relative } from 'node:path';
 import type { FileView } from '@mini-harness/file-access';
 

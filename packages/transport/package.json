@@ -5,30 +5,18 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./client-bootstrap": {
-      "browser": "./src/shared/client-bootstrap.ts",
-      "default": "./src/shared/client-bootstrap.ts"
-    },
-    "./http": "./src/http.ts",
-    "./projection-notice": "./src/shared/projection-notice.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./endpoint": {
-      "browser": "./src/shared/endpoint.ts",
-      "default": "./src/shared/endpoint.ts"
-    },
-    "./locale/zh.json": "./locale/zh.json",
-    "./configuration": {
-      "browser": "./src/shared/configuration.ts",
-      "default": "./src/shared/configuration.ts"
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
     },
     "./client": {
-      "browser": "./src/browser/client.ts",
-      "default": "./src/browser/client.ts"
-    },
-    "./runtime": "./src/runtime.ts"
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
+    }
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "typebox": "1.3.27"
   }
 }

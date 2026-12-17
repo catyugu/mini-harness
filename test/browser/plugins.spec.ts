@@ -163,10 +163,10 @@ test('a failed browser plugin reports the saved state and can be retried', async
       writeFileSync(
         join(folder, 'plugin.mjs'),
         `
-import { defineConfig } from '@catyugu/mini-harness/platform/config';
+import { defineConfig } from '@catyugu/mini-harness/plugin-config';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 export function apply(ctx) { contributeFrontend(ctx, 'browser', 'retry-ui/frontend/browser'); }
 `,
       );

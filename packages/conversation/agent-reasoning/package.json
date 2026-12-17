@@ -7,16 +7,19 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/browser": "./src/browser/reasoning.tsx"
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    }
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/sessions": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/conversation-view": "workspace:*"
   }
 }

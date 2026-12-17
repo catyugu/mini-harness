@@ -22,3 +22,8 @@ declare module '@mini-harness/cordis' {
     miniApprovals: ApprovalsData;
   }
 }
+
+export const approvalModeLabels = {
+  standard: { en: 'Ask when needed', zh: '需要时询问' },
+  automatic: { en: 'Full trust', zh: '完全信任' },
+} satisfies Record<ApprovalMode, { en: string; zh: string }>;

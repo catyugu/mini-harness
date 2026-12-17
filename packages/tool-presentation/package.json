@@ -4,27 +4,28 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./host": "./src/host.ts",
-    "./client": {
-      "types": "./src/browser/tool-view.tsx",
-      "browser": "./src/browser/tool-view.tsx"
-    },
-    "./frontend/browser": "./src/browser/records.tsx",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    },
+    ".": "./src/index.ts",
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    }
   },
   "dependencies": {
-    "react": "19.3.1",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/sessions": "workspace:*"
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/image-format": "workspace:*",
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/tool-display": "workspace:*",
+    "@mini-harness/conversation-view": "workspace:*",
+    "react": "19.3.1"
   }
 }

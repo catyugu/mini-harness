@@ -1,13 +1,5 @@
 {
   "meta": {
-    "@catyugu/mini-harness/skills/host": {
-      "title": "技能",
-      "description": "从用户目录和工作区发现智能体技能。"
-    },
-    "@catyugu/mini-harness/skills/web": {
-      "title": "技能 API",
-      "description": "提供工作区可用技能的查询接口。"
-    },
     "ui-skills": {
       "title": "技能界面",
       "description": "在浏览器中查看和管理可用技能。"

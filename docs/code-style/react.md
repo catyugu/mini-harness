@@ -13,7 +13,7 @@ Use named components, automatic JSX and Hooks from `react`. Only the renderer ow
 ## State and effects
 
 - Keep rendering, injection and model construction pure. Call Hooks unconditionally. Read the smallest stable snapshot with an injected selector. A callback performs a command; an effect does not watch a flag to issue it. Validate remote data at the endpoint, not with a generic cast.
-- `source(address)` is passive. Effects begin after commit. The last subscriber releases work. Use `miniSessions.source(sessionId)` for a scoped session, not `miniSessions.current` from another view. A domain command may outlive its initiating view.
+- `source(address)` is passive. Effects begin after commit. The last subscriber releases work. Use `miniSessions.source(sessionId)` for a scoped session, not `miniSelection.current` from another view. A domain command may outlive its initiating view.
 - Keep drafts and disclosure local. Never duplicate accepted shared state. A language change or unrelated configuration edit must not change a stable key or reset a draft. Effects attach and clean up local controls. Use the signal matching the actual lifetime.
 
 Preserve unchanged history prefixes and coalesce streaming publication without losing ordered deltas. Do not rebuild history per token or store render counters as domain state. Memoization may save measured work, not determine correctness. See [UI Slots](../../packages/client/ui-slots/README.md), [Settings](../../packages/settings/README.md) and [UI design](ui-design.md).

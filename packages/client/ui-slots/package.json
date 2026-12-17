@@ -10,14 +10,17 @@
     },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/browser": "./src/browser/rendering.tsx"
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    }
   },
   "dependencies": {
     "react": "19.3.1",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "react-dom": "19.3.1",
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/localized-text": "workspace:*"
   }
 }

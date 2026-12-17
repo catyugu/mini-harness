@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/web-credential": {
+      "title": "浏览器身份验证",
+      "description": "签发和管理浏览器访问凭证。"
+    }
+  }
+}

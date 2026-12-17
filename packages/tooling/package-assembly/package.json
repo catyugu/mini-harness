@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/package-assembly",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "typescript": "~5.9.3",
+    "yaml": "2.8.2"
+  }
+}

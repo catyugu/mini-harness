@@ -1,8 +1,9 @@
 import { addAbortSignal } from 'node:stream';
 import type { Context } from '@mini-harness/cordis';
-import type { ConversationPort, RunSubmission } from '@mini-harness/conversation';
-import type { Paths } from '@mini-harness/platform';
-import { waitFor } from '@mini-harness/platform/wait';
+import type { ConversationPort } from '@mini-harness/conversation';
+import type { RunSubmission } from '@mini-harness/conversation-submission';
+import type { Paths } from '@mini-harness/environment';
+import { waitFor } from '@mini-harness/abort-wait';
 import type { CliDeclaration } from '@mini-harness/profile';
 import type { Sessions } from '@mini-harness/sessions';
 import type { WorkspacePort } from '@mini-harness/workspaces';

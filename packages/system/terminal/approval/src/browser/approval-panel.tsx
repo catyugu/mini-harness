@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useEffect, useState } from 'react';
 import { Button, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
-import type { ComposerModel } from '@mini-harness/conversation/client';
+import type { ComposerModel } from '@mini-harness/conversation-composer/client';
 import { approvalChoices, type ApprovalChoice } from '../index.ts';
 import type { ApprovalView } from '../client.ts';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';

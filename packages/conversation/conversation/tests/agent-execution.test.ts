@@ -1,31 +1,35 @@
-import { messageRecord, transcriptMessage } from '../src/transcript.ts';
-import { toolExecution } from '../src/tool-journal.ts';
-import { prepareInput } from '@mini-harness/input/prepare';
+import { messageRecord, transcriptMessage } from '@mini-harness/session-transcript';
+import { toolExecution } from '@mini-harness/tool-journal';
+import { prepareInput } from '@mini-harness/input';
 import { createTimelineProjection } from '../src/history.ts';
-import { modelMessages } from '../src/model-context.ts';
+import { modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
-import { modelRecord } from '../src/model-requests.ts';
-import { isViewMessage } from '../src/shared/message.ts';
-import type { ThinkingLevel } from '@mini-harness/llm';
+import { modelRecord } from '@mini-harness/model-request-history';
+import { isViewMessage } from '@mini-harness/transcript-view';
+import type {
+  ThinkingLevel,
+  ImagePart,
+  LlmAdapter,
+  NativeAssistantMessage,
+  ToolCallPart,
+} from '@mini-harness/llm';
 import { expectPresent } from '../../../../test/support/required.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
-import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbox.ts';
-import { postEvent } from '../src/session-events.ts';
+import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '@mini-harness/conversation-inbox';
+import { postEvent } from '@mini-harness/session-event-delivery';
 import { withExecutionInput } from '../src/execution-input.ts';
 import { SessionReplay } from '../src/events.ts';
-import type { InputPart } from '@mini-harness/input';
-import type { ImagePart } from '@mini-harness/llm';
-import type { AssistantStreamEvent } from '../src/shared/stream.ts';
-import type { RunExecution } from '../src/index.ts';
-import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
+import type { InputPart } from '@mini-harness/input/shared';
+import type { AssistantStreamEvent } from '@mini-harness/conversation-stream';
+import type { RunExecution } from '@mini-harness/run-execution';
+import { scheduleTools, type ToolScheduler } from '@mini-harness/tool-execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
-import type { LlmAdapter, NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
 import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
 
 const model = { provider: 'fixture', id: 'native' };
@@ -58,18 +62,18 @@ async function fixture(
 ) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
   const app = await startTestProfile(paths, 'execution', [
-    { id: 'profile-scopes', name: '@catyugu/mini-harness/scopes/profile-scopes' },
-    { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
+    { id: 'profile-scopes', name: '@catyugu/mini-harness/profile-scopes' },
+    { id: 'workspaces', name: '@catyugu/mini-harness/workspace-catalog' },
     { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
-    { id: 'sessions', name: '@catyugu/mini-harness/sessions/host' },
-    { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
-    { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
-    { id: 'tool-policy', name: '@catyugu/mini-harness/tool-policy/host' },
-    { id: 'llm', name: '@catyugu/mini-harness/llm/host' },
+    { id: 'sessions', name: '@catyugu/mini-harness/sessions' },
+    { id: 'tasks', name: '@catyugu/mini-harness/task-runtime' },
+    { id: 'tools', name: '@catyugu/mini-harness/tool-registry' },
+    { id: 'tool-policy', name: '@catyugu/mini-harness/session-tool-policy' },
+    { id: 'llm', name: '@catyugu/mini-harness/model-catalog' },
     { id: 'model-selection', name: '@catyugu/mini-harness/model-selection' },
     { id: 'model-audit', name: '@catyugu/mini-harness/model-audit' },
-    { id: 'agent', name: '@catyugu/mini-harness/agent/host', config: { maxTurns: 8 } },
-    { id: 'run-execution', name: '@catyugu/mini-harness/conversation/run-execution' },
+    { id: 'agent', name: '@catyugu/mini-harness/turn-agent', config: { maxTurns: 8 } },
+    { id: 'run-execution', name: '@catyugu/mini-harness/agent-runner' },
   ]);
   t.after(async () => {
     await app.close();

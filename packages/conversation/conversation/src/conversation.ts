@@ -1,14 +1,27 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Check } from 'typebox/value';
-import { SubmissionTarget } from './shared/wire.ts';
-import { branchEntry } from '@mini-harness/sessions/projection';
-import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
-import type { SessionCreation } from '@mini-harness/sessions';
+import {
+  defaultMessageMode,
+  isRunning,
+  type SessionEvent as ConversationEvent,
+  type SessionSnapshot,
+  type RunInfo,
+} from '@mini-harness/conversation-stream';
+import { SubmissionTarget } from '@mini-harness/conversation-stream/shared';
+import { branchEntry } from '@mini-harness/session-projection';
+import { hasEvent, pendingEvents, postEvent } from '@mini-harness/session-event-delivery';
+import { type SessionEvent } from '@mini-harness/session-event';
+import type { SessionCreation, Sessions } from '@mini-harness/sessions';
 import type { ResolvedModelOptions } from '@mini-harness/llm';
-import type { PreparedInput } from './execution-api.ts';
+import type { PreparedInput } from '@mini-harness/run-execution';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
-import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
+import { DomainError } from '@mini-harness/operation-error';
+import type {
+  SessionCommit,
+  SessionHistoryPosition,
+  SessionLogReader,
+  SessionLogPort,
+} from '@mini-harness/session-log';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import {
   terminal,
@@ -17,9 +30,13 @@ import {
   type TaskOptions,
   type TaskSnapshot,
 } from '@mini-harness/tasks';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
-import { toolCall, transcriptMessage, transcriptNamespace, transcriptSelection } from './transcript.ts';
+import type { RecordPublisher } from '@mini-harness/record-presentation';
+import {
+  toolCall,
+  transcriptMessage,
+  transcriptNamespace,
+  transcriptSelection,
+} from '@mini-harness/session-transcript';
 import {
   submissionIdentity,
   prepareInboxSubmission,
@@ -34,27 +51,22 @@ import {
   inboxProjection,
   recoverInbox,
   replayedSubmission,
-} from './inbox.ts';
-import {
-  defaultMessageMode,
-  isRunning,
-  type SessionEvent as ConversationEvent,
-  type SessionSnapshot,
-  type RunInfo,
-} from './shared/stream.ts';
-import { ActiveRun, SessionReplay, recordOwner } from './events.ts';
+} from '@mini-harness/conversation-inbox';
+
+import { ActiveRun, SessionReplay } from './events.ts';
+import { recordOwner } from '@mini-harness/record-source';
 import { createTimelineProjection } from './history.ts';
-import { presentTool } from './execution-events.ts';
+import { presentTool } from '@mini-harness/tool-display';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
-import { type LogRecord, entryIdPattern } from '@mini-harness/sessions/log-api';
+import { type LogRecord, entryIdPattern } from '@mini-harness/session-log';
 import type {
   BranchSelectionInput,
-  ConversationPort,
   RevisionInput,
   RunSubmission,
   UserRetry,
-} from './index.ts';
+} from '@mini-harness/conversation-submission';
+import type { ConversationPort } from './index.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');

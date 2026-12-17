@@ -9,11 +9,12 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/model-selection": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/plugin-config": "workspace:*",
+    "typebox": "1.3.27"
   }
 }

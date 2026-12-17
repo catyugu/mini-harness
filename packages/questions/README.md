@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The default Web entry exposes `ask_user_question` to the main agent, including Read-only mode. Disable the entry through Profile YAML. Public data and endpoint contracts are in `@catyugu/mini-harness/questions`.
+The default Web entry exposes `ask_user_question` to the main agent, including Read-only mode. Disable the entry through Profile YAML. Public data and endpoint contracts are in `@catyugu/mini-harness/questions/shared`.
 
 ## Waiting is not approval
 

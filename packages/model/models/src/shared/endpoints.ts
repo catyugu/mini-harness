@@ -1,4 +1,5 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import { ModelChoiceSchema, ModelSummarySchema } from '@mini-harness/llm';
 
 export const ModelDirectorySchema = Type.Object({
@@ -6,12 +7,12 @@ export const ModelDirectorySchema = Type.Object({
   recent: Type.Union([ModelChoiceSchema, Type.Null()]),
 });
 export const modelRemote = defineRemoteService('remote.models', {
-  directory: endpoint({
+  directory: {
     method: 'GET',
     path: '/api/models',
     input: Type.Object({}),
     output: ModelDirectorySchema,
-  }),
+  },
 });
 declare module '@mini-harness/cordis' {
   interface Context {

@@ -14,6 +14,6 @@
 
 ## 浏览器贡献
 
-在初始化阶段使用 `@catyugu/mini-harness/ui-runtime` 的 `clientConfig`，若 Host 条目 ID 不同则显式传入。把 `SettingsFormModel` 交给注册项的 `store`。首次编辑记录版本，外部变化不会覆盖草稿，版本过期时保存会提示冲突。`SettingsForm` 在卸载时丢弃未提交的更改。参见[添加设置页](../../docs/cookbook/adding-a-settings-page.zh.md)。
+在初始化阶段使用 `@catyugu/mini-harness/plugin-configuration/client` 的 `clientConfig`，若 Host 条目 ID 不同则显式传入。把 `SettingsFormModel` 交给注册项的 `store`。首次编辑记录版本，外部变化不会覆盖草稿，版本过期时保存会提示冲突。`SettingsForm` 在卸载时丢弃未提交的更改。参见[添加设置页](../../docs/cookbook/adding-a-settings-page.zh.md)。
 
 独立页面使用 `settings.section` 和 `settings.section.view`，常规设置项使用 `settings.general.item`，插件表单使用按条目 ID 索引的 `settings.plugin`。只挂载当前页，切换语言时保留页面和草稿。`locale` 偏好保存在 Harness Home 的 `cordis.patch.yml`，所有 Profile 共享。参见[语言设置](../client/locale/README.zh.md)。

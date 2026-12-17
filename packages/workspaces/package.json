@@ -8,24 +8,21 @@
       "browser": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./navigation": {
-      "browser": "./src/shared/navigation.ts",
-      "default": "./src/shared/navigation.ts"
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
     },
-    "./host": "./src/server/workspaces.ts",
-    "./web": "./src/server/web.ts",
-    "./frontend/browser": "./src/browser/workspaces.ts",
-    "./client": "./src/browser/client.ts"
+    "./client": {
+      "types": "./src/client.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "typebox": "1.3.27"
   }
 }

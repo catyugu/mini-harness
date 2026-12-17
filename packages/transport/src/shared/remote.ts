@@ -1,6 +1,6 @@
 import Type, { type Static } from 'typebox';
 import { Check } from 'typebox/value';
-import type { Endpoint, InputOf, OutputOf } from './endpoint.ts';
+import type { Endpoint, InputOf, OutputOf } from '../shared.ts';
 
 export interface Remote<E extends Remote.Endpoints = Remote.Endpoints> {
   readonly name: string;

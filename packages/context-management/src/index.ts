@@ -1,11 +1,4 @@
-import type { ContextState } from './shared/state.ts';
-export {
-  ConfigSchema,
-  ratioIssue,
-  type ContextSettings,
-  type ContextState,
-  type TokenTotals,
-} from './shared/state.ts';
+import type { ContextState } from './shared.ts';
 export { contextRemote } from './shared/endpoints.ts';
 
 declare module '@mini-harness/cordis' {

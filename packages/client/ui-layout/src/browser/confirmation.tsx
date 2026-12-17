@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import { Button, Modal } from '@mini-harness/ui-primitives';
-import type { LocalizedText } from '@mini-harness/platform/presentation';
+import type { LocalizedText } from '@mini-harness/localized-text';
 import type { PropsLocale } from '@mini-harness/ui-slots';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import type { ConfirmationOptions } from '../index.ts';

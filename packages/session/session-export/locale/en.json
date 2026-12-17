@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "session-export": {
+      "title": "Session export",
+      "description": "Download session history and referenced originals."
+    }
+  }
+}

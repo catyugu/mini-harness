@@ -10,7 +10,7 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { tryLease } from '@mini-harness/platform/lease';
+import { tryLease } from '@mini-harness/file-lease';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -112,7 +112,7 @@ test('launcher separates instance control from offline maintenance', { timeout: 
   writeFileSync(overlay, JSON.stringify([{ insert: [{ id: 'observe', name: './inspect.mjs' }] }]));
   writeFileSync(
     join(root, 'inspect.mjs'),
-    `import { runTool } from ${JSON.stringify(new URL('../../packages/tools/src/execution.js', import.meta.url).href)};
+    `import { runTool } from ${JSON.stringify(import.meta.resolve('@catyugu/mini-harness/tool-invocation'))};
     export const inject = ['harnessTools'];
     export function apply(ctx) {
       ctx.on('harness/start', async () => {

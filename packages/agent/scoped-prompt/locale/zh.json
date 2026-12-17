@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/scoped-prompt": {
+      "title": "提示词",
+      "description": "组合系统提示词。"
+    }
+  }
+}

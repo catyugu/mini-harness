@@ -1,0 +1,33 @@
+.auto-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space);
+  font-size: var(--font-ui);
+}
+.context-settings > p {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-meta);
+  line-height: var(--line-ui);
+}
+.context-settings {
+  display: grid;
+  gap: 0.6rem;
+}
+.context-settings h4 {
+  margin: 0.65rem 0 0.15rem;
+}
+.context-fields {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.context-actions {
+  display: grid;
+  gap: var(--space);
+  margin-top: 0.75rem;
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@mini-harness/session-selection",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": {
+      "types": "./src/client.ts"
+    },
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/client-sessions": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-layout": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
+  }
+}

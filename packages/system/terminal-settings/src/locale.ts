@@ -1,0 +1,32 @@
+export const en = {
+  loadingInterpreters: 'Loading interpreters…',
+  permissions:
+    'Commands run with your user permissions. Dangerous commands follow the Approval policy when enabled. This is not a sandbox.',
+  defaultInterpreter: 'Default interpreter',
+  noShell: 'No interpreter detected',
+  unavailableSuffix: ' (unavailable)',
+  timeoutMs: 'Command timeout (ms)',
+  timeoutDescription: 'Default command timeout. Agents may override it for individual commands.',
+  maxOutputBytes: 'Output limit (bytes)',
+  outputDescription:
+    'Shell: output beyond this limit per stream is saved to a temporary file. Terminal: maximum size of one text snapshot, which also sets the screen history capacity.',
+  restoreDefaults: 'Restore defaults',
+} as const;
+export const zh: Record<keyof typeof en, string> = {
+  loadingInterpreters: '正在加载解释器…',
+  permissions: '命令使用你的用户权限运行。启用审批时，危险命令遵循审批策略。此功能不提供沙箱隔离。',
+  defaultInterpreter: '默认解释器',
+  noShell: '未检测到解释器',
+  unavailableSuffix: '（不可用）',
+  timeoutMs: '命令超时（毫秒）',
+  timeoutDescription: '默认命令超时时间。智能体可为单条命令覆盖此值。',
+  maxOutputBytes: '输出上限（字节）',
+  outputDescription:
+    'Shell：每个输出流超过上限的内容保存到临时文件。Terminal：单次文本快照的最大大小，也决定屏幕历史容量。',
+  restoreDefaults: '恢复默认',
+};
+declare module '@mini-harness/ui-slots' {
+  interface LocaleNamespaceMap {
+    'terminal-settings': keyof typeof en;
+  }
+}

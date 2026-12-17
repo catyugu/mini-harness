@@ -2,7 +2,7 @@ import { scopeOf } from '@catyugu/mini-harness/scopes';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Sessions } from '@catyugu/mini-harness/sessions';
 import type { ToolPort } from '@catyugu/mini-harness/tools';
-import type { ToolProjection } from '@catyugu/mini-harness/tool-presentation';
+import type { ToolProjection } from '@catyugu/mini-harness/tool-presentation/shared';
 import type { Greeting } from './index.ts';
 
 export const inject = ['exampleGreeting', 'harnessTools', 'harnessSessions'];

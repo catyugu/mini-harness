@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/file-lease",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "koffi": "3.1.1",
+    "@mini-harness/operation-error": "workspace:*"
+  }
+}

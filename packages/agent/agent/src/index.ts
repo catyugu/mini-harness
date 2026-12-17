@@ -1,7 +1,7 @@
-import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
+import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/model-request';
 import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm';
 import type { ResolvedTool } from '@mini-harness/tools';
-import type { ToolExecution, ToolScheduler } from '@mini-harness/tools/execution';
+import type { ToolExecution, ToolScheduler } from '@mini-harness/tool-execution';
 
 export interface AgentTurn {
   binding: ModelBinding;

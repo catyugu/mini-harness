@@ -6,7 +6,7 @@
 
 ## 替换一个服务
 
-在应用层替换时，要在同一事务中停用原提供方并启用新提供方。同一 Context 有两个提供方会发生冲突。若希望保留父级实现，可使用基础组合中的 `@catyugu/mini-harness/scopes/profile-scopes` 条目、真实资源 ID 和隔离分组：
+在应用层替换时，要在同一事务中停用原提供方并启用新提供方。同一 Context 有两个提供方会发生冲突。若希望保留父级实现，可使用基础组合中的 `@catyugu/mini-harness/profile-scopes` 条目、真实资源 ID 和隔离分组：
 
 ```yaml
 - id: core:profile-scopes

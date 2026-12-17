@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/session-http": {
+      "title": "会话界面",
+      "description": "向浏览器提供会话管理与历史。"
+    }
+  }
+}

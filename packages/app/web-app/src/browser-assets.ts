@@ -1,15 +1,16 @@
-import { Type, Check } from '@mini-harness/transport/endpoint';
+import { Type } from 'typebox';
+import { Check } from 'typebox/value';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
-import { resolveModule } from '@mini-harness/platform/modules';
-import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
+import { resolveModule } from '@mini-harness/module-resolution';
+import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
 import type { Context } from '@mini-harness/cordis';
-import { configurationFields } from '@mini-harness/platform/config';
+import { configurationFields } from '@mini-harness/plugin-config';
 
-export const publicRoot = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/public'));
+export const publicRoot = fileURLToPath(new URL('../public/', import.meta.url));
 export const mimeTypes = new Map([
   ['.avif', 'image/avif'],
   ['.css', 'text/css'],
@@ -163,13 +164,13 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
     return asset;
   }
 
-  function publish(name: string, path: string) {
+  function publish(name: string, path: string, sharedStyles = true) {
     const asset = load(path, builds);
     const existing = imports.get(name);
     if (existing !== undefined && existing !== asset.browser)
       throw new Error('Conflicting browser module providers: ' + name);
     imports.set(name, asset.browser);
-    for (const style of asset.styles) styles.add(style);
+    if (sharedStyles) for (const style of asset.styles) styles.add(style);
   }
 
   function publishModule(name: string) {
@@ -183,12 +184,11 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
     publish(name, path);
   }
 
-  // The installed app's browser conditions describe its intentionally shared libraries.
+  // Every public browser module is importable. A UI contribution acquires its styles on activation.
   for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
     if (typeof target !== 'object' || typeof target.browser !== 'string') continue;
-    if (/^\.\/[^/]+\/frontend\/browser(?:\/|$)/.test(key)) continue;
     const name = runtime.manifest.name + key.slice(1);
-    publish(name, resolveBrowser(name, runtime.file));
+    publish(name, resolveBrowser(name, runtime.file), !key.endsWith('/frontend/browser'));
   }
   // Shell-owned bundled dependencies have no corresponding npm exports.
   for (const [root, build] of builds) {

@@ -1,38 +1,17 @@
 import type { ComponentType } from 'react';
-import type { LocalizedText } from '@mini-harness/platform/presentation';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import type {
-  SlotDeclarations,
-  SlotKind,
-  SlotScope,
-  SlotName,
-  CompositionName,
-  SlotViewProps,
-  Injection,
-  LocaleNamespace,
-  StoreDefinition,
-} from '../index.ts';
+import type { SlotKind, SlotScope, SlotName, CompositionName, SlotViewProps, Injection } from '../index.ts';
 import type { SlotView, SlotOutlet } from './composition-types.ts';
 
 type View = ComponentType<SlotViewProps>;
-type Entry = {
-  View: View;
+type Selected = SlotView<SlotViewProps, unknown>;
+type Entry = Omit<Selected, 'key' | 'id' | 'scope' | 'signal' | 'dispatchKey'> & {
   key?: string;
   id?: string;
-  registrant?: string;
-  label?: LocalizedText;
   priority: number;
   order: number;
-  children: SlotDeclarations;
-  metadata?: unknown;
-  select?: (owner: object) => unknown;
-  inject?: (...args: never[]) => Injection;
-  locale?: LocaleNamespace;
-  store?: StoreDefinition;
-  slots?: Readonly<Record<string, { scope: SlotScope }>>;
   failed?: true;
 };
-type Selected = SlotView<SlotViewProps, unknown>;
 type Declaration = { kind: SlotKind; scope: SlotScope; owner?: Entry };
 type RegistrationOptions = Partial<Omit<Entry, 'View' | 'select' | 'inject' | 'failed'>> & {
   select?: (owner: never) => unknown;

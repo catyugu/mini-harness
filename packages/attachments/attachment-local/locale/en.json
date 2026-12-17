@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/attachment-local": {
+      "title": "Attachments",
+      "description": "Store and share immutable originals across conversations"
+    }
+  }
+}

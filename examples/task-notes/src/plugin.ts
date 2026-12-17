@@ -1,9 +1,9 @@
 import { entryAddress } from '@catyugu/mini-harness/scopes';
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 import { ConfigSchema, endpoints } from './shared.ts';
-import { Type, type Static } from '@catyugu/mini-harness/transport/endpoint';
+import { Type, type Static } from 'typebox';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { defineConfig } from '@catyugu/mini-harness/platform/config';
+import { defineConfig } from '@catyugu/mini-harness/plugin-config';
 export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',

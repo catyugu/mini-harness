@@ -1,3 +1,4 @@
+import { draftOption } from '@mini-harness/conversation-composer/client';
 import { type ApprovalMode } from '../index.ts';
 import type { Context } from '@mini-harness/cordis';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
@@ -10,8 +11,8 @@ export function createApprovalMode(
 ): ApprovalModeModel & { refreshDraft(): void } {
   const remote = ctx['remote.approval'];
   const selection = ctx.miniSelection;
-  const drafts = new Map<string, ApprovalMode>();
   const { subscribe, notify: changed } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const drafts = draftOption<ApprovalMode>(ctx, 'approval-mode', changed);
   const provider = createResourceProvider(
     {
       key: (id: string) => id,
@@ -27,13 +28,6 @@ export function createApprovalMode(
       return provider.invalidate((key) => reconnect || !id || key === id);
     },
   });
-  ctx.on('conversation/draft-options', (workspace, options) => {
-    const mode = drafts.get(workspace);
-    if (mode !== undefined) options['approval-mode'] = mode;
-  });
-  ctx.on('conversation/created', (workspace, options) => {
-    if (options['approval-mode'] === drafts.get(workspace) && drafts.delete(workspace)) changed();
-  });
   return {
     source: provider.source,
     draft: { getSnapshot: () => drafts.get(selection.selectedWorkspace ?? '') ?? initial(), subscribe },
@@ -43,7 +37,6 @@ export function createApprovalMode(
         await provider.invalidate((key) => key === id);
       } else if (selection.selectedWorkspace) {
         drafts.set(selection.selectedWorkspace, mode);
-        changed();
       }
     },
     refreshDraft: changed,

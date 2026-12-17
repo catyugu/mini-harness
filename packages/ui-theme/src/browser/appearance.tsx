@@ -3,7 +3,11 @@ import './foundation.css';
 import { Icon } from '@mini-harness/ui-primitives';
 import { useEffect } from 'react';
 import css from './settings.module.css';
-import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
+import {
+  clientConfig,
+  SettingsFormModel,
+  settingsTextField,
+} from '@mini-harness/plugin-configuration/client';
 import { ConfigSchema } from '../shared/config.ts';
 import type { Context } from '@mini-harness/cordis';
 import { en, zh } from './locale.ts';

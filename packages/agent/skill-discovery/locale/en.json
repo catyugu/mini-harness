@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/skill-discovery": {
+      "title": "Skills",
+      "description": "Discover Agent Skills from home and the workspace."
+    }
+  }
+}

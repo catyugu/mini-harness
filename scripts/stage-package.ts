@@ -8,7 +8,7 @@ import {
   installedAddress,
   resolveImports,
   workspacePackages,
-} from '@mini-harness/build/assembly';
+} from '@mini-harness/package-assembly';
 
 const workspace = workspacePackages();
 
@@ -18,13 +18,15 @@ const { name, version, description, license, type, engines, dependencies, reposi
 resolveImports('dist', name, workspace);
 const inputs: Record<string, string> = {};
 const entries = [];
-for (const { name: owner, directory, exports = {} } of workspace.values()) {
+for (const { name: owner, directory, exports = {}, files = [] } of workspace.values()) {
   for (const [key, entry] of Object.entries(exports)) {
     const specifier = installedAddress(owner, key);
     const address = name + specifier.slice(1);
-    const frontend = key === './frontend/browser' || key.startsWith('./frontend/browser/');
+    const frontend = key === './frontend/browser';
     const browserTarget = entryTarget(entry, 'browser');
-    const target = frontend ? browserTarget : (entryTarget(entry, 'node') ?? browserTarget);
+    const target = frontend
+      ? browserTarget
+      : (entryTarget(entry, 'node') ?? browserTarget ?? (typeof entry !== 'string' && entry.types));
     if (!target) throw new Error('Missing workspace target: ' + address);
     if (frontend || (typeof entry !== 'string' && entry.browser)) {
       if (!browserTarget) throw new Error('Missing browser target: ' + address);
@@ -36,6 +38,10 @@ for (const { name: owner, directory, exports = {} } of workspace.values()) {
       const source = join(directory, resource);
       cpSync(source, join('dist', source), { recursive: true });
     }
+  }
+  for (const asset of files) {
+    const source = join(directory, asset);
+    cpSync(source, join('dist', source), { recursive: true });
   }
   const notices = directory.startsWith('vendor/')
     ? ['LICENSE', 'README.md']
@@ -159,4 +165,11 @@ const manifest = {
   exports,
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
-writeReference('dist');
+writeReference(
+  'dist',
+  new Map(
+    entries
+      .filter(({ directory }) => directory.startsWith('packages/'))
+      .map(({ specifier, directory }) => [specifier, resolve('dist/types', directory)]),
+  ),
+);

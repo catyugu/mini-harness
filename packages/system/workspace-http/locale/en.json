@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/workspace-http": {
+      "title": "Workspace Web",
+      "description": "Expose workspace catalog and directory operations to the browser."
+    }
+  }
+}

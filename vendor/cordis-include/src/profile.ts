@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EntryTree, EntryOptions } from '@mini-harness/cordis-loader';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 
 /** Persistent address in a Profile, not a runtime scope key. */
 export type ScopeAddress = `${string}:${string}`;

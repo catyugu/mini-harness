@@ -12,7 +12,7 @@ Host 激活使用 `./host`，浏览器激活使用 `./frontend/browser`。确有
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', 'example-package/frontend/browser');
@@ -52,7 +52,8 @@ Host 负责 `Config` 校验。分别标注公开和可编辑属性，私有字�
 
 ```ts
 // shared.ts (ordinary browser-safe module)
-import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, type Remote } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 
 export const status = defineRemoteService('remote.example-package/status', {
   read: endpoint({

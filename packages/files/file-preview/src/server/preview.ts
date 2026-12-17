@@ -1,5 +1,5 @@
 import type { FileView } from '@mini-harness/file-access';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import {
   decodeText,
   mediaType,

@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The base bundle loads one `@catyugu/mini-harness/provider-pi/host`. The application instance exposes Pi’s native chat catalog by default. A scoped instance contributes only explicitly configured connections. Other [model plugins](../models/README.md) work without Pi.
+The base bundle loads one `@catyugu/mini-harness/provider-pi`. The application instance exposes Pi’s native chat catalog by default. A scoped instance contributes only explicitly configured connections. Other [model plugins](../models/README.md) work without Pi.
 
 ## Configure a connection
 

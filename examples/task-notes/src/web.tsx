@@ -1,13 +1,13 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import type {} from '@catyugu/mini-harness/settings/client';
-import { ToolCard, toolView } from '@catyugu/mini-harness/tool-presentation/client';
+import { ToolCard, toolView } from '@catyugu/mini-harness/tool-presentation/frontend/browser';
 import {
   browserPluginId,
   clientConfig,
   SettingsFormModel,
   settingsTextField,
-} from '@catyugu/mini-harness/ui-runtime';
+} from '@catyugu/mini-harness/plugin-configuration/client';
 import { ConfigField, SettingsForm } from '@catyugu/mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 import { ConfigSchema } from './shared.ts';

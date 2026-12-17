@@ -1,0 +1,14 @@
+{
+  "name": "@mini-harness/model-request",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/scopes": "workspace:*"
+  }
+}

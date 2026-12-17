@@ -1,9 +1,8 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
-import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared/endpoint.ts';
-import type { ProjectionPort } from './projections.ts';
+import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared.ts';
 import type { RemoteProvider } from './shared/remote.ts';
 
-import { DomainError, type ErrorCode } from '@mini-harness/platform/errors';
+import { DomainError, type ErrorCode } from '@mini-harness/operation-error';
 
 export const errorStatus = {
   invalid_input: 400,
@@ -27,15 +26,6 @@ export function requestClient(headers: IncomingHttpHeaders) {
   if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))
     throw new HttpError('forbidden', 'A private client key is required');
   return key;
-}
-
-/** HTTP-specific transport contracts. Capability handlers never import the server. */
-export class HttpReply {
-  constructor(
-    readonly status: number,
-    readonly body: unknown,
-    readonly headers: Record<string, string> = {},
-  ) {}
 }
 
 type ParameterNames<Path extends string> = Path extends `${infer Segment}/${infer Rest}`
@@ -118,7 +108,6 @@ export interface UpgradePort {
 declare module '@mini-harness/cordis' {
   interface Context {
     harnessRoutes: RoutePort;
-    harnessChanges: ProjectionPort;
     harnessNetwork: NetworkPort;
     harnessUpgrades: UpgradePort;
   }

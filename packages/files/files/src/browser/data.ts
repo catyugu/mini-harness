@@ -1,3 +1,4 @@
+import type { DirectorySnapshot, FileEntry } from '../client.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { DirectoryScope } from '../index.ts';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
@@ -8,7 +9,7 @@ export async function readDirectory(
   scope: DirectoryScope,
   path: string,
   signal: AbortSignal,
-) {
+): Promise<FileEntry[]> {
   const entries = await files.tree(
     {
       id: scope.workspaceId,
@@ -25,16 +26,10 @@ export async function readDirectory(
       path: path === '.' ? name : path + '/' + name,
     }));
 }
-export type FileEntry = Awaited<ReturnType<typeof readDirectory>>[number];
 export interface DirectoryResource {
   workspaceId: string;
   path: string;
 }
-export interface DirectorySnapshot {
-  expanded: ReadonlySet<string>;
-  listings: ReadonlyMap<string, ResourceSnapshot<FileEntry[]>>;
-}
-
 /** The tab owns expansion; active readers retain only visible directory listings. */
 export function createDirectory(
   ctx: Context,

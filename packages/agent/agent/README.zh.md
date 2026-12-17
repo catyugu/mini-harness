@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-`@catyugu/mini-harness/agent` 执行原生模型与工具循环，返回最终助手消息。模型能看到的上下文由调用方管理。[对话](../../conversation/conversation/README.zh.md)负责准入、持久化、模型选择和回放。
+`@catyugu/mini-harness/agent` 定义智能体端口，仅供类型导入。[默认执行器](../turn-agent/README.zh.md)运行模型与工具循环，返回最终助手消息。模型能看到的上下文由调用方管理。[对话](../../conversation/conversation/README.zh.md)负责准入、持久化、模型选择和回放。
 
 ## 执行一轮
 
@@ -11,7 +11,7 @@
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@catyugu/mini-harness/llm';
-import '@catyugu/mini-harness/agent';
+import type {} from '@catyugu/mini-harness/agent';
 
 export function respond(ctx: Context, request: ModelRequestSnapshot, signal: AbortSignal) {
   return ctx.harnessAgent.run({

@@ -16,7 +16,7 @@
 
 取消队列不影响引导输入。停止 Run 会暂停收件箱并取消等待中的引导输入，排队内容保留到用户下次发送。停止手动压缩等独立 `runTask` 时只取消那项任务，不暂停收件箱。应使用活动的 `summary.task` 标识，不要拿最近一个 Run 代替。
 
-浏览器在草稿创建时分配 `draftId`。切换工作区或会话不会改变 ID，提交或丢弃后结束该草稿。首次发送前不会创建会话。贡献方可以通过 `composer/submit` 提供有界引用，在 Host 的 `conversation/compose` 中通过认证上下文解析；会话按消息 ID 检查幂等后，才解析新输入。[附件](../../files/attachments/README.zh.md)拥有自己的草稿内容和展示，对话不知道文件传输状态。
+浏览器在草稿创建时分配 `draftId`。切换工作区或会话不会改变 ID，提交或丢弃后结束该草稿。首次发送前不会创建会话。贡献方可以通过 `composer/submit` 提供有界引用，在 Host 的 `conversation/compose` 中通过认证上下文解析；会话按消息 ID 检查幂等后，才解析新输入。[附件](../../attachments/attachments/README.zh.md)拥有自己的草稿内容和展示，对话不知道文件传输状态。
 
 ## 分支与重试
 
@@ -32,4 +32,4 @@
 
 ## 浏览器镜像
 
-用 `SessionSnapshot` 和 `applySessionEvent` 处理 `/api/sessions/:id/events` 的有序事件流。投递同时更新分支条目和 `inputs`。序号中断、时期失效或分支替换时需要快照。独立查阅历史使用 `/api/sessions/:id/branch-history`。通过 `@catyugu/mini-harness/conversation/client` 添加消息或草稿操作，参见[会话助手](../../client/session-helper/README.zh.md)。
+用 `SessionSnapshot` 和 `applySessionEvent` 处理 `/api/sessions/:id/events` 的有序事件流。投递同时更新分支条目和 `inputs`。序号中断、时期失效或分支替换时需要快照。独立查阅历史使用 `/api/sessions/:id/branch-history`。通过 `@catyugu/mini-harness/conversation-view/client` 添加消息或草稿操作，参见[会话助手](../../client/session-helper/README.zh.md)。

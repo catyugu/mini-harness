@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import { useEffect, useRef, useState } from 'react';
 import { Input, Button, DisclosureRow, Icon } from '@mini-harness/ui-primitives';
-import { type Answer, type QuestionBatch, callKey, maxCustomLength } from '../index.ts';
+import { type Answer, type QuestionBatch, callKey, maxCustomLength } from '../shared.ts';
 
 import type { TranslateNS } from '@mini-harness/ui-slots';
 

@@ -14,6 +14,7 @@ test('child trees preserve fork ownership and can be opened, exported and delete
   launch,
 }) => {
   let leafRequests = 0;
+  const parentReport = Promise.withResolvers<void>();
   const { host, paths } = await launch({
     reply: ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
@@ -28,7 +29,11 @@ test('child trees preserve fork ownership and can be opened, exported and delete
       if (task === 'Leaf task' && ++leafRequests === 1) return { overflow: 'image' };
       if (task === 'Continue from history') return { tool: 'fork', args: { task: 'Fork child' } };
       if (task === 'Fork child') return 'Fork child completed';
-      if (last.content.includes('Child run ')) return 'Child report received';
+      if (last.content.includes('Child run ')) {
+        if (messages.some(({ role, content }) => role === 'user' && content === 'Parent task'))
+          parentReport.resolve();
+        return 'Child report received';
+      }
       return 'Leaf result';
     },
     prepare(paths) {
@@ -57,6 +62,8 @@ test('child trees preserve fork ownership and can be opened, exported and delete
   await page.getByRole('button', { name: 'New conversation', exact: true }).click();
   await page.getByRole('textbox', { name: 'Message' }).fill('Parent task');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
+  // Wait for the nested runs, then measure delivery to the parent view.
+  await parentReport.promise;
   await expect(page.getByText('Child report received', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Expand Parent task', exact: true }).click();
   await page.getByRole('button', { name: 'Expand Child task', exact: true }).click();

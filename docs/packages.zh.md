@@ -4,7 +4,7 @@
 
 通过这些链接查找行为归属。源码分组不是公开导入路径。要核对准确声明，请在[文档工具](../packages/documentation/README.zh.md)中打开 `modules`。组合和运行时边界见[架构](architecture.zh.md)。
 
-按源码目录浏览：[agent](../packages/agent/README.zh.md)、[app](../packages/app/README.zh.md)、[client](../packages/client/README.zh.md)、[conversation](../packages/conversation/README.zh.md)、[files](../packages/files/README.zh.md)、[model](../packages/model/README.zh.md)、[plugins](../packages/plugins/README.zh.md)、[session](../packages/session/README.zh.md)、[system](../packages/system/README.zh.md)、[tooling](../packages/tooling/README.zh.md)。
+按源码目录浏览：[agent](../packages/agent/README.zh.md)、[app](../packages/app/README.zh.md)、[attachments](../packages/attachments/README.zh.md)、[client](../packages/client/README.zh.md)、[conversation](../packages/conversation/README.zh.md)、[files](../packages/files/README.zh.md)、[model](../packages/model/README.zh.md)、[plugins](../packages/plugins/README.zh.md)、[session](../packages/session/README.zh.md)、[system](../packages/system/README.zh.md)、[tooling](../packages/tooling/README.zh.md)。
 
 ## Profile 与平台
 
@@ -59,7 +59,7 @@
 - [workspaces](../packages/workspaces/README.zh.md): 已注册的根目录和作用域
 - [file-access](../packages/files/file-access/README.zh.md): 文件系统操作
 - [files](../packages/files/files/README.zh.md): 智能体文件工具和浏览器目录树
-- [attachments](../packages/files/attachments/README.zh.md)：共享原件、上传草稿与历史访问
+- [attachments](../packages/attachments/README.zh.md)：共享原件、上传草稿与历史访问
 - [file-upload](../packages/files/file-upload/README.zh.md)：独立流式上传
 - [file-preview](../packages/files/file-preview/README.zh.md): 预览和下载
 - [git-diff](../packages/git-diff/README.zh.md): 只读更改检查

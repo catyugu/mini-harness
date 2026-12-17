@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-Web 组合以 `theme` 启用 `@catyugu/mini-harness/ui-theme/host`。在常规设置中选择 `system`（默认）、`light` 或 `dark`，也可以在 [Profile](../../docs/profiles.zh.md) 的 `cordis.patch.yml` 中覆盖条目：
+Web 组合以 `theme` 启用 `@catyugu/mini-harness/ui-theme`。在常规设置中选择 `system`（默认）、`light` 或 `dark`，也可以在 [Profile](../../docs/profiles.zh.md) 的 `cordis.patch.yml` 中覆盖条目：
 
 ```yaml
 - id: theme

@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/prompt/agent-prompt": {
-      "title": "Prompt",
-      "description": "System prompt composition"
-    }
-  }
-}

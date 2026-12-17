@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Context } from '@mini-harness/cordis';
 import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
 import { resolve } from 'node:path';
-import type { Paths } from '@mini-harness/platform';
+import type { Paths } from '@mini-harness/environment';
 import type { LaunchOptions } from './index.ts';
 import { resolveProfileModule } from '@mini-harness/cordis-include';
 import { profileFile, hostPlacement } from './profile.ts';

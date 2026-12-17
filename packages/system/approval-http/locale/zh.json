@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/approval-http": {
+      "title": "审批 API",
+      "description": "提供待审批请求、审批决定与对话审批模式。"
+    }
+  }
+}

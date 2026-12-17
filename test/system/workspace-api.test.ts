@@ -104,12 +104,11 @@ test('workspace registration, session navigation and scoped tools leave an activ
         (await request(first + '/sessions')).body.map(({ id }: { id: string }) => id),
         [session.id],
       );
-      assert.equal(
-        (await request(second + '/files/preview?path=note.txt&sessionId=' + session.id)).status,
-        404,
+      await request.expect(404, second + '/files/preview?path=note.txt&sessionId=' + session.id);
+      const preview = await request.expect(
+        200,
+        second + '/files/preview?path=note.txt&sessionId=' + other.id,
       );
-      const preview = await request(second + '/files/preview?path=note.txt&sessionId=' + other.id);
-      assert.equal(preview.status, 200, JSON.stringify(preview.body));
       assert.equal(preview.body.text, 'only in second');
       await request('/sessions/' + other.id + '/runs', 'POST', {
         message: 'Write a file',
@@ -141,8 +140,8 @@ test('workspace registration, session navigation and scoped tools leave an activ
       unlisten();
       assert.equal(removal.status, 200);
       assert.ok(removal.body.deleted.includes(session.id));
-      assert.equal((await request(first + '/files/tree')).status, 404);
-      assert.equal((await request('/sessions/' + session.id)).status, 404);
+      await request.expect(404, first + '/files/tree');
+      await request.expect(404, '/sessions/' + session.id);
       assert.ok(existsSync(defaultPath), 'Delete never removes user workspace files');
       assert.equal(
         (await request('/workspaces', 'POST', { path: defaultPath })).body.id,

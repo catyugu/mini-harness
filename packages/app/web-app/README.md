@@ -2,13 +2,13 @@
 
 English | [中文](README.zh.md)
 
-The Web patch enables `core:web-server`. It owns the listener, public resources, authenticated upgrades and status URL. A separate authentication plugin keeps a random credential for the Host launch, including Web reactivation. [Transport](../../transport/README.md) owns routes, upgrade handlers and revision notices.
+The Web patch enables `core:web-server`. It owns the listener, public resources, authenticated upgrades and status URL. A separate authentication plugin keeps a random credential for the Host launch, including Web reactivation. [HTTP routes](../../transport/http-routes/README.md) owns routes and upgrade handlers; [projection notices](../../transport/projection-notices/README.md) owns revision counters.
 
 ## Startup
 
 The module declares `--port`, `--no-open` and `--detached`. Port overrides apply to one invocation. Web owns listening and opening the browser. Host starts the independent child and waits for readiness without logging the browser credential. Web validates browser declarations during Profile transactions. Headless does not mount Web.
 
-The HTML shell is `public/index.html`. In `src/browser/main.ts` the bootstrap takes the token from the URL fragment, hands it to Transport, clears the fragment and starts the browser Cordis graph. It dispatches notices through `src/browser/projections.ts`. Only the private build manifest’s chunks, stylesheets and assets may be served.
+The HTML shell is `public/index.html`. In `src/client.ts` the bootstrap takes the token from the URL fragment, hands it to Transport, clears the fragment and starts the browser Cordis graph. It dispatches notices through `src/browser/projections.ts`. Only the private build manifest’s chunks, stylesheets and assets may be served.
 
 ## Browser resources
 

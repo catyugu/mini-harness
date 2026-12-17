@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./frontend/browser": "./src/index.ts",
-    "./export": "./src/export.ts",
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },
@@ -13,10 +15,7 @@
     "react": "19.3.1",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/attachments": "workspace:*",
-    "@mini-harness/sessions": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/conversation-view": "workspace:*"
   }
 }

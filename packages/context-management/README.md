@@ -4,6 +4,8 @@ English | [中文](README.zh.md)
 
 The optional base plugin prepares model input, prunes tool output, replaces older images with references and handles input-limit recovery. The model executor owns retries. The `context-management-web` adapter exposes settings, statistics, projection revisions and manual compaction.
 
+Use `@catyugu/mini-harness/context-management/shared` for the settings schema, range checks and state types without loading HTTP endpoints.
+
 ## Measure the projected request
 
 Use the adapter counter when available. Otherwise estimate from native content and calibrate against the latest same-model attempt with known input usage and an uncalibrated estimate. Count cache reads and writes once. Set both the context and output limits. The selected branch’s statistics include summary calls and retries. Summaries contribute time and usage but not model steps. Model Audit is not required.

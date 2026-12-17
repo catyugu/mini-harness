@@ -1,82 +1,90 @@
 - insert:
     - id: core:transport
-      name: '@catyugu/mini-harness/transport/runtime'
+      name: '@catyugu/mini-harness/http-routes'
+    - id: core:projection-notices
+      name: '@catyugu/mini-harness/projection-notices'
     - id: core:web-auth
-      name: '@catyugu/mini-harness/web-app/web-authentication'
+      name: '@catyugu/mini-harness/web-credential'
     - id: core:web-server
       name: '@catyugu/mini-harness/web-app'
     - id: core:renderer
       name: '@catyugu/mini-harness/ui-slots/frontend/browser'
       runtime: browser
     - id: theme
-      name: '@catyugu/mini-harness/ui-theme/host'
+      name: '@catyugu/mini-harness/ui-theme'
     - id: layout
       name: '@catyugu/mini-harness/ui-layout/frontend/browser'
       runtime: browser
     - id: workspace-web
-      name: '@catyugu/mini-harness/workspaces/web'
+      name: '@catyugu/mini-harness/workspace-http'
     - id: sessions-web
-      name: '@catyugu/mini-harness/sessions/web'
+      name: '@catyugu/mini-harness/session-http'
     - id: session-export
-      name: '@catyugu/mini-harness/session-helper/export'
+      name: '@catyugu/mini-harness/session-export'
     - id: conversation-services
-      name: '@catyugu/mini-harness/conversation/services'
+      name: '@catyugu/mini-harness/conversation-http'
+    - id: session-selection
+      name: '@catyugu/mini-harness/session-selection/frontend/browser'
+      runtime: browser
+    - id: conversation-composer
+      name: '@catyugu/mini-harness/conversation-composer/frontend/browser'
+      runtime: browser
     - id: tool-policy-web
-      name: '@catyugu/mini-harness/tool-policy/web'
+      name: '@catyugu/mini-harness/tool-policy-http'
     - id: ui-tool-policy
       name: '@catyugu/mini-harness/tool-policy/frontend/browser'
       runtime: browser
     - id: approval-web
-      name: '@catyugu/mini-harness/approval/web'
+      name: '@catyugu/mini-harness/approval-http'
     - id: ui-approval
       name: '@catyugu/mini-harness/approval/frontend/browser'
       runtime: browser
     - id: context-management-web
-      name: '@catyugu/mini-harness/context-management/web'
+      name: '@catyugu/mini-harness/context-http'
     - id: ui-context-management
-      name: '@catyugu/mini-harness/context-management/frontend/browser'
+      name: '@catyugu/mini-harness/context-status/frontend/browser'
       runtime: browser
     - id: background-web
-      name: '@catyugu/mini-harness/background/web'
+      name: '@catyugu/mini-harness/background-http'
     - id: ui-background
       name: '@catyugu/mini-harness/background/frontend/browser'
       runtime: browser
     - id: files-web
-      name: '@catyugu/mini-harness/files/web'
+      name: '@catyugu/mini-harness/files-http'
     - id: ui-files
       name: '@catyugu/mini-harness/files/frontend/browser'
       runtime: browser
     - id: questions
-      name: '@catyugu/mini-harness/questions/host'
+      name: '@catyugu/mini-harness/questions'
     - id: terminal-web
-      name: '@catyugu/mini-harness/terminal/web-host'
+      name: '@catyugu/mini-harness/terminal-http'
     - id: ui-terminal
       name: '@catyugu/mini-harness/terminal/frontend/browser'
       runtime: browser
     - id: skills-web
-      name: '@catyugu/mini-harness/skills/web'
+      name: '@catyugu/mini-harness/skills-http'
     - id: ui-skills
       name: '@catyugu/mini-harness/skills/frontend/browser'
       runtime: browser
     - id: settings
-      name: '@catyugu/mini-harness/settings/ui-settings'
+      name: '@catyugu/mini-harness/settings'
     - id: model-admin
-      name: '@catyugu/mini-harness/models/web'
+      name: '@catyugu/mini-harness/models'
     - id: provider-admin
-      name: '@catyugu/mini-harness/provider-pi/web'
+      name: '@catyugu/mini-harness/pi-administration-ui'
     - id: plugins
-      name: '@catyugu/mini-harness/plugins/ui-plugins'
+      name: '@catyugu/mini-harness/plugins'
     - id: attachment-input
-      name: '@catyugu/mini-harness/attachments/input'
+      name: '@catyugu/mini-harness/attachment-input'
     - id: file-preview
-      name: '@catyugu/mini-harness/file-preview/host'
+      name: '@catyugu/mini-harness/file-preview'
     - id: git-diff
-      name: '@catyugu/mini-harness/git-diff/host'
+      name: '@catyugu/mini-harness/git-diff'
     - id: conversation
-      name: '@catyugu/mini-harness/conversation/frontend/browser'
+      name: '@catyugu/mini-harness/conversation-view/frontend/browser'
       runtime: browser
     - id: sending-mode
-      name: '@catyugu/mini-harness/sending-mode/host'
+      name: '@catyugu/mini-harness/sending-mode'
     - id: session-helper
       name: '@catyugu/mini-harness/session-helper/frontend/browser'
       runtime: browser

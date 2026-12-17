@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/run-execution",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/input": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/session-event": "workspace:*",
+    "@mini-harness/tasks": "workspace:*",
+    "@mini-harness/tools": "workspace:*"
+  }
+}

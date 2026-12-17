@@ -1,5 +1,5 @@
 import { bootProfile, ensureProfile, recreateProfile, type CliValues } from '@mini-harness/profile';
-import type { Paths } from '@mini-harness/platform';
+import type { Paths } from '@mini-harness/environment';
 import { randomUUID } from 'node:crypto';
 import { register } from './process.ts';
 

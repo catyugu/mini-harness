@@ -1,5 +1,7 @@
+import type {} from '@catyugu/mini-harness/session-selection/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ComposerDraft, SessionState } from '@catyugu/mini-harness/conversation/client';
+import type { ComposerDraft } from '@catyugu/mini-harness/conversation-composer/client';
+import type { SessionState } from '@catyugu/mini-harness/client-sessions/client';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import { Button } from '@catyugu/mini-harness/ui-primitives';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@catyugu/mini-harness/ui-slots';
@@ -60,7 +62,7 @@ function Workbench({
 export function apply(ctx: Context) {
   const locale: LocaleService = ctx.locale;
   locale.register('example-workbench', { en, zh });
-  const { miniComposer: composer, miniSessions: sessions } = ctx;
+  const { miniComposer: composer, miniSelection: selection } = ctx;
   ctx.miniSlots.inject('app.root', () =>
     ctx.miniSlots.register(
       {
@@ -68,7 +70,7 @@ export function apply(ctx: Context) {
         key: 'workbench',
         priority: -1,
         inject: () => ({
-          hooks: { draft: composer, session: sessions.current },
+          hooks: { draft: composer, session: selection.current },
           send: () => void composer.send(),
           setText: (text: string) => composer.setText(text),
         }),

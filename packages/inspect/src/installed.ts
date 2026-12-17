@@ -1,7 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import { isProfileName, normalizeProfileManifest, profileDirectory } from '@mini-harness/cordis-include';
-import { resolveModule } from '@mini-harness/platform/modules';
-import { containsPath } from '@mini-harness/platform/paths';
+import { resolveModule } from '@mini-harness/module-resolution';
+import { containsPath } from '@mini-harness/path-containment';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { findPackageJSON } from 'node:module';
 import { dirname, join, resolve } from 'node:path';

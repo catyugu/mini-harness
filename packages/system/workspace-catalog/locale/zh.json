@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/workspace-catalog": {
+      "title": "工作区",
+      "description": "管理工作区身份与目录。"
+    }
+  }
+}

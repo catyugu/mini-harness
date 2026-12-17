@@ -1,5 +1,5 @@
 // Adapted from DSH vendor/include/src/patch.ts (da0d9842537f4ce472691d53ad9467eaa5a0b0a8).
-import type { NodePath } from '@mini-harness/platform/yaml';
+import type { NodePath } from '@mini-harness/yaml-edit';
 import type { ProfileEntry, ProfileEntryInput } from './profile.ts';
 
 export interface PatchOptions extends Partial<ProfileEntryInput> {

@@ -1,7 +1,7 @@
 import { parse } from 'yaml';
-import { scopeComposition } from '../support/profile.ts';
+import { scopeComposition, MiniHarnessRuntime, storedProfile } from '../support/profile.ts';
 import { sendRun, sessionTools } from '../support/runs.ts';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import { request as httpRequest } from 'node:http';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
@@ -10,9 +10,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MiniHarnessRuntime, storedProfile } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
-import { writeJson } from '@mini-harness/platform/json';
+import { writeJson } from '@mini-harness/json-file';
 
 test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
   const mock = await createMockProvider();
@@ -46,7 +45,7 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
     `
 export const inject = ["harnessProfile","harnessTools"];
 
-import { defineConfig } from '@catyugu/mini-harness/platform/config';
+import { defineConfig } from '@catyugu/mini-harness/plugin-config';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')), (config) => config.count === 5 ? 'Five is reserved' : undefined);
 
@@ -276,8 +275,7 @@ test('disabled malformed plugins remain valid while actual activation failures r
     headers: { Authorization: 'Bearer ' + restored.ctx.harnessWeb.token },
   });
   assert.equal(response.status, 200);
-  const bootstrap: import('@mini-harness/transport/client-bootstrap').BrowserBootstrap =
-    await response.json();
+  const bootstrap: import('@mini-harness/browser-profile/shared').BrowserBootstrap = await response.json();
   assert.ok(!bootstrap.ui.some(({ id }) => id === 'fails-to-start'));
   assert.equal(restored.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
   await restored.configuration.update([{ id: 'fails-to-start', disabled: true }]);
@@ -413,14 +411,13 @@ export const apply = (ctx) => {
   assert.equal((await current).status, 400);
   assert.equal(await bodyStatus, 400);
   assert.equal((await currentScope).status, 400);
-  assert.equal((await request('/extensions/drain/wait')).status, 404);
-  assert.equal((await request('/scoped-drain/wait', 'POST', {})).status, 404);
+  await request.expect(404, '/extensions/drain/wait');
+  await request.expect(404, '/scoped-drain/wait', 'POST', {});
   assert.equal((await toggle(true)).status, 200);
-  const removed = await request('/extensions/drain/disable', 'POST');
-  assert.equal(removed.status, 200);
+  const removed = await request.expect(200, '/extensions/drain/disable', 'POST');
   assert.equal(removed.body.disabled, true);
   assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'drain')?.disabled, true);
-  assert.equal((await request('/extensions/drain/disable', 'POST')).status, 404);
+  await request.expect(404, '/extensions/drain/disable', 'POST');
 });
 
 test('an update cannot await another Profile transaction from a live callback', async (t) => {
@@ -467,10 +464,10 @@ test('route admission closes before the owner finishes draining its Fiber', asyn
   });
   await owner;
   await entered.promise;
-  assert.equal((await request('/extensions/draining')).status, 200);
+  await request.expect(200, '/extensions/draining');
   const unloading = owner.dispose();
   try {
-    assert.equal((await request('/extensions/draining')).status, 404);
+    await request.expect(404, '/extensions/draining');
   } finally {
     release.resolve();
     await unloading;
@@ -482,7 +479,8 @@ test('remote exposure is atomic and provider revocation drains accepted work', a
   const trace = join(paths.home, 'remote-trace');
   const shared = `
 import { appendFileSync } from 'node:fs';
-import { defineRemoteService, endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 const contract = defineRemoteService('remote.fixture/probe', {
   read: endpoint({ method: 'GET', path: '/api/extensions/remote-probe/read', input: Type.Object({ value: Type.String() }), output: Type.Object({ value: Type.String() }) }),
   wait: endpoint({ method: 'POST', path: '/api/extensions/remote-probe/wait', input: Type.Object({}), output: Type.Object({}) }),
@@ -501,7 +499,7 @@ const handlers = {
 `;
   const { configuration } = app.runtime;
   const install = (id: string, apply: string) => {
-    writePlugin(paths.plugins, id, shared + apply);
+    writePlugin(paths.plugins, id, shared + apply, ['typebox']);
     return configuration.update([{ insert: [{ id, name: '../../plugins/' + id + '/plugin.js' }] }]);
   };
   const providers = async () => {
@@ -530,7 +528,7 @@ const handlers = {
   ] as const) {
     await assert.rejects(install(id, source), message);
     assert.deepEqual(await providers(), []);
-    assert.equal((await request(path)).status, 404);
+    await request.expect(404, path);
   }
   await install(
     'remote-probe',
@@ -541,7 +539,7 @@ const handlers = {
   assert.equal((await providers()).length, 1);
   const header = { 'X-Mini-Harness-Provider': first.provider };
   assert.equal((await fetch(base + '/api' + path)).status, 401);
-  assert.equal((await request('/extensions/remote-probe/read', 'GET', undefined, header)).status, 400);
+  await request.expect(400, '/extensions/remote-probe/read', 'GET', undefined, header);
   assert.deepEqual(await request(path, 'GET', undefined, header), { status: 200, body: { value: 'hello' } });
   const pending = request('/extensions/remote-probe/wait', 'POST', {}, header).then(
     ({ status }) => status,
@@ -555,16 +553,13 @@ const handlers = {
   assert.equal(readFileSync(trace, 'utf8'), 'entered:drained');
   assert.notEqual(await pending, 200);
   assert.deepEqual(await providers(), []);
-  assert.equal((await request(path, 'GET', undefined, header)).status, 404);
+  await request.expect(404, path, 'GET', undefined, header);
   await configuration.update([{ id: 'remote-probe', disabled: false }]);
   const [second] = await providers();
   assert.ok(second);
   assert.equal(second.name, first.name);
   assert.equal(second.signature, first.signature);
   assert.notEqual(second.provider, first.provider);
-  assert.equal((await request(path, 'GET', undefined, header)).status, 503);
-  assert.equal(
-    (await request(path, 'GET', undefined, { 'X-Mini-Harness-Provider': second.provider })).status,
-    200,
-  );
+  await request.expect(503, path, 'GET', undefined, header);
+  await request.expect(200, path, 'GET', undefined, { 'X-Mini-Harness-Provider': second.provider });
 });

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/pi-administration-ui": {
+      "title": "Model administration",
+      "description": "Configure models and provider credentials in the browser."
+    }
+  }
+}

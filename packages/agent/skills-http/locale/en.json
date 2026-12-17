@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/skills-http": {
+      "title": "Skills API",
+      "description": "Expose skills available in a workspace."
+    }
+  }
+}

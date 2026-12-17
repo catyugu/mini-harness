@@ -1,13 +1,12 @@
 import css from './style.module.css';
-import type { SelectionPort } from '@mini-harness/conversation/client';
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ToolCard, toolView as readToolView } from '@mini-harness/tool-presentation/client';
+import { ToolCard, toolView as readToolView } from '@mini-harness/tool-presentation/frontend/browser';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { Work } from '../index.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { createNotifier } from '@mini-harness/ui-runtime';
+import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 const statusDot = {
@@ -249,7 +248,7 @@ export function setup(ctx: Context) {
   ctx.locale.register('background', { en, zh });
   const slots = ctx.miniSlots;
   const selection: SelectionPort = ctx.miniSelection;
-  const current = ctx.miniSessions.current.identity;
+  const current = ctx.miniSelection.current.identity;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const signal = ctx.fiber.signal;
   const notifications = createNotifier(signal, (error) => ctx.logger.error(error));

@@ -1,0 +1,17 @@
+{
+  "name": "@mini-harness/model-request-history",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/record-source": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/session-projection": "workspace:*"
+  }
+}

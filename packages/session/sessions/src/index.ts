@@ -1,5 +1,5 @@
 import type { ScopeKey } from '@mini-harness/scopes';
-import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
+import type { SessionOrigin, SessionRecord } from '@mini-harness/session-data';
 import type {
   LogRecord,
   PluginEntry,
@@ -9,17 +9,9 @@ import type {
   SessionLogReader,
   SessionHistoryPosition,
   StoredData,
-} from './log-api.ts';
-export type {
-  SessionHistoryPosition,
-  SessionLogPort,
-  SessionEntry,
-  LogRecord,
-  SessionCommit,
-  PluginRecord,
-} from './log-api.ts';
+} from '@mini-harness/session-log';
 
-import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
+import type { RecordDisplay, RecordOwner } from '@mini-harness/record-presentation';
 
 export interface SessionRecords<Data = unknown> {
   list(): { id: string; timestamp: string; data: StoredData<Data> }[];
@@ -123,3 +115,5 @@ declare module '@mini-harness/cordis' {
     harnessSessions: Sessions;
   }
 }
+
+export { default } from './host.ts';

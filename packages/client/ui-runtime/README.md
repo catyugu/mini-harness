@@ -2,11 +2,9 @@
 
 English | [中文](README.zh.md)
 
-Import `@catyugu/mini-harness/ui-runtime` for observable sources, configuration editors, projections and shared resources. [Web App](../../app/web-app/README.md) starts the browser graph. [Transport](../../transport/README.md) owns authenticated calls and reconnection. Feature plugins own snapshots and views.
+Import `@catyugu/mini-harness/ui-runtime` for observable sources, projections and shared resources. [Web App](../../app/web-app/README.md) starts the browser graph. [Transport](../../transport/README.md) owns authenticated calls and reconnection. Feature plugins own snapshots and views.
 
-## Configuration and invalidation
-
-`miniConfig.resolve(entryId)` follows a Host Entry independently of the browser roster and Settings dialog. Removing the owner publishes absence; editing a value updates its source. `clientConfig` validates against the shared schema and keeps current, inherited and authored values separate. Save with the accepted version. See [Settings](../../settings/README.md).
+## Projection invalidation
 
 Register a projection through `miniProjections`. An invalidation refreshes its domain; reconnection refreshes all registered domains. Use `createNotifier(ownerSignal, report?)` for independent subscriptions and `notify()` after changing the owner's snapshot.
 

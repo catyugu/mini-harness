@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/approval-http": {
+      "title": "Approval API",
+      "description": "Expose pending requests, decisions and conversation approval mode."
+    }
+  }
+}

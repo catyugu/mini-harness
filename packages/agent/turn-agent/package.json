@@ -1,0 +1,30 @@
+{
+  "name": "@mini-harness/turn-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    },
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./icon": "./icon.svg"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "typebox": "1.3.27",
+    "@mini-harness/agent": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/model-request": "workspace:*",
+    "@mini-harness/plugin-config": "workspace:*",
+    "@mini-harness/tool-execution": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/plugin-configuration": "workspace:*"
+  }
+}

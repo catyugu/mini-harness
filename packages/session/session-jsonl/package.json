@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/session-jsonl",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mini-harness/session-data": "workspace:*",
+    "@mini-harness/session-log": "workspace:*"
+  }
+}

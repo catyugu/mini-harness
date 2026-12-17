@@ -1,4 +1,5 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, type Remote } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 
 export const greetingRemote = defineRemoteService('remote.example/greeting', {
   hello: endpoint({

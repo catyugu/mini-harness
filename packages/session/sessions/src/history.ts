@@ -1,7 +1,7 @@
-import { DomainError } from '@mini-harness/platform/errors';
-import { freezeJson } from '@mini-harness/platform/json';
+import { DomainError } from '@mini-harness/operation-error';
+import { freezeJson } from '@mini-harness/immutable-json';
 import { randomBytes } from 'node:crypto';
-import { validateRecordPresentation } from './projection.ts';
+import { validateRecordPresentation } from '@mini-harness/session-record-view';
 import {
   entryIdPattern,
   recordIn,
@@ -10,9 +10,9 @@ import {
   type SessionLogReader,
   type SessionHistoryPosition,
   type StoredData,
-} from './log-api.ts';
+} from '@mini-harness/session-log';
 
-import type { SessionRecord } from './shared/identity.ts';
+import type { SessionRecord } from '@mini-harness/session-data';
 
 export class HistoryIndex {
   readonly records = new Map<string, Map<string, string>>();

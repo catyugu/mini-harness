@@ -2,14 +2,14 @@
 
 English | [中文](README.zh.md)
 
-The Web Entry `file-preview` enables read-only preview and download. Import `@catyugu/mini-harness/file-preview` and inject `miniFilePreview` in a browser plugin. `target(resource, owner?)` describes where `open(resource, owner?)` will present a resource:
+The Web Entry `file-preview` enables read-only preview and download. In a browser plugin, import the `FilePreviewPort` type from `@catyugu/mini-harness/file-preview/client` and inject `miniFilePreview`. `target(resource, owner?)` describes where `open(resource, owner?)` will present a resource:
 
 ```ts
 ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' });
 ```
 
 - `workspace` uses a workspace ID and relative path. The [Workspace](../../workspaces/README.md) selects File Access. Reopening the same canonical path selects its existing tab.
-- `attachment` uses the original session and attachment IDs. Media opens in a viewer; other attachments use a tab or dialog. Closing the preview does not delete bytes owned by [Attachments](../attachments/README.md).
+- `remote` uses an authorized download path and file metadata supplied by the resource owner. Media opens in a viewer; other attachments use a tab or dialog. Closing the preview does not delete bytes owned by [Attachments](../../attachments/attachments/README.md).
 - `memory` uses caller-owned data, a stable key and an abort signal. Aborting closes the tab or dialog. Distinct caller lifetimes never share data.
 
 ## Reading and navigation

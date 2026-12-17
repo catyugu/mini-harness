@@ -1,8 +1,7 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { en } from './browser/common.ts';
-import type { LocalizedText } from '@mini-harness/platform/presentation';
+import type { LocalizedText } from '@mini-harness/localized-text';
 import type { Observable } from '@mini-harness/ui-runtime';
-import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './browser/composition-types.ts';
 export { en, zh, errorKeys } from './browser/common.ts';
 
 /** Plugins declare the data and composition semantics of the positions they own. */
@@ -107,6 +106,27 @@ export type PropsStore<S> = [S] extends [never]
   : StoreOf<S> extends Observable<infer T> & { readonly actions: infer A }
     ? { useStore: SnapshotSelector<T>; actions: A }
     : object;
+type FactoryKit<N extends FactoryName> = SlotViewProps &
+  PropsRenderFactorySlots &
+  PropsRenderSlots<SlotFactoryMap[N] extends { children: infer C } ? keyof C & SlotName : never> &
+  PropsLocale<SlotFactoryMap[N] extends { locale: infer L extends LocaleNamespace } ? L : never> &
+  PropsStore<SlotFactoryMap[N] extends { store: infer S } ? S : never> &
+  (SlotFactoryMap[N] extends { inject: infer I extends Injection } ? InjectFace<I> : object);
+
+type ChainName = { [N in SlotName]: SlotMap[N]['kind'] extends 'chain' ? N : never }[SlotName];
+type OrdinaryName = Exclude<SlotName, ChainName>;
+
+type StoreArgs<S> = [S] extends [never]
+  ? []
+  : StoreOf<S> extends { readonly actions: infer A }
+    ? [actions: A]
+    : [];
+type InjectArgs<S, Scope extends SlotScope> = Scope extends 'root'
+  ? StoreArgs<S>
+  : Scope extends 'resource'
+    ? [scopeId: string, ...StoreArgs<S>]
+    : [scopeId: string | undefined, ...StoreArgs<S>];
+
 export interface RegistrationProps<
   I extends Injection,
   N extends LocaleNamespace,

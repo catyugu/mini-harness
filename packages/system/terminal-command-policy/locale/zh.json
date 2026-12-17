@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/terminal-command-policy": {
+      "title": "终端审批策略",
+      "description": "判断危险命令及交互式终端开启是否需要审批。"
+    }
+  }
+}

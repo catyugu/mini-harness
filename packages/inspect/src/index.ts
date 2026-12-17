@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import { configurationFields } from '@mini-harness/platform/config';
+import { configurationFields } from '@mini-harness/plugin-config';
 import type { ToolDefinition, ToolResult } from '@mini-harness/tools';
 import { installed, packageName } from './installed.ts';
 
@@ -96,6 +96,7 @@ function publicSchema(fields: ReturnType<typeof configurationFields>) {
             ? anyOf.map((field) => field?.const)
             : [];
         const info: Record<string, unknown> = { editable: editable === true };
+        if (editable === true) info.writeTargets = fields.target ? [fields.target] : ['home', 'profile'];
         if (typeof type === 'string' && /^(boolean|integer|number|string|object|array|null)$/.test(type))
           info.type = type;
         if (

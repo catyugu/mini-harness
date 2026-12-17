@@ -1,16 +1,16 @@
 import type { Plugin } from '@mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
+import { DomainError } from '@mini-harness/operation-error';
 import { randomUUID } from 'node:crypto';
-import { freezeJson } from '@mini-harness/platform/json';
+import { freezeJson } from '@mini-harness/immutable-json';
 import type {
   SessionPersistence,
-  SessionRecord,
   SessionSnapshot,
   SessionReader,
   SessionWriter,
   SessionSnapshotInput,
-  SessionEntry,
-} from '@mini-harness/sessions/persistence';
+} from '@mini-harness/session-store';
+import type { SessionRecord } from '@mini-harness/session-data';
+import type { SessionEntry } from '@mini-harness/session-log';
 
 interface Stored {
   snapshot: SessionSnapshot;

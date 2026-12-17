@@ -1,4 +1,4 @@
-import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { exportHistory } from '@mini-harness/session-jsonl';
 import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,11 +40,10 @@ export const apply = (ctx) => {
   const value = { note: 'stored by the plugin' };
   const beforePluginRecords = conversationHistory(app.runtime.ctx, session.id).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
-  const added = await request(route, 'POST', { id: session.id, value });
-  assert.equal(added.status, 200);
+  const added = await request.expect(200, route, 'POST', { id: session.id, value });
   assert.deepEqual((await request(notes)).body, [value.note]);
   assert.equal((await toggle(false)).status, 200);
-  assert.equal((await request(route + '?id=' + session.id)).status, 404);
+  await request.expect(404, route + '?id=' + session.id);
   assert.deepEqual(
     (await request('/sessions/' + session.id + '/history')).body.timeline.filter(
       ({ type }: { type: string }) => type === 'record',

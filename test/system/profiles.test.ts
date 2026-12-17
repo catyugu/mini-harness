@@ -3,7 +3,7 @@ import { startTestProfile } from '../support/profile.ts';
 import { EntryTree } from '@mini-harness/cordis-loader';
 import include from '@mini-harness/cordis-include';
 import { sendRun } from '../support/runs.ts';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -20,8 +20,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
-import { writeAtomic, writeJson } from '@mini-harness/platform/json';
-import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
+import { writeAtomic } from '@mini-harness/atomic-file';
+import { writeJson } from '@mini-harness/json-file';
+import { getPaths, ensurePaths } from '@mini-harness/environment';
 import { initializeProfile, bootProfile } from '@mini-harness/profile';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 import { waitUntil } from '../support/api-fixture.ts';
@@ -82,7 +83,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const web = app.ctx.harnessWeb;
     const base = 'http://127.0.0.1:' + (await web.listen(0));
     const readBootstrap = async (): Promise<
-      import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
+      import('@mini-harness/browser-profile/shared').BrowserBootstrap
     > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
     assert.equal(loader.get('layout'), undefined);
@@ -136,9 +137,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal(await inspect(uploadAddress), installedUpload);
     assert.ok(!(await readBootstrap()).ui.some(({ id }) => id === 'attachment-input'));
     const uploadEntry = 'upload-fixture';
-    await profile.update([
-      { insert: [{ id: uploadEntry, name: '@catyugu/mini-harness/attachments/input' }] },
-    ]);
+    await profile.update([{ insert: [{ id: uploadEntry, name: '@catyugu/mini-harness/attachment-input' }] }]);
     assert.match(await inspect('plugins/' + uploadEntry), /active/);
     await profile.remove([uploadEntry]);
     await inspect('plugins/' + uploadEntry, 'error');
@@ -175,7 +174,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
       { id: 'locale', disabled: true, config: { preference: 'en' } },
       {
         insert: [
-          { id: 'language', name: '@catyugu/mini-harness/settings/locale', config: { preference: 'zh' } },
+          { id: 'language', name: '@catyugu/mini-harness/locale-preference', config: { preference: 'zh' } },
         ],
       },
     ]);
@@ -226,7 +225,7 @@ test('Inspect checks direct installations and source grants without import or ac
     { insert: [{ id: 'foreign', name: './linked/front.js', disabled: true }] },
   ]);
   const app = await startTestProfile(paths, 'a', [
-    { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
+    { id: 'tools', name: '@catyugu/mini-harness/tool-registry' },
     { id: 'inspect', name: '@catyugu/mini-harness/inspect' },
   ]);
   t.after(() => app.close());
@@ -344,6 +343,7 @@ test('Inspect checks direct installations and source grants without import or ac
     'export const Config = { jsonSchema: ' +
       JSON.stringify({
         type: 'object',
+        'x-config-target': 'profile',
         required: ['secret'],
         properties: {
           secret: { type: 'string', default: 'never' },
@@ -377,7 +377,7 @@ test('Inspect checks direct installations and source grants without import or ac
   assert.match(await read('plugins/probe'), /local module[\s\S]+no package is implied/);
   assert.deepEqual(JSON.parse(await read('plugins/probe/config')), {
     publicOnly: { type: 'string', enum: ['a', 'b'], editable: false },
-    nested: { type: 'object', editable: true },
+    nested: { type: 'object', editable: true, writeTargets: ['profile'] },
     ref: { schema: 'unavailable', editable: false },
   });
   assert.match(await read('plugins/other/config'), /disabled/);
@@ -454,7 +454,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   writeJson(fragment, [
     {
       insert: [
-        { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
+        { id: 'tools', name: '@catyugu/mini-harness/tool-registry' },
         { id: 'inspect', name: '@catyugu/mini-harness/inspect' },
         { id: 'pending', name: './pending.mjs' },
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
@@ -883,15 +883,15 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'cordis.patch.yml'),
     `- insert:
     - id: tasks
-      name: '@catyugu/mini-harness/tasks/host'
+      name: '@catyugu/mini-harness/task-runtime'
     - id: tools
-      name: '@catyugu/mini-harness/tools/host'
+      name: '@catyugu/mini-harness/tool-registry'
     - id: llm
-      name: '@catyugu/mini-harness/llm/host'
+      name: '@catyugu/mini-harness/model-catalog'
     - id: process
-      name: '@catyugu/mini-harness/process/host'
+      name: '@catyugu/mini-harness/native-process'
     - id: agent
-      name: '@catyugu/mini-harness/agent/host'
+      name: '@catyugu/mini-harness/turn-agent'
     - id: consumer
       name: ./consumer.mjs
 `,
@@ -900,7 +900,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'consumer.mjs'),
     `
     import { defineTool } from '@catyugu/mini-harness/tools';
-    import { scheduleTools } from '@catyugu/mini-harness/tools/execution';
+    import { scheduleTools } from '@catyugu/mini-harness/tool-execution';
     export const provide = ['harnessToolScheduler'];
     export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {

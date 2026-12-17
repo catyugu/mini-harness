@@ -17,13 +17,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { getPaths } from '@mini-harness/platform/paths';
-import type {
-  SessionEntry,
-  SessionRecord,
-  SessionPersistence,
-  SessionSnapshot,
-} from '@mini-harness/sessions/persistence';
+import { getPaths } from '@mini-harness/environment';
+import type { SessionEntry } from '@mini-harness/session-log';
+import type { SessionRecord } from '@mini-harness/session-data';
+import type { SessionPersistence, SessionSnapshot } from '@mini-harness/session-store';
 import { SessionFS } from '../src/persistence.ts';
 
 const noScopes = async () => {};

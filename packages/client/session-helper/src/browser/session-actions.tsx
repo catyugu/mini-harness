@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { MessageFooterContext, MessageFooterTarget } from '@mini-harness/conversation/client';
+import type { MessageFooterContext, MessageFooterTarget } from '@mini-harness/conversation-view/client';
 import { Button, Tooltip, useClipboardCopy } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import { en, zh } from './locale.ts';
@@ -57,7 +57,7 @@ export function setup(ctx: Context) {
       async run(owner: MessageFooterContext) {
         const source = forkPoint(owner.target);
         if (!source) return;
-        const visit = ctx.miniSessions.current.signal;
+        const visit = ctx.miniSelection.current.signal;
         const fork = await ctx.miniSessions.acquire(owner.sessionId, owner.signal).fork(source);
         await ctx.miniSessions.refresh(fork.id);
         if (!visit.aborted && !owner.signal.aborted) ctx.miniSelection.selectConversation(fork.id);

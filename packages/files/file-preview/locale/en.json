@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/file-preview/host": {
+    "@catyugu/mini-harness/file-preview": {
       "title": "File preview",
       "description": "Preview and download workspace files and attachments."
     }

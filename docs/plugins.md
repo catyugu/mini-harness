@@ -12,7 +12,7 @@ Use `./host` for Host activation and `./frontend/browser` for browser activation
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', 'example-package/frontend/browser');
@@ -52,7 +52,8 @@ Define the complete wire contract in a browser-safe module. Matching the service
 
 ```ts
 // shared.ts (ordinary browser-safe module)
-import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, type Remote } from '@catyugu/mini-harness/transport/shared';
+import { Type } from 'typebox';
 
 export const status = defineRemoteService('remote.example-package/status', {
   read: endpoint({

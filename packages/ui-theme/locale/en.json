@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/ui-theme/host": {
+    "@catyugu/mini-harness/ui-theme": {
       "title": "Theme",
       "description": "Application theme"
     }

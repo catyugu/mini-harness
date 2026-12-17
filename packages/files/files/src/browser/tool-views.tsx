@@ -1,4 +1,4 @@
-import { ToolCard, toolView, type ToolView } from '@mini-harness/tool-presentation/client';
+import { ToolCard, toolView, type ToolView } from '@mini-harness/tool-presentation/frontend/browser';
 import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { CodeBlock, DiffBlock, type DiffPart } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';

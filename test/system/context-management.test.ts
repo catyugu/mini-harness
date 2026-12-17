@@ -1,9 +1,9 @@
 import { savedInput } from '../support/uploads.ts';
-import { prepareInput } from '@mini-harness/input/prepare';
-import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation';
-import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
+import { prepareInput } from '@mini-harness/input';
+import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
+import { contextSplice, modelContext, modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
-import { modelRecord } from '@mini-harness/conversation/model-requests';
+import { modelRecord } from '@mini-harness/model-request-history';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
@@ -17,8 +17,8 @@ import {
 import { fixture } from '../support/api-fixture.ts';
 import { historicalMessage, conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { isViewMessage } from '@mini-harness/conversation/message';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
+import { isViewMessage } from '@mini-harness/transcript-view';
+import type { SessionLogPort } from '@mini-harness/session-log';
 import type { InputTokenCounts } from '@mini-harness/llm';
 
 import type { MockProvider } from '../support/mock-provider.ts';
@@ -117,7 +117,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
   );
   const { body: session } = await request('/sessions', 'POST', {});
   const path = '/sessions/' + session.id;
-  const reply = await request(path + '/context', 'PUT', {
+  await request.expect(200, path + '/context', 'PUT', {
     settings: {
       ...settings,
       retainRatio: 0.1,
@@ -125,7 +125,6 @@ test('a single user turn supports repeated token-budget compaction while tools e
       triggerRatio: 0.45,
     },
   });
-  assert.equal(reply.status, 200, JSON.stringify(reply.body));
   await sendRun(ctx, session.id, 'Complete the task and preserve the constraints');
   assert.equal(calls, 7);
   assert.ok(checkpoints >= 2);
@@ -200,19 +199,14 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   const { body: session } = await request('/sessions', 'POST', {});
   const endpoint = '/sessions/' + session.id + '/context';
   const targetRatio = 0.05;
-  assert.equal(
-    (
-      await request(endpoint, 'PUT', {
-        settings: {
-          ...settings,
-          triggerRatio: 0.15,
-          targetRatio,
-          retainRatio: 0.02,
-        },
-      })
-    ).status,
-    200,
-  );
+  await request.expect(200, endpoint, 'PUT', {
+    settings: {
+      ...settings,
+      triggerRatio: 0.15,
+      targetRatio,
+      retainRatio: 0.02,
+    },
+  });
   const earlier = await savedInput(ctx, [
     { name: 'earlier.txt', mimeType: 'text/plain', bytes: Buffer.from('Old context') },
   ]);
@@ -374,15 +368,9 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   const path = '/sessions/' + session.id;
-  assert.equal(
-    (await request(path + '/context', 'PUT', { settings: { ...settings, targetRatio: 0.85 } })).status,
-    400,
-  );
-  assert.equal((await request(path + '/context', 'PUT', { settings: { autoCompact: false } })).status, 400);
-  assert.equal(
-    (await request(path + '/context', 'PUT', { settings: { ...settings, autoCompact: false } })).status,
-    200,
-  );
+  await request.expect(400, path + '/context', 'PUT', { settings: { ...settings, targetRatio: 0.85 } });
+  await request.expect(400, path + '/context', 'PUT', { settings: { autoCompact: false } });
+  await request.expect(200, path + '/context', 'PUT', { settings: { ...settings, autoCompact: false } });
   await app.runtime.configuration.update([{ id: 'context-management', config: { triggerRatio: 0.9 } }]);
   const { body: configured } = await request(path + '/context');
   assert.equal(configured.customized, true);
@@ -409,8 +397,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
     hold = false;
     release.resolve();
   }
-  const compacted = await request(path + '/compact', 'POST');
-  assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
+  const compacted = await request.expect(200, path + '/compact', 'POST');
   assert.equal(compacted.body.outcome, 'compacted');
   assert.ok(modelMessages(sessionLog).length < before.entries.length);
   const checkpoint = modelAuditEntries(sessionLog).find(
@@ -460,7 +447,7 @@ test('switching to a smaller window uses the configured summary model and segmen
   const { body: session } = await request('/sessions', 'POST', {});
   const endpoint = '/sessions/' + session.id + '/context';
   const summaryModel = { provider: 'local-mock', id: 'summary' };
-  assert.equal((await request(endpoint, 'PUT', { settings: { ...settings, summaryModel } })).status, 200);
+  await request.expect(200, endpoint, 'PUT', { settings: { ...settings, summaryModel } });
   for (let index = 0; index < 3; index++)
     await sendRun(ctx, session.id, 'Document ' + index + '\n' + 'Prior context. '.repeat(750));
   t.after(
@@ -535,10 +522,7 @@ test('request recovery offloads historical images and preserves pending input an
   for (const overflow of ['image', 'context']) {
     const { body: session } = await request('/sessions', 'POST', {});
     const endpoint = '/sessions/' + session.id + '/context';
-    assert.equal(
-      (await request(endpoint, 'PUT', { settings: { ...settings, autoCompact: false } })).status,
-      200,
-    );
+    await request.expect(200, endpoint, 'PUT', { settings: { ...settings, autoCompact: false } });
     for (const text of ['First image', 'Second image', overflow])
       await sendRun(ctx, session.id, text, undefined, { compose: () => [part] });
     const log = ctx.harnessSessions.log(session.id);
@@ -559,14 +543,9 @@ test('request recovery offloads historical images and preserves pending input an
   }
   assert.equal(preparations, 6);
   const { body: plain } = await request('/sessions', 'POST', {});
-  assert.equal(
-    (
-      await request('/sessions/' + plain.id + '/context', 'PUT', {
-        settings: { ...settings, autoCompact: false },
-      })
-    ).status,
-    200,
-  );
+  await request.expect(200, '/sessions/' + plain.id + '/context', 'PUT', {
+    settings: { ...settings, autoCompact: false },
+  });
   await assert.rejects(sendRun(ctx, plain.id, 'Always overflow'), /Automatic compaction is off/);
   const failed = ctx.harnessSessions.log(plain.id);
   assert.equal(modelMessages(failed).filter(({ role }) => role === 'user').length, 1);
@@ -606,10 +585,7 @@ test('unloading Context Management during a manual checkpoint releases the lane 
     ]);
     assert.equal((await compact()).status, 409);
     assert.equal(ctx.harnessConversation.currentRun(session.id), undefined);
-    const disabled = await request('/settings', 'PATCH', {
-      patches: [{ id: 'context-management', disabled: true }],
-    });
-    assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
+    await request.configure([{ id: 'context-management', disabled: true }]);
     assert.deepEqual(await running, {
       status: 503,
       body: { code: 'unavailable', error: 'Compaction interrupted' },

@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import type { Context } from '@mini-harness/cordis';
-import type { RunSubmission } from '@mini-harness/conversation';
-import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/conversation/stream';
-import { toolRecordOwner, type ToolDisplay } from '@mini-harness/tool-presentation';
-import type { SessionLogPort } from '@mini-harness/sessions';
+import type { RunSubmission } from '@mini-harness/conversation-submission';
+import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/conversation-stream';
+import { toolRecordOwner, type ToolDisplay } from '@mini-harness/tool-presentation/shared';
+import type { SessionLogPort, PluginRecord } from '@mini-harness/session-log';
 import type { ToolResult } from '@mini-harness/tools';
-import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input';
+import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/shared';
 import type { NativeAssistantMessage, NativeUserMessage } from '@mini-harness/llm';
-import type { PluginRecord } from '@mini-harness/sessions';
 
 export async function sendRun(
   { harnessConversation: execution }: Pick<Context, 'harnessConversation'>,

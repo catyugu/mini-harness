@@ -6,7 +6,7 @@ Application, workspace and session entries share the same Cordis contract. The P
 
 ## Replace one service
 
-At application scope, disable the original provider and enable its replacement in one transaction. Two providers in one Context conflict. To keep the parent untouched, use the base bundle’s `@catyugu/mini-harness/scopes/profile-scopes` entry, the actual resource ID and an isolated group:
+At application scope, disable the original provider and enable its replacement in one transaction. Two providers in one Context conflict. To keep the parent untouched, use the base bundle’s `@catyugu/mini-harness/profile-scopes` entry, the actual resource ID and an isolated group:
 
 ```yaml
 - id: core:profile-scopes

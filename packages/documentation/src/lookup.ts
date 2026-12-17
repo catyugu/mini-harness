@@ -135,6 +135,10 @@ export async function lookup(
       if (conditions.includes('types') && !children.length && !links.size)
         output.push(zh ? '无具名导出。' : 'No named exports.');
     }
+    if (path.startsWith('factories/') && ids)
+      output.push(
+        zh ? '浏览器工厂；子插槽仅属于这次调用。' : 'Browser factory; child slots belong to this occurrence.',
+      );
     if (path.startsWith('slots/') && ids) output.push(zh ? '浏览器插槽' : 'Browser slot');
     if (file) {
       const source = zh ? file.replace(/\.md$/, '.zh.md') : file;

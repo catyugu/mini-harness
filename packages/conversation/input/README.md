@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The browser-safe `@catyugu/mini-harness/input` contract separates user text from model input and named, contributor-owned presentation data. [Conversation](../conversation/README.md) owns draft identity and delivery. [File Upload](../../files/file-upload/README.md) owns file transfer.
+The browser-safe `@catyugu/mini-harness/input/shared` contract separates user text from model input and named, contributor-owned presentation data. [Conversation](../conversation/README.md) owns draft identity and delivery. [File Upload](../../files/file-upload/README.md) owns file transfer.
 
 ## Prepare and deliver
 

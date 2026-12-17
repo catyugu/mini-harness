@@ -1,4 +1,4 @@
-import type { ModelDirectory } from './index.ts';
+import type { ModelDirectory } from './shared.ts';
 
 export interface ModelsData {
   getSnapshot(): ModelDirectory;

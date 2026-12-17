@@ -3,19 +3,19 @@ import { historicalMessage, seedInboxPause } from '../support/runs.ts';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { RunExecutionInput } from '@mini-harness/conversation';
+import type { RecordPublisher } from '@mini-harness/record-presentation';
+import type { RunExecutionInput } from '@mini-harness/run-execution';
 import { createFixturePaths } from '../support/mock-provider.ts';
 import { startTestProfile } from '../support/profile.ts';
 import { expectPresent } from '../support/required.ts';
 
 const base = [
-  { id: 'profile-scopes', name: '@catyugu/mini-harness/scopes/profile-scopes' },
-  { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
+  { id: 'profile-scopes', name: '@catyugu/mini-harness/profile-scopes' },
+  { id: 'workspaces', name: '@catyugu/mini-harness/workspace-catalog' },
   { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
-  { id: 'sessions', name: '@catyugu/mini-harness/sessions/host' },
-  { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
-  { id: 'conversation-runtime', name: '@catyugu/mini-harness/conversation/runtime' },
+  { id: 'sessions', name: '@catyugu/mini-harness/sessions' },
+  { id: 'tasks', name: '@catyugu/mini-harness/task-runtime' },
+  { id: 'conversation-runtime', name: '@catyugu/mini-harness/conversation' },
 ];
 
 test(
@@ -165,7 +165,7 @@ test('a replacement strategy can recover once, yield to the user and release sch
     ...base,
     {
       id: 'auto-continue',
-      name: '@catyugu/mini-harness/auto-continue/host',
+      name: '@catyugu/mini-harness/auto-continue',
       config: { defaultMode: 'loop', maxRetries: 1, graceMs: 80 },
     },
   ]);
@@ -268,7 +268,7 @@ test('startup recovers a delivered interruption once and leaves stopped inputs a
   const start = () => bootProfile('restart', paths, { interactive: false, shutdown() {} });
   let app = await startTestProfile(paths, 'restart', [
     ...base,
-    { id: 'auto-continue', name: '@catyugu/mini-harness/auto-continue/host', config: { graceMs: 100 } },
+    { id: 'auto-continue', name: '@catyugu/mini-harness/auto-continue', config: { graceMs: 100 } },
   ]);
   t.after(async () => {
     await app.close();

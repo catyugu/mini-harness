@@ -31,9 +31,9 @@ After building, target a compiled file with `node --test dist/packages/tasks/tes
 
 ## Distribution
 
-TypeScript emits Node ESM and declarations. Assembly projects each workspace export into the single installed package and rewrites imports and module augmentations. For example, `@mini-harness/conversation/stream` becomes `@catyugu/mini-harness/conversation/stream`. Resolution uses the declaring environment as described in [Profiles](profiles.md), not a filesystem search.
+TypeScript emits Node ESM and declarations. Assembly projects each workspace export into the single installed package and rewrites imports and module augmentations. For example, `@mini-harness/conversation-stream` becomes `@catyugu/mini-harness/conversation-stream`. Resolution uses the declaring environment as described in [Profiles](profiles.md), not a filesystem search.
 
-One Vite build consumes browser activation exports and browser conditions. Web App publishes the HTML template as a resource and its bootstrap as a browser module. Browser-only exports have no Node target. Independent plugins use their own TypeScript and Vite builds. Multi-workspace distributions can reuse `@catyugu/mini-harness/build/assembly`. See [packaging](plugins.md).
+One Vite build consumes browser activation exports and browser conditions. Web App publishes the HTML template as a resource and its bootstrap as a browser module. Browser-only exports have no Node target. Independent plugins use their own TypeScript and Vite builds. Multi-workspace distributions can reuse `@catyugu/mini-harness/package-assembly`. See [packaging](plugins.md).
 
 After the final manifest, staging indexes public declarations and paired documentation in `dist/docs/reference/`. Never commit generated navigation. `npm pack ./dist` creates the normal artifact. Verification installs that tarball in a separate consumer and compares navigation with a second installation after moving modules, declarations and browser assets and rewriting only the manifest. The relocated copy also runs Web and Headless with a local model fixture. The examples suite additionally builds, packs, installs, exercises and removes the four [example projects](../examples/README.md); ordinary Node and browser suites do not.
 

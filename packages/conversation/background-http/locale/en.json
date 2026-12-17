@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/background-http": {
+      "title": "Background work API",
+      "description": "Expose independent work, output and cancellation."
+    }
+  }
+}

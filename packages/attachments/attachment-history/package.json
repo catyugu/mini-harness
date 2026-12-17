@@ -1,0 +1,29 @@
+{
+  "name": "@mini-harness/attachment-history",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    },
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "@mini-harness/attachment-card": "workspace:*",
+    "@mini-harness/attachment-references": "workspace:*",
+    "@mini-harness/attachments": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/frontend-contribution": "workspace:*",
+    "@mini-harness/image-format": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/run-hooks": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*"
+  }
+}

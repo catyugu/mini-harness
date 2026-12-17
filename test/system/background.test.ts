@@ -1,9 +1,9 @@
-import { sessionEvent } from '@mini-harness/conversation';
+import { sessionEvent } from '@mini-harness/session-event';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { rmSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { seedInboxPause, sendRun, sessionTools } from '../support/runs.ts';
@@ -142,7 +142,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     scopeComposition({
       [`session:${id}`]: {
         isolate: { harnessProcess: true },
-        config: [{ id: 'session-process', name: '@catyugu/mini-harness/process/host' }],
+        config: [{ id: 'session-process', name: '@catyugu/mini-harness/native-process' }],
       },
     }),
   ]);

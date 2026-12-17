@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SessionReplay } from '../src/events.ts';
-import { applySessionEvent, type SessionEvent, type SessionSnapshot } from '../src/shared/stream.ts';
+import {
+  applySessionEvent,
+  type SessionEvent,
+  type SessionSnapshot,
+} from '@mini-harness/conversation-stream';
 
 function snapshot(replay: SessionReplay, partial = ''): Extract<SessionEvent, { type: 'snapshot' }> {
   return {

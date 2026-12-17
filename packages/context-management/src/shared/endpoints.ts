@@ -1,6 +1,7 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
+import { Type } from 'typebox';
 import { ModelChoiceSchema } from '@mini-harness/llm';
-import { ConfigSchema } from './state.ts';
+import { ConfigSchema } from '../shared.ts';
 const tokens = Type.Object({
   input: Type.Number(),
   cacheRead: Type.Number(),
@@ -32,24 +33,24 @@ export const ContextStateSchema = Type.Object({
   assistantUsage: Type.Record(Type.String(), tokens),
 });
 export const contextRemote = defineRemoteService('remote.context-management', {
-  read: endpoint({
+  read: {
     method: 'GET',
     path: '/api/sessions/:id/context',
     input: Type.Object({ id: Type.String() }),
     output: ContextStateSchema,
-  }),
-  write: endpoint({
+  },
+  write: {
     method: 'PUT',
     path: '/api/sessions/:id/context',
     input: Type.Object({ id: Type.String(), settings: Type.Union([ConfigSchema, Type.Null()]) }),
     output: Type.Object({ ok: Type.Literal(true) }),
-  }),
-  compact: endpoint({
+  },
+  compact: {
     method: 'POST',
     path: '/api/sessions/:id/compact',
     input: Type.Object({ id: Type.String() }),
     output: Type.Object({ outcome: Type.Enum(['compacted', 'unchanged', 'cancelled']) }),
-  }),
+  },
 });
 
 declare module '@mini-harness/cordis' {

@@ -2,11 +2,9 @@
 
 [English](README.md) | 中文
 
-从 `@catyugu/mini-harness/ui-runtime` 导入可观察数据源、配置编辑器、投影和共享资源。[Web 应用](../../app/web-app/README.zh.md)启动浏览器插件图，[传输](../../transport/README.zh.md)负责认证调用和重连。快照和视图属于功能插件。
+从 `@catyugu/mini-harness/ui-runtime` 导入可观察数据源、投影和共享资源。[Web 应用](../../app/web-app/README.zh.md)启动浏览器插件图，[传输](../../transport/README.zh.md)负责认证调用和重连。快照和视图属于功能插件。
 
-## 配置和失效通知
-
-`miniConfig.resolve(entryId)` 独立于浏览器条目列表和设置窗口，跟踪指定 Host 条目。移除所有者会发布缺失状态，编辑值只更新其来源。`clientConfig` 按共享模式校验，区分当前值、继承值和本层写入值。保存时携带已接受的版本。参见[设置](../../settings/README.zh.md)。
+## 投影失效通知
 
 通过 `miniProjections` 注册投影。失效通知刷新对应域，重连刷新所有已注册的域。用 `createNotifier(ownerSignal, report?)` 建立独立订阅，所有者更新快照后再调用 `notify()`。
 

@@ -10,25 +10,20 @@
       "default": "./src/index.ts"
     },
     "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/server/tools.ts",
-    "./approval-policy": "./src/server/risk.ts",
-    "./web-host": "./src/server/web.ts",
-    "./frontend/browser": "./src/browser/tool-views.tsx",
-    "./frontend/browser/configuration": "./src/browser/configuration.tsx",
-    "./icon": "./icon.svg"
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    }
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/process": "workspace:*",
-    "@mini-harness/tool-policy": "workspace:*",
-    "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-primitives": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/tool-presentation": "workspace:*"
+    "@mini-harness/tool-presentation": "workspace:*",
+    "@mini-harness/plugin-config": "workspace:*",
+    "typebox": "1.3.27"
   }
 }

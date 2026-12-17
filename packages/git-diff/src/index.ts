@@ -1,31 +1,37 @@
-import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
-import { WorkspaceFileInput } from '@mini-harness/workspaces';
-export const gitRemote = defineRemoteService('remote.git-diff', {
-  changes: endpoint({
-    method: 'GET',
-    path: '/api/workspaces/:id/files/changes',
-    input: Type.Object(WorkspaceFileInput),
-    output: Type.Object({
-      available: Type.Boolean(),
-      files: Type.Array(Type.Object({ path: Type.String(), status: Type.String() })),
-      reason: Type.Optional(Type.String()),
-      truncated: Type.Optional(Type.Boolean()),
-    }),
-  }),
-  diff: endpoint({
-    method: 'GET',
-    path: '/api/workspaces/:id/files/diff',
-    input: Type.Object(WorkspaceFileInput),
-    output: Type.Object({
-      path: Type.String(),
-      content: Type.String(),
-      truncated: Type.Optional(Type.Boolean()),
-    }),
-  }),
-});
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import { DomainError } from '@mini-harness/operation-error';
+import { gitRemote } from './shared.ts';
+import type { WorkspacePort } from '@mini-harness/workspaces';
+import type { ProcessPort } from '@mini-harness/process';
+import type { ProfileScopes } from '@mini-harness/scopes';
+import type { Context, Plugin } from '@mini-harness/cordis';
+import { GitInspection } from './server/git.ts';
 
-declare module '@mini-harness/cordis' {
-  interface Context {
-    'remote.git-diff': Remote.Client<typeof gitRemote>;
+function setup(ctx: Context) {
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/git-diff/frontend/browser');
+  const { harnessRoutes: routes } = ctx;
+  const workspaces: WorkspacePort = ctx.harnessWorkspaces;
+  const scopes: ProfileScopes = ctx.harnessProfileScopes;
+  async function inspection(id: string, sessionId: string | undefined, signal: AbortSignal) {
+    const { root, files } = await workspaces.files(id, sessionId ?? null, signal);
+    const scope = scopes.context(sessionId ? `session:${sessionId}` : `workspace:${id}`);
+    const process: ProcessPort | undefined = scope.get('harnessProcess');
+    if (!process) throw new DomainError('unavailable', 'Process execution is unavailable in this scope');
+    return new GitInspection(root, files, process, signal);
   }
+  routes.expose(gitRemote, {
+    async changes({ id, sessionId }, { signal }) {
+      return (await inspection(id, sessionId, signal)).changes();
+    },
+    async diff({ id, sessionId, path = '.' }, { signal }) {
+      return (await inspection(id, sessionId, signal)).diff(path);
+    },
+  });
 }
+
+const plugin: Plugin.Object = {
+  inject: ['harnessRoutes', 'harnessWorkspaces', 'harnessProfileScopes'],
+  apply: setup,
+};
+
+export default plugin;

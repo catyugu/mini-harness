@@ -29,6 +29,7 @@ export {
   type ModelBinding,
   type ModelCatalogPort,
   validateNativeMessage,
+  validateBoundRequest,
   imageInputError,
   prepareModelMessages,
 } from './shared/protocol.ts';

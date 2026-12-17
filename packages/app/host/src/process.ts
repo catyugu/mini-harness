@@ -3,7 +3,7 @@ import { closeSync, openSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Paths } from '@mini-harness/platform';
+import type { Paths } from '@mini-harness/environment';
 import { createConnection, createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { discover, registerInstance, type Control } from './instances.ts';
