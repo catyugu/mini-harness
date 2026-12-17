@@ -2,7 +2,12 @@ import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
-import { type LiveRecord, type RunTermination, type InboxEntry } from '../../shared/stream.ts';
+import {
+  recordIdentity,
+  type LiveRecord,
+  type RunTermination,
+  type InboxEntry,
+} from '../../shared/stream.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import {
   DisclosureRow,
@@ -14,13 +19,12 @@ import {
   ReferenceChip,
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
-import type { SessionState } from '../client.ts';
-import type { MessageFooterTarget } from '../client.ts';
+import type { MessageFooterTarget, SessionState } from '../client.ts';
 import type { RenderSlot, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
-import { createTimeline, recordIdentity, type ExecutionPart, type TurnPart } from './timeline.ts';
+import { createTimeline, type ExecutionPart, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;

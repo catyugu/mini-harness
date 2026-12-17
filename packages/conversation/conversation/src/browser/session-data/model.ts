@@ -1,17 +1,18 @@
 import type { Context } from '@mini-harness/cordis';
 import {
-  applySessionEvent,
+  createSessionReducer,
   isRunning,
   type SessionEvent,
   type SessionSnapshot,
 } from '../../shared/stream.ts';
 import { remoteCall, stream, RemoteError, wait } from '@mini-harness/transport/client';
-import { executionEndpoints as execution } from '../../shared/endpoints.ts';
-import { conversationEndpoints as conversation } from '../../shared/endpoints.ts';
+import {
+  executionEndpoints as execution,
+  conversationEndpoints as conversation,
+} from '../../shared/endpoints.ts';
 import type { RevisionTarget } from '../../index.ts';
-import type { DraftSubmission } from '../client.ts';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { ClientSession, SessionState } from '../client.ts';
+import type { ClientSession, DraftSubmission, SessionState } from '../client.ts';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
 export function createSession(ctx: Context, id: string, signal: AbortSignal): ClientSession {
@@ -59,16 +60,16 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
   const ready = new Promise<void>((resolve) => {
     void ctx.fiber
       .run(async () => {
-        let baseline = true;
+        let reduce: ReturnType<typeof createSessionReducer> | undefined;
         let retries = 0;
         while (!signal.aborted) {
           try {
-            if (baseline) {
+            if (!reduce) {
               const snapshot = await remoteCall(ctx, conversation.snapshot, { id }, signal);
               signal.throwIfAborted();
               accept(snapshot);
               resolve();
-              baseline = false;
+              reduce = createSessionReducer(snapshot);
             }
             const data = state.data;
             if (!data) throw new Error('Session subscription requires a snapshot');
@@ -88,13 +89,13 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
                 event.type !== 'snapshot' &&
                 (event.epoch !== current.epoch || event.sequence !== current.sequence + 1)
               ) {
-                baseline = true;
+                reduce = undefined;
                 break;
               }
-              accept(applySessionEvent(current, event), event);
+              accept(reduce(event), event);
               retries = 0;
             }
-            if (baseline) continue;
+            if (!reduce) continue;
             throw new RemoteError('network_error', 'Conversation event stream disconnected.', 0);
           } catch (error) {
             if (signal.aborted) break;

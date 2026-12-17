@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SessionReplay } from '../src/events.ts';
-import { applySessionEvent, type SessionEvent, type SessionSnapshot } from '../src/shared/stream.ts';
+import { createSessionReducer, type SessionEvent, type SessionSnapshot } from '../src/shared/stream.ts';
 
 function snapshot(replay: SessionReplay, partial = ''): Extract<SessionEvent, { type: 'snapshot' }> {
   return {
@@ -37,11 +37,16 @@ test('watchers preserve reentrant publication order and skip cancelled deliverie
     second: initial,
     joining: initial,
   };
+  const reducers = {
+    first: createSessionReducer(initial),
+    second: createSessionReducer(initial),
+    joining: createSessionReducer(initial),
+  };
   const seen = { first: [] as number[], second: [] as number[], joining: [] as number[] };
   const ended: string[] = [];
   const receive = (name: keyof typeof states, event: SessionEvent) => {
     seen[name].push(event.sequence);
-    states[name] = applySessionEvent(states[name], event);
+    states[name] = reducers[name](event);
   };
   const publish = (text: string) => {
     partial += text;
@@ -87,6 +92,7 @@ test('watchers preserve reentrant publication order and skip cancelled deliverie
     () => ended.push('second'),
   );
   states.second = { ...states.first };
+  reducers.second = createSessionReducer(states.second);
   publish(' first');
   assert.deepEqual(seen, { first: [0, 1, 2, 3, 4], second: [2, 3, 4], joining: [2, 3, 4] });
   for (const state of Object.values(states)) {
@@ -140,10 +146,12 @@ test('oversized events reach live mirrors and require a snapshot on reconnect', 
   const { type: _type, ...initial } = snapshot(replay);
   let live: SessionSnapshot = initial;
   let restored: SessionSnapshot = initial;
+  const online = createSessionReducer(initial);
+  const offline = createSessionReducer(initial);
   replay.watch(
     0,
     replay.epoch,
-    (event) => (live = applySessionEvent(live, event)),
+    (event) => (live = online(event)),
     () => snapshot(replay),
     () => {},
   );
@@ -154,7 +162,7 @@ test('oversized events reach live mirrors and require a snapshot on reconnect', 
   replay.watch(
     0,
     replay.epoch,
-    (event) => (restored = applySessionEvent(restored, event)),
+    (event) => (restored = offline(event)),
     () => {
       snapshots++;
       return { ...live, type: 'snapshot' };
@@ -184,7 +192,8 @@ test('a delivery commit replaces the pending input and appends history in one ev
       },
     ],
   };
-  const next = applySessionEvent(state, {
+  const apply = createSessionReducer(state);
+  const next = apply({
     type: 'branch',
     epoch: state.epoch,
     sequence: state.sequence + 1,
@@ -209,5 +218,23 @@ test('a delivery commit replaces the pending input and appends history in one ev
   assert.equal(next.timeline[0]?.id, 'delivered');
   assert.deepEqual(next.inputs, []);
   assert.equal(next.leafId, 'delivered');
-  assert.deepEqual(applySessionEvent(state, { ...next, type: 'snapshot' }), next);
+  const record = {
+    type: 'record',
+    plugin: 'notes',
+    instanceId: 'notes',
+    id: 'delivered',
+    title: 'First',
+    kind: 'note',
+  } as const;
+  const other = { ...record, instanceId: 'session:other/notes' };
+  const branch = { type: 'branch', epoch: state.epoch, summary: state.summary, leafId: next.leafId } as const;
+  const both = apply({ ...branch, sequence: 2, entries: [record, other] });
+  const edited = { ...record, title: 'Changed' };
+  assert.throws(() => apply({ ...branch, sequence: 4, entries: [edited] }), /gap/);
+  const changed = apply({ ...branch, sequence: 3, entries: [edited] });
+  assert.deepEqual(changed.timeline, [...next.timeline, other, edited]);
+  assert.deepEqual(both.timeline, [...next.timeline, record, other]);
+  assert.deepEqual(state.timeline, []);
+  assert.deepEqual(apply({ ...next, type: 'snapshot' }), next);
+  assert.deepEqual(apply({ ...branch, sequence: 2, entries: [edited] }).timeline, [...next.timeline, edited]);
 });

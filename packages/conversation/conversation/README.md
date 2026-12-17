@@ -32,4 +32,4 @@ A strategy calls `advance` before the first request and after each full response
 
 ## Browser mirror
 
-Use `SessionSnapshot` and `applySessionEvent` for the ordered stream at `/api/sessions/:id/events`. Delivery updates branch entries and `inputs` together. A sequence gap, expired epoch or branch replacement requires a snapshot. Use `/api/sessions/:id/branch-history` for independent historical reads. Add message or draft actions via `@catyugu/mini-harness/conversation/client`, as in [Session Helper](../../client/session-helper/README.md).
+Use `SessionSnapshot` and `createSessionReducer(snapshot)` for the ordered stream at `/api/sessions/:id/events`. Delivery updates branch entries and `inputs` together. A sequence gap, expired epoch or branch replacement requires a snapshot. Use `/api/sessions/:id/branch-history` for independent historical reads. Add message or draft actions via `@catyugu/mini-harness/conversation/client`, as in [Session Helper](../../client/session-helper/README.md).

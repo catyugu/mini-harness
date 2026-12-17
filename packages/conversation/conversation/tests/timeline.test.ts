@@ -111,6 +111,9 @@ test('timeline streaming, placement and branch updates retain committed group id
   const published = timeline.getSnapshot();
   source.set(state({ ...current, partial: current.partial + 'next token' }));
   assert.equal(timeline.getSnapshot(), published, 'text appends do not regroup even the active tail');
+  source.set(state(snapshot([...entries, user('user-100')])));
+  assert.equal(timeline.getSnapshot()[1], first, 'the first footer survives suffix commits');
+  assert.equal(reads, baseline, 'appending a delivery does not read earlier assistant messages');
   const record = {
     type: 'record' as const,
     id: 'checkpoint',

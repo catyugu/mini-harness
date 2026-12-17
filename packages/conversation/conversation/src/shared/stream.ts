@@ -120,11 +120,14 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
   }
 }
 
+export const recordIdentity = (record: LiveRecord) => JSON.stringify([record.instanceId, record.id]);
+export const entryIdentity = (entry: RunHistoryEntry) =>
+  entry.type === 'record' ? recordIdentity(entry) : entry.type + ':' + entry.id;
+
 /** Apply history entries in commit order; a new presentation replaces the same owned record. */
 export function mergeTimeline(timeline: Map<string, RunHistoryEntry>, entries: readonly RunHistoryEntry[]) {
   for (const entry of entries) {
-    const key =
-      entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
+    const key = entryIdentity(entry);
     timeline.delete(key);
     timeline.set(key, entry);
   }
@@ -146,48 +149,36 @@ export function runTermination(run: RunInfo): RunTermination | undefined {
   };
 }
 
-/** The protocol reducer is shared by every Session mirror; it makes no feature decisions. */
-export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): SessionSnapshot {
-  if (event.type === 'snapshot') {
-    const { type: _type, ...snapshot } = event;
-    return snapshot;
-  }
-  if (event.epoch !== state.epoch || event.sequence !== state.sequence + 1)
-    throw new Error('Conversation event sequence has a gap');
-  const { run: _run, ...withoutRun } = state;
-  const next: SessionSnapshot = {
-    ...('summary' in event
-      ? { ...withoutRun, summary: event.summary, ...(event.run ? { run: event.run } : {}) }
-      : state),
-    sequence: event.sequence,
-    epoch: event.epoch,
-    ...applyActivity(state, event),
+/** One disposable timeline per observer. Published arrays never participate in later writes. */
+export function createSessionReducer(state: SessionSnapshot) {
+  const timeline = mergeTimeline(new Map<string, RunHistoryEntry>(), state.timeline);
+  return (event: SessionEvent): SessionSnapshot => {
+    if (event.type === 'snapshot') {
+      const { type: _type, ...snapshot } = event;
+      timeline.clear();
+      mergeTimeline(timeline, snapshot.timeline);
+      return (state = snapshot);
+    }
+    if (event.epoch !== state.epoch || event.sequence !== state.sequence + 1)
+      throw new Error('Conversation event sequence has a gap');
+    const next = { ...state, ...applyActivity(state, event), sequence: event.sequence };
+    if ('summary' in event) {
+      next.summary = event.summary;
+      if (event.run) next.run = event.run;
+      else delete next.run;
+    }
+    if ('inputs' in event && event.inputs) next.inputs = event.inputs;
+    if (event.type === 'run') {
+      const termination = runTermination(event.run);
+      if (timeline.delete('termination:' + event.run.id) || termination) {
+        if (termination) mergeTimeline(timeline, [termination]);
+        next.timeline = [...timeline.values()];
+      }
+    } else if (event.type === 'branch') {
+      next.leafId = event.leafId;
+      if (event.selection) next.selection = event.selection;
+      if (event.entries.length) next.timeline = [...mergeTimeline(timeline, event.entries).values()];
+    }
+    return (state = next);
   };
-  switch (event.type) {
-    case 'inputs':
-      return { ...next, inputs: event.inputs };
-    case 'run': {
-      const run = event.run;
-      const timeline = state.timeline.filter((entry) => entry.type !== 'termination' || entry.id !== run.id);
-      const termination = runTermination(run);
-      if (termination) timeline.push(termination);
-      return { ...next, timeline };
-    }
-    case 'branch': {
-      return {
-        ...next,
-        leafId: event.leafId,
-        timeline: [
-          ...mergeTimeline(new Map<string, RunHistoryEntry>(), [
-            ...state.timeline,
-            ...event.entries,
-          ]).values(),
-        ],
-        ...(event.inputs === undefined ? {} : { inputs: event.inputs }),
-        ...(event.selection ? { selection: event.selection } : {}),
-      };
-    }
-    default:
-      return next;
-  }
 }

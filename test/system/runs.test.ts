@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { applySessionEvent, type SessionEvent } from '@mini-harness/conversation/stream';
+import { createSessionReducer, type SessionEvent } from '@mini-harness/conversation/stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 function sessionLogFile(home: string, id: string) {
@@ -475,6 +475,7 @@ test('a Session subscription spans runs and Profile refreshes, then resets after
   const others = await Promise.all(Array.from({ length: 34 }, () => ctx.harnessSessions.create()));
   const events: SessionEvent[] = [];
   let mirror = execution.snapshot(id);
+  const apply = createSessionReducer(mirror);
   let closed = false;
   const stop = execution.watch(
     id,
@@ -483,7 +484,7 @@ test('a Session subscription spans runs and Profile refreshes, then resets after
     (event) => {
       events.push(event);
       const before = mirror.inputs;
-      mirror = applySessionEvent(mirror, event);
+      mirror = apply(event);
       if (event.type === 'branch') {
         for (const entry of event.entries) {
           if (entry.type !== 'message' || entry.role !== 'user' || !entry.messageId) continue;
