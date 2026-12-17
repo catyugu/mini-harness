@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto';
-import { readFile, realpath } from 'node:fs/promises';
+import { open, readFile, realpath } from 'node:fs/promises';
 import { dirname, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ToolResult } from '@mini-harness/tools';
 
 interface Navigation {
+  children: Record<string, string[]>;
+  links: Record<string, string[]>;
   modules: Record<string, string[]>;
   activations: string[];
   pages: Record<string, string>;
-  documents: Record<string, { hash: string; links: string[] }>;
+  documents: Record<string, { hash: string; links: string[]; title?: string }>;
   definitions: Record<string, number[]>;
   spans: { entry: string; file: string; start: number; end: number; hash: string }[];
 }
@@ -39,7 +41,28 @@ function page(text: string, number: number, address: string, zh: boolean) {
   return result((zh ? '无此段落：' : 'Unknown page: ') + address, 'error');
 }
 
-export async function lookup(input: string, preference: unknown, signal: AbortSignal): Promise<ToolResult> {
+// Recheck the installed file on each call. Never retain a failed read or the caller's signal.
+function installed<T>(parse: (text: string) => T) {
+  let cached: { revision: string; value: T } | undefined;
+  return async (path: string, signal: AbortSignal) => {
+    await using file = await open(path);
+    const { dev, ino, size, mtimeNs, ctimeNs } = await file.stat({ bigint: true });
+    signal.throwIfAborted();
+    const revision = [dev, ino, size, mtimeNs, ctimeNs].join('/');
+    if (cached?.revision !== revision)
+      cached = { revision, value: parse(await file.readFile({ encoding: 'utf8', signal })) };
+    return cached.value;
+  };
+}
+
+const readIndex = installed<Navigation>(JSON.parse);
+const readManifest = installed(JSON.parse);
+
+export async function lookup(
+  input: string,
+  preference: 'en' | 'zh' | undefined,
+  signal: AbortSignal,
+): Promise<ToolResult> {
   signal.throwIfAborted();
   const match = /^(?:(zh|en)(?:\/|$))?([^#]*)(?:#([1-9]\d*))?$/.exec(input);
   const language = match?.[1] ?? preference;
@@ -51,36 +74,33 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
 
   try {
     const root = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')));
-    async function read(file: string) {
+    async function trusted(file: string) {
       if (posix.normalize(file) !== file || /[\\:]|^\//.test(file)) throw new Error('Invalid file');
       const absolute = resolve(root, file);
       if (!absolute.startsWith(root + sep) || (await realpath(absolute)) !== absolute)
         throw new Error('Untrusted package file');
-      return readFile(absolute, { encoding: 'utf8', signal });
+      return absolute;
     }
-    const manifest = JSON.parse(await read('package.json'));
-    const index: Navigation = JSON.parse(await read('docs/reference/index.json'));
+    async function read(file: string) {
+      return readFile(await trusted(file), { encoding: 'utf8', signal });
+    }
+    const manifest = await readManifest(await trusted('package.json'), signal);
+    const index = await readIndex(await trusted('docs/reference/index.json'), signal);
+    signal.throwIfAborted();
     const { modules, definitions, pages, spans, documents } = index;
-    const names = [
-      ...Object.keys(pages),
-      ...Object.keys(modules).map((name) => 'modules/' + name),
-      ...Object.keys(definitions),
-    ];
-    const children = new Set<string>();
-    const prefix = path ? path + '/' : '';
-    for (const key of names) {
-      if (!key.startsWith(prefix)) continue;
-      const part = key.slice(prefix.length).split('/')[0];
-      if (part) children.add(path === 'events' ? key : prefix + part);
-    }
+    const children = own(index.children, path) ?? [];
     const version = manifest.name + '@' + manifest.version;
     if (!path && !match[1] && !match[3])
       return result(
         [
           version,
           'English: en  |  简体中文：zh',
-          'en/cookbook/adding-a-tool  |  zh/cookbook/adding-a-tool',
-          [...children].sort().join(' · '),
+          ...Object.entries(pages).flatMap(([key, file]) => {
+            const title = documents[file]?.title;
+            const chinese = documents[file.replace(/\.md$/, '.zh.md')]?.title;
+            return title && chinese ? [title + ': en/' + key + '  |  ' + chinese + '：zh/' + key] : [];
+          }),
+          children.join(' · '),
         ].join('\n'),
       );
 
@@ -88,10 +108,10 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
     const conditions = own(modules, module);
     const file = own(pages, path);
     const ids = own(definitions, path);
-    if (!conditions && !file && !ids && !children.size) {
+    if (!conditions && !file && !ids && !children.length) {
       let parent = path;
       do parent = posix.dirname(parent);
-      while (parent !== '.' && !names.some((key) => key === parent || key.startsWith(parent + '/')));
+      while (parent !== '.' && !Object.hasOwn(index.children, parent));
       return result(
         (zh ? '未知条目。请查看：' : 'Unknown entry. Open: ') + address(parent === '.' ? '' : parent),
         'error',
@@ -111,13 +131,8 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
     }
     if (conditions) {
       output.push(describe(module));
-      // An augmentation-only entry can expose services or slots without
-      // exporting a named symbol of its own.
-      for (const [key, ids] of Object.entries(definitions)) {
-        if (!key.startsWith('modules/') && ids.some((id) => spans[id]!.entry === './' + module))
-          links.add(key);
-      }
-      if (conditions.includes('types') && !children.size && !links.size)
+      for (const key of own(index.links, module) ?? []) links.add(key);
+      if (conditions.includes('types') && !children.length && !links.size)
         output.push(zh ? '无具名导出。' : 'No named exports.');
     }
     if (path.startsWith('slots/') && ids) output.push(zh ? '浏览器插槽' : 'Browser slot');
@@ -158,7 +173,7 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
         if (key !== path && own(definitions, key)) links.add(key);
       }
     }
-    for (const child of [...children].sort()) links.add(child);
+    for (const child of children) links.add(child);
     if (links.size) output.push([...links].map(address).join('\n'));
     return page(output.join('\n\n'), Number(match[3] ?? 1), address(path), zh);
   } catch {

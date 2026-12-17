@@ -46,7 +46,7 @@ export interface SessionPersistence {
   list(): readonly SessionSnapshot[];
   stat(id: string): SessionSnapshot | undefined;
   /** Publish the complete snapshot if absent, checking parent generation and workspace at commit. */
-  create(input: SessionSnapshotInput): SessionSnapshot | undefined;
+  create(input: SessionSnapshotInput): Promise<SessionSnapshot | undefined>;
   /** An automatic title must not supersede a manual one, including a concurrent edit. */
   rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot;
   open(session: SessionSnapshot): SessionReader;

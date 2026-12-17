@@ -25,7 +25,7 @@ import { observeModel, recordModelRequests } from './model-requests.ts';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
 import type { PrepareDelivery, RunExecutionInput } from './execution-api.ts';
-import { prepareModelMessages, imageInputError } from '@mini-harness/llm';
+import { prepareModelMessages, imageInputError, modelOptions } from '@mini-harness/llm';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */
 export interface RequestPreparation extends StepContext {
@@ -116,10 +116,10 @@ async function runAgent(
     const hooks = ctx.events.listeners('runs/prepare-input', scopeTarget(ctx));
     const content = await applyTransforms(hooks, initial, context);
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
-    if (item.imageCount > content.filter((part) => part.type === 'image').length)
-      return 'Input media provider is unavailable';
-    if (hooks.length) {
-      const reason = imageInputError(capabilities, content.filter((part) => part.type === 'image').length);
+    const images = content.filter((part) => part.type === 'image').length;
+    if (item.imageCount > images) return 'Input media provider is unavailable';
+    if (images > item.imageCount) {
+      const reason = imageInputError(capabilities, images);
       if (reason !== undefined) return reason;
     }
     signal.throwIfAborted();
@@ -132,11 +132,8 @@ async function runAgent(
       prepare,
       selectEvents: (events) => {
         signal.throwIfAborted();
-        const requested: ModelOptions = {};
-        for (const event of events) {
-          if (event.model !== undefined) requested.model = event.model;
-          if (event.thinkingLevel !== undefined) requested.thinkingLevel = event.thinkingLevel;
-        }
+        const requested = modelOptions(events);
+        if (typeof requested === 'string') throw new DomainError('invalid_input', requested);
         const selected = selectInput(ctx, requested, transcriptSelection(log));
         if (typeof selected === 'string') throw new DomainError('invalid_input', selected);
         const { binding, ...settings } = selected;

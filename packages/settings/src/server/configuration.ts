@@ -1,5 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import { contain, filterKeys } from '@mini-harness/cosmokit';
+import { filterKeys } from '@mini-harness/cosmokit';
 import { assertData } from '@mini-harness/cordis-include/profile';
 import { configurationFields } from '@mini-harness/platform/config';
 import { entryAddress } from '@mini-harness/scopes';
@@ -17,28 +17,18 @@ function owner(ctx: Context, id: string, target: ConfigTarget) {
   const entry = ctx.harnessLoader.get(id);
   if (!entry?.module?.plugin?.Config)
     throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
-  const schema = entry.module.plugin.Config;
-  const jsonSchema: unknown = 'jsonSchema' in schema ? schema.jsonSchema : undefined;
-  const publicFields = configurationFields(jsonSchema);
-  if (!publicFields.length) throw new DomainError('not_found', 'Plugin has no public configuration');
-  if (
-    jsonSchema &&
-    typeof jsonSchema === 'object' &&
-    'x-config-target' in jsonSchema &&
-    jsonSchema['x-config-target'] !== target
-  )
-    throw new DomainError(
-      'invalid_input',
-      'Configuration belongs to ' + String(jsonSchema['x-config-target']),
-    );
+  const fields = configurationFields(entry.module.plugin.Config);
+  if (!fields?.publicFields.size) throw new DomainError('not_found', 'Plugin has no public configuration');
+  if (fields.target && fields.target !== target)
+    throw new DomainError('invalid_input', 'Configuration belongs to ' + fields.target);
   const sourceId = entry.fiber ? entryAddress(entry.fiber).path.at(-1)! : entry.options.id.split('/').at(-1)!;
-  return { entry, sourceId, publicFields, editableFields: configurationFields(jsonSchema, true) };
+  const editableFields = new Set<string>();
+  for (const [name, field] of fields.publicFields) if (field['x-editable'] === true) editableFields.add(name);
+  return { entry, sourceId, publicFields: fields.publicFields, editableFields };
 }
 
-const select = (value: unknown, fields: readonly string[]) => {
-  const source = record(value);
-  return filterKeys(source, (key) => fields.includes(key));
-};
+const select = (value: unknown, fields: Pick<ReadonlySet<string>, 'has'>) =>
+  filterKeys(record(value), (key) => fields.has(key));
 
 export function readConfiguration(
   ctx: Context,
@@ -59,19 +49,19 @@ export function readConfiguration(
   let reason: ConfigSnapshot['reason'];
   if (!active) reason = { code: 'owner_unavailable' };
   else if (!state.editable) reason = { code: 'readonly', ...(state.reason ? { detail: state.reason } : {}) };
-  else if (!editableFields.length) reason = { code: 'readonly' };
+  else if (!editableFields.size) reason = { code: 'readonly' };
   return {
     config: select(active ? entry.fiber!.effectiveConfig : state.config, publicFields),
     inherited,
     override:
-      state.override === null || isJsExpr(state.override) ? null : select(state.override, publicFields),
+      state.override === null || isJsExpr(state.override) ? null : select(state.override, editableFields),
     version: state.version,
-    editable: active && state.editable && editableFields.length > 0,
+    editable: !reason,
     ...(reason ? { reason } : {}),
   };
 }
 
-/** Public edits replace the public subset while private source fields stay untouched. */
+/** Only the editable override is round-tripped. Private and read-only source values stay in the Profile. */
 export async function saveConfiguration(
   ctx: Context,
   id: string,
@@ -82,25 +72,22 @@ export async function saveConfiguration(
 ): Promise<ConfigSnapshot> {
   const { entry, sourceId, editableFields } = owner(ctx, id, target);
   if (!entry.active || !entry.fiber) throw new DomainError('unavailable', 'Configuration owner is inactive');
-  if (!editableFields.length) throw new DomainError('conflict', 'Configuration is read-only');
+  if (!editableFields.size) throw new DomainError('conflict', 'Configuration is read-only');
   if (config !== null) {
     assertData(config);
-    if (!contain(editableFields, Object.keys(config)))
+    if (Object.keys(config).some((key) => !editableFields.has(key)))
       throw new DomainError('invalid_input', 'Configuration contains private or read-only fields');
   }
   const source = ctx.harnessProfile.configuration(sourceId, target);
   const current = isJsExpr(source.config) ? record(entry.fiber.effectiveConfig) : record(source.config);
-  const restoreRow = config === null && contain(editableFields, Object.keys(current));
+  const restoreRow = config === null && Object.keys(current).every((key) => editableFields.has(key));
   await ctx.harnessProfile.editConfig(
     sourceId,
     (raw) => {
       if (isJsExpr(raw))
         throw new DomainError('conflict', 'Edit the configuration expression in its source file');
-      const next = filterKeys(record(raw), (key) => !editableFields.includes(key));
-      const values =
-        config === null
-          ? select(ctx.harnessProfile.configuration(sourceId, target).inherited, editableFields)
-          : config;
+      const next = filterKeys(record(raw), (key) => !editableFields.has(key));
+      const values = config === null ? select(source.inherited, editableFields) : config;
       Object.assign(next, values);
       // Validate the complete candidate, including private values, in the Loader transaction.
       try {

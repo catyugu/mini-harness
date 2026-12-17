@@ -35,7 +35,7 @@ function entry(storage: SessionPersistence, snapshot: SessionSnapshot) {
   using reader = storage.open(snapshot);
   return reader.entry(1);
 }
-function fixture(t: test.TestContext, entries: SessionEntry[] = []) {
+async function fixture(t: test.TestContext, entries: SessionEntry[] = []) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-session-fs-'));
   const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
   mkdirSync(paths.home);
@@ -51,7 +51,7 @@ function fixture(t: test.TestContext, entries: SessionEntry[] = []) {
   };
   const file = join(paths.home, 'sessions', 'unbound', session.id + '.jsonl');
   const persistence = new SessionFS(paths);
-  const snapshot = persistence.create({ record: session, owner: undefined, entries })!;
+  const snapshot = (await persistence.create({ record: session, owner: undefined, entries }))!;
   const open = () => persistence.openWriter(snapshot, () => {});
   return { paths, file, session, snapshot, persistence, open };
 }
@@ -66,9 +66,12 @@ const first: SessionEntry<string> = {
   timestamp: '2026-12-06T00:01:00.000Z',
 };
 
-test('recovery repairs only an unacknowledged tail and rejects damage to the committed prefix', (t) => {
-  const { paths, file, snapshot, persistence, open } = fixture(t, [first]);
-  assert.equal(persistence.create({ record: snapshot.record, owner: undefined, entries: [] }), undefined);
+test('recovery repairs only an unacknowledged tail and rejects damage to the committed prefix', async (t) => {
+  const { paths, file, snapshot, persistence, open } = await fixture(t, [first]);
+  assert.equal(
+    await persistence.create({ record: snapshot.record, owner: undefined, entries: [] }),
+    undefined,
+  );
   assert.deepEqual(read(persistence, snapshot), [first]);
   const original = readFileSync(file);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
@@ -103,8 +106,8 @@ test('recovery repairs only an unacknowledged tail and rejects damage to the com
   }
 });
 
-test('unsupported versions, corrupt records and checksum changes fail closed', (t) => {
-  const { paths, file, session, snapshot } = fixture(t, [first]);
+test('unsupported versions, corrupt records and checksum changes fail closed', async (t) => {
+  const { paths, file, session, snapshot } = await fixture(t, [first]);
   const original = readFileSync(file, 'utf8');
   const restored = new SessionFS(paths);
   for (const text of [original + '{"invalid":true}\n', original.replace('acknowledged', 'tampered')]) {
@@ -120,8 +123,8 @@ test('unsupported versions, corrupt records and checksum changes fail closed', (
   assert.equal(readFileSync(file, 'utf8'), old);
 });
 
-test('external writes and same-size file replacements are rejected for indexed history', (t) => {
-  const { file, snapshot, persistence, open } = fixture(t);
+test('external writes and same-size file replacements are rejected for indexed history', async (t) => {
+  const { file, snapshot, persistence, open } = await fixture(t);
   const writer = open();
   try {
     using before = persistence.open(snapshot);
@@ -149,7 +152,7 @@ test('external writes and same-size file replacements are rejected for indexed h
 });
 
 test('history remains absent until written; deletion rejects links outside managed storage', async (t) => {
-  const { file, snapshot, persistence, open } = fixture(t);
+  const { file, snapshot, persistence, open } = await fixture(t);
   assert.deepEqual(read(persistence, snapshot), []);
   assert.equal(existsSync(file), false);
   const held = open();
@@ -170,19 +173,21 @@ test('history remains absent until written; deletion rejects links outside manag
   assert.equal(existsSync(file), false);
   // Reuse even the timestamp. Identity must not confer authority over the new generation.
   const input = { record: snapshot.record, owner: undefined, entries: [] };
-  const current = persistence.create(input)!;
+  const current = (await persistence.create(input))!;
   assert.notEqual(current.generation, snapshot.generation);
   assert.throws(() => open(), { code: 'conflict' });
   assert.throws(() => persistence.open(snapshot), { code: 'conflict' });
   assert.throws(() => persistence.rename(snapshot, snapshot.record), { code: 'conflict' });
   const child = { ...snapshot.record, id: randomUUID(), ownerId: snapshot.record.id };
-  assert.throws(() => persistence.create({ ...input, record: child, owner: snapshot }), { code: 'conflict' });
+  await assert.rejects(persistence.create({ ...input, record: child, owner: snapshot }), {
+    code: 'conflict',
+  });
   await assert.rejects(persistence.remove([snapshot], noScopes), { code: 'conflict' });
   assert.deepEqual(persistence.stat(snapshot.record.id), current);
 });
 
 test('v3 rows keep their generation and unpublished resources recover without migrating history', async (t) => {
-  const { session, paths, file } = fixture(t, [first]);
+  const { session, paths, file } = await fixture(t, [first]);
   const catalog = join(paths.home, 'sessions.json');
   const original = readFileSync(file);
   const pending = { id: randomUUID(), workspaceId: null };

@@ -33,6 +33,7 @@ export function Choices({ choose }: { choose(id: string): void }) {
 - `Button` 支持 `primary`、`ghost`、`outline` 和 `toolbar`。纯图标操作必须有翻译后的 `label`。保留原生焦点和表单语义。操作用 `Icon`，文件实体用 `FileTypeIcon`。
 - `Menu` 处理锚定展示、键盘导航和焦点归还。由调用方提供展开状态、选项和选择操作。`MenuSurface` 仅提供外观。受控的分组面板使用 `SegmentedControl`。
 - `Modal` 使用原生对话框层。提供 `open`、`onClose` 和可选的 `data-modal-autofocus`。`headless` 可以替换内容而保留模态行为。`DisclosureRow` 仅在展开时挂载正文。
+- 受控设置列表使用 `ChoiceField`。自定义触发按钮时，将 `useListbox()` 返回的 `menu` 展开到 `Menu` 上，将 `trigger` 展开到触发按钮上。
 - `ConfigField` 和 `SettingsForm` 展示[界面运行时](../ui-runtime/README.zh.md)提供的受控值和命令。草稿和事务归注册项管理，不归字段管理。
 
 ## 渲染内容

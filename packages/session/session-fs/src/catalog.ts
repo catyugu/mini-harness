@@ -2,7 +2,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson, syncDirectory, writeJson } from '@mini-harness/platform/json';
-import { withLease } from '@mini-harness/platform/lease';
+import { acquireLease, tryLease, withLease } from '@mini-harness/platform/lease';
 import {
   SessionCommitError,
   sessionIdPattern,
@@ -54,7 +54,10 @@ function decode({ version, sessions, pendingCleanup = [] }: Catalog) {
 
 export type State = ReturnType<typeof decode>;
 
-export function current({ published }: State, { record, generation }: SessionSnapshot) {
+export function current(
+  published: ReadonlyMap<string, SessionSnapshot>,
+  { record, generation }: SessionSnapshot,
+) {
   const stored = published.get(record.id);
   if (!stored || stored.generation !== generation)
     throw new DomainError('conflict', 'Conversation changed before the operation');
@@ -89,32 +92,52 @@ export class SessionDirectory {
     return this.cached.state;
   }
 
+  /** An atomic replacement publishes a complete version. No lease is needed to observe it. */
+  get published(): ReadonlyMap<string, SessionSnapshot> {
+    return this.load().published;
+  }
+
+  get pending(): ReadonlyMap<string, Identity> {
+    return this.load().unpublished;
+  }
+
+  /** Pin membership only when it must remain stable while acquiring another resource. */
   read<T>(inspect: (state: State) => T): T {
     return withLease(this.file + '.lock', () => inspect(this.load()), 'shared');
   }
 
-  /** Mutate a private draft; returning undefined leaves the current catalog untouched. */
   update<T>(change: (state: State) => T): T {
-    return withLease(this.file + '.lock', () => {
-      const before = this.load();
-      const published = new Map(before.published);
-      const unpublished = new Map(before.unpublished);
-      const result = change({ published, unpublished });
-      if (result !== undefined) {
-        const next: Catalog = {
-          version: 3,
-          sessions: [...published.values()].map(({ record, generation }) => ({ ...record, generation })),
-        };
-        if (unpublished.size) next.pendingCleanup = [...unpublished.values()];
-        try {
-          writeJson(this.file, next);
-          delete this.cached;
-          syncDirectory(this.home);
-        } catch (cause) {
-          throw new SessionCommitError(cause);
-        }
+    return withLease(this.file + '.lock', () => this.commit(change));
+  }
+
+  /** Membership changes can wait for another Host's flush without blocking the event loop. */
+  async publish<T>(change: (state: State) => T): Promise<T> {
+    const file = this.file + '.lock';
+    using lease = tryLease(file) ?? (await acquireLease(file, 2000));
+    if (!lease) throw new DomainError('conflict', 'Conversation catalog is busy; retry the change');
+    return this.commit(change);
+  }
+
+  /** Run exactly once, under the exclusive lease. Undefined leaves the catalog untouched. */
+  private commit<T>(change: (state: State) => T): T {
+    const before = this.load();
+    const published = new Map(before.published);
+    const unpublished = new Map(before.unpublished);
+    const result = change({ published, unpublished });
+    if (result !== undefined) {
+      const next: Catalog = {
+        version: 3,
+        sessions: [...published.values()].map(({ record, generation }) => ({ ...record, generation })),
+      };
+      if (unpublished.size) next.pendingCleanup = [...unpublished.values()];
+      try {
+        writeJson(this.file, next);
+        delete this.cached;
+        syncDirectory(this.home);
+      } catch (cause) {
+        throw new SessionCommitError(cause);
       }
-      return result;
-    });
+    }
+    return result;
   }
 }

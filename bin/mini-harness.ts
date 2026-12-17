@@ -9,13 +9,18 @@ import {
   type CliDeclaration,
   type CliValues,
 } from '@mini-harness/profile';
-import { checkRequiredDeclarations, exportProfile, profileSchema } from '@mini-harness/cordis-include';
+import {
+  checkRequiredDeclarations,
+  exportProfile,
+  isProfileName,
+  profileSchema,
+} from '@mini-harness/cordis-include';
 import { accessSync, constants, readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { getPaths, ensurePaths, profileDirectory } from '@mini-harness/platform/paths';
+import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 
 const executable = fileURLToPath(import.meta.url);
 const launcherHelp = `mini-harness — minimal native agent harness
@@ -80,7 +85,7 @@ function parse(argv: string[]): Invocation {
     };
   }
   if (profile.startsWith('-') || profile === 'plugin') usage('An explicit Profile is required');
-  profileDirectory(profile, getPaths());
+  if (!isProfileName(profile)) usage('Invalid Profile name: ' + profile);
   if (rest[0] === 'plugin') {
     const args = rest.slice(1);
     if (!args.length) usage('Profile plugin requires npm arguments');
@@ -136,7 +141,7 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
     ['V', 'launcher'],
   ]);
   const declarations: CliDeclaration[] = [];
-  for await (const { url, cli } of cliModules(inspected, profile, paths, patches)) {
+  for await (const { url, cli } of cliModules(inspected)) {
     const invalid = () => new Error('Invalid CLI declaration: ' + url);
     if (
       !record(cli) ||

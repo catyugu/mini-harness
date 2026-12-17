@@ -5,12 +5,10 @@ import { remoteCall } from '@mini-harness/transport/client';
 import type { Context } from '@mini-harness/cordis';
 import type { PluginMetadata } from '../index.ts';
 import { patchSettings } from '@mini-harness/settings';
-import { RemoteStore } from '@mini-harness/ui-runtime';
-import { createNotifier } from '@mini-harness/ui-runtime';
+import { createNotifier, RemoteStore } from '@mini-harness/ui-runtime';
 import { Button, Icon, Menu, StateDot, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 
-type PendingToggle = { id: string; enabled: boolean };
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
   if (!value) return '';
@@ -104,21 +102,21 @@ function Toggle({
   plugin: PluginMetadata;
   title: string;
   signal: AbortSignal;
-  pending: PendingToggle | undefined;
-  setEnabled(id: string, enabled: boolean, signal: AbortSignal): Promise<Outcome>;
+  pending: string | undefined;
+  setEnabled(id: string, enabled: boolean): Promise<Outcome>;
   outcome(message: Outcome): void;
 }) {
   return (
     <Switch
       label={title}
-      aria-busy={pending?.id === plugin.id || undefined}
+      aria-busy={pending === plugin.id || undefined}
       disabled={Boolean(pending)}
       data-plugin-toggle={plugin.id}
-      checked={pending?.id === plugin.id ? pending.enabled : plugin.state !== 'disabled'}
+      checked={plugin.state !== 'disabled'}
       onChange={async (checked) => {
         if (signal.aborted) return;
         outcome(null);
-        const message = await setEnabled(plugin.id, checked, signal);
+        const message = await setEnabled(plugin.id, checked);
         if (!signal.aborted) outcome(message);
       }}
     />
@@ -132,22 +130,22 @@ export const setup = async (ctx: Context) => {
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
   const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  let pending: PendingToggle | undefined;
+  let pending: string | undefined;
   const controls = {
     getSnapshot: () => pending,
     subscribe: notifications.subscribe,
   };
-  function publish(next?: PendingToggle) {
+  function publish(next?: string) {
     pending = next;
     notifications.notify();
   }
-  async function setEnabled(id: string, enabled: boolean, signal: AbortSignal): Promise<Outcome> {
+  async function setEnabled(id: string, enabled: boolean): Promise<Outcome> {
     if (pending) return null;
-    publish({ id, enabled });
+    publish(id);
     try {
       // Runtime IDs include group ancestors; Profile patches address globally unique source IDs.
       const sourceId = id.split('/').at(-1)!;
-      await remoteCall(ctx, patchSettings, { patches: [{ id: sourceId, disabled: !enabled }] }, signal);
+      await remoteCall(ctx, patchSettings, { patches: [{ id: sourceId, disabled: !enabled }] });
       try {
         await Promise.all([browserProfile.refresh(), plugins.refresh()]);
         const failed = browserProfile.failures.getSnapshot();

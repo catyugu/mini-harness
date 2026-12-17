@@ -591,7 +591,26 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(page.getByRole('switch', { name: 'Approval', exact: true })).toHaveCount(0);
   await terminal.click();
   await expect(terminal).not.toBeChecked();
-  await terminal.click();
+  const gate = Promise.withResolvers<void>();
+  await page.route(
+    host.url + '/api/settings',
+    async (route) => {
+      await gate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await terminal.click();
+    await expect(terminal).toHaveAttribute('aria-busy', 'true');
+    await expect(terminal).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(terminal).toBeHidden();
+  } finally {
+    gate.resolve();
+  }
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Built-in plugins').click();
   await expect(terminal).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(approvalButton()).toBeEnabled();

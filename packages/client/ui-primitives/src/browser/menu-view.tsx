@@ -3,6 +3,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
@@ -23,6 +24,24 @@ export interface MenuItem {
   description?: string;
   disabled?: boolean;
   danger?: boolean;
+}
+
+export function useListbox() {
+  const [open, setOpen] = useState(false);
+  return {
+    menu: { open, onClose: () => setOpen(false), autoFocus: true, role: 'listbox' as const },
+    trigger: {
+      'aria-haspopup': 'listbox' as const,
+      'aria-expanded': open,
+      onClick: () => setOpen(!open),
+      onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          setOpen(true);
+        }
+      },
+    },
+  };
 }
 
 export function Menu({

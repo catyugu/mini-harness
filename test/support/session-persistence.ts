@@ -41,7 +41,7 @@ export class MemorySessionPersistence implements SessionPersistence {
     return stored;
   }
 
-  create({ record, entries, owner, source }: SessionSnapshotInput) {
+  async create({ record, entries, owner, source }: SessionSnapshotInput) {
     if (this.pending.has(record.id)) conflict();
     if (this.stat(record.id)) return;
     if (

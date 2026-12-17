@@ -6,9 +6,9 @@ English | [中文](README.zh.md)
 
 ## Editing one Entry
 
-In `Config`, mark public properties `x-public: true` and editable ones `x-editable: true`. `publicConfigSchema` marks all properties of an explicitly public object with both flags. Never put secrets there.
+Without `x-config-target`, the browser defaults to `profile`, but callers may request `home`. Declaring a target restricts reads and writes to that layer.
 
-- `GET /api/settings/plugins/:id` selects `profile` or `home`. Distinguish evaluated `config`, effective `inherited` without this override (possibly null), authored `override`, `version`, `editable` and the optional `reason`. A higher layer or inactive owner may prevent edits.
+- `GET /api/settings/plugins/:id` selects `profile` or `home`. Distinguish evaluated `config`, effective `inherited` without this override (possibly null), editable fields in the authored `override`, `version`, `editable` and the optional `reason`. A higher layer or inactive owner may prevent edits.
 - `PUT` submits the version and complete editable subset. Omitted editable fields are removed; private and read-only fields survive. `DELETE` uses the version to remove the override and restore inheritance. Both check the Entry version, reconcile and persist in one transaction. Failed activation or persistence rolls back the runtime.
 - `PATCH /api/settings` changes composition, not individual fields.
 

@@ -16,7 +16,7 @@ mini-harness docs-example plugin add ./mini-harness-task-notes-1.0.0.tgz
       name: mini-harness-task-notes/host
 ```
 
-保留条目 ID `task-notes`，[Host](src/plugin.ts)用它标识记录的所有者。启动 `mini-harness docs-example`，选择支持工具调用的模型，请它执行 `save_task_note`。在“设置 → 任务笔记”中修改标签，然后再保存一条笔记。空白标签会被拒绝。已有记录保留保存时的标题。
+[Host](src/plugin.ts)和[视图](src/web.tsx)从条目 ID 取得记录归属。首次挂载前可自选 ID，改名后按新所有者处理。启动 `mini-harness docs-example`，选择支持工具调用的模型，请它执行 `save_task_note`。在“设置 → 任务笔记”中修改标签，然后再保存一条笔记。空白标签会被拒绝。已有记录保留保存时的标题。
 
 ## 追踪数据
 

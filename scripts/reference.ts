@@ -192,16 +192,27 @@ export function writeReference(directory: string) {
     addresses.set(file, key);
     if (file.endsWith('.md')) addresses.set(file.replace(/\.md$/, '.zh.md'), key);
   }
-  const documents: Record<string, { hash: string; links: string[] }> = Object.create(null);
+  const symbols = new Map<string, string>();
+  for (const key of Object.keys(definitions)) {
+    const name = key.slice(key.lastIndexOf('/') + 1);
+    symbols.set(name, symbols.has(name) ? '' : key);
+  }
+  const documents: Record<string, { hash: string; links: string[]; title?: string }> = Object.create(null);
   for (const [file, key] of addresses) {
     const body = readFileSync(join(root, file), 'utf8');
     const links = new Set<string>();
+    let title: string | undefined;
     if (file.endsWith('.md')) {
       marked.walkTokens(marked.lexer(body), (token) => {
+        if (key.startsWith('cookbook/') && token.type === 'heading' && token.depth === 1) title = token.text;
         if (token.type === 'codespan') {
           const address = token.text.replace(/^(?:en|zh)\//, '');
           if (definitions[address] || (address.startsWith('modules/') && modules[address.slice(8)]))
             links.add(address);
+          else {
+            const symbol = symbols.get(address);
+            if (symbol) links.add(symbol);
+          }
         }
         if (token.type !== 'link' && token.type !== 'image') return;
         const [path] = token.href.split('#');
@@ -211,12 +222,34 @@ export function writeReference(directory: string) {
         if (target !== key) links.add(target);
       });
     }
-    documents[file] = { hash: digest(body), links: [...links] };
+    documents[file] = { hash: digest(body), links: [...links], ...(title ? { title } : {}) };
+  }
+  // Materialize directory listings and augmentation links once for this release.
+  const children: Record<string, string[]> = Object.create(null);
+  const links: Record<string, string[]> = Object.create(null);
+  const names = [
+    ...Object.keys(pages),
+    ...Object.keys(modules).map((id) => 'modules/' + id),
+    ...Object.keys(definitions),
+  ];
+  for (const key of names) {
+    let parent = '';
+    for (const part of key.split('/')) {
+      const child = parent ? parent + '/' + part : part;
+      (children[parent] ??= []).push(parent === 'events' ? key : child);
+      parent = child;
+    }
+    children[key] ??= [];
+  }
+  for (const key of Object.keys(children)) children[key] = [...new Set(children[key])].sort();
+  for (const [key, ids] of Object.entries(definitions)) {
+    if (key.startsWith('modules/')) continue;
+    for (const entry of new Set(ids.map((id) => spans[id]!.entry.slice(2)))) (links[entry] ??= []).push(key);
   }
   const output = join(root, 'docs/reference');
   mkdirSync(output, { recursive: true });
   writeFileSync(
     join(output, 'index.json'),
-    JSON.stringify({ modules, activations, definitions, spans, pages, documents }) + '\n',
+    JSON.stringify({ modules, activations, definitions, spans, pages, documents, children, links }) + '\n',
   );
 }

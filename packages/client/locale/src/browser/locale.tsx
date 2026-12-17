@@ -1,14 +1,18 @@
 import { Service, type Context } from '@mini-harness/cordis';
-import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
+import {
+  browserPluginId,
+  clientConfig,
+  SettingsFormModel,
+  settingsTextField,
+} from '@mini-harness/ui-runtime';
 import { LocaleConfigSchema } from '@mini-harness/settings';
-import { Button, Icon, Menu } from '@mini-harness/ui-primitives';
-import { useEffect, useState } from 'react';
-import css from './settings.module.css';
+import { ChoiceField } from '@mini-harness/ui-primitives';
+import { useEffect } from 'react';
 import { LocaleRuntime } from './runtime.ts';
 import { en, zh } from '@mini-harness/ui-slots';
 
 function setup(ctx: Context) {
-  const configuration = clientConfig(ctx, LocaleConfigSchema, 'locale', 'home');
+  const configuration = clientConfig(ctx, LocaleConfigSchema, browserPluginId(ctx), 'home');
   const locale = Service.track(
     new LocaleRuntime(ctx, async (preference) => {
       await configuration.save({ preference }, configuration.getSnapshot().version);
@@ -39,7 +43,6 @@ function setup(ctx: Context) {
       function Language({ useLocale, useStore, actions, t, formatError }) {
         const active = useLocale((value) => value.active);
         const state = useStore((value) => value);
-        const [open, setOpen] = useState(false);
         useEffect(() => actions.discard, [actions]);
         const options = [
           { id: 'en', label: 'English' },
@@ -47,49 +50,18 @@ function setup(ctx: Context) {
         ];
         const selected = state.fields.preference.text || active;
         const label = t('language');
-        const caption = options.find(({ id }) => id === selected)!.label;
         return (
-          <div className={css.field!} aria-busy={state.saving || undefined}>
-            <strong className={css.label!}>{label}</strong>
-            <Menu
-              open={open}
-              onClose={() => setOpen(false)}
-              role="listbox"
-              label={label}
-              autoFocus
-              items={options}
-              selectedId={selected}
-              onSelect={(value) => {
-                actions.edit('preference', value);
-                void actions.save();
-              }}
-              anchor={
-                <Button
-                  variant="outline"
-                  disabled={!state.writable || state.saving}
-                  aria-label={label + ': ' + caption}
-                  aria-haspopup="listbox"
-                  aria-expanded={open}
-                  onClick={() => setOpen(!open)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                      event.preventDefault();
-                      setOpen(true);
-                    }
-                  }}
-                >
-                  {caption}
-                  <Icon name="chevron" />
-                </Button>
-              }
-            />
-            {state.reason ? <p className={css.notice!}>{formatError(state.reason)}</p> : null}
-            {state.error ? (
-              <p className={css.error!} role="alert">
-                {formatError(state.error)}
-              </p>
-            ) : null}
-          </div>
+          <ChoiceField
+            label={label}
+            options={options}
+            selected={selected}
+            state={state}
+            formatError={formatError}
+            onSelect={(value) => {
+              actions.edit('preference', value);
+              void actions.save();
+            }}
+          />
         );
       },
     ),

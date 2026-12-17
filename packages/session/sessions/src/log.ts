@@ -14,7 +14,7 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     private readonly writeFailed: (error: unknown) => void,
     private readonly displayGroup: (record: LogRecord) => string | undefined,
   ) {
-    super(session.record.id);
+    super(session.record);
     this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
   }
 

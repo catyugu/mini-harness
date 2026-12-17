@@ -2,7 +2,7 @@ import { branchEntry } from '@mini-harness/sessions/projection';
 import { randomUUID } from 'node:crypto';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { ModelOptionsProperties, type ModelOptions } from '@mini-harness/llm';
+import { modelOptions, type ModelOptions } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RevisionInput, RunSubmission } from './index.ts';
 import type { InboxItem } from './inbox.ts';
@@ -45,15 +45,10 @@ export function prepareInboxSubmission(
   });
 }
 
-export function prepareModelOptions({ model, thinkingLevel }: ModelOptions) {
-  if (thinkingLevel !== undefined && !Check(ModelOptionsProperties.thinkingLevel, thinkingLevel))
-    throw new DomainError('invalid_input', 'Invalid thinking level');
-  if (model !== undefined && !Check(ModelOptionsProperties.model, model))
-    throw new DomainError('invalid_input', 'Invalid model choice');
-  return {
-    ...(model === undefined ? {} : { model }),
-    ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
-  };
+export function prepareModelOptions(input: ModelOptions) {
+  const options = modelOptions([input]);
+  if (typeof options === 'string') throw new DomainError('invalid_input', options);
+  return options;
 }
 
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {

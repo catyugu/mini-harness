@@ -6,9 +6,9 @@
 
 ## 编辑单个条目
 
-在 `Config` 中用 `x-public: true` 标记公开属性，用 `x-editable: true` 标记可编辑属性。`publicConfigSchema` 会给显式公开对象的所有属性同时设置这两个标记。不要在此放入密钥。
+未声明 `x-config-target` 时，浏览器默认展示 `profile`，接口仍允许指定 `home`。声明后只能读写指定层。
 
-- `GET /api/settings/plugins/:id` 选择 `profile` 或 `home`。区分求值后的 `config`、去掉本层覆盖后的 `inherited`（可能为空）、本层写入的 `override`、`version`、`editable` 和可选的 `reason`。更高层覆盖或所有者未激活都可能阻止编辑。
+- `GET /api/settings/plugins/:id` 选择 `profile` 或 `home`。区分求值后的 `config`、去掉本层覆盖后的 `inherited`（可能为空）、本层写入的可编辑字段 `override`、`version`、`editable` 和可选的 `reason`。更高层覆盖或所有者未激活都可能阻止编辑。
 - `PUT` 提交版本和完整可编辑字段集。省略的可编辑字段被移除，私有字段和只读字段保留。`DELETE` 按版本删除覆盖并恢复继承。两者都在同一事务内检查条目版本、协调运行时并持久化。激活或写盘失败会回滚运行时。
 - `PATCH /api/settings` 修改组合，不编辑单个字段。
 

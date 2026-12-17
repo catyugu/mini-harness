@@ -8,20 +8,26 @@ import {
   type LogRecord,
   type SessionEntry,
   type SessionLogReader,
+  type SessionHistoryPosition,
   type StoredData,
 } from './log-api.ts';
 
-import type { SessionHistoryPosition } from './index.ts';
+import type { SessionRecord } from './shared/identity.ts';
 
 export class HistoryIndex {
   readonly records = new Map<string, Map<string, string>>();
   readonly entries = new Map<string, Pick<SessionEntry, 'seq' | 'parentId'>>();
+  constructor(readonly createdAt: string) {}
   modifiedAt?: string;
   leafId: string | null = null;
 
   readonly position: SessionHistoryPosition = (() => {
     const index = this;
     return Object.freeze({
+      get modifiedAt() {
+        const { modifiedAt, createdAt } = index;
+        return modifiedAt && modifiedAt > createdAt ? modifiedAt : createdAt;
+      },
       get sequence() {
         return index.entries.size;
       },
@@ -37,11 +43,19 @@ export class HistoryIndex {
 }
 
 export class SessionHistory implements SessionLogReader {
-  readonly index = new HistoryIndex();
+  readonly index: HistoryIndex;
+  readonly sessionId: string;
   private readonly records: SessionEntry[] = [];
   private readonly branchHeads = new Set<string>();
 
-  constructor(readonly sessionId: string) {}
+  constructor({ id, createdAt }: SessionRecord) {
+    this.sessionId = id;
+    this.index = new HistoryIndex(createdAt);
+  }
+
+  get position() {
+    return this.index.position;
+  }
 
   get leafId() {
     return this.index.leafId;

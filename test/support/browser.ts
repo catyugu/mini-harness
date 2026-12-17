@@ -4,7 +4,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
-import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
+import type { PatchOptions } from '@mini-harness/cordis-include';
 import { createFixturePaths, createMockProvider } from './mock-provider.ts';
 
 function webProfileFile(paths: { home: string }) {
@@ -12,9 +12,7 @@ function webProfileFile(paths: { home: string }) {
 }
 
 function readProfile(paths: { home: string }) {
-  return parse(readFileSync(webProfileFile(paths), 'utf8')) as Array<
-    ProfileEntry & { insert?: ProfileEntry[] }
-  >;
+  return parse(readFileSync(webProfileFile(paths), 'utf8')) as PatchOptions[];
 }
 
 export function readWebProfile(paths: { home: string }) {
@@ -22,10 +20,7 @@ export function readWebProfile(paths: { home: string }) {
   return { configuration: (id: string) => [...patches].reverse().find((item) => item.id === id)?.config };
 }
 
-export function addWebProfileEntries(
-  paths: { home: string },
-  patches: Array<Partial<ProfileEntry> & { insert?: ProfileEntry[] }>,
-) {
+export function addWebProfileEntries(paths: { home: string }, patches: PatchOptions[]) {
   writeJson(webProfileFile(paths), [...readProfile(paths), ...patches]);
 }
 

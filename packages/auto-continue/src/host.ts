@@ -282,14 +282,12 @@ function setup(ctx: Context) {
           .filter(Boolean)
           .join(' ');
         const messageId = namespace + ':' + run.id;
-        const request = {
+        runs.send(id, {
           message,
           messageId,
-          origin: { source: 'plugin' as const, taskId: run.id, label: 'Auto continue' },
-        };
-        if (run.state === 'failed' || run.state === 'interrupted')
-          runs.retry(id, run.id, position.leafId, request);
-        else runs.send(id, request);
+          origin: { source: 'plugin', taskId: run.id, label: 'Auto continue' },
+          target: { leafId: position.leafId },
+        });
         queued.set(id, messageId);
         save(id, {
           mode: state.mode,
@@ -318,12 +316,10 @@ function setup(ctx: Context) {
   ctx.once('harness/open', () => {
     if (!config().resumeOnStartup) return;
     for (const session of sessions.list()) {
-      if (
-        sessions.logError(session.id) ||
-        Date.now() - Date.parse(sessions.modifiedAt(session)) > config().resumeWindowMs
-      )
-        continue;
+      if (sessions.metadata(session.id)?.logError) continue;
       try {
+        const position = sessions.historyPosition(session.id);
+        if (!position || Date.now() - Date.parse(position.modifiedAt) > config().resumeWindowMs) continue;
         const latest = runs.info(session.id);
         if (latest?.state === 'interrupted') plan(latest);
       } catch (error) {

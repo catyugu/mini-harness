@@ -5,17 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
 import { Context, FiberState, Service, type Plugin } from '@mini-harness/cordis';
-import {
-  EntryUpdateError,
-  isJsExpr,
-  type EntryComposition,
-  type EntryOptions,
-} from '@mini-harness/cordis-loader';
+import { EntryUpdateError, isJsExpr, type EntryComposition } from '@mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { withLease } from '@mini-harness/platform/lease';
-import { writeAtomic } from '@mini-harness/platform/json';
-import { resolveModule, resolveProfileModule } from '@mini-harness/platform/modules';
+import { freezeJson, writeAtomic } from '@mini-harness/platform/json';
+import type { Paths } from '@mini-harness/platform';
+import { resolveModule } from '@mini-harness/platform/modules';
 import {
   entryRuntime,
   profileEntries,
@@ -24,6 +20,7 @@ import {
   type ProfileConfigurationStore,
   type ProfileConfiguration,
   type ProfileEntry,
+  type ProfileEntryInput,
   type ConfigurationTarget,
   type EntryConfiguration,
 } from './profile.ts';
@@ -34,6 +31,27 @@ import { writableNode, type NodePath } from '@mini-harness/platform/yaml';
 export type { PatchOptions } from './patch.ts';
 
 export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml';
+
+export function isProfileName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-z0-9][a-z0-9._-]*$/i.test(value) &&
+    value.toLowerCase() !== 'node_modules'
+  );
+}
+
+export function profileDirectory(name: string, paths: Paths) {
+  if (!isProfileName(name)) throw new Error('Invalid Profile name: ' + name);
+  return join(paths.home, 'profiles', name);
+}
+
+/** The Profile runtime link always denotes this installation, including during read-only inspection. */
+export function resolveProfileModule(name: string, parent: string) {
+  return resolveModule(
+    name,
+    name === '@catyugu/mini-harness' || name.startsWith('@catyugu/mini-harness/') ? undefined : parent,
+  );
+}
 
 export const profileSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -193,14 +211,14 @@ function readSources(
 
 /** Anonymous IDs belong to the declaration, not to shared YAML alias objects. */
 function identifyEntries(
-  entries: ProfileEntry[],
+  entries: ProfileEntryInput[],
   path: NodePath,
-  { file, document }: Layer,
+  { file, document, packageParent }: Layer,
   used: Set<string>,
 ): ProfileEntry[] {
   for (const row of entries) checkEntry(row);
   for (const { id } of flatten(entries)) if (id) used.add(id);
-  const declare = (rows: ProfileEntry[], prefix: NodePath): ProfileEntry[] =>
+  const declare = (rows: ProfileEntryInput[], prefix: NodePath): ProfileEntry[] =>
     rows.map((row, index) => {
       const address = [...prefix, index];
       let id = row.id;
@@ -219,7 +237,8 @@ function identifyEntries(
       return {
         ...row,
         id,
-        ...(row.name ? { source: file } : {}),
+        // Relative imports keep their declaring file. Bare imports use the owning npm environment.
+        moduleParent: row.name.startsWith('.') ? file : packageParent,
         ...(row.group && Array.isArray(row.config)
           ? { config: declare(row.config, [...address, 'config']) }
           : {}),
@@ -230,29 +249,31 @@ function identifyEntries(
 
 interface Layer {
   file: string;
+  packageParent: string;
   document: Document;
 }
 
 type Layers = ProfileLayers<Layer>;
 type LayerView = { before: readonly Layer[]; target: Layer; after: readonly Layer[] };
 
-function parseLayer({ file, text }: ProfileSource): Layer {
+function parseLayer({ file, text }: ProfileSource, packageParent: string): Layer {
   try {
     const document = entryDocument(text ?? '[]\n');
     if (isSeq(document.contents) && !document.contents.items.length) {
       document.contents.flow = false;
     }
-    return { file, document };
+    return { file, document, packageParent };
   } catch (error) {
     throw new Error('Invalid Profile YAML ' + file + ': ' + String(error), { cause: error });
   }
 }
 function parseLayers(sources: ProfileSources): Layers {
+  const local = (source: ProfileSource) => parseLayer(source, sources.profile.file);
   return {
-    bundles: sources.bundles.map(parseLayer),
-    profile: parseLayer(sources.profile),
-    home: parseLayer(sources.home),
-    overlays: sources.overlays.map(parseLayer),
+    bundles: sources.bundles.map((bundle) => parseLayer(bundle, bundle.file)),
+    profile: local(sources.profile),
+    home: local(sources.home),
+    overlays: sources.overlays.map(local),
   };
 }
 
@@ -260,10 +281,10 @@ function declared({ document }: Layer): PatchOptions[] {
   return checkPatches(document.toJS());
 }
 
-function flatten(entries: readonly ProfileEntry[]): ProfileEntry[] {
+function flatten<T extends ProfileEntryInput>(entries: readonly T[]): T[] {
   return entries.flatMap((entry) => [
     entry,
-    ...(entry.group && Array.isArray(entry.config) ? flatten(entry.config) : []),
+    ...(entry.group && Array.isArray(entry.config) ? flatten<T>(entry.config) : []),
   ]);
 }
 
@@ -275,19 +296,18 @@ function compose(layers: readonly Layer[], warn: (message: string, ...args: any[
   const { data: plugins, index } = applyPatches(
     origins.map(({ patch }) => patch),
     warn,
-    (entries, index, key) => {
+    (entries, index, path) => {
       const origin = origins[index];
       if (!origin) throw new Error('Missing patch origin');
       const { layer, position } = origin;
-      return identifyEntries(entries, [position, key], layer, used);
+      return identifyEntries(entries, [position, ...path], layer, used);
     },
   );
   const ids = new Set<string>();
   for (const row of flatten(plugins)) {
     if (!row.id || ids.has(row.id)) throw invalid('Duplicate Profile entry ID: ' + row.id);
     ids.add(row.id);
-    if (!row.name) throw invalid('Profile entry requires a plugin name: ' + row.id);
-    if (row.group && (!row.name || !Array.isArray(row.config)))
+    if (row.group && !Array.isArray(row.config))
       throw invalid('Group configuration must be an entry list: ' + row.id);
   }
   const settings: ProfileConfiguration = { plugins };
@@ -308,14 +328,12 @@ function viewLayers(view: LayerView): Layer[] {
   return [...view.before, view.target, ...view.after];
 }
 
-function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): EntryOptions {
-  const { id: localId, name, config, runtime: _runtime, ...options } = entry;
+function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): ProfileEntry {
+  const { id: localId, config, runtime: _runtime, ...options } = entry;
   const id = prefix + localId;
-  if (!name) throw invalid('Loader entry requires a name: ' + id);
   return {
     ...options,
     id,
-    name,
     config: entry.group ? loaderEntries(config, placement, id + '/') : config,
   };
 }
@@ -326,7 +344,7 @@ export function loaderEntries(
   entries: readonly ProfileEntry[],
   placement: Placement,
   prefix = '',
-): EntryOptions[] {
+): ProfileEntry[] {
   return entries
     .filter((entry) => entryRuntime(entry, placement.defaultRuntime) === placement.runtime)
     .map((entry) => loaderEntry(entry, placement, prefix));
@@ -372,13 +390,14 @@ function checkRequirements(
 }
 
 function exportEntry(entry: ProfileEntry): Record<string, unknown> {
-  const { source, id, name, config, ...rest } = entry;
-  const printable = (name: string, from?: string) =>
-    name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
+  const { moduleParent, id, name, config, ...rest } = entry;
   return {
     id,
     ...rest,
-    ...(name ? { name: printable(name, source) } : {}),
+    name:
+      name.startsWith('./') || name.startsWith('../')
+        ? fileURLToPath(resolveModule(name, moduleParent))
+        : name,
     ...(config === undefined ? {} : { config: rest.group ? config.map(exportEntry) : config }),
   };
 }
@@ -510,28 +529,31 @@ function inheritConfig(layers: LayerView, current: Composition, id: string) {
   }
 }
 
-function configuration(layers: LayerView, id: string): EntryConfiguration {
-  const current = compose(viewLayers(layers), () => {});
+function configuration(
+  layers: LayerView,
+  current: Composition,
+  id: string,
+  lower = compose([...layers.before, layers.target], () => {}),
+): EntryConfiguration {
   const row = current.index.get(id);
   if (!row || row.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
-  const lower = compose([...layers.before, layers.target], () => {});
   const local = lower.index.get(id);
   const owner = local && originOf(lower, lower.index.key(id, 'config'));
   const override = owner?.layer === layers.target && local?.config !== undefined ? local.config : null;
   const origin = originOf(current, current.index.key(id, 'config'));
   const editable = !layers.after.includes(origin.layer);
-  const inheritedLayers = {
-    ...layers,
-    target: { ...layers.target, document: layers.target.document.clone() },
-  };
-  if (local) inheritConfig(inheritedLayers, lower, id);
-  const inherited = compose([...inheritedLayers.before, inheritedLayers.target], () => {});
+  let inherited = local;
+  if (owner?.layer === layers.target && local?.config !== undefined) {
+    const target = { ...layers.target, document: layers.target.document.clone() };
+    inheritConfig({ ...layers, target }, lower, id);
+    inherited = compose([...layers.before, target], () => {}).index.get(id);
+  }
   return {
     config: structuredClone(row.config ?? {}),
-    inherited: structuredClone(inherited.index.get(id)?.config ?? {}),
+    inherited: structuredClone(inherited?.config ?? {}),
     override: structuredClone(override),
     version: createHash('sha256')
-      .update(JSON.stringify([row, inherited.index.get(id), override, editable, layers.target.file]))
+      .update(JSON.stringify([row, inherited, override, editable, layers.target.file]))
       .digest('hex'),
     editable,
     ...(!editable ? { reason: 'A higher patch owns this configuration' } : {}),
@@ -598,14 +620,36 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
   const loader = ctx.harnessLoader;
   const initial = readSources(file, patches, false, undefined, manifest);
   const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
-  let accepted = { sources: initial, settings: compose(allLayers(parseLayers(initial)), warn).settings };
+  // Derive the public declaration list and layer views from one accepted revision.
+  // Edits still parse fresh sources and compare them under the file lease before persistence.
+  function revision(sources: ProfileSources, layers = parseLayers(sources)) {
+    const current = compose(allLayers(layers), warn);
+    const entries = profileEntries(structuredClone(current.settings.plugins), defaultRuntime);
+    freezeJson(entries);
+    const lower = new Map<ConfigurationTarget, Composition>();
+    return {
+      sources,
+      settings: current.settings,
+      entries,
+      configuration(id: string, target: ConfigurationTarget = 'profile') {
+        const view = layerView(layers, target);
+        if (!lower.has(target))
+          lower.set(
+            target,
+            compose([...view.before, view.target], () => {}),
+          );
+        return configuration(view, current, id, lower.get(target));
+      },
+    };
+  }
+  let accepted = revision(initial);
   let closing = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watchers: FSWatcher[] = [];
 
   async function accept(
     composition: EntryComposition,
-    candidate: { sources: ProfileSources; settings: ProfileConfiguration },
+    candidate: ReturnType<typeof revision>,
     persist?: () => void,
   ) {
     if (isDeepStrictEqual(accepted.settings, candidate.settings)) {
@@ -613,11 +657,7 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
       accepted = candidate;
       return;
     }
-    const validate = () =>
-      ctx.emit(
-        'profile/validate',
-        profileEntries(structuredClone(candidate.settings.plugins), defaultRuntime),
-      );
+    const validate = () => ctx.emit('profile/validate', candidate.entries);
     validate();
     await composition.children(ctx, loaderEntries(candidate.settings.plugins, config), () => {
       checkRequirements(ctx, candidate.settings, manifest, config);
@@ -636,8 +676,7 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
         if (closing) return;
         const sources = readSources(file, patches, false, accepted.sources);
         if (isDeepStrictEqual(accepted.sources, sources)) return;
-        const settings = compose(allLayers(parseLayers(sources)), warn).settings;
-        await accept(composition, { sources, settings });
+        await accept(composition, revision(sources));
       }),
     );
   }
@@ -701,7 +740,8 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
         const sources = readSources(file, patches, false, accepted.sources);
-        const layers = layerView(parseLayers(sources), target);
+        const parsed = parseLayers(sources);
+        const layers = layerView(parsed, target);
         const { target: destination, before, after } = layers;
         const current = compose(viewLayers(layers), warn);
         const masked = current.origins.some(({ layer }) => after.includes(layer));
@@ -710,10 +750,10 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
         edit(destination.document, current, layers);
         const source = String(destination.document);
         if (source === original) return;
-        const settings = compose(viewLayers(layers), warn).settings;
-        if (masked) assertVisible(previous, compose([...before, destination], warn).settings, settings);
-        const candidateSources = { ...sources, [target]: { ...sources[target], text: source } };
-        await accept(composition, { sources: candidateSources, settings }, () => {
+        const candidate = revision({ ...sources, [target]: { ...sources[target], text: source } }, parsed);
+        if (masked)
+          assertVisible(previous, compose([...before, destination], warn).settings, candidate.settings);
+        await accept(composition, candidate, () => {
           signal?.throwIfAborted();
           return withLease(destination.file + '.lock', () => {
             if (!isDeepStrictEqual(readSources(file, patches, false, accepted.sources), sources)) {
@@ -752,16 +792,15 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
   }
 
   const profile = Service.track<ProfileConfigurationStore>({
+    file,
     assertWritable,
     runtime,
     toggles: manifest.toggles,
-    entries: () => profileEntries(structuredClone(accepted.settings.plugins), defaultRuntime),
+    entries: () => accepted.entries,
     get settings() {
       return structuredClone(accepted.settings);
     },
-    configuration(id, target = 'profile') {
-      return configuration(layerView(parseLayers(accepted.sources), target), id);
-    },
+    configuration: (id, target) => accepted.configuration(id, target),
     async update(input, signal) {
       signal = callerSignal(this, signal);
       const edits = checkPatches(structuredClone(input));
@@ -776,10 +815,10 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
       signal = callerSignal(this, signal);
       await change(
         (document, current, layers) => {
-          if (options && configuration(layers, id).version !== options.version)
+          const snapshot = options && configuration(layers, current, id);
+          if (snapshot && snapshot.version !== options?.version)
             throw new DomainError('conflict', 'Configuration changed; reload before saving');
-          if (options?.restore) {
-            const snapshot = configuration(layers, id);
+          if (snapshot && options?.restore) {
             if (!snapshot.editable) throw new DomainError('conflict', snapshot.reason!);
             inheritConfig(layers, current, id);
             return;
@@ -809,7 +848,7 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
           }
           editRow(layers, current, {
             id,
-            ...(target.name === undefined ? {} : { name: target.name }),
+            name: target.name,
             config: next,
           });
         },
@@ -820,7 +859,10 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
     async remove(ids, signal, version) {
       signal = callerSignal(this, signal);
       await change((document, current, layers) => {
-        if (version !== undefined && (ids.length !== 1 || configuration(layers, ids[0]!).version !== version))
+        if (
+          version !== undefined &&
+          (ids.length !== 1 || configuration(layers, current, ids[0]!).version !== version)
+        )
           throw new DomainError('conflict', 'Configuration changed; reload before removing');
         const rows = flatten(current.settings.plugins);
         const targets = rows.filter(({ id }) => ids.includes(id));
@@ -869,7 +911,7 @@ export default {
         const errors = await composition.children(ctx, loaderEntries(settings.plugins, config));
         for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
         checkRequirements(ctx, settings, manifest, config);
-        ctx.emit('profile/validate', profileEntries(settings.plugins, config.defaultRuntime));
+        ctx.emit('profile/validate', profile.entries());
       }),
     );
   },

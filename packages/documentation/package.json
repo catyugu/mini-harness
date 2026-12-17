@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/tools": "workspace:*"
   }
 }

@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
-import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
+import type { PatchOptions } from '@mini-harness/cordis-include';
 import {
   addWebProfileEntries,
   browserTest as test,
@@ -447,7 +447,7 @@ test('an open tab recovers with a new credential after restart', async ({ page, 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await host.stop();
   const file = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
-  const profile = parse(readFileSync(file, 'utf8')) as ProfileEntry[];
+  const profile = parse(readFileSync(file, 'utf8')) as PatchOptions[];
   writeJson(
     file,
     profile.map((entry) => (entry.id === 'theme' ? { ...entry, config: { appearance: 'dark' } } : entry)),

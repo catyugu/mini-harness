@@ -50,9 +50,12 @@ export interface ConfigurationEdit {
 }
 
 export interface ProfileConfigurationStore {
+  /** Default resolution parent for Profile-owned modules. */
+  readonly file: string;
   readonly settings: ProfileConfiguration;
   readonly runtime: string | undefined;
   readonly toggles: readonly string[];
+  /** Immutable declarations for the accepted revision, not live activation state. */
   entries(): ReturnType<typeof profileEntries>;
   assertWritable(): void;
   configuration(id: string, target?: ConfigurationTarget): EntryConfiguration;
@@ -66,10 +69,17 @@ export interface ProfileConfigurationStore {
   ): Promise<void>;
 }
 
-export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'placement'>> & {
-  id: string;
+export interface ProfileEntryInput
+  extends Omit<EntryOptions, 'id' | 'moduleParent' | 'resources' | 'placement'> {
+  id?: string;
   runtime?: string;
-};
+}
+
+export interface ProfileEntry extends ProfileEntryInput {
+  id: string;
+  /** Resolution anchor, not necessarily the file that declared the Entry. */
+  moduleParent: string;
+}
 
 export interface ProfileConfiguration {
   plugins: ProfileEntry[];
@@ -104,7 +114,12 @@ export function profileEntries(
   entries: readonly ProfileEntry[],
   defaultRuntime?: string,
   parentId?: string,
-): { id: string; parentId: string | undefined; runtime: string | undefined; declaration: ProfileEntry }[] {
+): readonly {
+  id: string;
+  parentId: string | undefined;
+  runtime: string | undefined;
+  declaration: ProfileEntry;
+}[] {
   return entries.flatMap((declaration) => {
     const id = parentId === undefined ? declaration.id : parentId + '/' + declaration.id;
     return [

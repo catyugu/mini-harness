@@ -4,6 +4,8 @@ English | [中文](README.zh.md)
 
 `@catyugu/mini-harness/llm` defines native messages, request snapshots, stream events and the catalog contracts. It selects a scoped provider adapter, not a conversation or a credential. [Pi](../provider-pi/README.md) owns its authentication; [Sessions](../../session/sessions/README.md) persists history.
 
+Use `modelOptions(inputs)` to project ordered inputs onto model fields. Later explicit fields win, including `null` to reset thinking. Invalid fields return a reason.
+
 ## Resolve once per request
 
 A `ModelSource` paired with an `LlmAdapter` contributes discovery and transport together. For a transport-only override, inject `harnessModels` and supply a pure synchronous predicate. Never call aggregate resolution inside `accepts`.

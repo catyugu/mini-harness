@@ -3,12 +3,9 @@ import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
-import { extname, isAbsolute, join } from 'node:path';
-import { contributeFrontend, profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { extname, isAbsolute } from 'node:path';
+import { contributeFrontend, resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { profileDirectory } from '@mini-harness/platform/paths';
-import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
-
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
@@ -17,12 +14,12 @@ function builtIn(name: string) {
   return name.startsWith('@catyugu/mini-harness/');
 }
 
-function resolveResource(specifier: string, resource: string, source: string) {
+function resolveResource(specifier: string, resource: string, moduleParent: string) {
   const segments = specifier.split('/');
   const packageParts = specifier.startsWith('@') ? 2 : 1;
   while (segments.length >= packageParts) {
     try {
-      return resolveModule(segments.join('/') + '/' + resource, source);
+      return resolveModule(segments.join('/') + '/' + resource, moduleParent);
     } catch (error) {
       if (
         !['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
@@ -44,8 +41,8 @@ const iconMediaTypes = new Map([
 ]);
 const maxIconBytes = 256 * 1024;
 
-function readIcon(specifier: string, source: string) {
-  const url = resolveResource(specifier, 'icon', source);
+function readIcon(specifier: string, moduleParent: string) {
+  const url = resolveResource(specifier, 'icon', moduleParent);
   if (!url) return;
   const file = realpathSync.native(fileURLToPath(url));
   const packageName = specifier
@@ -65,11 +62,11 @@ function readIcon(specifier: string, source: string) {
   return `data:${mediaType};base64,${bytes.toString('base64')}`;
 }
 
-function presentation(
-  declaration: ProfileEntry,
-  source: string,
-): Pick<PluginMetadata, 'title' | 'description' | 'icon'> & { metadataError?: string } {
-  const { id, name } = declaration;
+function presentation({
+  id,
+  name,
+  moduleParent,
+}: ProfileEntry): Pick<PluginMetadata, 'title' | 'description' | 'icon'> & { metadataError?: string } {
   const fallbackTitle = id.replace(
     /(^|[-:])(\w)/g,
     (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase(),
@@ -78,11 +75,10 @@ function presentation(
     title: fallbackTitle,
     description: '',
   };
-  if (!name || name.startsWith('.') || isAbsolute(name) || name.includes(':')) return result;
-  const moduleName = name;
+  if (name.startsWith('.') || isAbsolute(name) || name.includes(':')) return result;
   try {
     function readLocale(locale: string) {
-      const url = resolveResource(moduleName, 'locale/' + locale + '.json', source);
+      const url = resolveResource(name, 'locale/' + locale + '.json', moduleParent);
       if (!url) return;
       const path = fileURLToPath(url);
       const resource: unknown = JSON.parse(readFileSync(path, 'utf8'));
@@ -98,7 +94,7 @@ function presentation(
         ),
       });
       if (!Check(schema, resource)) throw new Error('Invalid plugin locale metadata: ' + path);
-      return resource.meta?.[id] ?? resource.meta?.[moduleName];
+      return resource.meta?.[id] ?? resource.meta?.[name];
     }
     const english = readLocale('en');
     if (english) {
@@ -112,7 +108,7 @@ function presentation(
     result.metadataError = 'Plugin locale: ' + String(error);
   }
   try {
-    const icon = readIcon(moduleName, source);
+    const icon = readIcon(name, moduleParent);
     if (icon !== undefined) result.icon = icon;
   } catch (error) {
     const diagnostic = 'Plugin icon: ' + String(error);
@@ -125,9 +121,6 @@ function setup(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/plugins/frontend/browser');
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
-  const { paths } = ctx.harnessState;
-  const { profile: name, patches } = ctx.harnessLaunch;
-  const file = join(profileDirectory(name, paths), PROFILE_PATCH_FILENAME);
 
   ctx.harnessRoutes.expose(pluginRemote, {
     diagnostics: () =>
@@ -153,22 +146,22 @@ function setup(ctx: Context) {
         const { name: module } = declaration;
         const entry = loader.get(id);
         const disabled = entry ? entry.disabled : declaration.disabled === true;
-        const error = entry?.error !== undefined ? String(entry.error) : undefined;
-        const source = profileModuleParent(module ?? '', declaration.source, file, paths.home, patches);
-        const { title, description, icon, metadataError } = presentation(declaration, source);
+        const lifecycle = entry?.observedState;
+        const error = lifecycle === 'failed' ? String(entry?.error) : undefined;
+        const { title, description, icon, metadataError } = presentation(declaration);
         const diagnostic = error ?? metadataError;
-        const external = !builtIn(module ?? '');
+        const external = !builtIn(module);
         let state: PluginMetadata['state'] = 'inactive';
         if (disabled) state = 'disabled';
-        else if (error) state = 'failed';
-        else if (entry?.active) state = 'ready';
+        else if (lifecycle === 'failed') state = 'failed';
+        else if (lifecycle === 'active') state = 'ready';
         else if (runtime !== profile.runtime) state = 'declared';
         return {
           id,
           title,
           description,
           ...(icon === undefined ? {} : { icon }),
-          ...(module === undefined ? {} : { module }),
+          module,
           ...(diagnostic === undefined ? {} : { error: diagnostic }),
           external,
           toggle: !external && profile.toggles.includes(declaration.id),
@@ -179,7 +172,7 @@ function setup(ctx: Context) {
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes', 'harnessState', 'harnessLaunch'],
+  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes'],
   apply: setup,
 };
 

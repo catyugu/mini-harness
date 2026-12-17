@@ -13,3 +13,5 @@ Call with no arguments for the version and language choices. The optional `path`
 ```
 
 Follow [Add a tool](../../docs/cookbook/adding-a-tool.md) to `services/harnessTools` and `modules/tools/ToolPort`. Public imports come from the installed manifest. Browser-only modules are not Node runtime imports. Missing or stale files fail closed: the tool does not search the workspace, switch languages or install packages.
+
+The release build derives directories and reverse links from the same index as the declarations. Each lookup checks the installed manifest and index revisions before reusing parsed data. Documents and declaration spans still undergo content checks on every read.

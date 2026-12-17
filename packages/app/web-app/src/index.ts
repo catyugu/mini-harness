@@ -55,7 +55,6 @@ const plugin: Plugin.Object = {
   Config: defineConfig(schema),
   inject: [
     'harnessLaunch',
-    'harnessState',
     'harnessWebToken',
     'harnessRoutes',
     'harnessUpgrades',

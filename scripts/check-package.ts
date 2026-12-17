@@ -427,9 +427,13 @@ async function checkExamples(installation: InstalledPackage) {
       { id: 'core:web-server', config: { port: 3837, libraries: [sharedSpecifier] } },
       {
         insert: [
-          { id: 'task-notes', name: notesPack.name + '/host' },
-          { id: 'greeting-service', name: greetingPack.name },
+          {
+            id: 'journal',
+            name: notesPack.name + '/host',
+            config: { author: 'Alice', credentialKey: 'notes-token' },
+          },
           { id: 'greeting-route', name: greetingPack.name + '/route' },
+          { id: 'greeting-service', name: greetingPack.name },
           { id: 'example-provider', name: modelPack.name },
           { id: 'browser-panel', name: workbenchPack.name + '/host', config: { replaceComposer: true } },
           {
@@ -459,8 +463,18 @@ async function checkExamples(installation: InstalledPackage) {
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 404);
     await configure([{ id: 'greeting-service', disabled: false }]);
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 200);
-    const current = await (await get('/api/settings/plugins/task-notes?target=profile')).json();
-    const label = await write('/api/settings/plugins/task-notes', 'PUT', {
+    const current = await (await get('/api/settings/plugins/journal?target=profile')).json();
+    assert.deepEqual(current.config, { label: 'Task progress', author: 'Alice' });
+    assert.deepEqual(current.override, {});
+    for (const field of ['author', 'credentialKey']) {
+      const denied = await write('/api/settings/plugins/journal', 'PUT', {
+        target: 'profile',
+        version: current.version,
+        config: { [field]: 'unexpected' },
+      });
+      assert.equal(denied.status, 400);
+    }
+    const label = await write('/api/settings/plugins/journal', 'PUT', {
       target: 'profile',
       version: current.version,
       config: { label: 'Progress update' },
@@ -480,9 +494,9 @@ async function checkExamples(installation: InstalledPackage) {
     ).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
     assert.equal(bootstrap.errors, undefined);
-    const notes = bootstrap.ui.find(({ id }) => id === 'task-notes');
+    const notes = bootstrap.ui.find(({ id }) => id === 'journal');
     assert.ok(notes);
-    assert.equal(bootstrap.settings['task-notes']?.config.label, 'Progress update');
+    assert.deepEqual(bootstrap.settings.journal?.config, { label: 'Progress update', author: 'Alice' });
     const panel = bootstrap.ui.find(({ id }) => id === 'browser-panel');
     assert.ok(panel?.browser);
     const panelStylesheet = panel.styles?.[0];
@@ -531,7 +545,7 @@ async function checkExamples(installation: InstalledPackage) {
     } = await (await get('/api/sessions/' + sessionId + '/history')).json();
     assert.deepEqual(
       conversation.timeline.flatMap((entry) =>
-        entry.type === 'record' && entry.plugin === 'task-notes'
+        entry.type === 'record' && entry.plugin === 'journal'
           ? [{ title: entry.title, content: entry.content }]
           : [],
       ),
@@ -722,6 +736,15 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       assert.ok((await lookup('en/SECURITY')).includes('en/packages/skills'));
       assert.ok((await lookup('zh/cookbook/adding-a-tool')).includes('zh/examples/greeting-service'));
       assert.ok((await lookup('en/examples/greeting-service')).includes('src/tool.ts'));
+      for (const lang of ['en', 'zh']) {
+        for (const key of ['creating-a-plugin','adding-a-tool','adding-a-settings-page','adding-a-ui-component','adding-a-model-provider','replacing-a-provider'])
+          assert.ok(root.includes(lang + '/cookbook/' + key), key);
+        assert.ok((await lookup(lang + '/cookbook/adding-a-model-provider')).includes(lang + '/modules/llm/ModelSource'));
+        const guide = await lookup(lang + '/cookbook/adding-a-settings-page');
+        for (const path of ['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/platform/config/defineConfig'])
+          assert.ok(guide.includes(lang + '/' + path), path);
+        assert.match(await lookup(lang + '/modules/platform/config/defineConfig'), /x-public.*x-editable/);
+      }
       assert.ok((await lookup('en/examples/greeting-service/src/tool.ts')).includes('scoped_greeting'));
       assert.ok((await lookup('zh/services/harnessTools')).includes('zh/modules/tools/ToolPort'));
       assert.ok((await lookup('zh/modules/tools')).includes('@catyugu/mini-harness/tools'));

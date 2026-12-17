@@ -3,7 +3,6 @@ import {
   shutdownEndpoint,
   type BrowserProfile,
 } from '@mini-harness/transport/client-bootstrap';
-import { profileDirectory } from '@mini-harness/platform/paths';
 import { DomainError } from '@mini-harness/platform/errors';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {
@@ -23,7 +22,6 @@ import type { Context, Fiber } from '@mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
 import { isDeepStrictEqual } from 'node:util';
-import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import {
   browserBuild,
   browserPublication,
@@ -92,11 +90,7 @@ export function webServer(
     return { pid: process.pid };
   });
   const upgrades = ctx.harnessUpgrades;
-  const profile = join(
-    profileDirectory(ctx.harnessLaunch.profile, ctx.harnessState.paths),
-    PROFILE_PATCH_FILENAME,
-  );
-  const build = browserBuild(profile, libraries);
+  const build = browserBuild(ctx.harnessProfile.file, libraries);
   const bootstrapUrl = build.imports['@catyugu/mini-harness/web-app/bootstrap'];
   if (!bootstrapUrl) throw new Error('Missing browser bootstrap');
   const importMap = JSON.stringify({ imports: build.imports }).replaceAll('<', '\\u003c');

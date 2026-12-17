@@ -2,11 +2,11 @@ import { bootProfile, ensureProfile, initializeProfile, profileFile } from '@min
 import { readProfile } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
-import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
+import type { ProfileEntry, ProfileEntryInput } from '@mini-harness/cordis-include/profile';
 import { join } from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
 
-export async function startTestProfile(paths: Paths, name: string, plugins: readonly ProfileEntry[]) {
+export async function startTestProfile(paths: Paths, name: string, plugins: readonly ProfileEntryInput[]) {
   const directory = initializeProfile(name, paths);
   writeJson(join(directory, 'cordis.patch.yml'), [{ insert: plugins }]);
   return bootProfile(name, paths, { interactive: false, shutdown() {} });
@@ -60,7 +60,7 @@ export async function createMiniHarnessServer(paths: Paths) {
 export function scopeComposition(
   groups: Record<
     string,
-    { isolate?: Record<string, true | string>; config?: readonly ProfileEntry[] } | null
+    { isolate?: Record<string, true | string>; config?: readonly ProfileEntryInput[] } | null
   >,
 ) {
   return {

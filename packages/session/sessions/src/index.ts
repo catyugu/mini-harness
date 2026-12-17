@@ -7,9 +7,17 @@ import type {
   SessionEntry,
   SessionLogPort,
   SessionLogReader,
+  SessionHistoryPosition,
   StoredData,
 } from './log-api.ts';
-export type { SessionLogPort, SessionEntry, LogRecord, SessionCommit, PluginRecord } from './log-api.ts';
+export type {
+  SessionHistoryPosition,
+  SessionLogPort,
+  SessionEntry,
+  LogRecord,
+  SessionCommit,
+  PluginRecord,
+} from './log-api.ts';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 
@@ -43,14 +51,6 @@ export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 't
   initial?: SessionInitialization;
 }
 
-/** In-memory topology of the selected path. */
-export interface SessionHistoryPosition {
-  readonly sequence: number;
-  readonly leafId: string | null;
-  ancestors(): Iterable<string>;
-  hasRecords(namespace: string): boolean;
-}
-
 /** Resources that must settle before a session log or its storage can be removed. */
 export interface SessionResources {
   busy?(id: string): boolean;
@@ -68,7 +68,6 @@ export interface Sessions {
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];
   descendants(ids: string[]): string[];
-  modifiedAt(record: SessionRecord): string;
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
   /** Replaced when the stored history is reopened or recovered. */
@@ -76,7 +75,9 @@ export interface Sessions {
   entry(id: string, entryId: string): SessionEntry | undefined;
   /** Select records by key or prefix before reading their payloads. */
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
-  logError(id: string): string | undefined;
+  metadata(
+    id: string,
+  ): { record: SessionRecord; runScope: ScopeKey; logError: string | undefined } | undefined;
   diagnostics(): { id: string; message: string }[];
   /** Create a fresh session with initial state and optional caller records. */
   create(input?: SessionCreation, initial?: SessionInitialization): Promise<SessionRecord>;
@@ -84,6 +85,8 @@ export interface Sessions {
   fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
+  /** Missing, closing and deleting sessions admit no new work. Storage failures propagate. */
+  admissionScope(id: string): ScopeKey | undefined;
   /** Validated physical logs for the entire selection, including descendants. */
   export(ids: string[]): { record: SessionRecord; log: SessionLogReader }[];
   delete(ids: string[]): Promise<string[]>;

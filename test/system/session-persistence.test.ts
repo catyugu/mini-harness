@@ -1,3 +1,4 @@
+import { tryLease } from '@mini-harness/platform/lease';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import { transferSizes, saveFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
@@ -215,7 +216,7 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
   renameSync(healthyFile, healthyFile + '.old');
   writeFileSync(healthyFile, replacement);
   assert.throws(() => restored.export([healthy.id]), /log is unavailable/);
-  assert.match(restored.logError(healthy.id) ?? '', /replaced/);
+  assert.match(restored.metadata(healthy.id)?.logError ?? '', /replaced/);
 });
 
 test(
@@ -262,6 +263,12 @@ test(
     await credentials.modify('probe/local', () => ({ kind: 'grant', payload: 'local' }));
     const [{ owner, child }] = await other;
     await pending;
+    {
+      using held = tryLease(join(paths.home, 'sessions.json.lock'));
+      assert.ok(held);
+      assert.equal(storage.stat(local.id)?.record.title, 'Local');
+      assert.equal(storage.list().length, 3);
+    }
     assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
     assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'rotated' });
     await assert.rejects(
@@ -274,7 +281,7 @@ test(
     assert.equal(sessions.list().length, 3);
     assert.equal(position(), 2);
     assert.throws(() => sessions.log(child), { code: 'conflict' });
-    assert.equal(sessions.logError(child), undefined);
+    assert.equal(sessions.metadata(child)?.logError, undefined);
     await assert.rejects(sessions.delete([owner]), { code: 'conflict' });
     assert.deepEqual(sessions.descendants([owner]), [owner, child]);
     if (process.platform !== 'win32')
@@ -323,7 +330,7 @@ test(
     assert.equal(storage.stat(id), undefined);
     assert.equal(storage.stat(added), undefined);
     const input = { record: previous.record, owner: undefined, entries: [] };
-    assert.throws(() => storage.create(input), { code: 'conflict' });
+    await assert.rejects(storage.create(input), { code: 'conflict' });
     await storage.recover(async () => assert.fail('Peer still owns cleanup'));
     sessions.rename(owner, 'Still writable');
     peer.kill('SIGKILL');
@@ -371,6 +378,16 @@ test(
     assert.equal(records.historyPosition(local.id)?.sequence, 1);
     assert.deepEqual(await records.delete([owner]), [owner, child]);
     assert.deepEqual(records.list(), [local]);
-    assert.ok(runtime.ctx.harnessSessionPersistence.create(input));
+    // A separate catalog publisher may hold the lease during a durable flush.
+    const restored = runtime.ctx.harnessSessionPersistence;
+    let publication: ReturnType<typeof restored.create>;
+    {
+      using held = tryLease(join(paths.home, 'sessions.json.lock'));
+      assert.ok(held);
+      publication = restored.create(input);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(restored.stat(id), undefined);
+    }
+    assert.ok(await publication);
   },
 );

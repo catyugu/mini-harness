@@ -4,7 +4,7 @@ import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
-import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
@@ -151,8 +151,8 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   const runtime = packageManifest(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')))!;
   const providers = new Map([[runtime.manifest.name, runtime.file]]);
 
-  function resolveBrowser(name: string, source = profile) {
-    return fileURLToPath(resolveModule(name, source, browserConditions));
+  function resolveBrowser(name: string, moduleParent = profile) {
+    return fileURLToPath(resolveModule(name, moduleParent, browserConditions));
   }
 
   function load(path: string, output: typeof builds) {
@@ -215,7 +215,6 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   }
   for (const root of builds.keys()) checkDependencies(join(root, 'manifest.json'));
   return {
-    profile,
     builds,
     styles,
     imports: Object.fromEntries(imports),
@@ -241,31 +240,26 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
     if (!builds.has(dirname(path))) build.checkDependencies(path);
     ui.push({ id, ...build.load(path, builds), ...(config === undefined ? {} : { config }) });
   }
-  const { home } = ctx.harnessState.paths;
-  const { patches } = ctx.harnessLaunch;
   for (const { id, parentId, runtime, declaration } of ctx.harnessProfile.entries()) {
     try {
       if (runtime === 'browser') {
         if (declaration.disabled || (parentId !== undefined && !ctx.harnessLoader.get(parentId)?.active))
           continue;
-        const module = declaration.name!;
-        const parent = profileModuleParent(module, declaration.source, build.profile, home, patches);
-        publish(id, module, parent, declaration.config);
+        publish(id, declaration.name, declaration.moduleParent, declaration.config);
         continue;
       }
       const entry = ctx.harnessLoader.get(id);
       if (!entry?.active || !entry.module) continue;
-      const schema = entry.module.plugin.Config;
-      const jsonSchema = schema && 'jsonSchema' in schema ? schema.jsonSchema : undefined;
-      const fields = configurationFields(jsonSchema);
-      const target = record(jsonSchema)['x-config-target'] === 'home' ? 'home' : 'profile';
-      if (fields.length) {
+      const fields = configurationFields(entry.module.plugin.Config);
+      if (fields?.publicFields.size) {
         const config = Object.fromEntries(
-          Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
+          Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) =>
+            fields.publicFields.has(key),
+          ),
         );
         settings[id] = {
           config: JSON.parse(JSON.stringify(config)),
-          version: ctx.harnessProfile.configuration(declaration.id, target).version,
+          version: ctx.harnessProfile.configuration(declaration.id, fields.target ?? 'profile').version,
         };
       }
       const contribution = ctx.bail('runtime/frontend', entry, 'browser');

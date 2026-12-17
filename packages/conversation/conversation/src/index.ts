@@ -58,6 +58,12 @@ export interface RunSubmission extends ModelOptions {
   target?: Static<typeof SubmissionTarget>;
 }
 
+/** Only user requests may reopen a failed delivery. Plugins submit follow-ups through send. */
+export interface UserRetry extends ModelOptions {
+  origin: { source: 'user' };
+  message: string;
+}
+
 export interface RevisionTarget {
   sourceEntryId: string;
   expectedLeafId: string | null;
@@ -98,12 +104,7 @@ export interface ConversationPort {
   stop(id: string, taskId: string): boolean;
   revise(id: string, input: RevisionInput): string;
   /** Retry failed delivery with the same Message ID, or continue a delivered Run on its existing branch. */
-  retry(
-    id: string,
-    runId: string,
-    expectedLeafId: string | null,
-    request: ModelOptions & Pick<RunSubmission, 'message' | 'origin'>,
-  ): void;
+  retry(id: string, runId: string, expectedLeafId: string | null, request: UserRetry): void;
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;
@@ -136,7 +137,8 @@ declare module '@mini-harness/cordis' {
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;
     'conversation/input-restriction-changed'(sessionId: string): void;
-    'conversation/waiting-for-user'(sessionId: string): true | void;
+    /** Query scoped observers with the committed leaf, including null for an empty branch. */
+    'conversation/waiting-for-user'(sessionId: string, leafId: string | null): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/ended'(run: RunInfo): void | Promise<void>;
     'runs/setup'(target: Context, sessionId: string, signal: AbortSignal): void | Promise<void>;

@@ -218,7 +218,7 @@ export class Background {
   recover() {
     const sessions = this.ctx.harnessSessions;
     for (const { id } of sessions.list()) {
-      if (sessions.logError(id)) continue;
+      if (sessions.metadata(id)?.logError) continue;
       for (let work of this.history(id)) {
         if (this.active.has(work.id)) continue;
         if (!terminal(work.state)) {

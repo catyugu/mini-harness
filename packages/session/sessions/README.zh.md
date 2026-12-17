@@ -19,9 +19,13 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 身份与存储
 
+通过 `metadata(id)` 读取同一目录代次的会话记录、执行作用域和日志诊断。会话不存在时返回 `undefined`。
+
+调度后台工作前用 `admissionScope(id)` 查询。会话不存在、正在删除或正在关闭时返回 `undefined`。存储故障仍会向外传播。查询不会预留写入句柄。
+
 `create` 在发布前调用 `session/initialize`。无人处理的选项会导致失败。初始化键让重试保持幂等。自动标题不能覆盖手动标题。常驻提供者用 `scope(id)`，执行时用 `runScope(id)`。`workingDirectory(id)` 只对未绑定的对话使用启动目录；已绑定工作区缺失会报错。
 
-`log(id)` 提供记录操作，不要另开写入器。`inspectLog` 和 `historyPosition` 提供只读访问。`pluginRecords` 跨分支查询一个命名空间，按键或前缀过滤后再限制数量。`entry` 按 ID 读取已提交的记录。`appendAt` 在分支前校验预期叶节点。参见[原生存储](../../../docs/session-log.zh.md)。
+`log(id)` 提供记录操作，不要另开写入器。`inspectLog` 只读访问已提交的记录。同一版本内，读取器的 `position` 与 `historyPosition(id)` 共用一个只读索引，提供叶节点、序号、祖先链和最后活动时间。不要跨版本复用。`pluginRecords` 跨分支查询一个命名空间，按键或前缀过滤后再限制数量。`entry` 按 ID 读取已提交的记录。`appendAt` 在分支前校验预期叶节点。参见[原生存储](../../../docs/session-log.zh.md)。
 
 ## 派生视图
 

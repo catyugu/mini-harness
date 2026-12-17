@@ -2,11 +2,13 @@
 
 English | [中文](adding-a-settings-page.zh.md)
 
-Follow the [Task notes project](../../examples/task-notes/README.md). Use one schema for Host validation, public fields and Client types. A page edits a Profile entry; it does not own another configuration file.
+Follow the [Task notes project](../../examples/task-notes/README.md). Share only the public fields with the Client. A page edits a Profile entry; it does not own another configuration file.
 
-## Expose only editable fields
+## Separate visibility from editing
 
-The [shared schema](../../examples/task-notes/src/shared.ts) wraps a TypeBox object with `publicConfigSchema` from `@catyugu/mini-harness/platform/config`. Pass it to `defineConfig` on the Host. Annotate fields separately when some are private or read-only. Never expose credentials. `apply(ctx, config)` receives the validated value. An in-place update handler can read `ctx.fiber.effectiveConfig`.
+In the [shared schema](../../examples/task-notes/src/shared.ts), `author` has `x-public: true` and is read-only. Only `label` also has `x-editable: true`. Both flags apply to the entire top-level value. A field without `x-public: true` stays private even if marked editable.
+
+The [Host](../../examples/task-notes/src/plugin.ts) adds the private `credentialKey` before calling `defineConfig` from `@catyugu/mini-harness/platform/config`. Keep private defaults out of the browser bundle and credentials in plugin secrets. See `modules/platform/config/defineConfig`. Use `publicConfigSchema` only if every field is public and editable. Read the accepted value in `apply(ctx, config)` or `ctx.fiber.effectiveConfig`.
 
 ## Bind a form once
 

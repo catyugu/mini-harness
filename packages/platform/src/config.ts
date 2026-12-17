@@ -2,7 +2,11 @@ import { Check } from 'typebox/value';
 import type { Static, TSchema, TProperties, TObject } from 'typebox';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
-/** A synchronous native Cordis configuration schema backed by JSON Schema. */
+/**
+ * Validate plugin configuration before activation. Top-level fields are private by default.
+ * `x-public: true` exposes the entire field; editing also requires `x-editable: true`.
+ * `x-config-target` restricts edits to home or profile. Omit it to allow either layer.
+ */
 export function defineConfig<S extends TSchema>(
   schema: S,
   refine?: (config: Readonly<Static<S>>) => string | undefined,
@@ -59,18 +63,18 @@ export function publicConfigSchema<P extends TProperties>(schema: TObject<P>): T
   return { ...schema, properties };
 }
 
-export function configurationFields(schema: unknown, editable = false): string[] {
-  if (!schema || typeof schema !== 'object' || !('properties' in schema)) return [];
+export function configurationFields(config: StandardSchemaV1 | undefined) {
+  const schema = config && 'jsonSchema' in config ? config.jsonSchema : undefined;
+  if (!schema || typeof schema !== 'object' || !('properties' in schema)) return;
   const properties = schema.properties;
-  if (!properties || typeof properties !== 'object') return [];
-  return Object.entries(properties)
-    .filter(
-      ([, field]: [string, unknown]) =>
-        field &&
-        typeof field === 'object' &&
-        'x-public' in field &&
-        field['x-public'] === true &&
-        (!editable || ('x-editable' in field && field['x-editable'] === true)),
-    )
-    .map(([key]) => key);
+  if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return;
+  const target = 'x-config-target' in schema ? schema['x-config-target'] : undefined;
+  if (target !== undefined && target !== 'home' && target !== 'profile')
+    throw new Error('Invalid configuration target');
+  const publicFields = new Map<string, Record<string, unknown>>();
+  for (const [name, field] of Object.entries(properties)) {
+    if (field?.['x-public'] !== true) continue;
+    publicFields.set(name, field);
+  }
+  return { publicFields, target } as const;
 }

@@ -11,6 +11,8 @@
 - `platform/errors`：`DomainError` 携带操作错误码和适合客户端的消息，边界所有者负责转换成传输或界面表示。
 - `platform/wait`：`waitFor` 取消调用方的等待，不会取消所有者的结算。
 - `platform/modules`：解析 ESM 地址，调用 `contributeFrontend(ctx, platform, module)` 为当前激活实例注册前端，不直接导入前端。配置和模块解析都以对应 Loader 条目为准。
+- `platform/config` 通过 `configurationFields` 公开字段模式。设置插件根据 `x-editable` 提取可编辑子集。
+- `platform/yaml` 提供 `writableNode`，让凭据与 Profile 文档中的别名可以独立编辑。
 
 `MINI_HARNESS_HOME` 可覆盖 `~/.mini-harness`。[工作区](../workspaces/README.zh.md)负责规范化身份，[会话](../session/sessions/README.zh.md)负责恢复，[文件访问](../files/file-access/README.zh.md)提供有根目录约束的视图。子进程由[进程服务](../system/process/README.zh.md)管理。
 

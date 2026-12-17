@@ -68,12 +68,14 @@ const questions = defineProjection({
 
 export function projectQuestions(
   log: SessionLogReader,
-  runs: readonly RunInfo[],
+  runs: () => readonly RunInfo[],
   activeRun: string | undefined,
   deadlineFor: (key: string) => number | undefined,
 ) {
-  const settlements = new Map(runs.map(({ id, state }) => [id, state]));
-  return [...questions(log)].map(([key, { batch, finished }]): QuestionBatch => {
+  const batches = questions(log);
+  if (!batches.size) return [];
+  const settlements = new Map(runs().map(({ id, state }) => [id, state]));
+  return [...batches].map(([key, { batch, finished }]): QuestionBatch => {
     if (batch.state === 'answered') return batch;
     const { runId } = batch;
     if (finished !== undefined)

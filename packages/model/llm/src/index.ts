@@ -48,6 +48,7 @@ export {
   type ProviderModel,
   ModelChoiceSchema,
   ModelOptionsProperties,
+  modelOptions,
   ResolvedModelOptionsSchema,
   ModelSummarySchema,
   TextPartSchema,

@@ -122,7 +122,8 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const inspectSession = () =>
       inspector(ctx.harnessProfileScopes.context(`session:${parent.id}`), parent.id);
     const inspect = inspectSession();
-    assert.match(await inspect('plugins/ui-files'), /browser · unobserved/);
+    assert.match(await inspect('plugins/ui-files'), /browser · unobserved[\s\S]+another runtime/);
+    assert.match(await inspect('plugins/locale'), /\npackages\/@catyugu\/mini-harness$/);
     assert.match(await inspect('plugins/plugins'), /disabled/);
     assert.match(await inspect('plugins/core%3Atasks'), /active/);
     assert.match(await inspect('plugins/attachment-input'), /active/);
@@ -170,9 +171,20 @@ test('Web runs with management disabled and persists edits to the sole user laye
     };
     assert.match(await read('en/cookbook/adding-a-tool'), /en\/examples\/greeting-service/);
     assert.match(await read('zh/cookbook/adding-a-tool'), /zh\/examples\/greeting-service/);
-    await profile.update([{ id: 'locale', config: { preference: 'zh' } }]);
+    await profile.update([
+      { id: 'locale', disabled: true, config: { preference: 'en' } },
+      {
+        insert: [
+          { id: 'language', name: '@catyugu/mini-harness/settings/locale', config: { preference: 'zh' } },
+        ],
+      },
+    ]);
     assert.equal(await read('cookbook/adding-a-tool'), await read('zh/cookbook/adding-a-tool'));
     assert.match(await read('en/cookbook/adding-a-tool'), /en\/examples\/greeting-service/);
+    await profile.update([{ id: 'language', disabled: true }]);
+    assert.match(await read('cookbook/adding-a-tool'), /^English: en\//);
+    await profile.update([{ id: 'language', disabled: false }]);
+    assert.equal(await read('cookbook/adding-a-tool'), await read('zh/cookbook/adding-a-tool'));
     const source = readFileSync(new URL('../../docs/profiles.md', import.meta.url), 'utf8');
     let part = await read('en/profiles');
     let whole = '';
@@ -335,6 +347,7 @@ test('Inspect checks direct installations and source grants without import or ac
         required: ['secret'],
         properties: {
           secret: { type: 'string', default: 'never' },
+          notPublic: { 'x-editable': true, type: 'string', default: 'never' },
           publicOnly: { 'x-public': true, type: 'string', enum: ['a', 'b'], default: 'never' },
           nested: {
             'x-public': true,
@@ -361,6 +374,7 @@ test('Inspect checks direct installations and source grants without import or ac
       ],
     },
   ]);
+  assert.match(await read('plugins/probe'), /local module[\s\S]+no package is implied/);
   assert.deepEqual(JSON.parse(await read('plugins/probe/config')), {
     publicOnly: { type: 'string', enum: ['a', 'b'], editable: false },
     nested: { type: 'object', editable: true },
@@ -372,6 +386,7 @@ test('Inspect checks direct installations and source grants without import or ac
   await waitUntil(() => ctx.harnessLoader.get('waiting')?.error, Boolean);
   const failed = await read('plugins/waiting');
   assert.match(failed, /failed/);
+  assert.match(await read('plugins/waiting/config'), /failed: no active schema/);
   assert.doesNotMatch(failed, /private details/);
   assert.equal(existsSync(trace), false);
 });
@@ -454,6 +469,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
           isolate: { profileValue: true, profileResult: true },
           config: [
             { id: 'group-provider', name: './provider.mjs', config: { value: 'group', inheritedOnly: true } },
+            { id: 'later', name: 'cordis:group', config: [{ id: 'promoted', name: './pending.mjs' }] },
             {
               id: 'nested',
               name: 'cordis:group',
@@ -468,11 +484,15 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   writeAtomic(file, '# user declarations\n- id: provider\n  config: { value: user }\n');
   writeJson(join(paths.home, 'cordis.patch.yml'), [
     { id: 'provider', config: { value: 'home' } },
+    { id: 'later', group: true },
     { insert: [{ id: 'home-dependency', name: dependency, config: { service: 'homeDependency' } }] },
   ]);
   const extra = join(root, 'extra.yml');
   writeJson(extra, [
     { id: 'provider', config: { value: 'temporary' } },
+    { id: 'later', insert: [{ id: 'added', name: './unused.mjs', disabled: true }] },
+    { id: 'later', group: false },
+    { id: 'later', group: true },
     { insert: [{ id: 'overlay-dependency', name: dependency, config: { service: 'overlayDependency' } }] },
   ]);
   const alternate = new Context();
@@ -523,6 +543,10 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     assert.equal(app.ctx.get('homeDependency'), 'profile');
     assert.equal(app.ctx.get('overlayDependency'), 'profile');
     const loader = app.ctx.harnessLoader;
+    assert.equal(loader.get('group/later/promoted')?.options.moduleParent, fragment);
+    assert.equal(loader.get('group/later/added')?.options.moduleParent, extra);
+    assert.equal(loader.get('home-dependency')?.options.moduleParent, file);
+    assert.equal(loader.get('overlay-dependency')?.options.moduleParent, file);
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
     app.ctx.provide('harnessToolPolicy', () => true);
@@ -716,6 +740,7 @@ test('native patches replace group children, preserve expressions and serialize 
     ]);
     assert.equal(loader.get('group/child'), undefined);
     assert.equal(value(), 'replacement');
+    assert.equal(loader.get('group/replacement')?.options.moduleParent, file);
     await profile.update([{ id: 'replacement', config: { value: 'updated' } }]);
     assert.equal(value(), 'updated');
     await profile.update([
