@@ -17,6 +17,8 @@ import { draftBase } from './shared.ts';
 import { uuidSchema, targetSchema, type AttachmentTarget } from './target.ts';
 import { contentKey, storedFiles, type StoredFile } from '@mini-harness/attachment-references/shared';
 
+export type { AttachmentTarget } from './target.ts';
+
 const endpoint = `/api${draftBase}/:draft` as const;
 const uploadSchema = Type.Object(
   {
