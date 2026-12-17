@@ -5,7 +5,8 @@ import { transferQueue } from '@mini-harness/file-upload/client';
 import { api, authorizedHeaders } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { attachmentUrl } from '@mini-harness/attachment-references/shared';
-import { draftRoute, type DraftFile, type AttachmentTarget } from './shared.ts';
+import { draftRoute, type DraftFile } from './shared.ts';
+import type { AttachmentTarget } from './target.ts';
 
 type Phase =
   | { state: 'queued' | 'cancelled' | 'removing' }

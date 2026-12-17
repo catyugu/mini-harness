@@ -1,3 +1,4 @@
+import type { DirectorySnapshot } from '../client.ts';
 import { type DirectoryScope } from '../index.ts';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import type { WorkspacesData } from '@mini-harness/workspaces/client';
@@ -5,13 +6,7 @@ import type { FilePreviewPort } from '@mini-harness/file-preview/client';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import type { Context } from '@mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
-import {
-  createDirectory,
-  readDirectory,
-  type Directory,
-  type DirectoryResource,
-  type DirectorySnapshot,
-} from './data.ts';
+import { createDirectory, readDirectory, type Directory, type DirectoryResource } from './data.ts';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';

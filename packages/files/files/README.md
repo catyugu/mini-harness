@@ -4,6 +4,8 @@ English | [中文](README.zh.md)
 
 The `files` Entry exposes tools with or without a workspace. Relative paths start at the workspace root or, if unbound, the application startup directory. Absolute paths are accepted. The scoped [File Access](../file-access/README.md) provider determines filesystem behavior.
 
+Browser extensions can import the public type `DirectoryProps` from `@catyugu/mini-harness/files/client` to type a `files.tree` factory contribution without loading its renderer.
+
 | Tool         | Behavior                                                                                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- |
 | `read`       | UTF-8 text with one-based line offsets                                                                      |

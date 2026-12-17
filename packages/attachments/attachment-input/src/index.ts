@@ -13,7 +13,8 @@ import { sha256 } from '@mini-harness/content-digest';
 import { HttpError, requestClient, type RouteRequest } from '@mini-harness/transport';
 import { Check } from 'typebox/value';
 import { Type } from 'typebox';
-import { draftBase, uuidSchema, targetSchema, type AttachmentTarget } from './shared.ts';
+import { draftBase } from './shared.ts';
+import { uuidSchema, targetSchema, type AttachmentTarget } from './target.ts';
 import { contentKey, storedFiles, type StoredFile } from '@mini-harness/attachment-references/shared';
 
 const endpoint = `/api${draftBase}/:draft` as const;

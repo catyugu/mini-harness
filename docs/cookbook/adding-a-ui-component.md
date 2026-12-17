@@ -18,4 +18,4 @@ Open **Example panel → Preview**, then use an assistant message as a draft. Tu
 
 ## Find the slots of a factory
 
-Open `factories/files.tree` in Document to see its scope, `DirectoryProps` and the data its `accessory` receives. Follow `modules/files/frontend/browser/DirectoryProps` when you need the input shape. A child slot belongs to that factory occurrence; do not register it as a global slot.
+Open `factories/files.tree` in Document to see its scope, `DirectoryProps` and the data its `accessory` receives. Follow `modules/files/client/DirectoryProps` when you need the input shape. A child slot belongs to that factory occurrence; do not register it as a global slot.

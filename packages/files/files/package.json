@@ -14,7 +14,10 @@
       "types": "./src/browser.ts",
       "browser": "./src/browser.ts"
     },
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./client": {
+      "types": "./src/client.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

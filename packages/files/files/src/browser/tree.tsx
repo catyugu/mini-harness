@@ -3,25 +3,7 @@ import { Fragment, type ComponentType, type ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-primitives';
 import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
-import type { FileEntry, DirectorySnapshot } from './data.ts';
-
-export interface DirectoryProps extends DirectorySnapshot {
-  path: string;
-  preview(path: string): void;
-  canPreview: boolean;
-  toggle(path: string, open: boolean): void;
-}
-
-declare module '@mini-harness/ui-slots' {
-  interface SlotFactoryMap {
-    'files.tree': {
-      scope: 'root';
-      locale: 'files';
-      props: DirectoryProps;
-      slots: { accessory: { scope: 'root'; props: { entry: FileEntry } } };
-    };
-  }
-}
+import type { DirectoryProps, FileEntry } from '../client.ts';
 
 interface DirectoryRowsProps extends DirectoryProps, PropsLocale<'files'> {
   Accessory: ComponentType<{ entry: FileEntry }>;

@@ -18,4 +18,4 @@
 
 ## 找到工厂的局部插槽
 
-用 Document 打开 `factories/files.tree`；声明会列出作用域、`DirectoryProps` 和 `accessory` 收到的数据。按需打开 `modules/files/frontend/browser/DirectoryProps`。子插槽只属于这次工厂调用；不要向同名的全局插槽注册。
+用 Document 打开 `factories/files.tree`；声明会列出作用域、`DirectoryProps` 和 `accessory` 收到的数据。按需打开 `modules/files/client/DirectoryProps`。子插槽只属于这次工厂调用；不要向同名的全局插槽注册。
