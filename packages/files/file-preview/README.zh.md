@@ -12,6 +12,8 @@ ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' });
 - `remote` 使用资源所有者提供的已授权下载路径和文件元数据。媒体在查看器中打开，其他附件使用标签页或对话框。关闭预览不会删除[附件服务](../../attachments/attachments/README.zh.md)保存的数据。
 - `memory` 使用调用方持有的数据、稳定键和中止信号。中止时关闭标签页或对话框。不同调用方生命周期之间不共享数据。
 
+浏览器实现在 `@catyugu/mini-harness/file-preview/frontend/browser` 独立发布，只有 Web 条目才会挂载。目录链接可调用文件树；禁用或替换任一提供方，不会同时替换另一方。
+
 ## 读取与导航
 
 文本预览会标明截断。Markdown 可切换经过净化的渲染结果和源码。复制与下载按需读取原文件，工作区文件上限为 16 MiB。不支持的二进制内容可下载。相对链接以来源文件为基准，`/` 从工作区根目录开始。附件和内存资源没有相对路径基准。只有片段的链接会显示提示，跨文件链接忽略片段。

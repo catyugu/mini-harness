@@ -12,9 +12,9 @@ import {
 } from '@mini-harness/workspaces';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
-import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';
+import type { PreviewResource, PreviewTarget } from '../client.ts';
 import { workspaceDirectories } from '@mini-harness/workspace-links/client';
-import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview/shared';
+import { imageMime, mediaType, previewRemote } from '../shared.ts';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 

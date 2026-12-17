@@ -9,7 +9,7 @@
 | [file-access](file-access/README.zh.md)         | 由当前作用域选中的提供方执行文件系统操作。                                              |
 | [files](files/README.zh.md)                     | 为智能体工具和浏览器文件树提供文件操作。                                                |
 | [file-upload](file-upload/README.zh.md)         | 独立的流式传输、临时文件和回执。                                                        |
-| [file-preview](file-preview/README.zh.md)       | 定义预览资源并提供只读内容，交给[浏览器视图](../client/file-preview/README.zh.md)显示。 |
+| [file-preview](file-preview/README.zh.md)       | 定义预览资源并提供只读内容，交给[浏览器视图](file-preview/README.zh.md)显示。 |
 | [files-http](files-http/README.zh.md)           | 通过当前文件服务处理工作区目录树及检索请求，不直接打开或修改文件。                      |
 | [workspace-files](workspace-files/README.zh.md) | 基于当前文件提供者实现工作区目录、搜索及编辑工具。                                      |
 

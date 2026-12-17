@@ -918,39 +918,6 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/client/file-preview:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/file-preview':
-        specifier: workspace:*
-        version: link:../../files/file-preview
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-layout':
-        specifier: workspace:*
-        version: link:../ui-layout
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      '@mini-harness/workspace-links':
-        specifier: workspace:*
-        version: link:../../workspaces/workspace-links
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces/workspaces
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
   packages/client/locale:
     dependencies:
       '@mini-harness/cordis':
@@ -1572,12 +1539,27 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      '@mini-harness/ui-layout':
+        specifier: workspace:*
+        version: link:../../client/ui-layout
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
       '@mini-harness/workspace-links':
         specifier: workspace:*
         version: link:../../workspaces/workspace-links
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces/workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
       typebox:
         specifier: 1.3.27
         version: 1.3.27
