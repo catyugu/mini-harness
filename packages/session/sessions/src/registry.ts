@@ -207,15 +207,27 @@ export class SessionRegistry implements Sessions {
     if (this.closing) throw new DomainError('unavailable', 'Agent service is unavailable during shutdown');
   }
 
-  private available(id: string) {
-    this.assertOpen();
+  private admission(id: string) {
+    if (this.closing || this.deleting.has(id)) return;
     this.assertWritable();
-    if (this.deleting.has(id)) throw new DomainError('conflict', 'Conversation is being deleted');
     const view = this.view(id);
-    if (!view) throw new DomainError('not_found', 'Conversation not found');
+    if (!view) return;
     const { workspaceId } = view.snapshot.record;
     using _workspace = workspaceId ? this.workspaceService()?.retain(workspaceId) : undefined;
-    return view.snapshot;
+    return view;
+  }
+
+  admissionScope(id: string) {
+    const view = this.admission(id);
+    if (view) return this.scopeFor(view);
+  }
+
+  private available(id: string) {
+    const view = this.admission(id);
+    if (view) return view.snapshot;
+    this.assertOpen();
+    if (this.deleting.has(id)) throw new DomainError('conflict', 'Conversation is being deleted');
+    throw new DomainError('not_found', 'Conversation not found');
   }
 
   assertAvailable(id: string) {

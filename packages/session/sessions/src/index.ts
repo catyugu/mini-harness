@@ -85,6 +85,8 @@ export interface Sessions {
   fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
+  /** Missing, closing and deleting sessions admit no new work. Storage failures propagate. */
+  admissionScope(id: string): ScopeKey | undefined;
   /** Validated physical logs for the entire selection, including descendants. */
   export(ids: string[]): { record: SessionRecord; log: SessionLogReader }[];
   delete(ids: string[]): Promise<string[]>;

@@ -103,9 +103,12 @@ class Conversation implements ConversationPort {
     return this.ctx.harnessTasks.active(lanePrefix + id);
   }
 
+  private get closing() {
+    return this.ctx.harnessTasks.sealed || this.ctx.fiber.signal.aborted;
+  }
+
   private assertOpen() {
-    if (this.ctx.harnessTasks.sealed || this.ctx.fiber.signal.aborted)
-      throw new DomainError('unavailable', 'Conversation execution is closing');
+    if (this.closing) throw new DomainError('unavailable', 'Conversation execution is closing');
   }
 
   private assertIdle(id: string) {
@@ -448,12 +451,8 @@ class Conversation implements ConversationPort {
     return [prepareInboxSubmission(input, input.mode, identity)];
   }
 
-  inputRestriction(id: string) {
-    return this.ctx.bail(
-      scopeTarget(this.ctx, this.registry.runScope(id)),
-      'conversation/input-restriction',
-      id,
-    );
+  inputRestriction(id: string, scope = this.registry.runScope(id)) {
+    return this.ctx.bail(scopeTarget(this.ctx, scope), 'conversation/input-restriction', id);
   }
 
   private assertInputAllowed(id: string) {
@@ -560,9 +559,10 @@ class Conversation implements ConversationPort {
     if (this.waking.has(id) || (!active && this.laneTask(id))) return active;
     this.waking.add(id);
     try {
-      this.assertOpen();
-      this.registry.assertAvailable(id);
-      if (this.inputRestriction(id)) return active;
+      if (this.closing) return;
+      const scope = this.registry.admissionScope(id);
+      if (!scope) return;
+      if (this.inputRestriction(id, scope)) return active;
       const log = this.registry.log(id);
       const inbox = inboxProjection(log);
       if (run) {
@@ -582,8 +582,8 @@ class Conversation implements ConversationPort {
       if (previous && isDeepStrictEqual(work, previous)) return;
       return this.launch(id, log, work);
     } catch (error) {
-      if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
-        return;
+      // A peer can acquire the writer or delete the session after admission.
+      if (error instanceof DomainError && (error.code === 'conflict' || error.code === 'not_found')) return;
       this.ctx.logger.error('Could not wake conversation ' + id, error);
     } finally {
       this.waking.delete(id);
