@@ -4,7 +4,7 @@ import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation } from '@mini-harness/sessions';
-import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
+import type { ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -48,7 +48,13 @@ import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
 import { type LogRecord, entryIdPattern } from '@mini-harness/sessions/log-api';
-import type { BranchSelectionInput, ConversationPort, RevisionInput, RunSubmission } from './index.ts';
+import type {
+  BranchSelectionInput,
+  ConversationPort,
+  RevisionInput,
+  RunSubmission,
+  UserRetry,
+} from './index.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -467,8 +473,14 @@ class Conversation implements ConversationPort {
     if (followup) {
       this.assertIdle(id);
       assertNoPendingInput(log);
-      const { run, waitingForUser } = this.summary(id);
-      if (run?.id !== followup || inbox.paused || waitingForUser || pendingEvents(log).length)
+      const { run, summary } = this.status(log);
+      if (
+        run?.id !== followup ||
+        run.inputEntryId === null ||
+        inbox.paused ||
+        summary.waitingForUser ||
+        pendingEvents(log).length
+      )
         throw new DomainError('conflict', 'Conversation is no longer available for follow-up');
     }
     if (followup || origin.source === 'user') this.assertInputAllowed(id);
@@ -660,12 +672,7 @@ class Conversation implements ConversationPort {
     });
   }
 
-  retry(
-    id: string,
-    runId: string,
-    expectedLeafId: string | null,
-    requested: ModelOptions & Pick<RunSubmission, 'message' | 'origin'>,
-  ) {
+  retry(id: string, runId: string, expectedLeafId: string | null, requested: UserRetry) {
     this.assertIdle(id);
     this.assertInputAllowed(id);
     const log = this.registry.log(id);
@@ -674,12 +681,8 @@ class Conversation implements ConversationPort {
     const run = this.info(id);
     if (run?.id !== runId || (run.state !== 'failed' && run.state !== 'interrupted'))
       throw new DomainError('conflict', 'This run is no longer the failed conversation run');
-    if (requested.origin?.source !== 'user') {
-      if (run.inputEntryId === null)
-        throw new DomainError('conflict', 'Only the user may resubmit an undelivered input');
-      this.send(id, { ...requested, origin: { ...requested.origin, source: 'plugin', taskId: runId } });
-      return;
-    }
+    if (requested.origin?.source !== 'user')
+      throw new DomainError('invalid_input', 'Only the user may retry a failed input');
     const options = prepareModelOptions(requested);
     if (run.inputEntryId === null) {
       const input = failedSubmission(log, runId);

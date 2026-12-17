@@ -22,7 +22,7 @@ The browser gives each draft a `draftId` at creation. Switching workspaces or se
 
 `revise` preserves the selected history until preparation succeeds. Delivery atomically appends the edited input at the source parent and changes the branch. `selectBranch` requires an idle lane, no pending input and the expected leaf. `toolCallParent` identifies the position before an assistant's tool batch.
 
-Before delivery, only a user can retry the failed original input, reusing its ID and revision target after checking original input resources. After delivery, `retry` continues the interrupted or failed Run's current branch without submitting the original message twice. A plugin follow-up references the settled `taskId`, requires an idle, unpaused and unrestricted lane and yields to a new user input or Stop.
+Before delivery, only a user can retry the failed original input, reusing its ID and revision target after checking original input resources. After delivery, `retry` continues the interrupted or failed Run's current branch without submitting the original message twice. Use `UserRetry` for explicit user requests. A plugin uses `send` for a follow-up referencing the delivered Run’s `taskId`. It requires an idle, unpaused and unrestricted lane and yields to a new user input or Stop.
 
 ## Execution and observation
 

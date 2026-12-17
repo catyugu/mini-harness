@@ -282,14 +282,12 @@ function setup(ctx: Context) {
           .filter(Boolean)
           .join(' ');
         const messageId = namespace + ':' + run.id;
-        const request = {
+        runs.send(id, {
           message,
           messageId,
-          origin: { source: 'plugin' as const, taskId: run.id, label: 'Auto continue' },
-        };
-        if (run.state === 'failed' || run.state === 'interrupted')
-          runs.retry(id, run.id, position.leafId, request);
-        else runs.send(id, request);
+          origin: { source: 'plugin', taskId: run.id, label: 'Auto continue' },
+          target: { leafId: position.leafId },
+        });
         queued.set(id, messageId);
         save(id, {
           mode: state.mode,

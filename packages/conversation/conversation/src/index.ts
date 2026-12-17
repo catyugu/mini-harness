@@ -58,6 +58,12 @@ export interface RunSubmission extends ModelOptions {
   target?: Static<typeof SubmissionTarget>;
 }
 
+/** Only user requests may reopen a failed delivery. Plugins submit follow-ups through send. */
+export interface UserRetry extends ModelOptions {
+  origin: { source: 'user' };
+  message: string;
+}
+
 export interface RevisionTarget {
   sourceEntryId: string;
   expectedLeafId: string | null;
@@ -98,12 +104,7 @@ export interface ConversationPort {
   stop(id: string, taskId: string): boolean;
   revise(id: string, input: RevisionInput): string;
   /** Retry failed delivery with the same Message ID, or continue a delivered Run on its existing branch. */
-  retry(
-    id: string,
-    runId: string,
-    expectedLeafId: string | null,
-    request: ModelOptions & Pick<RunSubmission, 'message' | 'origin'>,
-  ): void;
+  retry(id: string, runId: string, expectedLeafId: string | null, request: UserRetry): void;
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;
