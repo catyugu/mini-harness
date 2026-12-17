@@ -66,7 +66,7 @@ function plugins(ctx: Context, key: string) {
       if (!schema) return 'No configuration schema.';
       return publicSchema(configurationFields(schema));
     }
-    const name = declaration.name ?? '';
+    const { name } = declaration;
     const slot = packageName(name);
     const label = slot || name === 'cordis:group' ? name : 'local module';
     rows.push([address, label, runtime, status].join(' · '));

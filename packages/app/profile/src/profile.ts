@@ -13,7 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/platform/json';
 import { containsPath } from '@mini-harness/platform/paths';
-import { pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
+import { pluginModule } from '@mini-harness/cordis-loader';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import type { Paths } from '@mini-harness/platform';
 import {
   loaderEntries,
@@ -136,12 +137,7 @@ export function inspectProfile(
   return { ...candidate, settings, file };
 }
 
-export function pluginUrl(
-  { name, source }: Pick<EntryOptions, 'name' | 'source'>,
-  file: string,
-  virtual = false,
-) {
-  const parent = source ?? file;
+function pluginUrl({ name, moduleParent: parent }: ProfileEntry, file: string, virtual: boolean) {
   const directory = dirname(file);
   const relative = name.startsWith('./') || name.startsWith('../');
   const target =
@@ -166,7 +162,7 @@ export function pluginUrl(
 
 export async function* cliModules(profile: ReturnType<typeof inspectProfile>) {
   const seen = new Set<string>();
-  async function* visit(entries: readonly EntryOptions[]): AsyncGenerator<{ url: string; cli: unknown }> {
+  async function* visit(entries: readonly ProfileEntry[]): AsyncGenerator<{ url: string; cli: unknown }> {
     for (const entry of entries) {
       if (entry.disabled === true) continue;
       if (entry.name === 'cordis:group') {

@@ -5,12 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
 import { Context, FiberState, Service, type Plugin } from '@mini-harness/cordis';
-import {
-  EntryUpdateError,
-  isJsExpr,
-  type EntryComposition,
-  type EntryOptions,
-} from '@mini-harness/cordis-loader';
+import { EntryUpdateError, isJsExpr, type EntryComposition } from '@mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { withLease } from '@mini-harness/platform/lease';
@@ -25,6 +20,7 @@ import {
   type ProfileConfigurationStore,
   type ProfileConfiguration,
   type ProfileEntry,
+  type ProfileEntryInput,
   type ConfigurationTarget,
   type EntryConfiguration,
 } from './profile.ts';
@@ -215,14 +211,14 @@ function readSources(
 
 /** Anonymous IDs belong to the declaration, not to shared YAML alias objects. */
 function identifyEntries(
-  entries: ProfileEntry[],
+  entries: ProfileEntryInput[],
   path: NodePath,
   { file, document, packageParent }: Layer,
   used: Set<string>,
 ): ProfileEntry[] {
   for (const row of entries) checkEntry(row);
   for (const { id } of flatten(entries)) if (id) used.add(id);
-  const declare = (rows: ProfileEntry[], prefix: NodePath): ProfileEntry[] =>
+  const declare = (rows: ProfileEntryInput[], prefix: NodePath): ProfileEntry[] =>
     rows.map((row, index) => {
       const address = [...prefix, index];
       let id = row.id;
@@ -242,7 +238,7 @@ function identifyEntries(
         ...row,
         id,
         // Relative imports keep their declaring file. Bare imports use the owning npm environment.
-        ...(row.name ? { source: row.name.startsWith('.') ? file : packageParent } : {}),
+        moduleParent: row.name.startsWith('.') ? file : packageParent,
         ...(row.group && Array.isArray(row.config)
           ? { config: declare(row.config, [...address, 'config']) }
           : {}),
@@ -285,10 +281,10 @@ function declared({ document }: Layer): PatchOptions[] {
   return checkPatches(document.toJS());
 }
 
-function flatten(entries: readonly ProfileEntry[]): ProfileEntry[] {
+function flatten<T extends ProfileEntryInput>(entries: readonly T[]): T[] {
   return entries.flatMap((entry) => [
     entry,
-    ...(entry.group && Array.isArray(entry.config) ? flatten(entry.config) : []),
+    ...(entry.group && Array.isArray(entry.config) ? flatten<T>(entry.config) : []),
   ]);
 }
 
@@ -300,19 +296,18 @@ function compose(layers: readonly Layer[], warn: (message: string, ...args: any[
   const { data: plugins, index } = applyPatches(
     origins.map(({ patch }) => patch),
     warn,
-    (entries, index, key) => {
+    (entries, index, path) => {
       const origin = origins[index];
       if (!origin) throw new Error('Missing patch origin');
       const { layer, position } = origin;
-      return identifyEntries(entries, [position, key], layer, used);
+      return identifyEntries(entries, [position, ...path], layer, used);
     },
   );
   const ids = new Set<string>();
   for (const row of flatten(plugins)) {
     if (!row.id || ids.has(row.id)) throw invalid('Duplicate Profile entry ID: ' + row.id);
     ids.add(row.id);
-    if (!row.name) throw invalid('Profile entry requires a plugin name: ' + row.id);
-    if (row.group && (!row.name || !Array.isArray(row.config)))
+    if (row.group && !Array.isArray(row.config))
       throw invalid('Group configuration must be an entry list: ' + row.id);
   }
   const settings: ProfileConfiguration = { plugins };
@@ -333,14 +328,12 @@ function viewLayers(view: LayerView): Layer[] {
   return [...view.before, view.target, ...view.after];
 }
 
-function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): EntryOptions {
-  const { id: localId, name, config, runtime: _runtime, ...options } = entry;
+function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): ProfileEntry {
+  const { id: localId, config, runtime: _runtime, ...options } = entry;
   const id = prefix + localId;
-  if (!name) throw invalid('Loader entry requires a name: ' + id);
   return {
     ...options,
     id,
-    name,
     config: entry.group ? loaderEntries(config, placement, id + '/') : config,
   };
 }
@@ -351,7 +344,7 @@ export function loaderEntries(
   entries: readonly ProfileEntry[],
   placement: Placement,
   prefix = '',
-): EntryOptions[] {
+): ProfileEntry[] {
   return entries
     .filter((entry) => entryRuntime(entry, placement.defaultRuntime) === placement.runtime)
     .map((entry) => loaderEntry(entry, placement, prefix));
@@ -397,13 +390,14 @@ function checkRequirements(
 }
 
 function exportEntry(entry: ProfileEntry): Record<string, unknown> {
-  const { source, id, name, config, ...rest } = entry;
-  const printable = (name: string, from?: string) =>
-    name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
+  const { moduleParent, id, name, config, ...rest } = entry;
   return {
     id,
     ...rest,
-    ...(name ? { name: printable(name, source) } : {}),
+    name:
+      name.startsWith('./') || name.startsWith('../')
+        ? fileURLToPath(resolveModule(name, moduleParent))
+        : name,
     ...(config === undefined ? {} : { config: rest.group ? config.map(exportEntry) : config }),
   };
 }
@@ -854,7 +848,7 @@ function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileMani
           }
           editRow(layers, current, {
             id,
-            ...(target.name === undefined ? {} : { name: target.name }),
+            name: target.name,
             config: next,
           });
         },

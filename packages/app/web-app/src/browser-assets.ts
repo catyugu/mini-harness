@@ -151,8 +151,8 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   const runtime = packageManifest(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')))!;
   const providers = new Map([[runtime.manifest.name, runtime.file]]);
 
-  function resolveBrowser(name: string, source = profile) {
-    return fileURLToPath(resolveModule(name, source, browserConditions));
+  function resolveBrowser(name: string, moduleParent = profile) {
+    return fileURLToPath(resolveModule(name, moduleParent, browserConditions));
   }
 
   function load(path: string, output: typeof builds) {
@@ -245,7 +245,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
       if (runtime === 'browser') {
         if (declaration.disabled || (parentId !== undefined && !ctx.harnessLoader.get(parentId)?.active))
           continue;
-        publish(id, declaration.name!, declaration.source, declaration.config);
+        publish(id, declaration.name, declaration.moduleParent, declaration.config);
         continue;
       }
       const entry = ctx.harnessLoader.get(id);

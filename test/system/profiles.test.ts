@@ -469,6 +469,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
           isolate: { profileValue: true, profileResult: true },
           config: [
             { id: 'group-provider', name: './provider.mjs', config: { value: 'group', inheritedOnly: true } },
+            { id: 'later', name: 'cordis:group', config: [{ id: 'promoted', name: './pending.mjs' }] },
             {
               id: 'nested',
               name: 'cordis:group',
@@ -483,11 +484,15 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   writeAtomic(file, '# user declarations\n- id: provider\n  config: { value: user }\n');
   writeJson(join(paths.home, 'cordis.patch.yml'), [
     { id: 'provider', config: { value: 'home' } },
+    { id: 'later', group: true },
     { insert: [{ id: 'home-dependency', name: dependency, config: { service: 'homeDependency' } }] },
   ]);
   const extra = join(root, 'extra.yml');
   writeJson(extra, [
     { id: 'provider', config: { value: 'temporary' } },
+    { id: 'later', insert: [{ id: 'added', name: './unused.mjs', disabled: true }] },
+    { id: 'later', group: false },
+    { id: 'later', group: true },
     { insert: [{ id: 'overlay-dependency', name: dependency, config: { service: 'overlayDependency' } }] },
   ]);
   const alternate = new Context();
@@ -538,6 +543,10 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     assert.equal(app.ctx.get('homeDependency'), 'profile');
     assert.equal(app.ctx.get('overlayDependency'), 'profile');
     const loader = app.ctx.harnessLoader;
+    assert.equal(loader.get('group/later/promoted')?.options.moduleParent, fragment);
+    assert.equal(loader.get('group/later/added')?.options.moduleParent, extra);
+    assert.equal(loader.get('home-dependency')?.options.moduleParent, file);
+    assert.equal(loader.get('overlay-dependency')?.options.moduleParent, file);
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
     app.ctx.provide('harnessToolPolicy', () => true);
@@ -731,6 +740,7 @@ test('native patches replace group children, preserve expressions and serialize 
     ]);
     assert.equal(loader.get('group/child'), undefined);
     assert.equal(value(), 'replacement');
+    assert.equal(loader.get('group/replacement')?.options.moduleParent, file);
     await profile.update([{ id: 'replacement', config: { value: 'updated' } }]);
     assert.equal(value(), 'updated');
     await profile.update([

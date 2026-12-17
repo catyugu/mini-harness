@@ -69,10 +69,17 @@ export interface ProfileConfigurationStore {
   ): Promise<void>;
 }
 
-export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'placement'>> & {
-  id: string;
+export interface ProfileEntryInput
+  extends Omit<EntryOptions, 'id' | 'moduleParent' | 'resources' | 'placement'> {
+  id?: string;
   runtime?: string;
-};
+}
+
+export interface ProfileEntry extends ProfileEntryInput {
+  id: string;
+  /** Resolution anchor, not necessarily the file that declared the Entry. */
+  moduleParent: string;
+}
 
 export interface ProfileConfiguration {
   plugins: ProfileEntry[];

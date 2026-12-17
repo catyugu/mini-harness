@@ -17,7 +17,7 @@ export function sameData(left: unknown, right: unknown): boolean {
 
 export type EntryOptions = FiberEntry['options'] & {
   name: string
-  source?: string
+  moduleParent?: string
   disabled?: boolean | JsExpr | null
   group?: boolean | null
   config?: any
@@ -120,7 +120,7 @@ export class Entry implements FiberEntry {
 
   matches(options: EntryOptions) {
     const previous = this.options
-    return previous.name === options.name && previous.source === options.source &&
+    return previous.name === options.name && previous.moduleParent === options.moduleParent &&
       sameData(previous.disabled, options.disabled) && previous.group === options.group &&
       previous.placement?.key === options.placement?.key &&
       sameData(previous.isolate, options.isolate) && sameData(previous.intercept, options.intercept) &&

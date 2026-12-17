@@ -191,13 +191,12 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
       signal.throwIfAborted();
       const origin = 'entry:' + encodeURIComponent(id);
       if (!list && !bare && !query.startsWith(origin + '/')) continue;
-      const { name } = declaration;
-      if (!name || name === 'cordis:group') continue;
+      const { name, moduleParent } = declaration;
+      if (name === 'cordis:group') continue;
       const slot = packageName(name);
       if (slot && bare && slot !== bare) continue;
-      const parent = declaration.source ?? patch;
-      if (slot === runtime.name || (slot && parent === patch)) continue;
-      const root = await declaredRoot(name, slot, parent, current);
+      if (slot === runtime.name || (slot && moduleParent === patch)) continue;
+      const root = await declaredRoot(name, slot, moduleParent, current);
       if (root && root !== current && root !== release && !roots.has(root))
         await add(origin, root, undefined, slot);
     }
