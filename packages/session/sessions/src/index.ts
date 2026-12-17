@@ -59,7 +59,6 @@ export interface SessionResources {
 
 /** The application conversation service. */
 export interface Sessions {
-  readonly offline?: import('./authority.ts').OfflineSessionHistory;
   get(id: string): SessionRecord | undefined;
   scope(id: string): ScopeKey | undefined;
   runScope(id: string): ScopeKey | undefined;

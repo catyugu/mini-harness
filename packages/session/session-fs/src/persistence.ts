@@ -1,13 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tryLease } from '@mini-harness/platform/lease';
 import { DomainError } from '@mini-harness/platform/errors';
-import { requirePrivateDirectory } from '@mini-harness/platform/local-secret';
 import { syncDirectory } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
-import { SessionHistory } from '@mini-harness/sessions/history';
-import type { OfflineSessionHistory } from '@mini-harness/sessions/authority';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import {
   sessionIdPattern,
@@ -28,59 +25,9 @@ type Forget = Parameters<SessionPersistence['recover']>[0];
 export class SessionFS implements SessionPersistence {
   private readonly histories = new Map<string, FileIndex>();
   private readonly directory: SessionDirectory;
+
   constructor(private readonly paths: Paths) {
     this.directory = new SessionDirectory(paths.home);
-  }
-
-  get offline(): OfflineSessionHistory | undefined {
-    const id = this.directory.establishAuthority();
-    if (id) return this.authority(id);
-  }
-
-  scanOffline(): OfflineSessionHistory {
-    const id = this.directory.read(({ authority }) => authority);
-    if (!id) throw new Error('Native history authority is missing');
-    return this.authority(id);
-  }
-
-  private authority(id: string): OfflineSessionHistory {
-    return {
-      id: 'session-fs:' + id,
-      inspect: (inspect) =>
-        this.directory.inspectOffline(id, (state) => inspect(this.completeEntries(state))),
-    };
-  }
-
-  private *completeEntries(state: State) {
-    if (state.unpublished.size) throw new Error('Session recovery is pending');
-    const root = join(this.paths.home, 'sessions');
-    const logs = new Map<string, SessionSnapshot>();
-    for (const session of state.published.values()) {
-      const path = nativeFile(this.paths.home, session.record);
-      if (!path) throw new Error('Missing conversation history: ' + session.record.id);
-      logs.set(path, session);
-    }
-    if (existsSync(root)) {
-      requirePrivateDirectory(root);
-      for (const entry of readdirSync(root, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.lock') && sessionIdPattern.test(entry.name.slice(0, -5)))
-          continue;
-        if (!entry.isDirectory() || !/^(unbound|[a-f0-9]{16})$/.test(entry.name))
-          throw new Error('Unknown session storage: ' + entry.name);
-        const directory = join(root, entry.name);
-        requirePrivateDirectory(directory);
-        for (const name of readdirSync(directory))
-          if (!logs.has(join(directory, name))) throw new Error('Unexpected session history: ' + name);
-      }
-    }
-    for (const [path, session] of logs) {
-      using lease = this.hold([session.record.id]);
-      if (!lease) throw new DomainError('conflict', 'Conversation writer is active');
-      using reader = new HistoryReader(path, session, this.histories);
-      const entries = reader.read('complete');
-      new SessionHistory(session.record.id).loadEntries(entries);
-      yield* entries;
-    }
   }
 
   list(): readonly SessionSnapshot[] {
@@ -126,15 +73,16 @@ export class SessionFS implements SessionPersistence {
       state.published.set(id, snapshot);
       return snapshot;
     };
+    const staged = entries.length;
     const created = this.directory.update((state) => {
       if (state.published.has(id)) return;
       if (state.unpublished.has(id) || nativeFile(this.paths.home, record))
         throw new DomainError('conflict', 'Conversation storage already exists');
-      if (!entries.length && !state.authority) return { snapshot: publish(state) };
+      if (!staged) return publish(state);
       state.unpublished.set(id, { id, workspaceId });
-      return { snapshot, staged: true };
+      return snapshot;
     });
-    if (!created?.staged) return created?.snapshot;
+    if (!staged || !created) return created;
     const file = nativeFile(this.paths.home, record, true)!;
     writeFileSync(file, exportHistory(record, entries), { flag: 'wx', mode: 0o600, flush: true });
     syncDirectory(dirname(file));

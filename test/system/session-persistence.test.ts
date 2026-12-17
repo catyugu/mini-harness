@@ -1,6 +1,3 @@
-import { collectAttachments } from '@mini-harness/attachments/collect';
-import { observeHistoryAuthority } from '@mini-harness/sessions/authority';
-import { writeLocalSecret } from '@mini-harness/platform/local-secret';
 import { exportHistory } from '@mini-harness/sessions/jsonl';
 import { draftSizes, stageFile, uploadClient } from '../support/uploads.ts';
 import assert from 'node:assert/strict';
@@ -26,7 +23,6 @@ import { sendRun } from '../support/runs.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
   const { app, paths, request, finish, base, headers, mock } = await fixture(t, undefined, (paths) => {
-    writeLocalSecret(join(paths.home, 'session-authorities'), '[]');
     const profile = join(paths.home, 'profiles', 'web');
     copyFileSync(
       new URL('../support/session-persistence.js', import.meta.url),
@@ -170,30 +166,10 @@ test('the web Profile runs end to end with a replacement session backend', async
     controller.abort();
   }
   await waitUntil(() => source.closed, Boolean);
-  await sessions.fork({ sessionId: branch.id, entryId: original });
   await sessions.delete([branch.id]);
   assert.equal((await download(branch.id)).status, 404);
   assert.equal(existsSync(join(paths.home, 'sessions.json')), false);
   assert.equal(existsSync(path), true, 'Deletion revokes the reference, not the shared original');
-  let orphan: string;
-  {
-    using staged = await stageFile(ctx, Buffer.from('Unreferenced publication'));
-    staged.publish();
-    orphan = ctx.harnessAttachments.stat(staged.id)!.path!;
-  }
-  const sources = [ctx.harnessSessionPersistence.offline!];
-  assert.throws(() => collectAttachments(paths.home, sources, true), /producer is still active/);
-  await app.close();
-  assert.throws(() => collectAttachments(paths.home, [], true), /Missing or mismatched/);
-  assert.equal(existsSync(orphan), true);
-  assert.equal(collectAttachments(paths.home, sources, false).originals, 1);
-  const other = { id: 'missing-history-backend', inspect: <T>(inspect: (entries: []) => T) => inspect([]) };
-  observeHistoryAuthority(paths.home, () => other);
-  assert.throws(() => collectAttachments(paths.home, sources, true), /Missing or mismatched/);
-  assert.equal(existsSync(orphan), true);
-  assert.equal(collectAttachments(paths.home, [...sources, other], true).originals, 1);
-  assert.equal(existsSync(path), true, 'An off-branch fork still reaches the original');
-  assert.equal(existsSync(orphan), false);
 });
 
 test('corrupt history stays isolated and export rejects a replaced healthy log', async (t) => {

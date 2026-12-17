@@ -52,4 +52,4 @@ Context splices replace effective messages without changing full history. Displa
 
 ## Export and deletion
 
-Export requires idle conversations and includes owned descendants. The version 5 export streams session metadata, full JSONL in each `log`, and a single Base64 `attachments` map keyed by original ID. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. Published originals remain until a proven offline collection. There is no archive. Workspace removal does not delete project files.
+Export requires idle conversations and includes owned descendants. The version 5 export streams session metadata, full JSONL in each `log`, and a single Base64 `attachments` map keyed by original ID. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. Deleting sessions never removes published originals. There is no archive. Workspace removal does not delete project files.
