@@ -70,7 +70,7 @@ export interface Sessions {
   descendants(ids: string[]): string[];
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
-  /** Select a branch after rechecking a read-only domain precondition under the writer. */
+  /** No-ops only read. An actual selection checks under its writer and retains it only after appending. */
   selectBranch(
     id: string,
     leafId: string | null,

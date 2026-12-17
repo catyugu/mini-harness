@@ -253,7 +253,7 @@ test('rejected branch selections leave the writer available to another Host', as
         { times: 1 },
       );
 
-    // Advance the branch after the Host has read it, but before it acquires its writer.
+    // A peer advances the branch just before the selecting Host acquires its writer.
     const { id } = await fork();
     const second = {
       ...first,
@@ -271,6 +271,7 @@ test('rejected branch selections leave the writer available to another Host', as
 
     assert.equal((await select(id, null, first.id)).status, 409);
     assert.equal((await select(id, randomBytes(16).toString('hex'), second.id)).status, 400);
+    assert.equal((await select(id, first.id, first.id)).status, 409);
     assert.equal((await select(id, second.id, second.id)).status, 200);
     assert.deepEqual(history(id), [second.id, 2]);
     peerCanWrite(id);
@@ -287,6 +288,7 @@ test('rejected branch selections leave the writer available to another Host', as
       },
     });
     assert.equal((await select(pending.id, null, first.id)).status, 409);
+    assert.equal((await select(pending.id, first.id, first.id)).status, 409);
     assert.deepEqual(history(pending.id), [first.id, 2]);
     peerCanWrite(pending.id);
 

@@ -26,7 +26,7 @@ import type {
 import { createScopeKey, scopeParentOf, type ScopeKey } from '@mini-harness/scopes';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
-import { isHistoryNode, SessionHistory, type HistoryIndex } from './history.ts';
+import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import {
   SessionCommitError,
@@ -550,31 +550,24 @@ export class SessionRegistry implements Sessions {
     expectedLeafId: string | null,
     check: (log: SessionLogReader) => void,
   ) {
-    const existing = this.writers.get(id);
-    if (!existing || leafId === expectedLeafId) {
-      this.inspectLog(id, (log) => {
+    if (leafId === expectedLeafId)
+      return this.inspectLog(id, (log) => {
         check(log);
         if (log.leafId !== expectedLeafId)
           throw new DomainError(
             'conflict',
             'Conversation changed; refresh before editing or selecting history',
           );
-        if (leafId !== null) {
-          const entry = log.entry(leafId);
-          if (!entry || !isHistoryNode(entry))
-            throw new DomainError('invalid_input', 'Unknown session branch');
-        }
       });
-    }
-    if (leafId === expectedLeafId) return;
 
+    const existing = this.writers.get(id);
     const log = existing ?? this.log(id);
     const { sequence } = log.position;
     try {
       check(log);
       log.select(leafId, expectedLeafId);
     } finally {
-      // A rejection must not pin an idle writer or disturb a writer another operation already owned.
+      // Keep cached writers and successful commits. Release only an unused acquisition made here.
       if (!existing && this.writers.get(id) === log && log.position.sequence === sequence) this.release(id);
     }
   }
