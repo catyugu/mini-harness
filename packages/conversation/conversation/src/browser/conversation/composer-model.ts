@@ -102,8 +102,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (current === draft()) change(focus);
   }
   ctx.on('selection/changed', () => change());
-  function finish(current: Draft, accepted = false) {
-    ctx.emit('composer/closed', current.draftId, accepted);
+  function finish(current: Draft) {
+    ctx.emit('composer/closed', current.draftId);
   }
   function prune() {
     for (const [id, owner] of drafts) {
@@ -131,7 +131,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     run: discard,
   });
   function clearAccepted(owner: Drafts, current: Draft, submitted: Readonly<DraftContent>) {
-    finish(current, true);
+    finish(current);
     if (owner.edit === current) delete owner.edit;
     else if (owner.input === current)
       owner.input = blank(current.content === submitted ? {} : current.content);

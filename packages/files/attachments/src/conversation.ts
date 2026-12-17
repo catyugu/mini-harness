@@ -1,7 +1,5 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { Plugin } from '@mini-harness/cordis';
-import { transcriptMessage } from '@mini-harness/conversation';
-import { modelContext } from '@mini-harness/conversation/model-context';
+import { inputPresentation } from '@mini-harness/conversation';
 import { DomainError } from '@mini-harness/platform/errors';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { imageMimeType, storedFiles } from './shared.ts';
@@ -24,38 +22,27 @@ export default {
         });
         if (images.length) return [...content, ...images];
       });
-      scope.on('runs/project-messages', (messages, { sessionId }) => {
-        // Projection also runs on proposed compaction suffixes. Match cloned source messages,
-        // not just the session or even the selected branch.
-        const candidates = new Map<number, typeof messages>();
-        for (const item of messages) {
-          if (item.role !== 'user') continue;
-          const group = candidates.get(item.timestamp);
-          if (group) group.push(item);
-          else candidates.set(item.timestamp, [item]);
-        }
-        const ids = new Set<string>();
-        ctx.harnessSessions.inspectLog(sessionId, (log) => {
-          for (const { entryId, message } of modelContext(log).entries) {
-            if (message.role !== 'user') continue;
-            const presentation = transcriptMessage(log.entry(entryId))?.presentation;
-            if (!presentation) continue;
-            const files = storedFiles(presentation);
-            if (
-              files.length &&
-              candidates.get(message.timestamp)?.some((item) => isDeepStrictEqual(item, message))
-            )
-              for (const file of files) ids.add(file.id);
-          }
-        });
-        const paths = Array.from(ids, (id) => store.stat(id)?.path).filter((path) => path !== undefined);
-        if (!paths.length) return;
-        const text =
-          'Read-only original uploads (indexed by content ID). Copy into the workspace before editing:\n' +
-          paths.map((path) => JSON.stringify(path)).join('\n');
-        // A separate text contribution keeps the original multimodal messages intact.
-        return [{ role: 'user', timestamp: 0, content: [{ type: 'text', text }] }, ...messages];
-      });
+      scope.on('runs/project-messages', (entries, { sessionId }) =>
+        ctx.harnessSessions.inspectLog(sessionId, (log) =>
+          entries.map((entry) => {
+            if (entry.entryId === undefined || entry.message.role !== 'user') return entry;
+            const original = inputPresentation(log.entry(entry.entryId));
+            if (!original) return entry;
+            const paths = storedFiles(original)
+              .map(({ id }) => store.stat(id)?.path)
+              .filter((path) => path !== undefined);
+            if (!paths.length) return entry;
+            return {
+              ...entry,
+              prefix: [
+                ...(entry.prefix ?? []),
+                'Read-only original uploads (indexed by content ID). Copy into the workspace before editing:',
+                ...paths.map((path) => JSON.stringify(path)),
+              ],
+            };
+          }),
+        ),
+      );
     });
   },
 } satisfies Plugin.Object;

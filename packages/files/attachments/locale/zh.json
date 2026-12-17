@@ -10,7 +10,7 @@
     },
     "@catyugu/mini-harness/attachments/conversation": {
       "title": "历史附件",
-      "description": "预览、下载和导出消息中引用的附件。"
+      "description": "预览和下载消息中引用的附件。"
     }
   }
 }

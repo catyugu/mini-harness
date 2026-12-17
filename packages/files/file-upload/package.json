@@ -5,8 +5,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./identity": "./src/server/identity.ts",
-    "./receive": "./src/server/receive.ts",
     "./client": {
       "types": "./src/browser/client.ts",
       "browser": "./src/browser/client.ts"
@@ -16,7 +14,6 @@
     }
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/platform": "workspace:*"
   }
 }

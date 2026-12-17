@@ -110,7 +110,7 @@ declare module '@mini-harness/cordis' {
       pending: Set<string>,
       signal: AbortSignal,
     ): void | Promise<void>;
-    'composer/closed'(draftId: string, accepted: boolean): void;
+    'composer/closed'(draftId: string): void;
     'conversation/summary'(parts: Readonly<Record<string, unknown>>): string | undefined;
     'composer/completions-changed'(): void;
     'composer/focus'(): void;

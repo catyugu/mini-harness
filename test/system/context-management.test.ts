@@ -247,6 +247,49 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   assert.ok(modelContext(log).entries.some(({ entryId }) => entryId === submitted.id));
 });
 
+test('model projection keeps distinct sources for identical messages, even after rewriting', async (t) => {
+  const { app, mock } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const session = await ctx.harnessSessions.create();
+  const log = ctx.harnessSessions.log(session.id);
+  const message = { role: 'user', timestamp: 1, content: [{ type: 'text', text: 'Identical' }] } as const;
+  async function seed(name: string) {
+    const part = await stagedInput(ctx, [{ name, mimeType: 'text/plain', bytes: Buffer.from(name) }]);
+    const { original } = prepareInput('', [part]);
+    const entry = log.append(
+      historicalMessage({
+        runId: name,
+        message,
+        presentation: original,
+        origin: { source: 'user' },
+      }),
+    );
+    return { entryId: entry.id, id: part.data[0]!.id };
+  }
+  const removed = await seed('removed.txt');
+  const kept = await seed('kept.txt');
+  let rewrite = false;
+  t.after(
+    ctx.on('runs/project-messages', (entries) =>
+      entries
+        .filter(({ entryId }) => entryId !== removed.entryId)
+        .map((entry) =>
+          rewrite && entry.entryId === kept.entryId
+            ? { ...entry, message: { ...message, content: [{ type: 'text', text: 'Rewritten' }] } }
+            : entry,
+        ),
+    ),
+  );
+  for (const text of ['Check equal sources', 'Check rewritten source']) {
+    await sendRun(ctx, session.id, text);
+    const prompt = JSON.stringify(mock.requests.at(-1)?.messages);
+    assert.ok(prompt.includes(kept.id));
+    assert.ok(!prompt.includes(removed.id));
+    assert.match(prompt, rewrite ? /Rewritten/ : /Identical/);
+    rewrite = true;
+  }
+});
+
 test('context overflow repairs the current request and leaves raw tool results recoverable', async (t) => {
   let calls = 0,
     overflowed = false;
@@ -417,9 +460,11 @@ test('switching to a smaller window uses the configured summary model and segmen
   t.after(
     ctx.on('runs/project-messages', (messages) => [
       {
-        role: 'user',
-        content: [{ type: 'text', text: 'Projected instructions. '.repeat(300) }],
-        timestamp: 0,
+        message: {
+          role: 'user',
+          content: [{ type: 'text', text: 'Projected instructions. '.repeat(300) }],
+          timestamp: 0,
+        },
       },
       ...messages,
     ]),

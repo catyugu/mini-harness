@@ -10,7 +10,7 @@
     },
     "@catyugu/mini-harness/attachments/conversation": {
       "title": "Saved attachments",
-      "description": "Preview, download and export files referenced by messages."
+      "description": "Preview and download files referenced by messages."
     }
   }
 }

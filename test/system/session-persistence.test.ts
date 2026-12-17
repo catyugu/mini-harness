@@ -101,11 +101,21 @@ test('the web Profile runs end to end with a replacement session backend', async
     }),
     parentEntries,
   );
+  await app.runtime.configuration.update([{ id: 'attachment-history', disabled: true }]);
+  assert.equal((await download(id)).status, 404);
+  assert.deepEqual(
+    (await request('/sessions/export', 'POST', { ids: [id] })).body.sessions[0].attachments,
+    entry.attachments,
+    'export reads durable originals without attachment history or uploads',
+  );
   await app.runtime.configuration.update([{ id: 'attachments', disabled: true }]);
   assert.equal(ctx.get('harnessAttachments'), undefined);
-  assert.equal((await download(id)).status, 503);
   assert.equal((await request('/sessions/export', 'POST', { ids: [id] })).status, 503);
-  assert.equal((await request('/sessions/export', 'POST', { ids: [child.id] })).status, 200);
+  await sendRun(ctx, child.id, 'Plain text without attachment plugins');
+  const textExport = await request('/sessions/export', 'POST', { ids: [child.id] });
+  assert.equal(textExport.status, 200);
+  assert.match(textExport.body.sessions[0].log, /Plain text without attachment plugins/);
+  assert.deepEqual(textExport.body.sessions[0].attachments, {});
   const branch = await sessions.fork({ sessionId: id, entryId: original });
   const history = await request('/sessions/' + branch.id + '/history');
   assert.match(JSON.stringify(history.body.timeline), /Read the original upload/);
@@ -113,7 +123,10 @@ test('the web Profile runs end to end with a replacement session backend', async
     deleted: [id, child.id],
   });
   assert.deepEqual(sessions.list(), [branch]);
-  await app.runtime.configuration.update([{ id: 'attachments', disabled: false }]);
+  await app.runtime.configuration.update([
+    { id: 'attachments', disabled: false },
+    { id: 'attachment-history', disabled: false },
+  ]);
   assert.deepEqual(Buffer.from(await (await download(branch.id)).arrayBuffer()), bytes);
   assert.equal(ctx.harnessAttachments.stat(attachment)?.path, path);
   await sessions.delete([branch.id]);

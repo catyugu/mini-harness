@@ -6,12 +6,12 @@ Choose, drop, or paste files, or use `/file`, to start [streaming uploads](../fi
 
 ## Storage and access
 
-A draft belongs to its authenticated caller and target. Submission carries a digest of the ordered receipts. The store publishes each verified original before the message references it. A fork copies references, never the files. A content ID alone grants no access: download requires a matching input record in the requested conversation, even if another conversation references identical bytes.
+A draft belongs to its authenticated caller and target. Submission carries a digest of the ordered receipts. The client closes the draft after acceptance or discard; an interrupted request can retry the same submission. The store publishes each verified original before the message references it. A fork copies references, never the files. A content ID alone grants no access: download requires a matching input record in the requested conversation, even if another conversation references identical bytes.
 
 The local store keeps one read-only original per SHA-256 digest in the Home. Cancellation and discard remove uncommitted transfers. Startup reclaims abandoned staging directories, not those leased by live instances. Deleting a conversation revokes its download URLs but **does not erase published originals**. Even a failed submission can leave a published file. There is no automatic collection until all instances can exclude new references during a sweep. Copy originals into a workspace before editing.
 
 ## Profile entries
 
 - `attachments` provides the replaceable store. Without it, [Sessions](../../session/sessions/README.md) still opens, forks and deletes history. Image preparation and complete exports fail explicitly if they need unavailable bytes.
-- `attachment-history` supplies historical previews, authenticated downloads, Web export and model input. Export includes all committed references. Only files in the projected request get local paths, not files on other branches or in compacted history.
+- `attachment-history` supplies historical previews, authenticated downloads and model input. Only files in the projected request get local paths, not files on other branches or in compacted history.
 - `attachment-input` supplies uploads and draft controls. Disabling it cancels active transfers without disabling historical access, text or `@`.

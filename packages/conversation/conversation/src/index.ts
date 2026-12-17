@@ -1,4 +1,3 @@
-import type { RouteRequest } from '@mini-harness/transport';
 import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
 import type { SessionEvent } from './session-events.ts';
@@ -14,7 +13,12 @@ export type {
   RunExecutionInput,
   RunExecution,
 } from './execution-api.ts';
-export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
+export type {
+  StepContext,
+  InputContext,
+  ProjectedMessage,
+  ToolPresentationActivity,
+} from './execution-events.ts';
 import type { SessionCreation, LogRecord } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { InputPart, MessageOrigin } from '@mini-harness/input';
@@ -39,7 +43,7 @@ export interface InputTarget {
   readonly workspaceId: string | null;
   readonly sessionId?: string;
   readonly sourceEntryId?: string;
-  readonly request: RouteRequest;
+  readonly client: string;
 }
 export interface RunSubmission extends ModelOptions {
   message: string;

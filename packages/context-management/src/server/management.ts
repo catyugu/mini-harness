@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import { transcriptMessage } from '@mini-harness/conversation';
+import { transcriptMessage, type ProjectedMessage } from '@mini-harness/conversation';
 import {
   assistantFailed,
   validateRequestSnapshot,
   type ModelBinding,
   type LlmRequest,
-  type NativeMessage,
 } from '@mini-harness/llm';
 import type { ModelCatalogPort } from '@mini-harness/llm';
 import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
@@ -14,7 +13,6 @@ import { requestModel, type ModelFailure, type ModelRequestLifecycle } from '@mi
 import { DomainError } from '@mini-harness/platform/errors';
 import {
   modelContext,
-  modelMessages,
   replaceContext,
   type ContextReplacement,
   type SessionContext,
@@ -89,11 +87,11 @@ export class ContextManagement {
   private async measureContext(
     log: SessionLogPort,
     request: LlmRequest,
-    messages: NativeMessage[],
+    entries: readonly ProjectedMessage[],
     projectMessages: ProjectMessages,
   ) {
     const { inputMeasurement: _, ...settings } = request;
-    return this.measure(log, { ...settings, messages: await projectMessages(messages, request.signal) });
+    return this.measure(log, { ...settings, messages: await projectMessages(entries, request.signal) });
   }
 
   private async replace(
@@ -104,7 +102,7 @@ export class ContextManagement {
   ) {
     if (!replacements.length) return this.measure(log, request);
     replaceContext(log, { replacements }, log.leafId);
-    return this.measureContext(log, request, modelMessages(log), projectMessages);
+    return this.measureContext(log, request, modelContext(log).entries, projectMessages);
   }
 
   prune(log: SessionLogPort, request: LlmRequest, projectMessages: ProjectMessages) {
@@ -152,17 +150,17 @@ export class ContextManagement {
     };
     const summaryLimit = await checkpointOutputLimit(summaryRequest, binding, summaryCalibration);
     const limit = Math.min(counts.budget, totalTokens(counts) - 1);
-    let kept: NativeMessage[];
+    let kept: readonly ProjectedMessage[];
     let retained: number;
     let outputLimit: number;
     // Measure the complete projection, including checkpoint framing and plugin contributions.
     // Drop whole exchanges only while the preferred retention leaves insufficient summary space.
     for (;;) {
-      kept = messages.slice(cut);
+      kept = projection.entries.slice(cut);
       const suffix = await this.measureContext(
         log,
         request,
-        [checkpointMessage(''), ...kept],
+        [{ message: checkpointMessage('') }, ...kept],
         projectMessages,
       );
       retained = totalTokens(suffix.inputMeasurement);
@@ -187,7 +185,7 @@ export class ContextManagement {
       (outgoing) => requestModel(binding, outgoing, { retry: this.retry, onRequest: this.onRequest }),
       summaryCalibration,
     );
-    const next = await this.measureContext(log, request, [summary, ...kept], projectMessages);
+    const next = await this.measureContext(log, request, [{ message: summary }, ...kept], projectMessages);
     validateRequestSnapshot(next);
     request.signal.throwIfAborted();
     if (totalTokens(next.inputMeasurement) >= totalTokens(counts)) return;

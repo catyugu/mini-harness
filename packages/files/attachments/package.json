@@ -8,6 +8,7 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
+    "./references": "./src/references.ts",
     "./shared": {
       "browser": "./src/shared.ts",
       "default": "./src/shared.ts"

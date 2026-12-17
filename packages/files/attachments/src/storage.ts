@@ -6,7 +6,7 @@ import { syncDirectory } from '@mini-harness/platform/json';
 import { tryLease, withLease } from '@mini-harness/platform/lease';
 import { readLocalSecret, requirePrivateDirectory } from '@mini-harness/platform/local-secret';
 import { detectImageMimeType } from '@mini-harness/platform/media';
-import { receive } from '@mini-harness/file-upload/receive';
+import { receive } from '@mini-harness/file-upload';
 import type { Attachments, StagedFile } from './index.ts';
 
 const uuid = /^[a-f0-9-]{36}$/i;

@@ -3,6 +3,10 @@
     "session-helper": {
       "title": "消息操作",
       "description": "复制消息、修改输入或从对话历史创建分支。"
+    },
+    "@catyugu/mini-harness/session-helper/export": {
+      "title": "会话导出",
+      "description": "下载会话历史及引用的附件原件。"
     }
   }
 }

@@ -235,7 +235,7 @@ export const apply = (ctx) => {
       ...request, systemPrompt: request.systemPrompt + '[first]', inputMeasurement: undefined
     }) : undefined, { prepend: true });
     ctx.on("runs/project-messages", (messages, { turn }) => turn === 1 ? [
-      ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
+      ...messages, { message: { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() } }
     ] : undefined);
     ctx.on("models/retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
     ctx.harnessTools.register({ name: 'check', access: 'always', description: 'Check mode', parameters: { type: 'object' },
@@ -474,8 +474,8 @@ test('an invalid transformed request fails before the provider is invoked', asyn
     'invalid-request',
     `
 export const apply = (ctx) => {
-    ctx.on("runs/project-messages", () => [{ role: 'toolResult', toolCallId: 'missing',
-      toolName: 'example', timestamp: Date.now(), state: 'finished', content: [] }]);
+    ctx.on("runs/project-messages", () => [{ message: { role: 'toolResult', toolCallId: 'missing',
+      toolName: 'example', timestamp: Date.now(), state: 'finished', content: [] } }]);
   };
 `,
   );

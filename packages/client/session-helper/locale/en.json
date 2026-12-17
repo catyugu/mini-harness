@@ -3,6 +3,10 @@
     "session-helper": {
       "title": "Session helper",
       "description": "Copy messages, revise input and fork conversation history"
+    },
+    "@catyugu/mini-harness/session-helper/export": {
+      "title": "Session export",
+      "description": "Download session history and referenced originals."
     }
   }
 }

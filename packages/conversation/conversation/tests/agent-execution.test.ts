@@ -765,7 +765,7 @@ test('request recovery composes with prepared parameters and repeatable message 
     projections++;
     return [
       ...messages,
-      { role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Temporary context' }] },
+      { message: { role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Temporary context' }] } },
     ];
   });
   ctx.on('runs/prepare-request', (request) => {
@@ -780,7 +780,7 @@ test('request recovery composes with prepared parameters and repeatable message 
     return {
       ...settings,
       messages: await step.projectMessages(
-        [{ role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Rebuilt' }] }],
+        [{ message: { role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Rebuilt' }] } }],
         step.signal,
       ),
     };

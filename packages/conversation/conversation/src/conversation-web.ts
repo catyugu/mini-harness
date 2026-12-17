@@ -1,4 +1,4 @@
-import type { RouteRequest } from '@mini-harness/transport';
+import { requestClient, type RouteRequest } from '@mini-harness/transport';
 import type { InputTarget } from './index.ts';
 import type { InputPart } from '@mini-harness/input';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -22,14 +22,16 @@ function setupRoutes(ctx: Context) {
   function submit<T extends { draftId?: string; references?: Record<string, string> }, R>(
     request: RouteRequest,
     input: T,
-    context: Omit<InputTarget, 'request' | 'draftId'>,
+    context: Omit<InputTarget, 'client' | 'draftId'>,
     accept: (data: Omit<T, 'draftId' | 'references'> & { compose: () => InputPart[] }) => R | Promise<R>,
   ) {
     const { draftId, references, ...fields } = input;
     const compose = () =>
       Object.entries(references ?? {}).map(([key, reference]) => {
         if (!draftId) throw new DomainError('invalid_input', 'Missing draft identity');
-        const part = ctx.bail('conversation/compose', key, reference, { ...context, draftId, request });
+        request.signal.throwIfAborted();
+        const client = requestClient(request.request.headers);
+        const part = ctx.bail('conversation/compose', key, reference, { ...context, draftId, client });
         if (!part || part.key !== key)
           throw new DomainError('invalid_input', 'Message content provider unavailable');
         return part;

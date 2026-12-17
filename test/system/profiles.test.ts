@@ -129,7 +129,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const release = (await inspect('runtime')).split('\n', 1)[0];
     const uploadAddress = 'packages/release/' + release + '/export/file-upload/types';
     const installedUpload = await inspect(uploadAddress);
-    assert.match(installedUpload, /interface UploadReceipt/);
+    assert.match(installedUpload, /export.*receive/);
     await profile.update([{ id: 'attachment-input', disabled: true }]);
     assert.match(await inspect('plugins/attachment-input'), /disabled/);
     assert.equal(await inspect(uploadAddress), installedUpload);

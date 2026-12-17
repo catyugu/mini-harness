@@ -42,7 +42,7 @@ export function inboxRecord<Event extends InboxEvent>(event: Event): PluginRecor
 }
 
 /** Original input on either side of the durable enqueue/delivery boundary. */
-export function inputPresentation(entry: SessionEntry) {
+export function inputPresentation(entry: SessionEntry | undefined) {
   const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
   return event?.type === 'enqueue' ? event.item.original : transcriptMessage(entry)?.presentation;
 }

@@ -17,6 +17,8 @@
       name: '@catyugu/mini-harness/workspaces/web'
     - id: sessions-web
       name: '@catyugu/mini-harness/sessions/web'
+    - id: session-export
+      name: '@catyugu/mini-harness/session-helper/export'
     - id: conversation-services
       name: '@catyugu/mini-harness/conversation/services'
     - id: tool-policy-web

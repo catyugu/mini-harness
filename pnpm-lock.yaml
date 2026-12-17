@@ -390,12 +390,21 @@ importers:
 
   packages/client/session-helper:
     dependencies:
+      '@mini-harness/attachments':
+        specifier: workspace:*
+        version: link:../../files/attachments
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../../session/sessions
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -783,9 +792,6 @@ importers:
       '@mini-harness/platform':
         specifier: 'workspace:*'
         version: link:../../platform
-      '@mini-harness/transport':
-        specifier: 'workspace:*'
-        version: link:../../transport
 
   packages/files/files:
     dependencies:

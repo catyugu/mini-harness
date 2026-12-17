@@ -374,12 +374,44 @@ test('unbound conversations use the startup directory and read committed uploads
     (await uploads.request('/sessions/' + session.id + '/attachments/' + attachmentId)).status,
     404,
   );
-  const started = await submit();
-  assert.equal(started.status, 202, JSON.stringify(started.body));
+  const lost = new AbortController();
+  const messageId = 'streaming-fixture';
+  const detach = app.runtime.ctx.on('session/changed', ({ id, commit }) => {
+    if (
+      id === session.id &&
+      commit?.entry.type === 'plugin-record' &&
+      commit.entry.key === 'input:' + messageId
+    )
+      lost.abort(new Error('Intentionally dropped reply'));
+  });
+  try {
+    await assert.rejects(
+      uploads.request('/sessions/' + session.id + '/runs', {
+        method: 'POST',
+        body: JSON.stringify({
+          target: { leafId: null },
+          message: 'Read attachment',
+          messageId,
+          ...selector,
+        }),
+        signal: lost.signal,
+      }),
+      /Intentionally dropped reply/,
+    );
+  } finally {
+    detach();
+  }
   assert.equal((await finish(session.id)).body.run.state, 'completed');
+  assert.equal(
+    (await uploads.request(uploads.path(draftId) + '/keep-alive', { method: 'POST' })).status,
+    200,
+    'a lost response does not close the draft',
+  );
   const repeated = await submit();
   assert.equal(repeated.status, 202);
-  assert.equal(repeated.body.messageId, started.body.messageId);
+  assert.equal(repeated.body.messageId, messageId);
+  assert.equal((await uploads.request(uploads.path(draftId), { method: 'DELETE' })).status, 200);
+  assert.equal((await submit()).body.messageId, messageId, 'a closed draft cannot break a durable replay');
   const replay = await request(
     '/sessions/' + session.id + '/runs',
     'POST',
@@ -393,6 +425,7 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(replay.status, 403);
   assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
   const { body: history } = await request('/sessions/' + session.id + '/history');
+  assert.equal(history.timeline.filter(({ role }: { role?: string }) => role === 'user').length, 1);
   assert.match(JSON.stringify(mock.requests[0]), /Startup directory instructions/);
   assert.match(JSON.stringify(mock.requests[0]), new RegExp(attachmentId));
   assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);

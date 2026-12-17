@@ -179,11 +179,11 @@ export function createAttachmentDrafts(ctx: Context, availabilityChanged: (draft
         });
       publish(draftId);
     } catch (error) {
-      close(draftId, false);
+      close(draftId);
       throw error;
     }
   }
-  function close(id: string, accepted: boolean) {
+  function close(id: string) {
     const draft = drafts.get(id);
     if (!draft) return;
     drafts.delete(id);
@@ -192,10 +192,9 @@ export function createAttachmentDrafts(ctx: Context, availabilityChanged: (draft
       item.lifetime.abort();
     }
     publish(id);
-    if (!accepted)
-      void api(draftRoute(id), { method: 'DELETE', keepalive: true }).catch((error) => {
-        if (!signal.aborted) ctx.logger.warn('Could not discard staged files', error);
-      });
+    void api(draftRoute(id), { method: 'DELETE', keepalive: true }).catch((error) => {
+      if (!signal.aborted) ctx.logger.warn('Could not discard staged files', error);
+    });
   }
 
   async function reference(id: string) {
@@ -209,7 +208,7 @@ export function createAttachmentDrafts(ctx: Context, availabilityChanged: (draft
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   }
   const closeAll = () => {
-    for (const [id] of drafts) close(id, false);
+    for (const [id] of drafts) close(id);
   };
   window.addEventListener('pagehide', closeAll, { signal });
   const refresh = setInterval(() => {

@@ -1,4 +1,4 @@
-import { modelMessages } from './model-context.ts';
+import { modelContext } from './model-context.ts';
 import { transcriptSelection } from './transcript.ts';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
@@ -13,6 +13,7 @@ import type { AgentEvent, AgentTurn } from '@mini-harness/agent';
 import {
   presentTool,
   type InputContext,
+  type ProjectedMessage,
   type StepContext,
   type ToolPresentationActivity,
 } from './execution-events.ts';
@@ -32,7 +33,7 @@ export interface RequestPreparation extends StepContext {
   readonly models: Pick<ModelCatalogPort, 'resolve'>;
   readonly retry: (failure: ModelFailure) => Promise<number | undefined>;
   readonly recordAuxiliaryRequest: ModelRequestLifecycle;
-  projectMessages(messages: NativeMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
+  projectMessages(entries: readonly ProjectedMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
 }
 
 interface RequestRecovery extends RequestPreparation {
@@ -155,13 +156,21 @@ async function runAgent(
     const binding = models.resolve(model);
     if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
     const { capabilities } = binding;
-    const projectMessages = async (messages: NativeMessage[], requestSignal: AbortSignal) => {
+    const projectMessages = async (entries: readonly ProjectedMessage[], requestSignal: AbortSignal) => {
       const hooks = ctx.events.listeners('runs/project-messages', target);
-      const projected = await applyTransforms(hooks, hooks.length ? structuredClone(messages) : messages, {
+      const projected = await applyTransforms(hooks, hooks.length ? structuredClone(entries) : entries, {
         ...step,
         signal: requestSignal,
       });
-      return prepareModelMessages(capabilities, projected);
+      const messages = projected.map(({ message }) => message);
+      const prefix = new Set(projected.flatMap((entry) => entry.prefix ?? []));
+      if (prefix.size)
+        messages.unshift({
+          role: 'user',
+          timestamp: 0,
+          content: [{ type: 'text', text: [...prefix].join('\n') }],
+        });
+      return prepareModelMessages(capabilities, messages);
     };
     const tools = ctx.get('harnessTools')?.list(id) ?? [];
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
@@ -173,7 +182,7 @@ async function runAgent(
     }));
     const prompt = await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal });
     const systemPrompt = prompt ?? '';
-    const messages = await projectMessages(modelMessages(log), signal);
+    const messages = await projectMessages(modelContext(log).entries, signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
     const preparation: RequestPreparation = {

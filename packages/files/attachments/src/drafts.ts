@@ -5,10 +5,8 @@ import { contributeFrontend } from '@mini-harness/platform/modules';
 import { isUserRecord, transcriptMessage } from '@mini-harness/conversation';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@mini-harness/cordis';
-import type { UploadReceipt } from '@mini-harness/file-upload';
-import { uploadClient, uploadReceipt } from '@mini-harness/file-upload/identity';
 import { sha256 } from '@mini-harness/platform/content-address';
-import { HttpError, type RouteRequest } from '@mini-harness/transport';
+import { HttpError, requestClient, type RouteRequest } from '@mini-harness/transport';
 import { Check, Type } from '@mini-harness/transport/endpoint';
 import {
   draftBase,
@@ -49,7 +47,7 @@ export interface AttachmentTarget {
 }
 interface Ready {
   kind: 'ready';
-  proof: UploadReceipt;
+  token: string;
   order: number;
   itemId: string;
   file: StoredFile;
@@ -60,7 +58,7 @@ interface Draft {
   target: AttachmentTarget;
   owner: string;
   items: Map<string, UploadItem>;
-  phase: { kind: 'open' | 'committing' } | { kind: 'closing'; done: Promise<void> };
+  closing?: Promise<void>;
   touched: number;
 }
 
@@ -84,8 +82,8 @@ function metadata({ request }: RouteRequest) {
     throw new HttpError('invalid_input', 'Invalid file metadata');
   return value;
 }
-function receipt({ itemId, proof, file }: Ready): Receipt {
-  return { itemId, receipt: proof.token, file };
+function receipt({ itemId, token, file }: Ready): Receipt {
+  return { itemId, receipt: token, file };
 }
 function sameTarget(a: AttachmentTarget, b: AttachmentTarget) {
   return (
@@ -138,12 +136,12 @@ function mountDrafts(ctx: Context) {
       if (!sameTarget(previous.target, target)) throw new HttpError('forbidden', 'Draft target changed');
       return previous;
     }
-    const draft: Draft = { target, owner, items: new Map(), phase: { kind: 'open' }, touched: Date.now() };
+    const draft: Draft = { target, owner, items: new Map(), touched: Date.now() };
     drafts.set(id, draft);
     return draft;
   }
   function requireOpen(draft: Draft) {
-    if (draft.phase.kind !== 'open') throw new HttpError('conflict', 'Draft is busy or closed');
+    if (draft.closing) throw new HttpError('conflict', 'Draft is closing');
   }
   async function remove(draft: Draft, itemId: string) {
     const item = draft.items.get(itemId);
@@ -157,20 +155,19 @@ function mountDrafts(ctx: Context) {
     draft.items.delete(itemId);
   }
   function discard(id: string, draft: Draft) {
-    if (draft.phase.kind === 'closing') return draft.phase.done;
+    if (draft.closing) return draft.closing;
     retired.set(retiredKey(draft.owner, id), Date.now());
     const done = Promise.allSettled([...draft.items.keys()].map((item) => remove(draft, item))).then(
       (results) => {
         const failures = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
         if (failures.length) {
-          draft.phase = { kind: 'open' };
+          delete draft.closing;
           throw new AggregateError(failures, 'Could not remove staged files');
         }
         drafts.delete(id);
       },
     );
-    draft.phase = { kind: 'closing', done };
-    return done;
+    return (draft.closing = done);
   }
   const removeDraft = (id: string, draft: Draft) =>
     discard(id, draft).catch((error) => ctx.logger.error('Could not remove staged uploads', error));
@@ -185,7 +182,7 @@ function mountDrafts(ctx: Context) {
       ctx.logger.warn('Could not check draft targets', error);
     }
     for (const [id, draft] of drafts) {
-      if (draft.phase.kind !== 'open') continue;
+      if (draft.closing) continue;
       const expired =
         now - draft.touched > 86400000 &&
         ![...draft.items.values()].some((item) => item.kind === 'receiving');
@@ -199,7 +196,7 @@ function mountDrafts(ctx: Context) {
     await Promise.all([...drafts].map(([id, draft]) => removeDraft(id, draft)));
   });
   routes.raw('PUT', `${endpoint}/:item`, async (request) => {
-    const owner = uploadClient(request);
+    const owner = requestClient(request.request.headers);
     const { draft: id } = request.params;
     const itemId = validId(request.params.item);
     const meta = metadata(request);
@@ -219,7 +216,7 @@ function mountDrafts(ctx: Context) {
           throw new HttpError('invalid_input', 'Invalid image content: ' + meta.name);
         const result: Ready = {
           kind: 'ready',
-          proof: uploadReceipt(owner),
+          token: randomUUID(),
           order: meta.order,
           itemId,
           staged: file,
@@ -237,7 +234,7 @@ function mountDrafts(ctx: Context) {
     const done = receive();
     draft.items.set(itemId, { kind: 'receiving', abort, done });
     request.response.once('close', () => {
-      if (request.response.writableFinished || draft.phase.kind !== 'open') return;
+      if (request.response.writableFinished || draft.closing) return;
       retired.set(retiredKey(owner, id, itemId), Date.now());
       void remove(draft, itemId).catch((error) => ctx.logger.error(error));
     });
@@ -247,53 +244,47 @@ function mountDrafts(ctx: Context) {
   routes.raw('POST', endpoint, async (request) => {
     const input = await request.body();
     if (!Check(editSchema, input)) throw new HttpError('invalid_input', 'A saved message is required');
-    const owner = uploadClient(request);
+    const owner = requestClient(request.request.headers);
     const draft = reserve(owner, request.params.draft, input);
     if (draft.items.size) throw new HttpError('conflict', 'Draft is not empty');
     return savedFiles(input.sessionId, input.sourceEntryId).map((file, order) => {
       const itemId = randomUUID();
-      const value: Ready = { kind: 'ready', itemId, proof: uploadReceipt(owner), order, file };
+      const value: Ready = { kind: 'ready', itemId, token: randomUUID(), order, file };
       draft.items.set(itemId, value);
       return receipt(value);
     });
   });
   routes.raw('DELETE', `${endpoint}/:item`, async (request) => {
-    const owner = uploadClient(request);
+    const owner = requestClient(request.request.headers);
     const { draft: id } = request.params;
     const itemId = validId(request.params.item);
     const draft = owned(owner, id);
     retired.set(retiredKey(owner, id, itemId), Date.now());
-    if (draft?.phase.kind === 'closing') await draft.phase.done;
-    else if (draft) {
-      requireOpen(draft);
-      await remove(draft, itemId);
-    }
+    if (draft?.closing) await draft.closing;
+    else if (draft) await remove(draft, itemId);
     return { removed: true };
   });
   routes.raw('DELETE', endpoint, async (request) => {
-    const owner = uploadClient(request);
+    const owner = requestClient(request.request.headers);
     const id = request.params.draft;
     const draft = owned(owner, id);
-    if (draft?.phase.kind === 'committing') throw new HttpError('conflict', 'Draft submission in progress');
     if (draft) await discard(id, draft);
     else retired.set(retiredKey(owner, id), Date.now());
     return { removed: true };
   });
   routes.raw('POST', `${endpoint}/keep-alive`, (request) => {
-    const draft = owned(uploadClient(request), request.params.draft);
+    const draft = owned(requestClient(request.request.headers), request.params.draft);
     if (!draft) throw new HttpError('not_found', 'Draft unavailable');
     requireOpen(draft);
     return { active: true };
   });
 
-  function claim(reference: string, target: AttachmentTarget, draftId: string, request: RouteRequest) {
-    const owner = uploadClient(request);
-    const draft = owned(owner, draftId);
+  function claim(reference: string, target: AttachmentTarget, draftId: string, client: string) {
+    const draft = owned(client, draftId);
     if (!draft || !sameTarget(draft.target, target))
       throw new HttpError('forbidden', 'Unknown draft or target');
     requireOpen(draft);
     check(target);
-    request.signal.throwIfAborted();
     const saved =
       target.sessionId && target.sourceEntryId
         ? new Set(savedFiles(target.sessionId, target.sourceEntryId).map(({ id }) => id))
@@ -301,7 +292,6 @@ function mountDrafts(ctx: Context) {
     const items = [...draft.items.values()]
       .map((item) => {
         if (item.kind !== 'ready') throw new HttpError('conflict', 'Unfinished draft');
-        if (item.proof.client !== owner) throw new HttpError('forbidden', 'Upload belongs to another client');
         const { id, size, name } = item.file;
         if (!item.staged && (!saved?.has(id) || storage.stat(id)?.size !== size))
           throw new HttpError('invalid_input', 'Original file unavailable: ' + name);
@@ -316,13 +306,6 @@ function mountDrafts(ctx: Context) {
     const files = receipts.map(({ file }) => file);
     const names = files.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
     for (const item of items) item.staged?.publish();
-    draft.phase = { kind: 'committing' };
-    // Only the receipt follows this HTTP attempt. Published bytes are independent of the response.
-    request.response.once('close', () => {
-      if (draft.phase.kind !== 'committing') return;
-      if (request.response.statusCode < 300) void removeDraft(draftId, draft);
-      else draft.phase = { kind: 'open' };
-    });
     return {
       key: contentKey,
       data: files,
@@ -330,8 +313,8 @@ function mountDrafts(ctx: Context) {
       imageCount: files.filter(({ mimeType }) => imageMimeType.test(mimeType)).length,
     };
   }
-  ctx.on('conversation/compose', (key, reference, { draftId, request, ...target }) =>
-    key === contentKey ? claim(reference, target, draftId, request) : undefined,
+  ctx.on('conversation/compose', (key, reference, { draftId, client, ...target }) =>
+    key === contentKey ? claim(reference, target, draftId, client) : undefined,
   );
   ctx.effect(() =>
     sessions.registerResources({
@@ -349,8 +332,7 @@ function mountDrafts(ctx: Context) {
     const active = new Set(workspaces.list().map(({ id }) => id));
     for (const [id, draft] of drafts) {
       const { workspaceId } = draft.target;
-      if (draft.phase.kind === 'open' && workspaceId !== null && !active.has(workspaceId))
-        void removeDraft(id, draft);
+      if (!draft.closing && workspaceId !== null && !active.has(workspaceId)) void removeDraft(id, draft);
     }
   });
 }
