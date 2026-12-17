@@ -24,6 +24,7 @@
     "@mini-harness/run-hooks": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*"
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/file-preview": "workspace:*"
   }
 }

@@ -1,3 +1,4 @@
+import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect, type Locator } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,6 +32,29 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
       const cwd = join(paths.home, 'default-workspace');
       mkdirSync(cwd, { recursive: true });
       addWebProfileEntries(paths, [{ id: 'conversation', disabled: true }]);
+      for (const [id, service] of [
+        ['alternate-tree', 'miniFileTree'],
+        ['alternate-preview', 'miniFilePreview'],
+      ] as const) {
+        const folder = join(paths.plugins, id);
+        mkdirSync(folder);
+        writeClientFixture(
+          folder,
+          `
+          export const provide = ['${service}'];
+          export function apply(ctx) {
+            ctx.provide('${service}', {
+              open(path, scope) { document.body.dataset.opened = typeof path === 'string' ? path : path.path; },
+              target(resource) { return {kind: 'tab', owner: resource.workspaceId}; },
+            });
+          }
+        `,
+        );
+        installClientFixture(paths, id);
+        addWebProfileEntries(paths, [
+          { insert: [{ id, name: id + '/frontend/browser', runtime: 'browser', disabled: true }] },
+        ]);
+      }
       mkdirSync(join(cwd, 'docs', 'nested'), { recursive: true });
       writeFileSync(join(cwd, 'docs', 'nested', 'child.txt'), 'Nested content');
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
@@ -159,6 +183,33 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await page.reload();
   await expect(parent).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByText('Parent content', { exact: true })).toBeVisible();
+
+  const enable = (id: string, on: boolean) => addWebProfileEntries(paths, [{ id, disabled: !on }]);
+  enable('ui-files', false);
+  await expect(panel.getByRole('tab', { name: 'Files', exact: true })).toHaveCount(0);
+  await guide.click();
+  await panel.getByRole('link', { name: 'Directory', exact: true }).click();
+  await expect(panel.getByText('Workspace file browsing is unavailable.')).toBeVisible();
+  enable('alternate-tree', true);
+  await panel.getByRole('button', { name: 'Browse directory' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-opened', 'docs');
+  enable('alternate-tree', false);
+  await expect(panel.getByText('Workspace file browsing is unavailable.')).toBeVisible();
+  enable('ui-files', true);
+  await panel.getByRole('button', { name: 'Browse directory' }).click();
+  const detailFile = panel.getByRole('button', { name: 'detail file.txt', exact: true });
+  await expect(detailFile).toBeEnabled();
+
+  enable('file-preview', false);
+  await expect(detailFile).toBeDisabled();
+  enable('alternate-preview', true);
+  await detailFile.click();
+  await expect(page.locator('body')).toHaveAttribute('data-opened', 'docs/detail file.txt');
+  enable('alternate-preview', false);
+  await expect(detailFile).toBeDisabled();
+  enable('file-preview', true);
+  await detailFile.click();
+  await expect(panel.getByText('Preview shows the first 512 KiB.')).toBeVisible();
 });
 
 test('file tool cards replay mutations and refresh workspace views', async ({ page, launch }) => {

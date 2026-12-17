@@ -1,7 +1,8 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { previewRemote } from './shared.ts';
 import type { WorkspacePort } from '@mini-harness/workspaces';
-import type { PromptSection } from '@mini-harness/prompt';
+import { workspaceLinkGuidance } from '@mini-harness/workspace-links/shared';
+import type { PromptPort } from '@mini-harness/prompt';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './server/preview.ts';
 
@@ -9,14 +10,8 @@ function setup(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/client-file-preview/frontend/browser');
   const { harnessRoutes: routes } = ctx;
   ctx.inject(['harnessPrompt'], (prompt) => {
-    const workspaceLinks: PromptSection = {
-      id: 'workspace-file-links',
-      render: () =>
-        'When referring to existing or generated workspace files in your responses, use Markdown links with workspace-relative paths as destinations and concise filenames or descriptive labels. ' +
-        'Enclose destinations containing spaces in angle brackets. Percent-encode URL special characters in filenames, such as # as %23 and % as %25. ' +
-        'Do not replace paths inside code blocks or commands with links.',
-    };
-    prompt.harnessPrompt.register(workspaceLinks);
+    const prompts: PromptPort = prompt.harnessPrompt;
+    prompts.register(workspaceLinkGuidance);
   });
   const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   routes.expose(previewRemote, {

@@ -12,7 +12,8 @@
     },
     ".": "./src/index.ts",
     "./client": {
-      "types": "./src/client.ts"
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
     }
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
-    "typebox": "1.3.27"
+    "typebox": "1.3.27",
+    "@mini-harness/workspace-links": "workspace:*"
   }
 }

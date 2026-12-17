@@ -1,8 +1,9 @@
+import { previewSource } from '@mini-harness/file-preview/client';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 import { createAttachmentDrafts } from './drafts.ts';
-import { bindAttachmentCard, previewSource } from '@mini-harness/attachment-card/frontend/browser';
+import { bindAttachmentCard } from '@mini-harness/attachment-card/frontend/browser';
 import css from './style.module.css';
 import { en, zh } from './locale.ts';
 import { contentKey, storedFiles } from '@mini-harness/attachment-references/shared';

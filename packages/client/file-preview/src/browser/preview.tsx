@@ -1,12 +1,7 @@
 import css from './style.module.css';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  createResourceProvider,
-  type ResourceProvider,
-  createNotifier,
-  type Observable,
-} from '@mini-harness/ui-runtime';
+import { createResourceProvider, type ResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import {
@@ -18,7 +13,7 @@ import {
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';
-import type { FileTreePort } from '@mini-harness/files';
+import { workspaceDirectories } from '@mini-harness/workspace-links/client';
 import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview/shared';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
@@ -33,19 +28,18 @@ type PreviewProps = PropsLocale<'preview'> &
 function previewInjection(
   ctx: Context,
   sources: ResourceProvider<PreviewResource, PreviewContent>,
-  filesAvailable: Observable<boolean>,
+  directories: ReturnType<typeof workspaceDirectories>,
   workspace: () => Context['remote.file-preview'] | undefined,
 ) {
   return {
-    hooks: { filesAvailable },
+    hooks: { filesAvailable: directories },
     keyedHooks: { content: (resource: PreviewResource | undefined) => sources.source(resource) },
     refresh: (resource: PreviewResource) => sources.refresh(resource),
     download: (resource: PreviewResource, signal: AbortSignal) => downloadFile(workspace(), resource, signal),
     copyFile: (resource: PreviewResource, signal: AbortSignal) => copyFileText(workspace(), resource, signal),
     browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind !== 'workspace' || signal.aborted) return;
-      const files: FileTreePort | undefined = ctx.get('miniFileTree');
-      files?.open(path, resource);
+      directories.getSnapshot()?.open(path, resource);
     },
     openRelative: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind === 'workspace' && !signal.aborted)
@@ -224,7 +218,7 @@ function SidebarView(props: PreviewProps) {
   const path = resource.kind === 'workspace' ? resource.path : name;
   const ext = extension(name);
   const markdown = data?.kind === 'text' && (ext === 'md' || ext === 'markdown');
-  const files = useFilesAvailable((value) => value);
+  const files = useFilesAvailable(Boolean);
   let status = '';
   if (pending) status = t('loadingFile');
   else if (error !== undefined) status = formatError(error);
@@ -350,7 +344,12 @@ export function setup(ctx: Context) {
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace')
-      return JSON.stringify([resource.kind, resource.workspaceId, resource.path]);
+      return JSON.stringify([
+        resource.kind,
+        resource.workspaceId,
+        resource.path,
+        ...(resource.sessionId === undefined ? [] : [resource.sessionId]),
+      ]);
     if (resource.kind === 'remote') return JSON.stringify([resource.kind, resource.path]);
     return JSON.stringify([resource.kind, resource.key]);
   }
@@ -382,14 +381,8 @@ export function setup(ctx: Context) {
       refreshFiles();
     });
   });
-  const filesAvailable = {
-    getSnapshot: () => Boolean(ctx.get('miniFileTree')),
-    subscribe: (notify: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFileTree') notify();
-      }),
-  };
-  const face = previewInjection(ctx, sources, filesAvailable, () => workspace);
+  const directories = workspaceDirectories(ctx);
+  const face = previewInjection(ctx, sources, directories, () => workspace);
   const inject = () => face;
   ctx.miniSlots.inject('panel.tab', () =>
     ctx.miniSlots.register(
@@ -417,7 +410,7 @@ export function setup(ctx: Context) {
   const tab = tabs.register<PreviewResource>('file-preview.resource', {
     persistence: {
       save(resource) {
-        if (resource.kind === 'workspace')
+        if (resource.kind === 'workspace' && resource.sessionId === undefined)
           return { kind: resource.kind, path: resource.path } as Record<string, string>;
         if (resource.kind === 'remote') {
           const { kind, path, name, mimeType } = resource;
@@ -493,9 +486,9 @@ export function setup(ctx: Context) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
       if (resource.path.endsWith('/')) {
-        const files: FileTreePort | undefined = ctx.get('miniFileTree');
+        const files = directories.getSnapshot();
         if (files) {
-          files.open(resource.path, { workspaceId: resource.workspaceId });
+          files.open(resource.path, resource);
           return;
         }
       }

@@ -1,3 +1,4 @@
+import { openWorkspaceFile } from '@mini-harness/file-preview/client';
 import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
@@ -300,9 +301,8 @@ export function registerHistory(ctx: Context) {
             openPath(path: string) {
               if (path.startsWith('/')) return report(t('relativeLink'));
               const workspaceId = sessions.find(sessionId)?.workspaceId;
-              const preview = ctx.get('miniFilePreview');
-              if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path });
-              else report(t('previewUnavailable'));
+              if (!workspaceId || !openWorkspaceFile(ctx, path, { workspaceId, sessionId }))
+                report(t('previewUnavailable'));
             },
             report,
             markViewed: (id: string, result: string) => sessions.markViewed(id, result),

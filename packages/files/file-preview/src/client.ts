@@ -1,3 +1,16 @@
+import type { Context } from '@mini-harness/cordis';
+import type { WorkspaceFileScope } from '@mini-harness/workspace-links/shared';
+import { observeOpener } from '@mini-harness/workspace-links/client';
+
+export const previewSource = (ctx: Context) => observeOpener(ctx, 'miniFilePreview');
+
+export function openWorkspaceFile(ctx: Context, path: string, scope: WorkspaceFileScope, owner?: string) {
+  const preview = ctx.get('miniFilePreview');
+  if (!preview) return false;
+  preview.open({ kind: 'workspace', ...scope, path }, owner);
+  return true;
+}
+
 interface FileLabel {
   name: string;
   mimeType: string;
@@ -5,7 +18,7 @@ interface FileLabel {
 }
 
 export type PreviewResource =
-  | { kind: 'workspace'; workspaceId: string; path: string }
+  | ({ kind: 'workspace'; path: string } & WorkspaceFileScope)
   | ({ kind: 'remote'; path: string } & FileLabel)
   | ({
       kind: 'memory';

@@ -611,9 +611,6 @@ importers:
 
   packages/attachments/attachment-card:
     dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../../files/file-preview
@@ -647,6 +644,9 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      '@mini-harness/file-preview':
+        specifier: workspace:*
+        version: link:../../files/file-preview
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
         version: link:../../app/frontend-contribution
@@ -692,6 +692,9 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      '@mini-harness/file-preview':
+        specifier: workspace:*
+        version: link:../../files/file-preview
       '@mini-harness/file-upload':
         specifier: workspace:*
         version: link:../../files/file-upload
@@ -923,9 +926,6 @@ importers:
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../../files/file-preview
-      '@mini-harness/files':
-        specifier: workspace:*
-        version: link:../../files/files
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1347,6 +1347,9 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      '@mini-harness/file-preview':
+        specifier: workspace:*
+        version: link:../../files/file-preview
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../input
@@ -1569,6 +1572,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      '@mini-harness/workspace-links':
+        specifier: workspace:*
+        version: link:../../workspaces/workspace-links
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces/workspaces
@@ -1614,6 +1620,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../../client/ui-slots
+      '@mini-harness/workspace-links':
+        specifier: workspace:*
+        version: link:../../workspaces/workspace-links
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces/workspaces
@@ -3370,7 +3379,11 @@ importers:
         specifier: workspace:*
         version: link:../workspaces
 
-  packages/workspaces/workspace-links: {}
+  packages/workspaces/workspace-links:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
 
   packages/workspaces/workspaces:
     dependencies:

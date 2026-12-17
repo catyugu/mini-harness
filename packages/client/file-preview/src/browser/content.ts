@@ -30,6 +30,11 @@ export function blobUrl(data: string | Blob, mimeType: string, signal: AbortSign
   return url;
 }
 
+function workspaceInput(resource: Extract<PreviewResource, { kind: 'workspace' }>) {
+  const { workspaceId: id, sessionId, path } = resource;
+  return { id, path, ...(sessionId === undefined ? {} : { sessionId }) };
+}
+
 function originalResponse(resource: Extract<PreviewResource, { kind: 'remote' }>, signal: AbortSignal) {
   return api(resource.path, { signal });
 }
@@ -63,9 +68,7 @@ async function readOriginal(
   if (resource.kind === 'memory') return resource.blob;
   if (resource.kind === 'workspace') {
     if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
-    return new Blob([
-      bytes((await workspace.download({ id: resource.workspaceId, path: resource.path }, signal)).data),
-    ]);
+    return new Blob([bytes((await workspace.download(workspaceInput(resource), signal)).data)]);
   }
   return (await originalResponse(resource, signal)).blob();
 }
@@ -77,7 +80,7 @@ export async function fetchContent(
 ): Promise<PreviewContent> {
   if (resource.kind === 'workspace') {
     if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
-    return workspace.preview({ id: resource.workspaceId, path: resource.path }, signal);
+    return workspace.preview(workspaceInput(resource), signal);
   }
   const mimeType = mediaType(resource.name, resource.mimeType);
   if (mimeType) {

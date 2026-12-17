@@ -17,14 +17,6 @@ export const filesRemote = defineRemoteService('remote.files', {
   },
 });
 
-export interface DirectoryScope {
-  workspaceId: string;
-  sessionId?: string;
-}
-export interface FileTreePort {
-  open(path: string, scope: DirectoryScope): void;
-}
-
 interface WorkspaceFiles {
   root: string;
   files: FileView;
@@ -38,7 +30,6 @@ export interface FilesPort {
 declare module '@mini-harness/cordis' {
   interface Context {
     'remote.files': Remote.Client<typeof filesRemote>;
-    miniFileTree: FileTreePort;
     harnessFiles: FilesPort;
   }
 }

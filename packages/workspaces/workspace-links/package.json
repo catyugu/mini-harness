@@ -7,6 +7,18 @@
     ".": {
       "types": "./src/index.ts",
       "browser": "./src/index.ts"
+    },
+    "./shared": {
+      "types": "./src/shared.ts",
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    },
+    "./client": {
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
     }
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*"
   }
 }

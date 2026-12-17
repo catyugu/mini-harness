@@ -1,9 +1,6 @@
+import { previewSource } from '@mini-harness/file-preview/client';
 import type { Context } from '@mini-harness/cordis';
-import {
-  bindAttachmentCard,
-  previewSource,
-  cardLabels,
-} from '@mini-harness/attachment-card/frontend/browser';
+import { bindAttachmentCard, cardLabels } from '@mini-harness/attachment-card/frontend/browser';
 import { attachmentUrl, storedFiles } from '@mini-harness/attachment-references/shared';
 import css from './style.module.css';
 declare module '@mini-harness/ui-slots' {

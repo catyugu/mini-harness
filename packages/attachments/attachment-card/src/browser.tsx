@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { api } from '@mini-harness/transport/client';
 import type { FilePreviewPort, PreviewResource } from '@mini-harness/file-preview/client';
 import type { Translate } from '@mini-harness/ui-slots';
-import type { Context } from '@mini-harness/cordis';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
@@ -100,16 +99,6 @@ export function bindAttachmentCard(
         )}
       </Element>
     );
-  };
-}
-
-export function previewSource(ctx: Context) {
-  return {
-    getSnapshot: () => ctx.get('miniFilePreview'),
-    subscribe: (listener: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFilePreview') listener();
-      }),
   };
 }
 

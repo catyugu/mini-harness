@@ -1,12 +1,12 @@
 import type { DirectorySnapshot, FileEntry } from '../client.ts';
 import type { Context } from '@mini-harness/cordis';
-import type { DirectoryScope } from '../index.ts';
+import type { WorkspaceFileScope } from '@mini-harness/workspace-links/shared';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';
 
 export async function readDirectory(
   files: Context['remote.files'],
-  scope: DirectoryScope,
+  scope: WorkspaceFileScope,
   path: string,
   signal: AbortSignal,
 ): Promise<FileEntry[]> {
@@ -26,14 +26,13 @@ export async function readDirectory(
       path: path === '.' ? name : path + '/' + name,
     }));
 }
-export interface DirectoryResource {
-  workspaceId: string;
+export interface DirectoryResource extends WorkspaceFileScope {
   path: string;
 }
 /** The tab owns expansion; active readers retain only visible directory listings. */
 export function createDirectory(
   ctx: Context,
-  workspaceId: string,
+  scope: WorkspaceFileScope,
   path: string,
   directories: ResourceProvider<DirectoryResource, FileEntry[]>,
 ) {
@@ -63,13 +62,14 @@ export function createDirectory(
       }
     for (const path of shown) {
       if (listings.has(path)) continue;
-      const source = directories.source({ workspaceId, path });
+      const source = directories.source({ ...scope, path });
       const stop = source.subscribe(publish);
       listings.set(path, { source, stop });
     }
     publish();
   }
   return {
+    scope,
     path,
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
