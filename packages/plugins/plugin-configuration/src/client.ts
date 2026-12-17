@@ -1,13 +1,13 @@
+import type { BrowserConfigSource } from '@mini-harness/browser-profile/client';
 import type { Context } from '@mini-harness/cordis';
 import { deepEqual } from '@mini-harness/cosmokit';
 import { Type, type Static, type TObject } from 'typebox';
 import { Check } from 'typebox/value';
 import { pluginEntryFiber } from '@mini-harness/cordis-loader';
-import type { PublicPluginConfig } from '@mini-harness/browser-profile/shared';
-import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/plugin-configuration/shared';
-import { configurationRemote } from '@mini-harness/plugin-configuration/shared';
+import type { ConfigSnapshot, ConfigTarget } from './shared.ts';
+import { configurationRemote } from './shared.ts';
 import { RemoteError } from '@mini-harness/transport/client';
-import { createNotifier, type Observable } from './observable.ts';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 
 export function browserPluginId(ctx: Context) {
   return pluginEntryFiber(ctx).entry!.options.id;
@@ -24,7 +24,7 @@ export interface ConfigForm<T> extends Observable<ConfigSnapshotView<T>> {
   restore(version: string): Promise<ConfigSnapshotView<T>>;
 }
 
-export type SettingsFieldWrite = { kind: 'set'; value: unknown } | { kind: 'clear' };
+type SettingsFieldWrite = { kind: 'set'; value: unknown } | { kind: 'clear' };
 
 export interface SettingsFieldSpec<K extends string = string> {
   field: K;
@@ -38,7 +38,7 @@ export interface SettingsFieldState {
   invalid: boolean;
 }
 
-export interface SettingsFormState<K extends string = string> {
+interface SettingsFormState<K extends string = string> {
   fields: Readonly<Record<K, SettingsFieldState>>;
   writable: boolean;
   dirty: boolean;
@@ -224,15 +224,6 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
   }
 }
 
-declare module '@mini-harness/cordis' {
-  interface Context {
-    /** Read-only projection of active Host Entries, independent of their Client modules. */
-    miniConfig: {
-      resolve(id: string): Observable<PublicPluginConfig | undefined>;
-    };
-  }
-}
-
 /** The Entry identity is explicit; schema validation is the only source of the consumer type. */
 export function clientConfig<S extends TObject>(
   ctx: Context,
@@ -241,7 +232,7 @@ export function clientConfig<S extends TObject>(
   target: ConfigTarget = 'profile',
 ): ConfigForm<Static<S>> {
   const editableSchema = Type.Partial(schema);
-  const source = ctx.miniConfig.resolve(id);
+  const source: BrowserConfigSource = ctx.miniConfig.resolve(id);
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const initial = source.getSnapshot();
   if (!initial || !Check(schema, initial.config)) throw new RemoteError('owner_unavailable', id, 404);

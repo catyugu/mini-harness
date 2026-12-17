@@ -1,7 +1,11 @@
 import css from './style.module.css';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { Context } from '@mini-harness/cordis';
-import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
+import {
+  clientConfig,
+  SettingsFormModel,
+  settingsNumberField,
+} from '@mini-harness/plugin-configuration/client';
 import { ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
 import { childLimits, ConfigSchema } from '../shared.ts';
 

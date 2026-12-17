@@ -4,7 +4,7 @@ import {
   clientConfig,
   SettingsFormModel,
   settingsTextField,
-} from '@mini-harness/ui-runtime';
+} from '@mini-harness/plugin-configuration/client';
 import { LocaleConfigSchema } from '@mini-harness/locale-preference/shared';
 import { ChoiceField } from '@mini-harness/ui-primitives';
 import { useEffect } from 'react';

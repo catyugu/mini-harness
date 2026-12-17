@@ -8,7 +8,7 @@ import type {} from '@catyugu/mini-harness/settings/client';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import type { ComposerModel } from '@catyugu/mini-harness/conversation-composer/client';
 import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
-import { browserPluginId } from '@catyugu/mini-harness/ui-runtime';
+import { browserPluginId } from '@catyugu/mini-harness/plugin-configuration/client';
 import { remoteCall } from '@catyugu/mini-harness/transport/client';
 import { statusEndpoint } from './shared.ts';
 import { en, zh } from './panel-locale.ts';

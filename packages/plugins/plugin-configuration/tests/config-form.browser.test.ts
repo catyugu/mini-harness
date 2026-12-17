@@ -6,7 +6,7 @@ import {
   settingsTextField,
   type ConfigForm,
   type ConfigSnapshotView,
-} from '../src/browser/config.ts';
+} from '../src/client.ts';
 
 type Settings = { limit: number; label: string };
 function configuration() {

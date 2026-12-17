@@ -3,11 +3,11 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import {
   clientConfig,
-  createNotifier,
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
-} from '@mini-harness/ui-runtime';
+} from '@mini-harness/plugin-configuration/client';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits, terminalRemote, type ShellInfo } from '@mini-harness/terminal';
 import { en, zh } from './locale.ts';

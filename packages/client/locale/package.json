@@ -19,6 +19,7 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/localized-text": "workspace:*",
-    "@mini-harness/locale-preference": "workspace:*"
+    "@mini-harness/locale-preference": "workspace:*",
+    "@mini-harness/plugin-configuration": "workspace:*"
   }
 }

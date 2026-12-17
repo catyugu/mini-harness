@@ -14,7 +14,11 @@ import {
   type QuestionBatch,
 } from './shared.ts';
 import { en, zh } from './browser/locale.ts';
-import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
+import {
+  clientConfig,
+  SettingsFormModel,
+  settingsNumberField,
+} from '@mini-harness/plugin-configuration/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { QuestionPane, type Draft } from './browser/pane.tsx';

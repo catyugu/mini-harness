@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import { clientConfig, SettingsFormModel } from '@mini-harness/ui-runtime';
+import { clientConfig, SettingsFormModel } from '@mini-harness/plugin-configuration/client';
 import { SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema } from '@mini-harness/context-management';
 import { ratioIssue } from '@mini-harness/context-management';

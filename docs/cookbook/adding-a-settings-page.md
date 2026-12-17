@@ -12,7 +12,7 @@ The [Host](../../examples/task-notes/src/plugin.ts) adds the private `credential
 
 ## Bind a form once
 
-In [browser setup](../../examples/task-notes/src/web.tsx), call `clientConfig(ctx, ConfigSchema)` from `@catyugu/mini-harness/ui-runtime`. Supply `entryId` and `target` explicitly when editing another owner or Harness Home. Create one `SettingsFormModel` with field specs and the Fiber signal. Share it through `store` so the component receives `useStore`, `actions` and locale helpers.
+In [browser setup](../../examples/task-notes/src/web.tsx), call `clientConfig(ctx, ConfigSchema)` from `@catyugu/mini-harness/plugin-configuration/client`. Supply `entryId` and `target` explicitly when editing another owner or Harness Home. Create one `SettingsFormModel` with field specs and the Fiber signal. Share it through `store` so the component receives `useStore`, `actions` and locale helpers.
 
 Use `settings.section` for a page, `settings.general.item` for a preference with a stable ID or `settings.plugin` with `key: config.id` for an entry. Bind optional outlets with `miniSlots.inject`. `SettingsForm` presents actions and feedback. `ConfigField` displays text, validation, overrides and reset actions. Neither owns persistence.
 

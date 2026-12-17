@@ -6,12 +6,11 @@ import { Button, Menu, ConfigField, SettingsForm, Switch } from '@mini-harness/u
 import {
   clientConfig,
   SettingsFormModel,
-  createResourceProvider,
-  createNotifier,
   settingsNumberField,
   settingsTextField,
   type SettingsFieldSpec,
-} from '@mini-harness/ui-runtime';
+} from '@mini-harness/plugin-configuration/client';
+import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigSchema, continuation, modes, type Mode } from './shared.ts';
 import { en, zh } from './browser/locale.ts';
 

@@ -12,7 +12,7 @@
 
 ## 只建立一次表单绑定
 
-在[浏览器初始化](../../examples/task-notes/src/web.tsx)中调用 `@catyugu/mini-harness/ui-runtime` 的 `clientConfig(ctx, ConfigSchema)`。编辑其他所有者或 Harness Home 时显式传入 `entryId` 和 `target`。用字段规格和 Fiber 信号创建一个 `SettingsFormModel`，通过 `store` 共享，组件即可收到 `useStore`、`actions` 和语言辅助函数。
+在[浏览器初始化](../../examples/task-notes/src/web.tsx)中调用 `@catyugu/mini-harness/plugin-configuration/client` 的 `clientConfig(ctx, ConfigSchema)`。编辑其他所有者或 Harness Home 时显式传入 `entryId` 和 `target`。用字段规格和 Fiber 信号创建一个 `SettingsFormModel`，通过 `store` 共享，组件即可收到 `useStore`、`actions` 和语言辅助函数。
 
 独立页面用 `settings.section`，具有稳定 ID 的常规偏好用 `settings.general.item`，条目详情用 `settings.plugin` 和 `key: config.id`。用 `miniSlots.inject` 绑定可选插槽。`SettingsForm` 展示操作和反馈，`ConfigField` 展示文本、校验、覆盖状态和重置操作。二者都不负责持久化。
 

@@ -7,11 +7,19 @@
     "./shared": {
       "browser": "./src/shared.ts",
       "default": "./src/shared.ts"
+    },
+    "./client": {
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
     }
   },
   "dependencies": {
     "typebox": "1.3.27",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/cosmokit": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/browser-profile": "workspace:*"
   }
 }
