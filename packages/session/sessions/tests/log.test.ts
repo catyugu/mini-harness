@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
-import type { SessionHistoryPosition } from '../src/index.ts';
+import type { PluginRecordQuery, SessionHistoryPosition } from '../src/index.ts';
 import { branchEntry, defineProjection, displayRecords } from '../src/projection.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionLogReader } from '../src/log-api.ts';
@@ -151,7 +151,7 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
     source: 'log',
     initial: () => new Map(),
     apply(values, entry) {
-      if (entry.type === 'plugin-record') values.set(entry.key!, String(entry.data));
+      if (entry.type === 'plugin-record' && entry.key) values.set(entry.key, String(entry.data));
     },
     view: (values) => [...values.values()],
   });
@@ -171,6 +171,22 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
   writer.append({ ...note('replacement'), namespace: 'indexed', category: 'execution', key: 'latest' });
   assert.deepEqual(read(), ['replacement']);
   assert.equal(reads, 3);
+
+  const b = writer.append({ ...note('B'), key: 'note:b' });
+  writer.append({ ...note('C'), key: 'note:c' });
+  writer.append({ ...note('A'), key: 'note:a' });
+  const updated = writer.append({ ...note('B2'), key: 'note:b' });
+  writer.select(b.id, updated.id);
+  for (const source of [restored, reopen()]) {
+    const latest = (query: PluginRecordQuery) =>
+      source.pluginRecords(id, 'notes', query).map(({ data }) => data);
+    assert.deepEqual(latest({ keyPrefix: 'note:' }), ['C', 'A', 'B2']);
+    assert.deepEqual(latest({ after: b.seq, limit: 2 }), ['A', 'B2']);
+    assert.deepEqual(latest({ key: 'note:b' }), ['B2']);
+    assert.deepEqual(latest({ keyPrefix: 'note:', after: updated.seq }), []);
+    assert.deepEqual(latest({ limit: 0 }), []);
+    assert.deepEqual(source.inspectLog(id, notes).at(-1), 'B');
+  }
 });
 
 test('failed projection folds rebuild from committed history before retry', async (t) => {

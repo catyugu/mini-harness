@@ -1,4 +1,4 @@
-import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
+import type { HistoryRecord, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { Context } from '@mini-harness/cordis';
@@ -59,10 +59,10 @@ export class SessionReplay {
   sequence = 0;
   private live: SessionActivity = { partial: '', records: Object.freeze([]) };
   private readonly claims = new Map<AbortSignal, Set<string>>();
-  private collecting: { event: LogRecord; displays: RecordPresentation[] } | undefined;
+  private collecting: { event: HistoryRecord; displays: RecordPresentation[] } | undefined;
 
   /** Only contributions from a publisher in this commit reach the durable message. */
-  commit(log: SessionLogPort, event: LogRecord, observe?: () => void) {
+  commit(log: SessionLogPort, event: HistoryRecord, observe?: () => void) {
     if (this.collecting) throw new Error('Nested record contribution');
     const displays: RecordPresentation[] = [];
     this.collecting = { event, displays };

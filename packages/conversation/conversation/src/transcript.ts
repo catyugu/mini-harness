@@ -11,11 +11,11 @@ import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@
 import { Check } from 'typebox/value';
 import {
   recordIn,
+  type HistoryRecord,
   type SessionEntry,
   type SessionLogReader,
   type StoredData,
 } from '@mini-harness/sessions/log-api';
-import type { PluginRecord } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { deliveredToolResult } from './tool-journal.ts';
 import { eventDelivery } from './session-events.ts';
@@ -103,7 +103,7 @@ export function transcriptMessage(entry: SessionEntry | undefined): StoredData<M
 }
 
 /** Build an append input. The log takes ownership of its immutable snapshot on commit. */
-export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord> {
+export function messageRecord(input: MessageRecord): HistoryRecord<MessageRecord> {
   validate(input);
   return { type: 'plugin-record', namespace: transcriptNamespace, data: input };
 }

@@ -5,23 +5,27 @@ export const entryIdPattern = /^[a-f0-9]{8,64}$/i;
 /** Read-only view of a committed JSON payload, including nested arrays and objects. */
 export type StoredData<Data> = { readonly [Field in keyof Data]: StoredData<Data[Field]> };
 
-/** Plugin-contributed payloads use the same durable branch record contract as native events. */
-export interface PluginRecord<Data = unknown> {
-  type: 'plugin-record';
-  /** Stable record namespace; private plugin records use their instance address. */
-  namespace: string;
-  data: Data;
-  /** History advances the branch; state is inherited independently; execution is never copied. */
-  category?: 'state' | 'execution';
-  /** Records with the same key share a latest-record index entry. */
-  key?: string;
-}
-
-export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch-selection' }) & {
+interface Presentation {
   displays?: readonly RecordPresentation[];
   /** Durable group for displays without an owning message. */
   displayGroup?: string;
-};
+}
+
+type Hidden = { displays?: never; displayGroup?: never };
+
+/** Only history advances the branch. State is inherited by key; execution is never copied. */
+export type PluginRecord<Data = unknown> = {
+  type: 'plugin-record';
+  namespace: string;
+  data: Data;
+} & (
+  | (Presentation & { category?: never; key?: string })
+  | (Hidden & { category: 'state'; key: string })
+  | (Hidden & { category: 'execution'; key?: string })
+);
+
+export type HistoryRecord<Data = unknown> = Extract<PluginRecord<Data>, { category?: never }>;
+export type LogRecord<Data = unknown> = PluginRecord<Data> | (Hidden & { type: 'branch-selection' });
 
 export type SessionEntry<Data = unknown> = StoredData<
   LogRecord<Data> & {

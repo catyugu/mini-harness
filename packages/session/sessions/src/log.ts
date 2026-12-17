@@ -37,13 +37,11 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
 
   private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
     if (this.closed) throw new Error('Session log is closed');
-    const displayGroup =
-      event.displays?.length && event.displayGroup === undefined ? this.displayGroup(event) : undefined;
-    const entry = this.prepare(
-      displayGroup === undefined ? event : { ...event, displayGroup },
-      parentId,
-      expectedLeafId,
-    );
+    if (event.displays?.length && event.displayGroup === undefined) {
+      const displayGroup = this.displayGroup(event);
+      if (displayGroup !== undefined) event = { ...event, displayGroup };
+    }
+    const entry = this.prepare(event, parentId, expectedLeafId);
     try {
       this.writer.append(entry);
     } catch (error) {

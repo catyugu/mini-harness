@@ -5,6 +5,7 @@ import { validateRecordPresentation } from './projection.ts';
 import {
   entryIdPattern,
   recordIn,
+  type HistoryRecord,
   type LogRecord,
   type SessionEntry,
   type SessionLogReader,
@@ -145,7 +146,10 @@ export class SessionHistory implements SessionLogReader {
     if (entry.type === 'plugin-record') {
       let records = this.index.records.get(entry.namespace);
       if (!records) this.index.records.set(entry.namespace, (records = new Map()));
-      records.set(entry.key ?? entry.id, entry.id);
+      const key = entry.key ?? entry.id;
+      // Iteration follows the latest physical sequence even when a key is replaced.
+      records.delete(key);
+      records.set(key, entry.id);
     }
   }
 }
@@ -159,13 +163,14 @@ function validateEvent(event: StoredData<LogRecord>) {
   )
     throw new Error('Invalid record display group');
   for (const display of event.displays ?? []) validateRecordPresentation(event, display);
+  const presented = event.displays?.length;
   switch (event.type) {
     case 'plugin-record': {
       if (typeof event.namespace !== 'string' || !event.namespace.trim())
         throw new Error('Invalid record namespace');
       if (
         event.category !== undefined &&
-        ((event.category !== 'state' && event.category !== 'execution') || event.displays?.length)
+        ((event.category !== 'state' && event.category !== 'execution') || presented)
       )
         throw new Error('Invalid plugin record category');
       if (event.category === 'state' && !event.key) throw new Error('Session state requires a key');
@@ -181,6 +186,6 @@ function validateEvent(event: StoredData<LogRecord>) {
   }
 }
 
-export function isHistoryNode(entry: LogRecord) {
+export function isHistoryNode(entry: LogRecord): entry is HistoryRecord {
   return entry.type === 'plugin-record' && entry.category === undefined;
 }

@@ -320,7 +320,7 @@ export class SessionRegistry implements Sessions {
             if (
               entry.type === 'plugin-record' &&
               entry.category === 'state' &&
-              log.latest(entry.namespace, entry.key!)?.id === entry.id
+              log.latest(entry.namespace, entry.key)?.id === entry.id
             ) {
               history.loadEntries([history.prepare(entry, history.leafId)]);
             }
@@ -482,23 +482,20 @@ export class SessionRegistry implements Sessions {
       this.indexed(id, (index, read) => {
         const addresses = index.records.get(namespace);
         if (!addresses) return [];
-        const candidates =
-          query && 'key' in query
-            ? [addresses.get(query.key)].filter((entryId) => entryId !== undefined)
-            : Array.from(addresses).flatMap(([key, entryId]) =>
-                !query?.keyPrefix || key.startsWith(query.keyPrefix) ? [entryId] : [],
-              );
-        const limit = query && 'limit' in query ? query.limit : undefined;
-        const after = query && 'after' in query ? (query.after ?? 0) : 0;
-        const ordered = candidates
-          .filter((entryId) => index.entries.get(entryId)!.seq > after)
-          .sort((left, right) => index.entries.get(left)!.seq - index.entries.get(right)!.seq);
-        const selected = ordered.slice(limit === undefined ? 0 : Math.max(0, ordered.length - limit));
-        return selected.map((entryId) => {
+        const record = (entryId: string) => {
           const entry = recordIn<Data>(read(entryId), namespace);
           if (!entry) throw new Error('Invalid indexed plugin record');
           return entry;
-        });
+        };
+        if (query && 'key' in query) {
+          const id = addresses.get(query.key);
+          return id ? [record(id)] : [];
+        }
+        const { keyPrefix = '', after = 0, limit } = query ?? {};
+        const selected: string[] = [];
+        for (const [key, id] of addresses)
+          if (key.startsWith(keyPrefix) && index.entries.get(id)!.seq > after) selected.push(id);
+        return selected.slice(limit === undefined ? 0 : Math.max(0, selected.length - limit)).map(record);
       }) ?? []
     );
   }
