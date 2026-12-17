@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/task-runtime": {
+      "title": "任务运行时",
+      "description": "管理异步任务及其生命周期。"
+    }
+  }
+}

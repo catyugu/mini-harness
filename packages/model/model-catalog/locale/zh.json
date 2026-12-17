@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/model-catalog": {
+      "title": "模型运行时",
+      "description": "解析模型定义，并通过所选适配器接收流式输出。"
+    }
+  }
+}

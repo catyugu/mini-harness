@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { rmSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { seedInboxPause, sendRun, sessionTools } from '../support/runs.ts';

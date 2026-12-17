@@ -1,6 +1,6 @@
 import { messageRecord, transcriptMessage } from '@mini-harness/session-transcript';
 import { toolExecution } from '@mini-harness/tool-journal';
-import { prepareInput } from '@mini-harness/input/prepare';
+import { prepareInput } from '@mini-harness/input';
 import { createTimelineProjection } from '../src/history.ts';
 import { modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
@@ -17,11 +17,11 @@ import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '@mini-harne
 import { postEvent } from '@mini-harness/session-event-delivery';
 import { withExecutionInput } from '../src/execution-input.ts';
 import { SessionReplay } from '../src/events.ts';
-import type { InputPart } from '@mini-harness/input';
+import type { InputPart } from '@mini-harness/input/shared';
 import type { ImagePart } from '@mini-harness/llm';
 import type { AssistantStreamEvent } from '@mini-harness/conversation-stream';
 import type { RunExecution } from '@mini-harness/run-execution';
-import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
+import { scheduleTools, type ToolScheduler } from '@mini-harness/tool-execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
@@ -62,13 +62,13 @@ async function fixture(
     { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
     { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
     { id: 'sessions', name: '@catyugu/mini-harness/sessions' },
-    { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
-    { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
+    { id: 'tasks', name: '@catyugu/mini-harness/task-runtime' },
+    { id: 'tools', name: '@catyugu/mini-harness/tool-registry' },
     { id: 'tool-policy', name: '@catyugu/mini-harness/tool-policy/host' },
-    { id: 'llm', name: '@catyugu/mini-harness/llm/host' },
+    { id: 'llm', name: '@catyugu/mini-harness/model-catalog' },
     { id: 'model-selection', name: '@catyugu/mini-harness/model-selection' },
     { id: 'model-audit', name: '@catyugu/mini-harness/model-audit' },
-    { id: 'agent', name: '@catyugu/mini-harness/agent/host', config: { maxTurns: 8 } },
+    { id: 'agent', name: '@catyugu/mini-harness/turn-agent', config: { maxTurns: 8 } },
     { id: 'run-execution', name: '@catyugu/mini-harness/agent-runner' },
   ]);
   t.after(async () => {

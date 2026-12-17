@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { toolRecords, sessionTools } from '../support/runs.ts';

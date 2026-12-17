@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/turn-agent": {
+      "title": "智能体",
+      "description": "运行模型与工具执行循环。"
+    }
+  }
+}

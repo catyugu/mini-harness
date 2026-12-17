@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/scoped-prompt": {
+      "title": "Prompt",
+      "description": "System prompt composition"
+    }
+  }
+}

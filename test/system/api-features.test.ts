@@ -5,7 +5,7 @@ import { mkdirSync, existsSync, statSync, writeFileSync, readFileSync } from 'no
 import { join, dirname, basename } from 'node:path';
 import { createServer } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import type { AddressInfo } from 'node:net';
 
 import { fixture, editConfiguration, waitUntil } from '../support/api-fixture.ts';

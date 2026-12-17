@@ -350,8 +350,8 @@ async function checkExamples(installation: InstalledPackage) {
   const { bootProfile, ensureProfile }: typeof import('@mini-harness/profile') = await import(
     pathToFileURL(require.resolve(name + '/profile')).href
   );
-  const { runTool }: typeof import('@mini-harness/tools/execution') = await import(
-    pathToFileURL(require.resolve(name + '/tools/execution')).href
+  const { runTool }: typeof import('@mini-harness/tool-invocation') = await import(
+    pathToFileURL(require.resolve(name + '/tool-invocation')).href
   );
   const headless = join(ensureProfile('headless', paths), 'package.json');
   const config = JSON.parse(await readFile(headless, 'utf8'));
@@ -713,7 +713,7 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
     import assert from 'node:assert/strict';
     import { Context } from '@catyugu/mini-harness/cordis';
     import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
-    import { runTool } from '@catyugu/mini-harness/tools/execution';
+    import { runTool } from '@catyugu/mini-harness/tool-invocation';
 
     const ctx = new Context();
     const loader = new EntryTree(ctx, async ({ name }) => ({

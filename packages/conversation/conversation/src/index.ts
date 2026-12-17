@@ -8,7 +8,7 @@ import type {
 import type { SessionEvent } from '@mini-harness/session-event';
 import type { SessionCreation } from '@mini-harness/sessions';
 import type { LogRecord } from '@mini-harness/session-log';
-import type { InputPart } from '@mini-harness/input';
+import type { InputPart } from '@mini-harness/input/shared';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';

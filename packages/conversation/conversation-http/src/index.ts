@@ -1,7 +1,7 @@
 import { requestClient, type RouteRequest } from '@mini-harness/transport';
 import { sha256 } from '@mini-harness/content-digest';
 import type { InputTarget } from '@mini-harness/conversation-submission';
-import type { InputPart } from '@mini-harness/input';
+import type { InputPart } from '@mini-harness/input/shared';
 import { DomainError } from '@mini-harness/operation-error';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { Context, Plugin } from '@mini-harness/cordis';

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/home-plugin-data": {
+      "title": "插件数据",
+      "description": "存储插件拥有的状态与密钥。"
+    }
+  }
+}

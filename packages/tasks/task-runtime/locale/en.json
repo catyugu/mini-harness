@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/task-runtime": {
+      "title": "Task Runtime",
+      "description": "Asynchronous work and lifecycle management"
+    }
+  }
+}

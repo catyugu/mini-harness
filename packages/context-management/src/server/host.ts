@@ -6,7 +6,7 @@ import type { ConversationPort } from '@mini-harness/conversation';
 import type { ProjectedMessage } from '@mini-harness/run-hooks';
 import type { RequestPreparation } from '@mini-harness/agent-runner';
 import { latestRequestSettings, recordModelRequests } from '@mini-harness/model-request-history';
-import { modelRetryPolicy } from '@mini-harness/llm/request';
+import { modelRetryPolicy } from '@mini-harness/model-request';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@mini-harness/llm';
 import { prepareModelMessages } from '@mini-harness/llm';

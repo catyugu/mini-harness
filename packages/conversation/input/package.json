@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./prepare": "./src/prepare.ts"
+    ".": "./src/index.ts",
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

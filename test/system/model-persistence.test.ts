@@ -1,7 +1,7 @@
 import { conversationHistory, sendRun, seedInbox, sessionTools } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { writeAtomic } from '@mini-harness/atomic-file';

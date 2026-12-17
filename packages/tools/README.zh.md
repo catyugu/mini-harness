@@ -16,7 +16,7 @@
 
 ## 调用
 
-在 Run 中直接使用 `runs/setup` 提供的运行上下文。跨环境时，先注入 `harnessProfileScopes`，等目标会话组合就绪后再从该上下文取得工具服务。不要把作用域传给根环境的工具服务。从 `@catyugu/mini-harness/tools/execution` 导入 `runTool`。它会验证参数，并在提供方 Fiber 上执行和结算。
+在 Run 中直接使用 `runs/setup` 提供的运行上下文。跨环境时，先注入 `harnessProfileScopes`，等目标会话组合就绪后再从该上下文取得工具服务。不要把作用域传给根环境的工具服务。从 `@catyugu/mini-harness/tool-invocation` 导入 `runTool`。它会验证参数，并在提供方 Fiber 上执行和结算。
 
 ```ts
 const target = await ctx.harnessProfileScopes.resolve(`session:${id}`, signal);

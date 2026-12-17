@@ -5,7 +5,7 @@ import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/c
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/tool-presentation';
 import type { SessionLogPort } from '@mini-harness/session-log';
 import type { ToolResult } from '@mini-harness/tools';
-import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input';
+import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/shared';
 import type { NativeAssistantMessage, NativeUserMessage } from '@mini-harness/llm';
 import type { PluginRecord } from '@mini-harness/session-log';
 

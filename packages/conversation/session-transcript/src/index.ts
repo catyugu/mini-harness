@@ -7,7 +7,7 @@ import {
   type NativeUserMessage,
   type ToolCallPart,
 } from '@mini-harness/llm';
-import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input';
+import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input/shared';
 import { Check } from 'typebox/value';
 import {
   recordIn,

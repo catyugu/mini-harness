@@ -1,4 +1,4 @@
-import { presentationParts } from '@mini-harness/input';
+import { presentationParts } from '@mini-harness/input/shared';
 import type { NativeMessage } from '@mini-harness/llm';
 import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
 import type { ViewMessage } from '@mini-harness/transcript-view';

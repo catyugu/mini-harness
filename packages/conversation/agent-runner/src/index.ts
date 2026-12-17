@@ -17,7 +17,7 @@ import type { Sessions } from '@mini-harness/sessions';
 import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import { observeModel, recordModelRequests } from '@mini-harness/model-request-history';
-import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
+import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/model-request';
 import { applyTransforms, recoverRequest, type Transform } from '@mini-harness/run-hooks';
 import type { PrepareDelivery, RunExecutionInput } from '@mini-harness/run-execution';
 import { prepareModelMessages, imageInputError, modelOptions } from '@mini-harness/llm';

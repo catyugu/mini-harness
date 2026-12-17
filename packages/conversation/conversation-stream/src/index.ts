@@ -1,7 +1,7 @@
 import { Type } from 'typebox';
 import { activeTaskStates, taskStates } from '@mini-harness/tasks';
 import { AssistantContentSchema, ResolvedModelOptionsSchema } from '@mini-harness/llm';
-import { MessageOriginSchema } from '@mini-harness/input';
+import { MessageOriginSchema } from '@mini-harness/input/shared';
 import { SessionRecordSchema } from '@mini-harness/session-data';
 export const messageModes = ['steer', 'interrupt', 'queue'] as const;
 

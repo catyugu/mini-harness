@@ -9,7 +9,7 @@ import test from 'node:test';
 import { isViewMessage } from '@mini-harness/transcript-view';
 import { modelMessages } from '@mini-harness/model-context';
 import type { ToolDisplay } from '@mini-harness/tool-presentation';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import type { Context } from '@mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';

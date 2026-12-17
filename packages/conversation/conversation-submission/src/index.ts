@@ -1,7 +1,7 @@
 import type { Static } from 'typebox';
 import type { MessageMode, SubmissionTarget } from '@mini-harness/conversation-stream';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { InputPart, MessageOrigin } from '@mini-harness/input';
+import type { InputPart, MessageOrigin } from '@mini-harness/input/shared';
 
 export interface InputTarget {
   readonly messageId: string;

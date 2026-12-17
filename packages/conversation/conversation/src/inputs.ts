@@ -1,14 +1,14 @@
 import { branchEntry } from '@mini-harness/session-projection';
 import { randomUUID } from 'node:crypto';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/session-log';
-import { prepareInput } from '@mini-harness/input/prepare';
+import { prepareInput } from '@mini-harness/input';
 import { modelOptions, type ModelOptions } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/operation-error';
 import type { RevisionInput, RunSubmission } from '@mini-harness/conversation-submission';
 import type { InboxItem } from '@mini-harness/conversation-inbox';
 import { messageModes, type MessageMode } from '@mini-harness/conversation-stream';
 import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
-import { MessageOriginSchema } from '@mini-harness/input';
+import { MessageOriginSchema } from '@mini-harness/input/shared';
 import { Check } from 'typebox/value';
 import { inboxRecord } from '@mini-harness/conversation-inbox';
 

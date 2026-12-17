@@ -1,4 +1,4 @@
-import type { DeliveredInput } from '@mini-harness/input';
+import type { DeliveredInput } from '@mini-harness/input/shared';
 import type { Plugin } from '@mini-harness/cordis';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm';
 import { firstInputText } from './input.ts';

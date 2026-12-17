@@ -1,5 +1,5 @@
 import { savedInput } from '../support/uploads.ts';
-import { prepareInput } from '@mini-harness/input/prepare';
+import { prepareInput } from '@mini-harness/input';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';

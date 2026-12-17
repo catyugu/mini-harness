@@ -1,4 +1,4 @@
-import type { InputSource, PreparedMessage } from '@mini-harness/input';
+import type { InputSource, PreparedMessage } from '@mini-harness/input/shared';
 import type {
   ModelChoice,
   NativeUserMessage,

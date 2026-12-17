@@ -5,7 +5,7 @@ import type { SessionLogPort } from '@mini-harness/session-log';
 import { DomainError } from '@mini-harness/operation-error';
 import { waitFor } from '@mini-harness/abort-wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
-import { executePreparedTool, prepareTool } from '@mini-harness/tools/invocation';
+import { executePreparedTool, prepareTool } from '@mini-harness/tool-invocation';
 import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools';
 import type { Work, WorkOutput } from '../index.ts';
 import { WorkOutputRing, readWorkOutput } from './output.ts';

@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
+import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/shared';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/tool-execution": {
+      "title": "工具执行",
+      "description": "调用已解析的工具并管理执行结果。"
+    }
+  }
+}

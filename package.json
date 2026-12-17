@@ -92,7 +92,8 @@
     "@mini-harness/conversation-stream": "workspace:*",
     "@mini-harness/run-execution": "workspace:*",
     "@mini-harness/transcript-view": "workspace:*",
-    "@mini-harness/conversation-submission": "workspace:*"
+    "@mini-harness/conversation-submission": "workspace:*",
+    "@mini-harness/tool-invocation": "workspace:*"
   },
   "repository": {
     "type": "git",

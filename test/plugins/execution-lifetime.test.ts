@@ -14,7 +14,7 @@ const base = [
   { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
   { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
   { id: 'sessions', name: '@catyugu/mini-harness/sessions' },
-  { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
+  { id: 'tasks', name: '@catyugu/mini-harness/task-runtime' },
   { id: 'conversation-runtime', name: '@catyugu/mini-harness/conversation' },
 ];
 

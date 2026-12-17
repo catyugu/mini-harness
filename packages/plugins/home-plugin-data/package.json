@@ -1,0 +1,25 @@
+{
+  "name": "@mini-harness/home-plugin-data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/content-digest": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/cordis-loader": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/file-lease": "workspace:*",
+    "@mini-harness/json-file": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/plugin-data": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/yaml-edit": "workspace:*"
+  }
+}

@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/llm/host": {
-      "title": "Model runtime",
-      "description": "Resolve model definitions and stream through their selected adapters"
-    }
-  }
-}

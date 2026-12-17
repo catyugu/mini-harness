@@ -1,7 +1,7 @@
 import { parse } from 'yaml';
 import { scopeComposition } from '../support/profile.ts';
 import { sendRun, sessionTools } from '../support/runs.ts';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import { request as httpRequest } from 'node:http';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';

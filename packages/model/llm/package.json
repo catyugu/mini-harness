@@ -7,14 +7,9 @@
     ".": {
       "browser": "./src/index.ts",
       "default": "./src/index.ts"
-    },
-    "./request": "./src/request.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/catalog.ts"
+    }
   },
   "dependencies": {
-    "@mini-harness/scopes": "workspace:*",
     "@mini-harness/cordis": "workspace:*"
   }
 }

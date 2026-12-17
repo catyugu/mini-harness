@@ -16,7 +16,7 @@ Use `list()` only for standalone static tools. It neither instantiates factories
 
 ## Invocation
 
-During a Run, use the Run context supplied by `runs/setup`. To cross environments, inject `harnessProfileScopes`, wait for the target session to be ready and read the service there. Do not pass a scope to the root tool service. Import `runTool` from `@catyugu/mini-harness/tools/execution`. It validates the arguments and settles on the provider Fiber.
+During a Run, use the Run context supplied by `runs/setup`. To cross environments, inject `harnessProfileScopes`, wait for the target session to be ready and read the service there. Do not pass a scope to the root tool service. Import `runTool` from `@catyugu/mini-harness/tool-invocation`. It validates the arguments and settles on the provider Fiber.
 
 ```ts
 const target = await ctx.harnessProfileScopes.resolve(`session:${id}`, signal);

@@ -3,7 +3,7 @@ import { startTestProfile } from '../support/profile.ts';
 import { EntryTree } from '@mini-harness/cordis-loader';
 import include from '@mini-harness/cordis-include';
 import { sendRun } from '../support/runs.ts';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -225,7 +225,7 @@ test('Inspect checks direct installations and source grants without import or ac
     { insert: [{ id: 'foreign', name: './linked/front.js', disabled: true }] },
   ]);
   const app = await startTestProfile(paths, 'a', [
-    { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
+    { id: 'tools', name: '@catyugu/mini-harness/tool-registry' },
     { id: 'inspect', name: '@catyugu/mini-harness/inspect' },
   ]);
   t.after(() => app.close());
@@ -453,7 +453,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   writeJson(fragment, [
     {
       insert: [
-        { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
+        { id: 'tools', name: '@catyugu/mini-harness/tool-registry' },
         { id: 'inspect', name: '@catyugu/mini-harness/inspect' },
         { id: 'pending', name: './pending.mjs' },
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
@@ -882,15 +882,15 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'cordis.patch.yml'),
     `- insert:
     - id: tasks
-      name: '@catyugu/mini-harness/tasks/host'
+      name: '@catyugu/mini-harness/task-runtime'
     - id: tools
-      name: '@catyugu/mini-harness/tools/host'
+      name: '@catyugu/mini-harness/tool-registry'
     - id: llm
-      name: '@catyugu/mini-harness/llm/host'
+      name: '@catyugu/mini-harness/model-catalog'
     - id: process
       name: '@catyugu/mini-harness/process/host'
     - id: agent
-      name: '@catyugu/mini-harness/agent/host'
+      name: '@catyugu/mini-harness/turn-agent'
     - id: consumer
       name: ./consumer.mjs
 `,
@@ -899,7 +899,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'consumer.mjs'),
     `
     import { defineTool } from '@catyugu/mini-harness/tools';
-    import { scheduleTools } from '@catyugu/mini-harness/tools/execution';
+    import { scheduleTools } from '@catyugu/mini-harness/tool-execution';
     export const provide = ['harnessToolScheduler'];
     export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {

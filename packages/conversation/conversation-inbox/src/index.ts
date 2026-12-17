@@ -18,7 +18,7 @@ import {
 
 import { DomainError } from '@mini-harness/operation-error';
 import type { ModelOptions } from '@mini-harness/llm';
-import { presentationParts, type MessageOrigin } from '@mini-harness/input';
+import { presentationParts, type MessageOrigin } from '@mini-harness/input/shared';
 import type { PreparedInput } from '@mini-harness/run-execution';
 
 export interface InboxItem extends PreparedInput {

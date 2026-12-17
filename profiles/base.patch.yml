@@ -1,6 +1,6 @@
 - insert:
     - id: core:plugin-data
-      name: '@catyugu/mini-harness/plugin-data/host'
+      name: '@catyugu/mini-harness/home-plugin-data'
     - id: core:profile-scopes
       name: '@catyugu/mini-harness/scopes/profile-scopes'
       group: true
@@ -22,19 +22,19 @@
     - id: attachment-history
       name: '@catyugu/mini-harness/attachment-history'
     - id: core:tasks
-      name: '@catyugu/mini-harness/tasks/host'
+      name: '@catyugu/mini-harness/task-runtime'
     - id: agent
-      name: '@catyugu/mini-harness/agent/host'
+      name: '@catyugu/mini-harness/turn-agent'
     - id: tool-scheduler
-      name: '@catyugu/mini-harness/tools/execution'
+      name: '@catyugu/mini-harness/tool-execution'
     - id: context-management
       name: '@catyugu/mini-harness/context-management/host'
     - id: prompt
-      name: '@catyugu/mini-harness/prompt/agent-prompt'
+      name: '@catyugu/mini-harness/scoped-prompt'
     - id: prompt-defaults
       name: '@catyugu/mini-harness/prompt-defaults'
     - id: model-runtime
-      name: '@catyugu/mini-harness/llm/host'
+      name: '@catyugu/mini-harness/model-catalog'
     - id: pi
       name: '@catyugu/mini-harness/provider-pi/host'
     - id: model-selection
@@ -58,7 +58,7 @@
     - id: recent-model
       name: '@catyugu/mini-harness/model-preference'
     - id: file-access
-      name: '@catyugu/mini-harness/file-access/host'
+      name: '@catyugu/mini-harness/native-file-access'
     - id: files
       name: '@catyugu/mini-harness/files/host'
     - id: documentation
@@ -78,4 +78,4 @@
     - id: process
       name: '@catyugu/mini-harness/process/host'
     - id: tools
-      name: '@catyugu/mini-harness/tools/host'
+      name: '@catyugu/mini-harness/tool-registry'

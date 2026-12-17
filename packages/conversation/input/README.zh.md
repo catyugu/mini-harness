@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-浏览器可用的 `@catyugu/mini-harness/input` 契约把用户正文、模型输入和贡献方拥有的具名展示数据分开。[对话](../conversation/README.zh.md)负责草稿身份与投递，[文件上传](../../files/file-upload/README.zh.md)负责文件传输。
+浏览器可用的 `@catyugu/mini-harness/input/shared` 契约把用户正文、模型输入和贡献方拥有的具名展示数据分开。[对话](../conversation/README.zh.md)负责草稿身份与投递，[文件上传](../../files/file-upload/README.zh.md)负责文件传输。
 
 ## 准备与投递
 

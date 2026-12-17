@@ -1,7 +1,7 @@
 import { scopeComposition, scopeDeclarations, setWebRequirements } from '../support/profile.ts';
 import { toolRecords, conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
 import type { ResolvedTool } from '@mini-harness/tools';
-import { runTool } from '@mini-harness/tools/execution';
+import { runTool } from '@mini-harness/tool-invocation';
 import { expectPresent } from '../support/required.ts';
 import { Context } from '@mini-harness/cordis';
 import test from 'node:test';
@@ -681,7 +681,7 @@ export const apply = (ctx) => {
         ['session:' + parent.id]: {
           isolate: { harnessModels: true, harnessModelSelection: true },
           config: [
-            { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/llm/host', disabled: false },
+            { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/model-catalog', disabled: false },
             { id: 'scoped-models', name: '../../plugins/scoped-models/plugin.js', disabled: false },
           ],
         },
@@ -822,8 +822,8 @@ test('Agent setup contributes to the Run’s resolved Tools and Prompt services'
         [`workspace:${workspace}`]: {
           isolate: { harnessTools: true, harnessPrompt: true },
           config: [
-            { id: 'scoped-tools', name: '@catyugu/mini-harness/tools/host', disabled: false },
-            { id: 'scoped-prompt', name: '@catyugu/mini-harness/prompt/agent-prompt', disabled: false },
+            { id: 'scoped-tools', name: '@catyugu/mini-harness/tool-registry', disabled: false },
+            { id: 'scoped-prompt', name: '@catyugu/mini-harness/scoped-prompt', disabled: false },
           ],
         },
       }),

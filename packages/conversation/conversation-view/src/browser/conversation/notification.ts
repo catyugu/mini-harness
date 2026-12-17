@@ -1,4 +1,4 @@
-import type { MessageOrigin } from '@mini-harness/input';
+import type { MessageOrigin } from '@mini-harness/input/shared';
 
 import type { TranslateNS } from '@mini-harness/ui-slots';
 

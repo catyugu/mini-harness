@@ -10,7 +10,7 @@ import {
 } from '@mini-harness/llm';
 import type { ModelCatalogPort } from '@mini-harness/llm';
 import type { RequestPreparation } from '@mini-harness/agent-runner';
-import { requestModel, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
+import { requestModel, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/model-request';
 import { DomainError } from '@mini-harness/operation-error';
 import {
   modelContext,
