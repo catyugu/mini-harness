@@ -17,7 +17,8 @@ import type {
   PluginRecordQuery,
   SessionCreation,
   SessionForkOptions,
-  SessionHistoryPosition,
+  IndexedSession,
+  SessionRead,
   SessionInitialization,
   SessionRecords,
   SessionResources,
@@ -39,7 +40,7 @@ import {
 interface SessionView {
   snapshot: SessionSnapshot;
   scope?: ScopeKey;
-  projection?: { revision: string; index: HistoryIndex; history?: SessionHistory };
+  projection?: { revision: string; index: HistoryIndex };
   error?: string;
 }
 
@@ -50,7 +51,7 @@ export class SessionRegistry implements Sessions {
   private readonly resources = new Set<SessionResources>();
   private readonly deletions = new Set<Promise<string[]>>();
   private readonly writers = new Map<string, SessionLog>();
-  private readonly recent = new Set<string>();
+  private readonly recent = new Map<string, SessionHistory>();
   private closing = false;
   private resourceTransaction = Promise.resolve();
 
@@ -122,8 +123,10 @@ export class SessionRegistry implements Sessions {
     const { id } = view.snapshot.record;
     const history = new SessionHistory(id);
     history.loadEntries(reader.read());
-    this.recent.delete(id);
-    view.projection = { revision: reader.revision, index: history.index };
+    if (view.projection?.revision !== reader.revision) {
+      this.recent.delete(id);
+      view.projection = { revision: reader.revision, index: history.index };
+    }
     return history;
   }
 
@@ -418,86 +421,98 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  /** Full replay and indexed lookups share one generation and revision check. */
-  private history<T>(
-    id: string,
-    read: (history: SessionHistory) => T,
-    indexed?: (index: HistoryIndex, reader: SessionReader) => T,
-  ) {
+  /** Pin exactly one generation and one prefix. Projection errors are not storage faults. */
+  private read<T>(view: SessionView, select: (read: IndexedSession) => T) {
+    const { record } = view.snapshot;
+    const { id } = record;
     const writer = this.writers.get(id);
-    if (writer) return read(writer);
-    const view = this.view(id);
-    if (!view) return;
-    if (view.error)
-      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
-    return this.accessHistory(id, () => {
-      using reader = this.persistence.open(view.snapshot);
-      const cached = view.projection?.revision === reader.revision ? view.projection : undefined;
-      if (indexed && cached && !cached.history) return indexed(cached.index, reader);
-      const history = cached?.history ?? this.load(view, reader);
-      if (!indexed) {
-        view.projection!.history = history;
-        this.recent.delete(id);
-        this.recent.add(id);
-        if (this.recent.size > 32) {
-          const oldest = this.recent.values().next().value!;
-          this.recent.delete(oldest);
-          const projection = this.views.get(oldest)?.projection;
-          if (projection) delete projection.history;
-        }
-      }
-      return read(history);
+    using reader = writer ? undefined : this.accessHistory(id, () => this.persistence.open(view.snapshot));
+    const cached = reader && view.projection?.revision === reader.revision ? view.projection : undefined;
+    let history = writer ?? (cached && this.recent.get(id));
+    const load = () => (history ??= this.accessHistory(id, () => this.load(view, reader!)));
+    const index = cached?.index ?? load().index;
+    const entryById = (key: string) => {
+      if (history) return history.entry(key);
+      const seq = index.entries.get(key)?.seq;
+      if (seq === undefined) return;
+      return this.accessHistory(id, () => {
+        const entry = reader!.entry(seq);
+        if (entry.id !== key || entry.seq !== seq) throw new Error('Indexed session record has changed');
+        freezeJson(entry);
+        return entry;
+      });
+    };
+    const latest = index.modifiedAt;
+    return select({
+      record,
+      scope: this.scopeFor(view),
+      modifiedAt: latest && latest > record.createdAt ? latest : record.createdAt,
+      index: {
+        position: index.position,
+        entry: entryById,
+        records<Data>(namespace: string, query?: PluginRecordQuery) {
+          const addresses = index.records.get(namespace);
+          if (!addresses) return [];
+          const record = (entryId: string) => {
+            const entry = recordIn<Data>(entryById(entryId), namespace);
+            if (!entry) throw new Error('Invalid indexed plugin record');
+            return entry;
+          };
+          if (query && 'key' in query) {
+            const id = addresses.get(query.key);
+            return id ? [record(id)] : [];
+          }
+          const { keyPrefix = '', after = 0, limit } = query ?? {};
+          const selected: string[] = [];
+          for (const [key, id] of addresses)
+            if (key.startsWith(keyPrefix) && index.entries.get(id)!.seq > after) selected.push(id);
+          return selected.slice(limit === undefined ? 0 : Math.max(0, selected.length - limit)).map(record);
+        },
+        history: () => {
+          if (writer) return writer;
+          const log = load();
+          if (view.projection?.index === index) {
+            this.recent.delete(id);
+            this.recent.set(id, log);
+            if (this.recent.size > 32) this.recent.delete(this.recent.keys().next().value!);
+          }
+          return log;
+        },
+      },
     });
   }
 
-  private indexed<T>(
-    id: string,
-    read: (index: HistoryIndex, entry: (entryId: string) => ReturnType<SessionHistory['entry']>) => T,
-  ) {
-    return this.history(
-      id,
-      (history) => read(history.index, (key) => history.entry(key)),
-      (index, reader) =>
-        read(index, (key) => {
-          const seq = index.entries.get(key)?.seq;
-          if (seq === undefined) return;
-          const entry = reader.entry(seq);
-          if (entry.id !== key || entry.seq !== seq) throw new Error('Indexed session record has changed');
-          freezeJson(entry);
-          return entry;
-        }),
-    );
+  private indexed<T>(id: string, select: (read: IndexedSession) => T) {
+    const view = this.writers.has(id) ? this.views.get(id) : this.view(id);
+    if (!view) return;
+    if (view.error)
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+    return this.read(view, select);
   }
 
-  historyPosition(id: string): SessionHistoryPosition | undefined {
-    return this.indexed(id, (index) => index.position);
+  project<T>(ids: readonly string[] | undefined, select: (read: SessionRead) => T) {
+    const views = ids?.length
+      ? Array.from(new Set(ids)).flatMap((id) => this.view(id) ?? [])
+      : this.snapshots().map(({ record }) => this.views.get(record.id)!);
+    return views.map((view) => {
+      const { record } = view.snapshot;
+      if (this.views.get(record.id) !== view) throw new DomainError('conflict', 'Conversation changed');
+      return view.error
+        ? select({ record, scope: this.scopeFor(view), modifiedAt: record.createdAt, error: view.error })
+        : this.read(view, select);
+    });
+  }
+
+  historyPosition(id: string) {
+    return this.indexed(id, ({ index }) => index.position);
   }
 
   entry(id: string, entryId: string) {
-    return this.indexed(id, (_, entry) => entry(entryId));
+    return this.indexed(id, ({ index }) => index.entry(entryId));
   }
 
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[] {
-    return (
-      this.indexed(id, (index, read) => {
-        const addresses = index.records.get(namespace);
-        if (!addresses) return [];
-        const record = (entryId: string) => {
-          const entry = recordIn<Data>(read(entryId), namespace);
-          if (!entry) throw new Error('Invalid indexed plugin record');
-          return entry;
-        };
-        if (query && 'key' in query) {
-          const id = addresses.get(query.key);
-          return id ? [record(id)] : [];
-        }
-        const { keyPrefix = '', after = 0, limit } = query ?? {};
-        const selected: string[] = [];
-        for (const [key, id] of addresses)
-          if (key.startsWith(keyPrefix) && index.entries.get(id)!.seq > after) selected.push(id);
-        return selected.slice(limit === undefined ? 0 : Math.max(0, selected.length - limit)).map(record);
-      }) ?? []
-    );
+    return this.indexed(id, ({ index }) => index.records<Data>(namespace, query)) ?? [];
   }
 
   log(id: string): SessionLogPort {
@@ -543,7 +558,7 @@ export class SessionRegistry implements Sessions {
   }
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
-    const history = this.history(id, (value) => value);
+    const history = this.indexed(id, ({ index }) => index.history());
     if (!history) throw new DomainError('not_found', 'Conversation not found');
     return read(history);
   }
@@ -617,12 +632,6 @@ export class SessionRegistry implements Sessions {
 
   descendants(ids: string[]) {
     return this.ownedTree(ids).map(({ record }) => record.id);
-  }
-
-  modifiedAt(record: SessionRecord) {
-    if (this.views.get(record.id)?.error) return record.createdAt;
-    const latest = this.indexed(record.id, (index) => index.modifiedAt);
-    return latest && latest > record.createdAt ? latest : record.createdAt;
   }
 
   export(ids: string[]) {

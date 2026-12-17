@@ -8,7 +8,13 @@ import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
+import type {
+  SessionCommit,
+  SessionRead,
+  SessionIndex,
+  IndexedSession,
+  Sessions,
+} from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import {
   terminal,
@@ -246,26 +252,26 @@ class Conversation implements ConversationPort {
       error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
     );
 
-  private runHistory(id: string, position: SessionHistoryPosition) {
-    return runProjection.indexed(position, (after) =>
-      this.registry.pluginRecords(id, runNamespace, { after }),
-    );
+  private runHistory(index: SessionIndex) {
+    return runProjection.indexed(index.position, (after) => index.records(runNamespace, { after }));
   }
 
-  info(id: string) {
+  private latest({ record: { id }, index }: SessionRead) {
     const run = this.activeRuns.get(id);
     if (run) return this.projectRun(run, run.handle.snapshot());
-    if (this.registry.logError(id)) return;
-    const position = this.registry.historyPosition(id);
-    const runs = position && this.runHistory(id, position);
-    const latest = runs?.history.latest(runs.branch);
+    if (!index) return;
+    const { history, branch } = this.runHistory(index);
+    const latest = history.latest(branch);
     if (
       (latest?.state === 'failed' || latest?.state === 'interrupted') &&
-      (latest.inputEntryId !== null ||
-        this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
+      (latest.inputEntryId !== null || failedSubmission(index.history(), latest.id) !== undefined)
     )
       return { ...latest, retryable: true } as const;
     return latest;
+  }
+
+  info(id: string) {
+    return this.registry.project([id], (read) => this.latest(read))[0];
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
@@ -286,15 +292,16 @@ class Conversation implements ConversationPort {
     } else this.metadataChanged(id);
   }
 
-  settlements(id: string) {
-    const position = this.registry.historyPosition(id);
-    return (
-      (position &&
-        this.runHistory(id, position)
+  private settled(index: SessionIndex | undefined) {
+    return index
+      ? this.runHistory(index)
           .history.settlements()
-          .map(({ data }) => data)) ??
-      []
-    );
+          .map(({ data }) => data)
+      : [];
+  }
+
+  settlements(id: string) {
+    return this.registry.project([id], ({ index }) => this.settled(index))[0] ?? [];
   }
 
   async remove(id: string) {
@@ -340,13 +347,22 @@ class Conversation implements ConversationPort {
   }
 
   metadataChanged(id: string) {
-    if (this.registry.get(id)) this.replay(id).publish({ type: 'summary', ...this.status(id) });
+    const [status] = this.registry.project([id], (read) => this.projectStatus(read));
+    if (status) this.replay(id).publish({ type: 'summary', ...status });
   }
 
-  private status(id: string, info = this.info(id), active = this.laneTask(id)?.snapshot()) {
-    const record = this.registry.get(id);
-    if (!record) throw new DomainError('not_found', 'Conversation not found');
-    const modified = this.registry.modifiedAt(record);
+  private status(id: string, info?: RunInfo, active?: TaskSnapshot) {
+    const [status] = this.registry.project([id], (read) => this.projectStatus(read, info, active));
+    if (!status) throw new DomainError('not_found', 'Conversation not found');
+    return status;
+  }
+
+  private projectStatus(
+    read: SessionRead,
+    info = this.latest(read),
+    active = this.laneTask(read.record.id)?.snapshot(),
+  ) {
+    const { record, modifiedAt: modified, error: logError, index } = read;
     const run = info && {
       id: info.id,
       state: info.state,
@@ -364,19 +380,24 @@ class Conversation implements ConversationPort {
             cancellationRequested: active.cancellationRequested,
           }
         : undefined;
-    const scope = scopeTarget(this.ctx, this.registry.runScope(id));
-    const logError = this.registry.logError(id);
+    const scope = scopeTarget(this.ctx, read.scope);
     return {
       summary: {
         ...record,
         updatedAt: lastRun && lastRun > modified ? lastRun : modified,
-        waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', id) === true,
+        waitingForUser:
+          scope.bail(scope, 'conversation/waiting-for-user', record.id, index, () => this.settled(index)) ===
+          true,
         ...(logError === undefined ? {} : { logError }),
         ...(run === undefined ? {} : { run }),
         ...(task === undefined ? {} : { task }),
       },
       ...(info === undefined ? {} : { run: info }),
     };
+  }
+
+  summaries(ids?: readonly string[]) {
+    return this.registry.project(ids, (read) => this.projectStatus(read).summary);
   }
 
   summary(id: string) {
@@ -571,13 +592,20 @@ class Conversation implements ConversationPort {
 
   recover() {
     for (const { id } of this.registry.list()) {
-      if (this.laneTask(id) || this.registry.logError(id)) continue;
+      if (this.laneTask(id)) continue;
       try {
-        const position = this.registry.historyPosition(id);
-        if (!position) continue;
-        const inbox = recoverInbox(this.registry, id, position);
+        const [state] = this.registry.project(
+          [id],
+          ({ index }) =>
+            index && {
+              inbox: recoverInbox(this.registry, id, index),
+              unfinished: this.runHistory(index).history.unfinished(),
+            },
+        );
+        if (!state) continue;
+        const { inbox, unfinished } = state;
         // Indexes identify candidates only. A peer may settle before we obtain the writer.
-        if (this.runHistory(id, position).history.unfinished()) this.recoverRun(this.registry.log(id));
+        if (unfinished) this.recoverRun(this.registry.log(id));
         if (
           !inbox.paused &&
           (inbox.pending.size > 0 ||
@@ -696,13 +724,21 @@ class Conversation implements ConversationPort {
     this.postEvent(id, event);
   }
 
-  history(id: string, leafId?: string | null) {
+  private readHistory<T extends object>(id: string, project: (session: IndexedSession) => T) {
     this.registry.assertAvailable(id);
-    const position = this.registry.historyPosition(id);
-    return this.registry.inspectLog(id, (log) => {
-      const runs = position && this.runHistory(id, position);
-      return this.timeline.history(log, runs?.history, leafId);
+    const [value] = this.registry.project([id], (read) => {
+      if (!read.index)
+        throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+      return project(read);
     });
+    if (!value) throw new DomainError('not_found', 'Conversation not found');
+    return value;
+  }
+
+  history(id: string, leafId?: string | null) {
+    return this.readHistory(id, ({ index }) =>
+      this.timeline.history(index.history(), this.runHistory(index).history, leafId),
+    );
   }
 
   private inputs(id: string) {
@@ -710,25 +746,28 @@ class Conversation implements ConversationPort {
   }
 
   snapshot(id: string): SessionSnapshot {
-    const history = this.history(id);
-    const status = this.status(id);
-    const replay = this.replay(id);
-    return {
-      ...history,
-      inputs: this.inputs(id),
-      ...replay.activity(),
-      ...status,
-      epoch: replay.epoch,
-      sequence: replay.sequence,
-    };
+    return this.readHistory(id, (read) => {
+      const log = read.index.history();
+      const replay = this.replay(id);
+      return {
+        ...this.timeline.history(log, this.runHistory(read.index).history),
+        inputs: inboxProjection(log).inputs(),
+        ...replay.activity(),
+        ...this.projectStatus(read),
+        epoch: replay.epoch,
+        sequence: replay.sequence,
+      };
+    });
   }
 
   result(id: string, runId: string) {
-    const position = this.registry.historyPosition(id);
-    const run = position && this.runHistory(id, position).history.settlement(runId);
-    if (!run) return;
-    const answer = runAnswer(this.registry, run);
-    return answer === undefined ? { run } : { run, answer };
+    return this.registry.project([id], ({ index }) => {
+      if (!index) return;
+      const run = this.runHistory(index).history.settlement(runId);
+      if (!run) return;
+      const answer = runAnswer(index, run);
+      return answer === undefined ? { run } : { run, answer };
+    })[0];
   }
 
   watch(

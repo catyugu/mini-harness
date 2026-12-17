@@ -1,6 +1,6 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { recordIn, type PluginEntry } from '@mini-harness/sessions/log-api';
-import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
+import type { SessionHistoryPosition, SessionIndex, Sessions } from '@mini-harness/sessions';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { eventDelivery } from './session-events.ts';
 import { deliveredAnswer } from './shared/message.ts';
@@ -81,9 +81,9 @@ export const runMessages = defineProjection({
   view: (runs) => runs,
 });
 
-export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined {
+export function runAnswer(index: SessionIndex, run: RunInfo): string | undefined {
   if (run.state !== 'completed' || !run.assistantEntryId) return;
-  const message = transcriptMessage(sessions.entry(run.sessionId, run.assistantEntryId))?.message;
+  const message = transcriptMessage(index.entry(run.assistantEntryId))?.message;
   if (message?.role === 'assistant') return deliveredAnswer(message.content);
 }
 

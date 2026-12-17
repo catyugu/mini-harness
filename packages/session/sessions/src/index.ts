@@ -51,6 +51,27 @@ export interface SessionHistoryPosition {
   hasRecords(namespace: string): boolean;
 }
 
+export interface SessionIndex {
+  readonly position: SessionHistoryPosition;
+  entry(id: string): SessionEntry | undefined;
+  records<Data>(namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
+  history(): SessionLogReader;
+}
+
+/** Read within a synchronous projection. Corrupt logs still have metadata. */
+interface SessionMetadata {
+  readonly record: Readonly<SessionRecord>;
+  readonly scope: ScopeKey;
+  readonly modifiedAt: string;
+}
+
+export interface IndexedSession extends SessionMetadata {
+  readonly index: SessionIndex;
+  readonly error?: never;
+}
+
+export type SessionRead = IndexedSession | (SessionMetadata & { error: string; index?: never });
+
 /** Resources that must settle before a session log or its storage can be removed. */
 export interface SessionResources {
   busy?(id: string): boolean;
@@ -68,7 +89,7 @@ export interface Sessions {
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];
   descendants(ids: string[]): string[];
-  modifiedAt(record: SessionRecord): string;
+  project<T>(ids: readonly string[] | undefined, select: (read: SessionRead) => T): T[];
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
   /** Replaced when the stored history is reopened or recovered. */

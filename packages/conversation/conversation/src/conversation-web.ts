@@ -72,10 +72,7 @@ function setupRoutes(ctx: Context) {
   routes.register(conversationEndpoints.search, ({ q }, { signal }) =>
     searchSessions(sessions, q.trim(), signal),
   );
-  routes.register(conversationEndpoints.summaries, ({ id }) => {
-    const records = id?.length ? [...new Set(id)].flatMap((key) => sessions.get(key) ?? []) : sessions.list();
-    return records.map(({ id }) => execution.summary(id));
-  });
+  routes.register(conversationEndpoints.summaries, ({ id }) => execution.summaries(id));
   routes.register(conversationEndpoints.create, (input, request) =>
     submit(request, input, { workspaceId: input.workspaceId ?? null }, (data) => execution.create(data)),
   );

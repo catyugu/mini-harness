@@ -1462,8 +1462,17 @@ test('a run without delivered input belongs to its settlement point and run look
   assert.equal(run()?.id, second.id);
   assert.equal(run()?.id, second.id);
   probe.mock.restore();
-  // Summary also invokes plugin-owned waiting-for-user projections.
-  assert.equal(restored.harnessConversation.summary(id).run?.id, second.id);
+  // Includes plugin-owned waiting-for-user projections, not just the raw Session registry.
+  const list = t.mock.method(storage, 'list');
+  const stat = t.mock.method(storage, 'stat');
+  const opened = t.mock.method(storage, 'open');
+  assert.equal(restored.harnessConversation.summaries()[0]?.run?.id, second.id);
+  assert.deepEqual([list.mock.callCount(), stat.mock.callCount(), opened.mock.callCount()], [1, 0, 1]);
+  const targeted = restored.harnessConversation.summaries([id, id]);
+  assert.deepEqual(targeted, [restored.harnessConversation.summary(id)]);
+  assert.deepEqual([list.mock.callCount(), stat.mock.callCount(), opened.mock.callCount()], [1, 2, 3]);
+  assert.deepEqual(restored.harnessConversation.snapshot(id).summary, targeted[0]);
+  assert.equal(opened.mock.callCount(), 4);
 });
 
 test('plugin events are visible before delivery and continue the same Run at a turn boundary', async (t) => {

@@ -49,6 +49,7 @@ export interface SessionPersistence {
   create(input: SessionSnapshotInput): SessionSnapshot | undefined;
   /** An automatic title must not supersede a manual one, including a concurrent edit. */
   rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot;
+  /** Pin a prefix, not a lease. Return after releasing catalog locks. */
   open(session: SessionSnapshot): SessionReader;
   /** Validate the complete prefix synchronously before any writable repair. */
   openWriter(session: SessionSnapshot, validate: (entries: readonly SessionEntry[]) => void): SessionWriter;

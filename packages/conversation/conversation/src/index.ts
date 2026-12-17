@@ -19,7 +19,7 @@ export type {
   ProjectedMessage,
   ToolPresentationActivity,
 } from './execution-events.ts';
-import type { SessionCreation, LogRecord } from '@mini-harness/sessions';
+import type { SessionCreation, SessionIndex, LogRecord } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { InputPart, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
@@ -109,6 +109,7 @@ export interface ConversationPort {
   toolCallParent(id: string, runId: string, callId: string): string | null;
   history(id: string, leafId?: string | null): RunHistory;
   summary(id: string): SessionSummary;
+  summaries(ids?: readonly string[]): SessionSummary[];
   create(
     input: Omit<RunSubmission, 'target'> & Pick<SessionCreation, 'workspaceId' | 'options'>,
   ): Promise<{ session: SessionSummary; messageId: string }>;
@@ -136,7 +137,11 @@ declare module '@mini-harness/cordis' {
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;
     'conversation/input-restriction-changed'(sessionId: string): void;
-    'conversation/waiting-for-user'(sessionId: string): true | void;
+    'conversation/waiting-for-user'(
+      sessionId: string,
+      index: SessionIndex | undefined,
+      settlements: () => RunInfo[],
+    ): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/ended'(run: RunInfo): void | Promise<void>;
     'runs/setup'(target: Context, sessionId: string, signal: AbortSignal): void | Promise<void>;

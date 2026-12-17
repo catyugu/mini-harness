@@ -1,3 +1,4 @@
+import type { SessionHistoryPosition } from '@mini-harness/sessions';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { questionRemote } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
@@ -75,13 +76,20 @@ function setupQuestions(ctx: Context) {
       changed(id);
   });
   const waiting = new Map<string, { id: string; deadline: number; finish(reply?: string): void }>();
-  ctx.on(
-    'conversation/waiting-for-user',
-    (id) =>
-      (!sessions.logError(id) &&
-        batches(id).some(({ state }) => state === 'waiting' || state === 'pending')) ||
-      undefined,
-  );
+  const idle = new WeakMap<SessionHistoryPosition, { sequence: number; pending: boolean }>();
+  const deadlineFor = (key: string) => waiting.get(key)?.deadline;
+  ctx.on('conversation/waiting-for-user', (id, index, settlements) => {
+    if (!index) return;
+    const { position } = index;
+    const active = execution.currentRun(id)?.id;
+    const known = !active && idle.get(position);
+    if (known && known.sequence === position.sequence) return known.pending || undefined;
+    const pending = projectQuestions(index.history(), settlements(), active, deadlineFor).some(
+      ({ state }) => state === 'waiting' || state === 'pending',
+    );
+    if (!active) idle.set(position, { sequence: position.sequence, pending });
+    return pending || undefined;
+  });
 
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
     signal.throwIfAborted();
@@ -132,12 +140,7 @@ function setupQuestions(ctx: Context) {
 
   function batches(id: string) {
     return sessions.inspectLog(id, (log) =>
-      projectQuestions(
-        log,
-        execution.settlements(id),
-        execution.currentRun(id)?.id,
-        (key) => waiting.get(key)?.deadline,
-      ),
+      projectQuestions(log, execution.settlements(id), execution.currentRun(id)?.id, deadlineFor),
     );
   }
 

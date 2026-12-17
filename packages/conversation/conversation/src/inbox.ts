@@ -1,6 +1,6 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { transcriptMessage, transcriptNamespace } from './transcript.ts';
-import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
+import type { SessionIndex, Sessions } from '@mini-harness/sessions';
 import {
   recordIn,
   type PluginRecord,
@@ -148,12 +148,11 @@ export const inboxProjection = defineProjection<InboxProjection, InboxProjection
   view: (state) => state,
 });
 
-export function recoverInbox(sessions: Sessions, id: string, position: SessionHistoryPosition) {
-  const inbox = inboxProjection.indexed(position, (after) =>
-    [
-      ...sessions.pluginRecords(id, inboxNamespace, { after }),
-      ...sessions.pluginRecords(id, transcriptNamespace, { after }),
-    ].sort((left, right) => left.seq - right.seq),
+export function recoverInbox(sessions: Sessions, id: string, index: SessionIndex) {
+  const inbox = inboxProjection.indexed(index.position, (after) =>
+    [...index.records(inboxNamespace, { after }), ...index.records(transcriptNamespace, { after })].sort(
+      (left, right) => left.seq - right.seq,
+    ),
   );
   const expired = ({ origin }: InboxItem) => origin.source === 'plugin' && origin.taskId;
   if (![...inbox.pending.values()].some(expired)) return inbox;

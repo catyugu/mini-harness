@@ -317,14 +317,14 @@ function setup(ctx: Context) {
   }
   ctx.once('harness/open', () => {
     if (!config().resumeOnStartup) return;
-    for (const session of sessions.list()) {
-      if (
-        sessions.logError(session.id) ||
-        Date.now() - Date.parse(sessions.modifiedAt(session)) > config().resumeWindowMs
-      )
-        continue;
+    const cutoff = Date.now() - config().resumeWindowMs;
+    const recent = sessions.project(undefined, ({ record, error, modifiedAt }) =>
+      !error && Date.parse(modifiedAt) >= cutoff ? record.id : undefined,
+    );
+    for (const id of recent) {
+      if (!id) continue;
       try {
-        const latest = runs.info(session.id);
+        const latest = runs.info(id);
         if (latest?.state === 'interrupted') plan(latest);
       } catch (error) {
         ctx.logger.warn('Could not check interrupted Run: %s', String(error));
