@@ -21,6 +21,6 @@ Conversation decides when accepted input reaches a Run. Its neighboring plugins 
 | `conversation-composer`                            | Owns editing, drafts, completions, and input submission.                         |
 | `conversation-view`                                | Independent browser conversation page, timeline and UI extension slots.          |
 
-The [default title provider](default-conversation-title/README.md) and [AI title provider](conversation-title/README.md) read the same original user input through the [title source](conversation-title-source/README.md).
+The [default title provider](default-conversation-title/README.md) and [AI title provider](conversation-title/README.md) read the same original user input through the [title source](session-transcript/README.md).
 
 - [message-actions](message-actions/README.md): Adds copy, edit and fork actions to message footers.

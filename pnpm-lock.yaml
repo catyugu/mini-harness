@@ -1275,9 +1275,6 @@ importers:
 
   packages/conversation/conversation-title:
     dependencies:
-      '@mini-harness/conversation-title-source':
-        specifier: workspace:*
-        version: link:../conversation-title-source
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -1287,12 +1284,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-
-  packages/conversation/conversation-title-source:
-    dependencies:
-      '@mini-harness/session-projection':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../session/session-projection
+        version: link:../../plugins/scopes
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../session-transcript
@@ -1353,15 +1347,18 @@ importers:
 
   packages/conversation/default-conversation-title:
     dependencies:
-      '@mini-harness/conversation-title-source':
-        specifier: workspace:*
-        version: link:../conversation-title-source
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../input
+      '@mini-harness/session-transcript':
+        specifier: workspace:*
+        version: link:../session-transcript
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../../session/sessions
 
   packages/conversation/input:
     dependencies:

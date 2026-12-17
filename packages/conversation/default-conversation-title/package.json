@@ -9,8 +9,9 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/conversation-title-source": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/input": "workspace:*"
+    "@mini-harness/input": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/sessions": "workspace:*"
   }
 }

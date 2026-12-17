@@ -149,3 +149,24 @@ export function deliveredMessage(
   const delivery = deliveredToolResult(log, entry);
   if (delivery) return { message: delivery.message, runId: delivery.runId };
 }
+
+const firstInput = defineProjection({
+  source: 'log',
+  initial: () => ({ value: undefined as { id: string; text: string | undefined } | undefined }),
+  apply(state, entry) {
+    if (state.value) return;
+    const input = transcriptMessage(entry);
+    if (isUserRecord(input) && input.messageId && input.origin.source === 'user')
+      state.value = {
+        id: entry.id,
+        text: input.presentation.userText || input.presentation.label,
+      };
+  },
+  view: (state) => state.value,
+});
+
+/** Return text only when this entry owns the first user submission in the journal. */
+export function firstInputText(log: SessionLogReader, entryId: string) {
+  const first = firstInput(log);
+  return first?.id === entryId ? first.text : undefined;
+}
