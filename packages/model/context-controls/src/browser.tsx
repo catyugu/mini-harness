@@ -193,3 +193,9 @@ export const contextControlLabels = {
     ratioIssue: '请使用 0 < 保留 < 目标 < 触发 < 100%。',
   },
 } as const;
+
+declare module '@mini-harness/ui-slots' {
+  interface LocaleNamespaceMap {
+    'context-settings': keyof typeof contextControlLabels.en;
+  }
+}

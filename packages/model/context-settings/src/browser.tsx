@@ -9,12 +9,6 @@ import {
   contextControlLabels,
 } from '@mini-harness/context-controls/frontend/browser';
 
-declare module '@mini-harness/ui-slots' {
-  interface LocaleNamespaceMap {
-    'context-settings': keyof typeof contextControlLabels.en;
-  }
-}
-
 function setup(ctx: Context) {
   ctx.locale.register('context-settings', contextControlLabels);
   const configuration = clientConfig(ctx, ConfigSchema);
