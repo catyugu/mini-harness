@@ -1,3 +1,4 @@
+import type {} from '@catyugu/mini-harness/conversation-view/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 
 export function replaceComposer(ctx: Context) {

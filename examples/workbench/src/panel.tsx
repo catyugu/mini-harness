@@ -1,3 +1,4 @@
+import type {} from '@catyugu/mini-harness/conversation-view/client';
 import './panel.css';
 import { useState } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
