@@ -126,6 +126,8 @@ test('workspace entry points belong to their owning package', () => {
     }
   }
   for (const { directory, exports: entries } of features) {
+    for (const guide of ['README.md', 'README.zh.md', 'README.i18n.yaml'])
+      assert.ok(existsSync(join(root, directory, guide)), directory + ': missing ' + guide);
     if (!entries?.['.']) continue;
     const file = join(root, directory, 'src/index.ts');
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
