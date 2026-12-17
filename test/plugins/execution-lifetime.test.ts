@@ -10,7 +10,7 @@ import { startTestProfile } from '../support/profile.ts';
 import { expectPresent } from '../support/required.ts';
 
 const base = [
-  { id: 'profile-scopes', name: '@catyugu/mini-harness/scopes/profile-scopes' },
+  { id: 'profile-scopes', name: '@catyugu/mini-harness/profile-scopes' },
   { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
   { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
   { id: 'sessions', name: '@catyugu/mini-harness/sessions' },

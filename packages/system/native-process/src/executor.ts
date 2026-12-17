@@ -1,6 +1,6 @@
 /// <reference lib="es2024.promise" />
 import { PassThrough, type Readable, type Writable } from 'node:stream';
-import type { ProcessCommand, ProcessExit, RunningProcess } from './index.ts';
+import type { ProcessCommand, ProcessExit, RunningProcess } from '@mini-harness/process';
 import { startPosix } from './posix.ts';
 import { startWindows } from './windows.ts';
 

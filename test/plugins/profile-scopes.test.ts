@@ -14,7 +14,7 @@ import { createScopeKey, scopeChainOf, scopeOf, scopeTarget, tagScope } from '@m
 
 const scopePlugin: EntryOptions = {
   id: 'profile-scopes',
-  name: '@catyugu/mini-harness/scopes/profile-scopes',
+  name: '@catyugu/mini-harness/profile-scopes',
   group: true,
   config: [],
 };

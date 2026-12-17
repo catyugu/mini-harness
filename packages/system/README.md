@@ -9,3 +9,5 @@ Use the process provider to own an operating-system resource. The terminal plugi
 | [process](process/README.md)            | Starts native processes and pseudo-terminals and manages their lifetime.                |
 | [terminal](terminal/README.md)          | Selects an interpreter and exposes commands and persistent terminals to a conversation. |
 | [approval](terminal/approval/README.md) | Handles prompts, deadlines and remembered session grants.                               |
+
+Write consumers against the [process contract](process/README.md). The [native process provider](native-process/README.md) owns platform-specific start and termination behavior.

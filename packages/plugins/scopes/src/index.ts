@@ -1,6 +1,6 @@
 import { Context } from '@mini-harness/cordis';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
-export { entryAddress } from './entry-address.ts';
+export { entryAddress, scopeEntryPath } from './entry-address.ts';
 
 /** Opaque, identity-compared runtime scope. Scope routing is not an access boundary. */
 export type ScopeKey = object;

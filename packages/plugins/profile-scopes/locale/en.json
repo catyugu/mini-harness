@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/scopes/profile-scopes": {
+    "@catyugu/mini-harness/profile-scopes": {
       "title": "Profile scopes",
       "description": "Provide scoped plugin bindings and application resources."
     }

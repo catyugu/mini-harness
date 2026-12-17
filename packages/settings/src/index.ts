@@ -1,18 +1,30 @@
-import { endpoint, Type } from '@mini-harness/transport/shared';
-import { publicConfigSchema } from '@mini-harness/plugin-config';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import type { Context, Plugin } from '@mini-harness/cordis';
+import { assertData } from '@mini-harness/cordis-include/profile';
+import { configurationRemote } from '@mini-harness/plugin-configuration/shared';
+import { patchSettings } from './shared.ts';
+import { readConfiguration, saveConfiguration } from './server/configuration.ts';
 
-export const patchSettings = endpoint({
-  method: 'PATCH',
-  path: '/api/settings',
-  input: Type.Object({ patches: Type.Array(Type.Unknown()) }),
-  output: Type.Object({}),
-});
+function setup(ctx: Context) {
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/settings/frontend/browser');
+  const routes = ctx.harnessRoutes;
+  routes.expose(configurationRemote, {
+    read: ({ id, target }) => readConfiguration(ctx, id, target),
+    write: ({ id, target, version, config }, { signal }) =>
+      saveConfiguration(ctx, id, version, config, target, signal),
+    restore: ({ id, target, version }, { signal }) =>
+      saveConfiguration(ctx, id, version, null, target, signal),
+  });
+  routes.register(patchSettings, async ({ patches }, { signal }) => {
+    assertData(patches);
+    await ctx.harnessProfile.update(patches, signal);
+    return {};
+  });
+}
 
-export const LocaleConfigSchema = publicConfigSchema(
-  Type.Object(
-    {
-      preference: Type.Optional(Type.Union([Type.Literal('en'), Type.Literal('zh')])),
-    },
-    { additionalProperties: false },
-  ),
-);
+const plugin: Plugin.Object = {
+  inject: ['harnessProfile', 'harnessRoutes'],
+  apply: setup,
+};
+
+export default plugin;

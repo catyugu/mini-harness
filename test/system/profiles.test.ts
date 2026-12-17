@@ -174,7 +174,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
       { id: 'locale', disabled: true, config: { preference: 'en' } },
       {
         insert: [
-          { id: 'language', name: '@catyugu/mini-harness/settings/locale', config: { preference: 'zh' } },
+          { id: 'language', name: '@catyugu/mini-harness/locale-preference', config: { preference: 'zh' } },
         ],
       },
     ]);
@@ -889,7 +889,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     - id: llm
       name: '@catyugu/mini-harness/model-catalog'
     - id: process
-      name: '@catyugu/mini-harness/process/host'
+      name: '@catyugu/mini-harness/native-process'
     - id: agent
       name: '@catyugu/mini-harness/turn-agent'
     - id: consumer

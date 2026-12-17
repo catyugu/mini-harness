@@ -817,8 +817,8 @@ async function checkPackage() {
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
-      'packages/system/process/src/windows-runner.js',
-      'packages/system/process/THIRD_PARTY_NOTICES.md',
+      'packages/system/native-process/src/windows-runner.js',
+      'packages/system/native-process/THIRD_PARTY_NOTICES.md',
       'vendor/cordis/LICENSE',
       'vendor/cordis-loader/LICENSE',
       'vendor/cordis-include/LICENSE',
@@ -1101,7 +1101,7 @@ async function checkPackage() {
         `
         import { Context } from '@catyugu/mini-harness/cordis';
         import { EntryTree } from '@catyugu/mini-harness/cordis-loader';
-        import provider from '@catyugu/mini-harness/process/host';
+        import provider from '@catyugu/mini-harness/native-process';
         import { text } from 'node:stream/consumers';
         const ctx = new Context();
         const entries = new EntryTree(ctx, () => ({ plugin: provider }));

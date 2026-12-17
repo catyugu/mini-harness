@@ -1,5 +1,5 @@
 import type { Plugin } from '@mini-harness/cordis';
-import type { ProcessPort } from './index.ts';
+import type { ProcessPort } from '@mini-harness/process';
 import { startProcess } from './executor.ts';
 import { startTerminal } from './terminal.ts';
 

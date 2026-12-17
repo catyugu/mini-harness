@@ -4,16 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/process.ts"
+    ".": {
+      "types": "./src/index.ts"
+    }
   },
   "dependencies": {
-    "@mini-harness/cordis": "workspace:*",
-    "koffi": "3.1.1"
-  },
-  "devDependencies": {
-    "@mini-harness/cordis-loader": "workspace:*"
+    "@mini-harness/cordis": "workspace:*"
   }
 }

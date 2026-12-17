@@ -4,16 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./profile-scopes": "./src/scope-binding.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",
-    "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*",
-    "@mini-harness/abort-wait": "workspace:*",
-    "@mini-harness/operation-error": "workspace:*"
+    "@mini-harness/cordis": "workspace:*"
   }
 }

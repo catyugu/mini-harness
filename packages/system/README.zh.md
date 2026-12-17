@@ -9,3 +9,5 @@
 | [process](process/README.zh.md)            | 启动原生进程和伪终端并管理其生命周期。     |
 | [terminal](terminal/README.zh.md)          | 选择解释器，向对话提供命令执行和持久终端。 |
 | [approval](terminal/approval/README.zh.md) | 管理审批提示、截止时间和会话内记住的授权。 |
+
+使用[进程契约](process/README.zh.md)编写调用方；[本机进程后端](native-process/README.zh.md)拥有平台相关的启动和终止行为。

@@ -1,7 +1,7 @@
 /// <reference lib="es2024.promise" />
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { ProcessCommand, ProcessExit } from './index.ts';
+import type { ProcessCommand, ProcessExit } from '@mini-harness/process';
 import type { NativeProcess } from './executor.ts';
 
 const exec = promisify(execFile);

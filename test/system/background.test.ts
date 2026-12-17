@@ -142,7 +142,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     scopeComposition({
       [`session:${id}`]: {
         isolate: { harnessProcess: true },
-        config: [{ id: 'session-process', name: '@catyugu/mini-harness/process/host' }],
+        config: [{ id: 'session-process', name: '@catyugu/mini-harness/native-process' }],
       },
     }),
   ]);

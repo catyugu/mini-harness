@@ -1,4 +1,4 @@
-import { pluginRemote } from './index.ts';
+import { pluginRemote } from './shared.ts';
 import { setup } from './browser/plugin-manager.tsx';
 
 export default {

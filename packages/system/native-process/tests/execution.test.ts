@@ -1,7 +1,7 @@
 /// <reference lib="es2024.promise" />
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { ProcessCommand } from '../src/index.ts';
+import type { ProcessCommand } from '@mini-harness/process';
 import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 import { Context } from '@mini-harness/cordis';
 import { EntryTree } from '@mini-harness/cordis-loader';
-import provider from '../src/process.ts';
+import provider from '../src/index.ts';
 
 const node = (code: string): ProcessCommand => ({
   file: process.execPath,

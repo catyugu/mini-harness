@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/locale-preference": {
+      "title": "Language",
+      "description": "Choose the interface language for this Harness Home."
+    }
+  }
+}

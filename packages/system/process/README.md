@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Import `@catyugu/mini-harness/process` and inject `harnessProcess` for native processes and terminals. Supply an executable, arguments and working directory. An explicit `env` replaces the inherited environment. [Terminal](../terminal/README.md) owns interpreter selection, output limits and conversation IDs.
+Import types from `@catyugu/mini-harness/process`. The [native provider](../native-process/README.md) supplies the port; inject `harnessProcess` for native processes and terminals. Supply an executable, arguments and working directory. An explicit `env` replaces the inherited environment. [Terminal](../terminal/README.md) owns interpreter selection, output limits and conversation IDs.
 
 ## Exit is not release
 

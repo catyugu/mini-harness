@@ -1,12 +1,8 @@
 {
   "meta": {
-    "@catyugu/mini-harness/settings/ui-settings": {
+    "@catyugu/mini-harness/settings": {
       "title": "Settings",
       "description": "Application settings"
-    },
-    "@catyugu/mini-harness/settings/locale": {
-      "title": "Language",
-      "description": "Choose the interface language for this Harness Home."
     }
   }
 }

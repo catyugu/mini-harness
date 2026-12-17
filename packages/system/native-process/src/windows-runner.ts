@@ -4,7 +4,7 @@ import { closeSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { delimiter, extname, resolve } from 'node:path';
 import type koffi from 'koffi';
-import type { ProcessCommand } from './index.ts';
+import type { ProcessCommand } from '@mini-harness/process';
 
 const require = createRequire(import.meta.url);
 

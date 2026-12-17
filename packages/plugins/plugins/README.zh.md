@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-可选的 Web 条目 `plugins` 加载 `@catyugu/mini-harness/plugins/ui-plugins`，展示激活错误、依赖、配置视图及可用的本地包。设置 `disabled: true` 可移除页面和端点，不影响 Loader 或 Web 服务器。
+可选的 Web 条目 `plugins` 加载 `@catyugu/mini-harness/plugins`，展示激活错误、依赖、配置视图及可用的本地包。设置 `disabled: true` 可移除页面和端点，不影响 Loader 或 Web 服务器。
 
 ## 控件显示位置
 

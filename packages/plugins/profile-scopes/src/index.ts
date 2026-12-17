@@ -2,15 +2,15 @@ import { Context, FiberState, Service, type Plugin } from '@mini-harness/cordis'
 import { type EntryComposition, type EntryOptions } from '@mini-harness/cordis-loader';
 import { DomainError } from '@mini-harness/operation-error';
 import { waitFor } from '@mini-harness/abort-wait';
-import type { ProfileScopes, ScopeBinding, ScopeResolver } from './index.ts';
+import type { ProfileScopes, ScopeBinding, ScopeResolver } from '@mini-harness/scopes';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import {
   inProfileLifecycle,
   runProfileLifecycle,
   isScopeAddress,
 } from '@mini-harness/cordis-include/profile';
-import { applicationResources, tagScope } from './index.ts';
-import { scopeEntryPath } from './entry-address.ts';
+import { applicationResources, tagScope } from '@mini-harness/scopes';
+import { scopeEntryPath } from '@mini-harness/scopes';
 
 const sourcePrefix = 'scope-source:';
 

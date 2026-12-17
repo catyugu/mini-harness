@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Readable, Writable } from 'node:stream';
-import type { ProcessCommand, ProcessExit } from './index.ts';
+import type { ProcessCommand, ProcessExit } from '@mini-harness/process';
 import type { NativeProcess } from './executor.ts';
 
 export function startWindows(
