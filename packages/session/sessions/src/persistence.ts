@@ -16,8 +16,6 @@ export interface SessionSnapshotInput {
   readonly owner: SessionSnapshot | undefined;
   readonly entries: readonly SessionEntry[];
   readonly source?: SessionSnapshot;
-  /** After reserving the identity, before publication. A failed preparation remains recoverable. */
-  prepare?(): void;
 }
 
 /** Equal revisions of the same generation permit reuse of the history projection. */

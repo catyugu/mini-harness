@@ -238,6 +238,8 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   assert.ok(entry);
   const prepared = requestSnapshot(log, entry.id);
   assert.deepEqual(prepared.messages.at(-1), submitted.message);
+  assert.match(JSON.stringify(prepared.messages), /Read-only original uploads/);
+  assert.doesNotMatch(JSON.stringify(entry.messagesPatch), /iVBORw0KGgo=/);
   assert.ok(submitted.message.content.some((part) => part.type === 'image'));
   const counts = prepared.inputMeasurement;
   assert.ok(counts && totalTokens(counts) > counts.budget * targetRatio);
@@ -595,16 +597,14 @@ test('manual compaction preserves message identities and reports usage without m
     { name: 'picture.png', mimeType: image.mimeType, bytes: Buffer.from(image.data, 'base64') },
   ]);
   const { original } = prepareInput('', [part]);
-  log.append({
-    ...historicalMessage({
+  log.append(
+    historicalMessage({
       runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: original,
       origin: { source: 'user' },
-      resources: part.resources.map((ref) => ref.id),
     }),
-    resources: part.resources,
-  });
+  );
   for (let turn = 0; turn < 6; turn++)
     await sendRun(app.runtime.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
   const before = conversationHistory(app.runtime.ctx, session.id).timeline.filter(isViewMessage);
@@ -632,6 +632,7 @@ test('manual compaction preserves message identities and reports usage without m
     requests.map(({ id }) => id),
   );
   assert.equal(requests.at(-1)?.purpose, 'summary');
+  assert.match(JSON.stringify(mock.requests[0]), /Read-only original uploads/);
   const summaryAttempt = log.entry(attempts.at(-1)!.id);
   assert.ok(summaryAttempt?.type === 'plugin-record');
   assert.equal(summaryAttempt.namespace, 'runs/model-requests');
@@ -655,4 +656,12 @@ test('manual compaction preserves message identities and reports usage without m
   assert.ok(checkpoint?.type === 'record');
   assert.equal(checkpoint.runId, undefined);
   assert.equal(checkpoint.content, 'Summary of earlier conversation:\n' + checkpointFixture);
+  await sendRun(app.runtime.ctx, session.id, 'Continue');
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only original uploads/);
+  assert.deepEqual(
+    (await request('/sessions/export', 'POST', { ids: [session.id] })).body.sessions[0].attachments,
+    {
+      [part.data[0]!.id]: image.data,
+    },
+  );
 });

@@ -56,7 +56,7 @@ export class SessionFS implements SessionPersistence {
     }
   }
 
-  create({ record, owner, entries, source, prepare }: SessionSnapshotInput): SessionSnapshot | undefined {
+  create({ record, owner, entries, source }: SessionSnapshotInput): SessionSnapshot | undefined {
     validateSession(record);
     const { id, workspaceId } = record;
     using lease = this.hold([id]);
@@ -86,7 +86,6 @@ export class SessionFS implements SessionPersistence {
     const file = nativeFile(this.paths.home, record, true)!;
     writeFileSync(file, exportHistory(record, entries), { flag: 'wx', mode: 0o600, flush: true });
     syncDirectory(dirname(file));
-    prepare?.();
     return this.directory.update(publish);
   }
 

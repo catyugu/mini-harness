@@ -549,9 +549,6 @@ importers:
       '@mini-harness/agent':
         specifier: 'workspace:*'
         version: link:../../agent/agent
-      '@mini-harness/attachments':
-        specifier: 'workspace:*'
-        version: link:../../files/attachments
       '@mini-harness/cordis':
         specifier: 'workspace:*'
         version: link:../../../vendor/cordis
@@ -714,6 +711,9 @@ importers:
 
   packages/files/attachments:
     dependencies:
+      '@mini-harness/conversation':
+        specifier: 'workspace:*'
+        version: link:../../conversation/conversation
       '@mini-harness/cordis':
         specifier: 'workspace:*'
         version: link:../../../vendor/cordis
@@ -726,6 +726,9 @@ importers:
       '@mini-harness/platform':
         specifier: 'workspace:*'
         version: link:../../platform
+      '@mini-harness/sessions':
+        specifier: 'workspace:*'
+        version: link:../../session/sessions
       '@mini-harness/transport':
         specifier: 'workspace:*'
         version: link:../../transport
@@ -738,6 +741,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: 'workspace:*'
         version: link:../../client/ui-slots
+      '@mini-harness/workspaces':
+        specifier: 'workspace:*'
+        version: link:../../workspaces
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1128,9 +1134,6 @@ importers:
 
   packages/session/sessions:
     dependencies:
-      '@mini-harness/attachments':
-        specifier: 'workspace:*'
-        version: link:../../files/attachments
       '@mini-harness/cordis':
         specifier: 'workspace:*'
         version: link:../../../vendor/cordis

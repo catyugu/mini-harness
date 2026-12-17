@@ -2,17 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { FilePreviewPort } from '@mini-harness/file-preview';
 import type { PropsLocale } from '@mini-harness/ui-slots';
 import { Button } from '@mini-harness/ui-primitives';
-import type { StoredFile } from '../shared.ts';
 import type { DraftItem } from './drafts.ts';
 import { FileAttachment } from './card.tsx';
 import css from './style.module.css';
 
-export { createAttachmentDrafts } from './drafts.ts';
-export { en, zh } from './locale.ts';
-
 type Action = 'cancel' | 'remove' | 'retry';
 
-interface DraftProps extends Pick<PropsLocale<'attachments'>, 't'> {
+interface DraftProps extends Pick<PropsLocale<'attachment-input'>, 't'> {
   items: readonly DraftItem[] | undefined;
   locked: boolean;
   workspace: string | undefined;
@@ -128,34 +124,6 @@ export function DraftFiles({
   );
 }
 
-export function AttachmentCards({
-  files,
-  owner,
-  workspace,
-  signal,
-  preview,
-  t,
-}: Pick<DraftProps, 'workspace' | 'signal' | 'preview' | 't'> & {
-  files: readonly StoredFile[];
-  owner: string;
-}) {
-  if (!files.length) return null;
-  return (
-    <div className={css['message-attachments']!} role="group" aria-label={t('files')}>
-      {files.map((file, index) => (
-        <FileAttachment
-          key={file.id + ':' + index}
-          file={{ ...file, kind: 'attachment', sessionId: owner }}
-          workspace={workspace}
-          preview={preview}
-          signal={signal}
-          t={t}
-        />
-      ))}
-    </div>
-  );
-}
-
 function DraftCard({
   item,
   workspace,
@@ -163,7 +131,7 @@ function DraftCard({
   change,
   preview,
   t,
-}: Pick<PropsLocale<'attachments'>, 't'> & {
+}: Pick<PropsLocale<'attachment-input'>, 't'> & {
   item: DraftItem;
   workspace: string | undefined;
   locked: boolean;

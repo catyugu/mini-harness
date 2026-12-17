@@ -1,4 +1,4 @@
-import type { SessionWrite } from '@mini-harness/sessions/log-api';
+import type { LogRecord } from '@mini-harness/sessions/log-api';
 import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
@@ -422,7 +422,7 @@ class Conversation implements ConversationPort {
 
   prepare(
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
-  ): readonly SessionWrite[] {
+  ): readonly LogRecord[] {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
@@ -675,8 +675,6 @@ class Conversation implements ConversationPort {
         { ...input, ...options },
         transcriptSelection(log, input.revision ? input.revision.parentId : log.leafId),
       );
-      if (input.resources?.some((key) => !this.ctx.bail('session/resource-available', id, key)))
-        throw new DomainError('invalid_input', 'Original input resources are unavailable');
       new Inbox(log).retry(input.id, options);
       this.wake(id);
       return;

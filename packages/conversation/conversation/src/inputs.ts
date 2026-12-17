@@ -30,22 +30,13 @@ export function prepareInboxSubmission(
   revision?: InboxItem['revision'],
 ) {
   const options = prepareModelOptions(input);
-  const parts = input.compose?.() ?? [];
-  const resources = parts.flatMap((part) => part.resources ?? []);
-  const prepared = {
-    ...prepareInput(input.message, parts),
-    ...options,
-    ...(resources.length ? { resources: resources.map(({ id }) => id) } : {}),
-  };
+  const prepared = prepareInput(input.message, input.compose?.());
   return {
     messageId,
-    record: {
-      resources,
-      ...inboxRecord({
-        type: 'enqueue',
-        item: { ...prepared, id: messageId, mode, origin, ...(revision ? { revision } : {}) },
-      }),
-    },
+    record: inboxRecord({
+      type: 'enqueue',
+      item: { ...prepared, ...options, id: messageId, mode, origin, ...(revision ? { revision } : {}) },
+    }),
   };
 }
 

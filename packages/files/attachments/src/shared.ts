@@ -3,7 +3,7 @@ export { imageMimeType } from '@mini-harness/platform/media';
 export interface StoredFile {
   readonly name: string;
   readonly mimeType: string;
-  /** SHA-256 of the original content, not a credential. */
+  /** Opaque store ID, not a credential. */
   readonly id: string;
   readonly size: number;
 }
@@ -25,7 +25,7 @@ export function storedFiles(parts: Readonly<Record<string, unknown>>): readonly 
         typeof file.name !== 'string' ||
         typeof file.mimeType !== 'string' ||
         typeof file.id !== 'string' ||
-        !/^[0-9a-f]{64}$/.test(file.id) ||
+        !file.id ||
         !Number.isSafeInteger(file.size) ||
         file.size < 0,
     )

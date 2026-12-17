@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
-import type { AttachmentReader, DraftAttachment } from './index.ts';
-import type { Context } from '@mini-harness/cordis';
+import type { StagedFile } from './index.ts';
+import { contributeFrontend } from '@mini-harness/platform/modules';
+import { isUserRecord, transcriptMessage } from '@mini-harness/conversation';
+import type { WorkspacePort } from '@mini-harness/workspaces';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import type { UploadReceipt } from '@mini-harness/file-upload';
 import { uploadClient, uploadReceipt } from '@mini-harness/file-upload/identity';
 import { sha256 } from '@mini-harness/platform/content-address';
@@ -44,19 +47,13 @@ export interface AttachmentTarget {
   sessionId?: string;
   sourceEntryId?: string;
 }
-interface DraftTargets {
-  check(target: AttachmentTarget): void;
-  saved(id: string, entry: string): Readonly<Record<string, unknown>> | undefined;
-  present(): ReadonlySet<string>;
-  originals(id: string): AttachmentReader;
-}
 interface Ready {
   kind: 'ready';
   proof: UploadReceipt;
   order: number;
   itemId: string;
   file: StoredFile;
-  staged?: DraftAttachment;
+  staged?: StagedFile;
 }
 type UploadItem = { kind: 'receiving'; abort: AbortController; done: Promise<Receipt> } | Ready;
 interface Draft {
@@ -99,11 +96,30 @@ function retiredKey(owner: string, draft: string, item?: string) {
   return [owner, draft, item].join(':');
 }
 
-export function mountDrafts(ctx: Context, targets: DraftTargets) {
+function mountDrafts(ctx: Context) {
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/attachments/frontend/browser/input');
+  const sessions = ctx.harnessSessions;
+  const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   const routes = ctx.harnessRoutes;
   const storage = ctx.harnessAttachments;
   const drafts = new Map<string, Draft>();
   const retired = new Map<string, number>();
+
+  function check({ sessionId, workspaceId, sourceEntryId }: AttachmentTarget) {
+    if (sessionId) {
+      if (sessions.assertAvailable(sessionId).workspaceId !== workspaceId)
+        throw new HttpError('forbidden', 'Wrong conversation workspace');
+    } else if (!workspaceId || sourceEntryId) {
+      throw new HttpError('invalid_input', 'A workspace is required');
+    }
+    using _workspace = workspaceId === null ? undefined : workspaces.retain(workspaceId);
+  }
+
+  function savedFiles(id: string, entry: string) {
+    const record = transcriptMessage(sessions.entry(id, entry));
+    if (!isUserRecord(record)) throw new HttpError('invalid_input', 'User message not found');
+    return storedFiles(record.presentation);
+  }
 
   function owned(owner: string, id: string) {
     const draft = drafts.get(validId(id));
@@ -116,7 +132,7 @@ export function mountDrafts(ctx: Context, targets: DraftTargets) {
   function reserve(owner: string, id: string, target: AttachmentTarget) {
     const previous = owned(owner, id);
     if (retired.has(retiredKey(owner, id))) throw new HttpError('conflict', 'Closed draft');
-    targets.check(target);
+    check(target);
     if (previous) {
       requireOpen(previous);
       if (!sameTarget(previous.target, target)) throw new HttpError('forbidden', 'Draft target changed');
@@ -164,7 +180,7 @@ export function mountDrafts(ctx: Context, targets: DraftTargets) {
     for (const [key, at] of retired) if (now - at > 600000) retired.delete(key);
     let present: ReadonlySet<string> | undefined;
     try {
-      if (drafts.size) present = targets.present();
+      if (drafts.size) present = new Set(sessions.list().map(({ id }) => id));
     } catch (error) {
       ctx.logger.warn('Could not check draft targets', error);
     }
@@ -193,11 +209,11 @@ export function mountDrafts(ctx: Context, targets: DraftTargets) {
     const abort = new AbortController();
     const signal = AbortSignal.any([request.signal, abort.signal, ctx.fiber.signal]);
     async function receive() {
-      let file: DraftAttachment | undefined;
+      let file: StagedFile | undefined;
       try {
         file = await storage.stage(addAbortSignal(signal, request.request), meta.size, signal);
         signal.throwIfAborted();
-        targets.check(draft.target);
+        check(draft.target);
         const image = file.imageType;
         if (!image && imageMimeType.test(meta.mimeType))
           throw new HttpError('invalid_input', 'Invalid image content: ' + meta.name);
@@ -234,9 +250,7 @@ export function mountDrafts(ctx: Context, targets: DraftTargets) {
     const owner = uploadClient(request);
     const draft = reserve(owner, request.params.draft, input);
     if (draft.items.size) throw new HttpError('conflict', 'Draft is not empty');
-    const saved = targets.saved(input.sessionId, input.sourceEntryId);
-    if (!saved) throw new HttpError('invalid_input', 'User message not found');
-    return storedFiles(saved).map((file, order) => {
+    return savedFiles(input.sessionId, input.sourceEntryId).map((file, order) => {
       const itemId = randomUUID();
       const value: Ready = { kind: 'ready', itemId, proof: uploadReceipt(owner), order, file };
       draft.items.set(itemId, value);
@@ -278,13 +292,18 @@ export function mountDrafts(ctx: Context, targets: DraftTargets) {
     if (!draft || !sameTarget(draft.target, target))
       throw new HttpError('forbidden', 'Unknown draft or target');
     requireOpen(draft);
-    targets.check(target);
+    check(target);
+    request.signal.throwIfAborted();
+    const saved =
+      target.sessionId && target.sourceEntryId
+        ? new Set(savedFiles(target.sessionId, target.sourceEntryId).map(({ id }) => id))
+        : undefined;
     const items = [...draft.items.values()]
       .map((item) => {
         if (item.kind !== 'ready') throw new HttpError('conflict', 'Unfinished draft');
         if (item.proof.client !== owner) throw new HttpError('forbidden', 'Upload belongs to another client');
         const { id, size, name } = item.file;
-        if (!item.staged && (!target.sessionId || targets.originals(target.sessionId).size(id) !== size))
+        if (!item.staged && (!saved?.has(id) || storage.stat(id)?.size !== size))
           throw new HttpError('invalid_input', 'Original file unavailable: ' + name);
         return item;
       })
@@ -296,35 +315,47 @@ export function mountDrafts(ctx: Context, targets: DraftTargets) {
       throw new HttpError('conflict', 'Draft contents changed');
     const files = receipts.map(({ file }) => file);
     const names = files.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
+    for (const item of items) item.staged?.publish();
     draft.phase = { kind: 'committing' };
+    // Only the receipt follows this HTTP attempt. Published bytes are independent of the response.
+    request.response.once('close', () => {
+      if (draft.phase.kind !== 'committing') return;
+      if (request.response.statusCode < 300) void removeDraft(draftId, draft);
+      else draft.phase = { kind: 'open' };
+    });
     return {
       key: contentKey,
       data: files,
       ...(files.length ? { label: files[0]!.name, text: 'Attachments (upload order):\n' + names } : {}),
       imageCount: files.filter(({ mimeType }) => imageMimeType.test(mimeType)).length,
-      resources: items.map((item) => item.staged ?? item.file),
-      settle(accepted: boolean) {
-        if (accepted) void removeDraft(draftId, draft);
-        else draft.phase = { kind: 'open' };
-      },
     };
   }
-  return {
-    claim,
-    async drain(ids: readonly string[]) {
-      const removing = new Set(ids);
-      await Promise.all(
-        [...drafts].flatMap(([id, draft]) =>
-          draft.target.sessionId && removing.has(draft.target.sessionId) ? [discard(id, draft)] : [],
-        ),
-      );
-    },
-    removeWorkspaces(active: ReadonlySet<string>) {
-      for (const [id, draft] of drafts) {
-        const { workspaceId } = draft.target;
-        if (draft.phase.kind === 'open' && workspaceId !== null && !active.has(workspaceId))
-          void removeDraft(id, draft);
-      }
-    },
-  };
+  ctx.on('conversation/compose', (key, reference, { draftId, request, ...target }) =>
+    key === contentKey ? claim(reference, target, draftId, request) : undefined,
+  );
+  ctx.effect(() =>
+    sessions.registerResources({
+      async drain(ids) {
+        const removing = new Set(ids);
+        await Promise.all(
+          [...drafts].flatMap(([id, draft]) =>
+            draft.target.sessionId && removing.has(draft.target.sessionId) ? [discard(id, draft)] : [],
+          ),
+        );
+      },
+    }),
+  );
+  ctx.on('workspaces/changed', () => {
+    const active = new Set(workspaces.list().map(({ id }) => id));
+    for (const [id, draft] of drafts) {
+      const { workspaceId } = draft.target;
+      if (draft.phase.kind === 'open' && workspaceId !== null && !active.has(workspaceId))
+        void removeDraft(id, draft);
+    }
+  });
 }
+
+export default {
+  inject: ['harnessRoutes', 'harnessSessions', 'harnessWorkspaces', 'harnessAttachments'],
+  apply: mountDrafts,
+} satisfies Plugin.Object;

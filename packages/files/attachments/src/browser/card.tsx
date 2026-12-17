@@ -4,8 +4,10 @@ import { api } from '@mini-harness/transport/client';
 import { attachmentUrl } from '../shared.ts';
 import type { FilePreviewPort } from '@mini-harness/file-preview';
 import type { UploadResource } from './drafts.ts';
-import type { TranslateNS } from '@mini-harness/ui-slots';
-import { imageMimeType } from '../shared.ts';
+import type { Translate } from '@mini-harness/ui-slots';
+import { imageMimeType, storedFiles, type StoredFile } from '../shared.ts';
+import type { Context } from '@mini-harness/cordis';
+import { en, zh } from './locale.ts';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
@@ -26,7 +28,7 @@ type Props = {
   signal: AbortSignal;
   preview: FilePreviewPort | undefined;
   workspace: string | undefined;
-  t: TranslateNS<'attachments'>;
+  t: Translate<keyof typeof en>;
 };
 
 function Thumbnail({ file, signal, t }: Pick<Props, 'file' | 'signal' | 't'>) {
@@ -98,3 +100,73 @@ export function FileAttachment({ file, signal, preview, workspace, t }: Props) {
     </button>
   );
 }
+
+function AttachmentCards({
+  files,
+  owner,
+  workspace,
+  signal,
+  preview,
+  t,
+}: Omit<Props, 'file'> & {
+  files: readonly StoredFile[];
+  owner: string;
+}) {
+  if (!files.length) return null;
+  return (
+    <div className={css['message-attachments']!} role="group" aria-label={t('files')}>
+      {files.map((file, index) => (
+        <FileAttachment
+          key={file.id + ':' + index}
+          file={{ ...file, kind: 'attachment', sessionId: owner }}
+          workspace={workspace}
+          preview={preview}
+          signal={signal}
+          t={t}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function previewSource(ctx: Context) {
+  return {
+    getSnapshot: () => ctx.get('miniFilePreview'),
+    subscribe: (listener: () => void) =>
+      ctx.on('internal/service', (name) => {
+        if (name === 'miniFilePreview') listener();
+      }),
+  };
+}
+
+function setup(ctx: Context) {
+  ctx.locale.register('attachments', { en, zh });
+  ctx.on('conversation/summary', (parts) => storedFiles(parts)[0]?.name);
+  const slots = ctx.miniSlots;
+  const preview = previewSource(ctx);
+  slots.inject('conversation.user-content', () =>
+    slots.register(
+      {
+        name: 'conversation.user-content',
+        id: 'attachment-history',
+        locale: 'attachments',
+        inject: () => ({
+          hooks: { preview },
+          workspaceFor: (id: string) => ctx.miniSessions.find(id)?.workspaceId ?? undefined,
+        }),
+      },
+      ({ parts, scopeId: sessionId, signal, workspaceFor, t, usePreview }) => (
+        <AttachmentCards
+          files={storedFiles(parts)}
+          owner={sessionId}
+          signal={signal}
+          workspace={workspaceFor(sessionId)}
+          t={t}
+          preview={usePreview((value) => value)}
+        />
+      ),
+    ),
+  );
+}
+
+export default { inject: ['locale', 'miniSlots', 'miniSessions'], apply: setup };

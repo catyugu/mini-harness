@@ -103,17 +103,9 @@ export function transcriptMessage(entry: SessionEntry | undefined): StoredData<M
 }
 
 /** Build an append input. The log takes ownership of its immutable snapshot on commit. */
-export function messageRecord(
-  input: MessageRecord,
-  resources?: readonly string[],
-): PluginRecord<MessageRecord> {
+export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord> {
   validate(input);
-  return {
-    type: 'plugin-record',
-    namespace: transcriptNamespace,
-    data: input,
-    ...(resources?.length ? { attachments: [...resources] } : {}),
-  };
+  return { type: 'plugin-record', namespace: transcriptNamespace, data: input };
 }
 
 /** Last delivered selection on the chosen branch, independent of effective context edits. */

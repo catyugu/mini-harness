@@ -2,7 +2,6 @@ import type { ScopeKey } from '@mini-harness/scopes';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
   LogRecord,
-  SessionWrite,
   PluginEntry,
   SessionCommit,
   SessionEntry,
@@ -10,14 +9,7 @@ import type {
   SessionLogReader,
   StoredData,
 } from './log-api.ts';
-export type {
-  SessionResource,
-  SessionLogPort,
-  SessionEntry,
-  LogRecord,
-  SessionCommit,
-  PluginRecord,
-} from './log-api.ts';
+export type { SessionLogPort, SessionEntry, LogRecord, SessionCommit, PluginRecord } from './log-api.ts';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 
@@ -44,7 +36,7 @@ export interface SessionInitialization {
   /** Repeatable initialization identity; publication with the same key returns the existing Session. */
   key?: string;
   /** Prepare initial records only for a new identity, after checking the initialization key. */
-  prepare(session: SessionRecord): readonly SessionWrite[];
+  prepare(session: SessionRecord): readonly LogRecord[];
 }
 
 export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
@@ -56,16 +48,13 @@ export interface SessionHistoryPosition {
   readonly sequence: number;
   readonly leafId: string | null;
   ancestors(): Iterable<string>;
-  resources(): ReadonlySet<string>;
   hasRecords(namespace: string): boolean;
 }
 
 /** Resources that must settle before a session log or its storage can be removed. */
 export interface SessionResources {
   busy?(id: string): boolean;
-  drain?(ids: readonly string[]): void | Promise<void>;
-  /** After unpublication, under the reserved identities. Idempotent across recovery. */
-  release?(ids: readonly string[]): void;
+  drain(ids: readonly string[]): void | Promise<void>;
 }
 
 /** The application conversation service. */
@@ -95,7 +84,8 @@ export interface Sessions {
   fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
-  export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
+  /** Validated physical logs for the entire selection, including descendants. */
+  export(ids: string[]): { record: SessionRecord; log: SessionLogReader }[];
   delete(ids: string[]): Promise<string[]>;
   /** Register deletion participation until the owner has settled its resources. */
   registerResources(resources: SessionResources): () => void;
@@ -106,7 +96,6 @@ export interface Sessions {
 
 declare module '@mini-harness/cordis' {
   interface Events {
-    'session/resource-available'(id: string, key: string): boolean | void;
     /** Session metadata or committed history changed. */
     'session/changed'(change: SessionChange): void;
     'session/membership-changed'(id: string): void;

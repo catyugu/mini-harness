@@ -50,23 +50,20 @@ export async function withExecutionInput(
   }
 
   function commit(
-    { origin, original, resources, model: requestedModel }: PreparedInput,
+    { origin, original, model: requestedModel }: PreparedInput,
     { content, selection }: PreparedDelivery,
     messageId: string,
     edit?: InboxItem['revision'],
   ) {
     const message = { role: 'user', content, timestamp: Date.now() } as const;
-    const event = messageRecord(
-      {
-        message,
-        runId: task.id,
-        presentation: original,
-        ...(selection ? { selection } : {}),
-        messageId,
-        origin,
-      },
-      resources,
-    );
+    const event = messageRecord({
+      message,
+      runId: task.id,
+      presentation: original,
+      ...(selection ? { selection } : {}),
+      messageId,
+      origin,
+    });
     if (edit && !(edit.expectedLeafId === null || branchEntry(log, edit.expectedLeafId)))
       throw new Error('Conversation branch changed before revision was committed');
     const entry = edit ? log.appendAt(event, edit.parentId, log.leafId) : log.append(event);

@@ -65,4 +65,3 @@ export const sessionEndpoints = {
     status: 201,
   }),
 };
-export const ExportSelectionSchema = Type.Object({ ids: Type.Array(Type.String(), { maxItems: 200 }) });

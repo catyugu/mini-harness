@@ -6,7 +6,7 @@ Conversation decides when accepted input reaches a Run. Its neighboring plugins 
 
 | Package                                            | Responsibility                                                         |
 | -------------------------------------------------- | ---------------------------------------------------------------------- |
-| [input](input/README.md)                           | Validates text and attachment references.                              |
+| [input](input/README.md)                           | Combines text and plugin contributions.                                |
 | [sending-mode](sending-mode/README.md)             | Sets the default delivery mode for new submissions.                    |
 | [conversation](conversation/README.md)             | Coordinates the Inbox, Runs, history projections and composer.         |
 | [tool-policy](tool-policy/README.md)               | Applies conversation tool access and inherited read-only restrictions. |

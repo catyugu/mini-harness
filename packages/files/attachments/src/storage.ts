@@ -1,18 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { sha256, sha256Pattern } from '@mini-harness/platform/content-address';
-import { DomainError } from '@mini-harness/platform/errors';
 import { syncDirectory } from '@mini-harness/platform/json';
 import { tryLease, withLease } from '@mini-harness/platform/lease';
 import { readLocalSecret, requirePrivateDirectory } from '@mini-harness/platform/local-secret';
 import { detectImageMimeType } from '@mini-harness/platform/media';
 import { receive } from '@mini-harness/file-upload/receive';
-import type { AttachmentReader, AttachmentReference, Attachments, DraftAttachment } from './index.ts';
+import type { Attachments, StagedFile } from './index.ts';
 
 const uuid = /^[a-f0-9-]{36}$/i;
-const marker = /^([ds])\.([a-f0-9-]{36})\.([a-f0-9-]{36})$/i;
-const privateFile = { flag: 'wx', mode: 0o600 } as const;
+type Transfer = Awaited<ReturnType<typeof receive>>;
 
 function stamp(stat: fs.BigIntStats, id: string) {
   if (!stat.isFile() || stat.nlink !== 1n || (stat.mode & 0o222n) !== 0n)
@@ -20,12 +18,11 @@ function stamp(stat: fs.BigIntStats, id: string) {
   return [id, stat.dev, stat.ino, stat.ctimeNs, stat.mtimeNs, stat.size].join(':');
 }
 
-function original(directory: string) {
+function original(directory: string, id: string) {
   const [name, identity] = readLocalSecret(join(directory, 'seal'))?.split('\n') ?? [];
   if (!name || !uuid.test(name)) throw new Error('Invalid original name');
   const path = join(directory, name);
   const stat = fs.lstatSync(path, { bigint: true });
-  const id = basename(directory);
   if (stamp(stat, id) !== identity) throw new Error('Original changed outside the attachment store');
   return { path, identity, id, size: Number(stat.size) };
 }
@@ -48,7 +45,7 @@ export class AttachmentStore implements Attachments {
   private readonly lock: string;
   private readonly epoch = randomUUID();
   private readonly lease: Disposable;
-  private readonly drafts = new Map<AttachmentReference, string>();
+  private readonly pending = new Map<string, { transfer: Transfer; users: number }>();
 
   constructor(home: string) {
     this.root = join(home, 'attachments');
@@ -59,6 +56,16 @@ export class AttachmentStore implements Attachments {
       requirePrivateDirectory(path);
     }
     this.lease = withLease(this.lock, () => {
+      // Reap only private staging directories whose process no longer owns its lease.
+      for (const name of fs.readdirSync(this.staging)) {
+        if (!uuid.test(name)) continue;
+        const path = join(this.staging, name);
+        requirePrivateDirectory(path);
+        const lease = tryLease(join(path, 'lease'));
+        if (!lease) continue;
+        lease[Symbol.dispose]();
+        fs.rmSync(path, { recursive: true });
+      }
       const path = join(this.staging, this.epoch);
       fs.mkdirSync(path, { mode: 0o700 });
       const lease = tryLease(join(path, 'lease'));
@@ -68,13 +75,8 @@ export class AttachmentStore implements Attachments {
   }
 
   close() {
-    try {
-      for (const [ref, key] of this.drafts) this.drop(this.directory(ref.id), [key]);
-      this.drafts.clear();
-    } finally {
-      this.lease[Symbol.dispose]();
-      withLease(this.lock, () => fs.rmSync(join(this.staging, this.epoch), { recursive: true, force: true }));
-    }
+    this.lease[Symbol.dispose]();
+    withLease(this.lock, () => fs.rmSync(join(this.staging, this.epoch), { recursive: true, force: true }));
   }
 
   private directory(id: string) {
@@ -83,180 +85,86 @@ export class AttachmentStore implements Attachments {
     return join(this.root, id);
   }
 
-  private owners(directory: string) {
-    if (!fs.lstatSync(directory, { throwIfNoEntry: false })) return [];
-    requirePrivateDirectory(directory);
-    return fs.readdirSync(directory).filter((name) => marker.test(name));
-  }
-
-  // Each marker belongs to one activation. A recovery pass can never remove a newer writer's claim.
-  recover(references: (owner: string) => ReadonlySet<string> | undefined) {
-    for (const epoch of fs.readdirSync(this.staging)) {
-      if (!uuid.test(epoch) || epoch === this.epoch) continue;
-      withLease(this.lock, () => {
-        const path = join(this.staging, epoch);
-        if (!fs.lstatSync(path, { throwIfNoEntry: false })) return;
-        requirePrivateDirectory(path);
-        const lease = tryLease(join(path, 'lease'));
-        if (!lease) return;
-        lease[Symbol.dispose]();
-        fs.rmSync(path, { recursive: true });
-      });
-    }
-    const referenced = new Map<string, ReadonlySet<string>>();
-    for (const id of fs.readdirSync(this.root).filter((name) => sha256Pattern.test(name))) {
-      const directory = this.directory(id);
-      const owners = withLease(this.lock, () => this.owners(directory));
-      const stale = owners.filter((name) => {
-        const [, kind, epoch, owner] = marker.exec(name)!;
-        if (fs.lstatSync(join(this.staging, epoch!), { throwIfNoEntry: false })) return false;
-        if (kind === 'd') return true;
-        let ids = referenced.get(owner!);
-        if (!ids) {
-          ids = references(owner!);
-          if (!ids) return false;
-          referenced.set(owner!, ids);
-        }
-        return !ids.has(id);
-      });
-      if (!owners.length || stale.length) this.drop(directory, stale);
-    }
-  }
-
-  private drop(directory: string, names: string[]) {
-    withLease(this.lock, () => {
-      if (!fs.lstatSync(directory, { throwIfNoEntry: false })) return;
-      if (this.owners(directory).some((owner) => !names.includes(owner))) {
-        for (const name of names) fs.rmSync(join(directory, name), { force: true });
-        syncDirectory(directory);
-        return;
-      }
-      original(directory);
-      const retired = join(this.staging, this.epoch, randomUUID());
-      fs.renameSync(directory, retired);
-      syncDirectory(this.root);
-      fs.rmSync(retired, { recursive: true });
-    });
-  }
-
-  release(ids: readonly string[]) {
-    const selected = new Set(ids);
-    for (const id of fs.readdirSync(this.root).filter((name) => sha256Pattern.test(name))) {
-      const directory = this.directory(id);
-      const names = withLease(this.lock, () =>
-        this.owners(directory).filter((name) => name.startsWith('s.') && selected.has(name.slice(-36))),
-      );
-      if (names.length) this.drop(directory, names);
-    }
-  }
-
-  async stage(input: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal) {
-    using pending = await receive(join(this.staging, this.epoch), input, size, signal);
-    signal.throwIfAborted();
-    const { id, name, path, stat, prefix } = pending;
-    const key = 'd.' + this.epoch + '.' + name;
+  stat(id: string) {
     const directory = this.directory(id);
-    withLease(this.lock, () => {
-      requirePrivateDirectory(pending.directory);
-      const identity = stamp(stat, id);
-      if (stamp(fs.lstatSync(path, { bigint: true }), id) !== identity)
-        throw new Error('Upload changed before publication');
-      if (fs.lstatSync(directory, { throwIfNoEntry: false })) {
-        if (original(directory).size !== size) throw new Error('Conflicting original');
-        fs.writeFileSync(join(directory, key), '', privateFile);
-        return;
+    if (fs.lstatSync(directory, { throwIfNoEntry: false })) return original(directory, id);
+  }
+
+  async stage(input: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal): Promise<StagedFile> {
+    const file = await receive(join(this.staging, this.epoch), input, size, signal);
+    const { id, prefix } = file;
+    let shared = this.pending.get(id);
+    try {
+      signal.throwIfAborted();
+      const existing = this.stat(id);
+      if (existing && existing.size !== size) throw new Error('Conflicting original');
+      if (!existing && !shared) {
+        fs.writeFileSync(
+          join(file.directory, 'seal'),
+          JSON.stringify(file.name + '\n' + stamp(file.stat, id)),
+          {
+            mode: 0o400,
+            flag: 'wx',
+            flush: true,
+          },
+        );
+        syncDirectory(file.directory);
+        shared = { transfer: file, users: 0 };
+        this.pending.set(id, shared);
       }
-      fs.writeFileSync(join(pending.directory, 'seal'), JSON.stringify(name + '\n' + identity), {
-        flag: 'wx',
-        mode: 0o400,
-        flush: true,
-      });
-      fs.writeFileSync(join(pending.directory, key), '', privateFile);
-      syncDirectory(pending.directory);
-      fs.renameSync(pending.directory, directory);
-      syncDirectory(this.root);
-    });
-    const ref: DraftAttachment = Object.freeze({
+      if (shared) shared.users++;
+    } finally {
+      if (shared?.transfer !== file) file[Symbol.dispose]();
+    }
+    const release = () => {
+      if (!shared) return;
+      if (shared.users === 1) {
+        shared.transfer[Symbol.dispose]();
+        this.pending.delete(id);
+      } else shared.users--;
+      shared = undefined;
+    };
+    return {
       id,
       size,
       imageType: detectImageMimeType(prefix),
-      [Symbol.dispose]: () => {
-        if (!this.drafts.has(ref)) return;
-        this.drop(directory, [key]);
-        this.drafts.delete(ref);
-      },
+      publish: () => this.publish(id, size, shared?.transfer),
+      [Symbol.dispose]: release,
+    };
+  }
+
+  private publish(id: string, size: number, transfer?: Transfer) {
+    withLease(this.lock, () => {
+      const existing = this.stat(id);
+      if (existing) {
+        if (existing.size !== size) throw new Error('Conflicting original');
+        return;
+      }
+      if (!transfer) throw new Error('Missing staged original');
+      const { path, stat, directory } = transfer;
+      const staged = original(directory, id);
+      if (staged.path !== path || staged.identity !== stamp(stat, id))
+        throw new Error('Upload changed before publication');
+      fs.renameSync(directory, this.directory(id));
+      syncDirectory(this.root);
     });
-    this.drafts.set(ref, key);
-    return ref;
   }
 
-  retain(
-    owner: string,
-    refs: readonly AttachmentReference[],
-    source: string,
-    prior: ReadonlySet<string> | undefined,
-  ) {
-    const key = 's.' + this.epoch + '.' + owner;
-    const added: string[] = [];
+  open(id: string) {
+    const file = this.stat(id);
+    if (file) return { size: file.size, body: fs.createReadStream(file.path, { fd: openOriginal(file) }) };
+  }
+
+  read(id: string) {
+    const file = this.stat(id);
+    if (!file) return;
+    const fd = openOriginal(file);
     try {
-      for (const ref of refs) {
-        const directory = this.directory(ref.id);
-        const draft = this.drafts.get(ref);
-        withLease(this.lock, () => {
-          const owners = this.owners(directory);
-          const inherited =
-            prior?.has(ref.id) && owners.some((name) => name.startsWith('s.') && name.endsWith('.' + source));
-          if (!inherited && (!draft || !owners.includes(draft)))
-            throw new DomainError('invalid_input', 'Missing original: ' + ref.id);
-          original(directory);
-          if ((source === owner && inherited) || owners.includes(key)) return;
-          fs.writeFileSync(join(directory, key), '', privateFile);
-          added.push(directory);
-          syncDirectory(directory);
-        });
-      }
-    } catch (error) {
-      for (const directory of added) this.drop(directory, [key]);
-      throw error;
+      const bytes = fs.readFileSync(fd);
+      if (sha256(bytes) !== id) throw new Error('Original does not match its content ID');
+      return bytes;
+    } finally {
+      fs.closeSync(fd);
     }
-  }
-
-  scoped(owner: string, referenced: ReadonlySet<string>): AttachmentReader {
-    const find = (id: string) => {
-      if (!referenced.has(id)) return;
-      const directory = this.directory(id);
-      if (this.owners(directory).some((name) => name.startsWith('s.') && name.endsWith('.' + owner)))
-        return original(directory);
-    };
-    const read = (id: string) => {
-      const file = find(id);
-      if (!file) return;
-      const fd = openOriginal(file);
-      try {
-        const bytes = fs.readFileSync(fd);
-        if (sha256(bytes) !== id) throw new Error('Original does not match its content ID');
-        return bytes;
-      } finally {
-        fs.closeSync(fd);
-      }
-    };
-    return {
-      size: (id) => find(id)?.size,
-      paths: () => Array.from(referenced, (id) => find(id)?.path).filter((path) => path !== undefined),
-      open(id) {
-        const file = find(id);
-        if (file)
-          return { size: file.size, body: fs.createReadStream(file.path, { fd: openOriginal(file) }) };
-      },
-      read,
-      export: () =>
-        Object.fromEntries(
-          Array.from(referenced, (id) => {
-            const bytes = read(id);
-            if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
-            return [id, bytes.toString('base64')];
-          }),
-        ),
-    };
   }
 }

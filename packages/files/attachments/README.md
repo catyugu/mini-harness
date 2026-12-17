@@ -4,12 +4,14 @@ English | [中文](README.zh.md)
 
 Choose, drop, or paste files, or use `/file`, to start [streaming uploads](../file-upload/README.md). Cancel, retry, or remove each file separately. All remaining files must be ready before sending. Switching conversations preserves the draft; `/discard` closes it. Use `@` for a live workspace path, not an attachment. [File Preview](../file-preview/README.md) opens originals.
 
-## Ownership
+## Storage and access
 
-Attachments checks the caller and draft target. Submission carries a digest of the ordered receipts, not bytes. Acceptance releases the draft hold after the committed record acquires its own. A SHA-256 ID grants no access: the caller needs a committed reference in the conversation. Downloads stream the original; export verifies its digest and includes its bytes.
+A draft belongs to its authenticated caller and target. Submission carries a digest of the ordered receipts. The store publishes each verified original before the message references it. A fork copies references, never the files. A content ID alone grants no access: download requires a matching input record in the requested conversation, even if another conversation references identical bytes.
 
-The default store hashes once while uploading and atomically publishes a read-only file. A short Home lease serializes publication, holds, and last release. Drafts, independent conversations, and forks share one original; submission and forking do not scan the payload. A live Host lease protects in-flight uploads and drafts. Startup reconciles abandoned holds against committed history. Copy originals into a workspace before editing.
+The local store keeps one read-only original per SHA-256 digest in the Home. Cancellation and discard remove uncommitted transfers. Startup reclaims abandoned staging directories, not those leased by live instances. Deleting a conversation revokes its download URLs but **does not erase published originals**. Even a failed submission can leave a published file. There is no automatic collection until all instances can exclude new references during a sweep. Copy originals into a workspace before editing.
 
 ## Profile entries
 
-The optional `attachment-input` entry supplies draft controls, history cards, and image input to Conversation. Disabling it cancels transfers and releases drafts; it does not remove saved originals or disable text or `@`. [Sessions](../../session/sessions/README.md) links retention, download, and export to committed references when an Attachments provider is active. A text-only Profile can omit the input entry and provider.
+- `attachments` provides the replaceable store. Without it, [Sessions](../../session/sessions/README.md) still opens, forks and deletes history. Image preparation and complete exports fail explicitly if they need unavailable bytes.
+- `attachment-history` supplies historical previews, authenticated downloads, Web export and model input. Export includes all committed references. Only files in the projected request get local paths, not files on other branches or in compacted history.
+- `attachment-input` supplies uploads and draft controls. Disabling it cancels active transfers without disabling historical access, text or `@`.

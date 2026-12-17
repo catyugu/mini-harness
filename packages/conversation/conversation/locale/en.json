@@ -15,10 +15,6 @@
     "conversation": {
       "title": "Conversation",
       "description": "Display the selected conversation and its controls"
-    },
-    "@catyugu/mini-harness/conversation/attachment-input": {
-      "title": "File uploads",
-      "description": "Send files from your device as part of a message."
     }
   }
 }

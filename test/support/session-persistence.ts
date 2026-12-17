@@ -41,7 +41,7 @@ export class MemorySessionPersistence implements SessionPersistence {
     return stored;
   }
 
-  create({ record, entries, owner, source, prepare }: SessionSnapshotInput) {
+  create({ record, entries, owner, source }: SessionSnapshotInput) {
     if (this.pending.has(record.id)) conflict();
     if (this.stat(record.id)) return;
     if (
@@ -50,7 +50,6 @@ export class MemorySessionPersistence implements SessionPersistence {
     )
       conflict();
     if (source) this.require(source);
-    prepare?.();
     const snapshot = { record: structuredClone(record), generation: randomUUID() };
     freezeJson(snapshot);
     this.sessions.set(record.id, {

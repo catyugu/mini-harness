@@ -19,6 +19,8 @@
       name: '@catyugu/mini-harness/sessions/host'
     - id: attachments
       name: '@catyugu/mini-harness/attachments/host'
+    - id: attachment-history
+      name: '@catyugu/mini-harness/attachments/conversation'
     - id: core:tasks
       name: '@catyugu/mini-harness/tasks/host'
     - id: agent

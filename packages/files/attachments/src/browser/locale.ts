@@ -44,5 +44,6 @@ export const zh: typeof en = {
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     attachments: keyof typeof en;
+    'attachment-input': keyof typeof en;
   }
 }

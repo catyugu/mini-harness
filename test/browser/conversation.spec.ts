@@ -174,11 +174,14 @@ test('workspace references and uploaded files preserve draft identity and previe
     expect(saved.suggestedFilename()).toBe(name);
     expect(readFileSync(await saved.path())).toEqual(archive);
   };
+  await patchSettings(host, [{ id: 'attachment-input', disabled: true }]);
+  await expect(page.getByRole('button', { name: 'Attach files' })).toHaveCount(0);
   await downloadArchive('upload.zip');
   await page.getByRole('button', { name: 'Preview notes.md' }).click();
   await expect(
     panel.getByRole('tabpanel', { name: 'notes.md' }).filter({ hasText: 'ATTACHED TASK' }),
   ).toBeVisible();
+  await patchSettings(host, [{ id: 'attachment-input', disabled: false }]);
   const memoryPicker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Attach files' }).click();
   await (

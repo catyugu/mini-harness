@@ -4,8 +4,7 @@ import {
   type SessionCommit,
   type SessionLogPort,
   type SessionLogReader,
-  type SessionWrite,
-  type SessionResource,
+  type LogRecord,
 } from './log-api.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordOwner } from './shared/display-record.ts';
@@ -29,7 +28,6 @@ import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
-import { exportHistory } from './jsonl.ts';
 import {
   SessionCommitError,
   validateOwnership,
@@ -329,7 +327,7 @@ export class SessionRegistry implements Sessions {
           }
         });
       }
-      const records: SessionWrite[] = [];
+      const records: LogRecord[] = [];
       if (origin === null) {
         const options = new Map(Object.entries(input.options ?? {}));
         this.ctx.emit('session/initialize', session, records, options);
@@ -340,8 +338,7 @@ export class SessionRegistry implements Sessions {
           );
       }
       records.push(...initialRecords);
-      const claims = records.flatMap(({ resources }) => resources ?? []);
-      for (const { resources: _, ...event } of records) {
+      for (const event of records) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
@@ -356,7 +353,6 @@ export class SessionRegistry implements Sessions {
           owner,
           entries: history.entries(),
           ...(source ? { source } : {}),
-          prepare: () => this.retain(session.id, history.index.attachments, claims, source?.record.id),
         });
       } catch (cause) {
         if (!(cause instanceof SessionCommitError)) await this.recover();
@@ -386,15 +382,6 @@ export class SessionRegistry implements Sessions {
     } catch (cause) {
       return this.rejectMutation(cause);
     }
-  }
-
-  private retain(id: string, keys: Iterable<string>, grants: readonly SessionResource[] = [], source = id) {
-    const claims = new Map(grants.map((ref) => [ref.id, ref]));
-    const refs = Array.from(keys, (key) => claims.get(key) ?? { id: key });
-    if (!refs.length) return;
-    const store = this.ctx.get('harnessAttachments');
-    if (!store) throw new DomainError('unavailable', 'Missing session resource provider');
-    store.retain(id, refs, source, this.historyPosition(source)?.resources());
   }
 
   logError(id: string) {
@@ -536,7 +523,6 @@ export class SessionRegistry implements Sessions {
           (commit) => this.notify(id, commit),
           (error) => this.fault(id, error),
           (record) => this.ctx.bail('session/display-group', id, record),
-          (keys, refs) => this.retain(id, keys, refs),
         ),
     );
     this.recent.delete(id);
@@ -656,11 +642,7 @@ export class SessionRegistry implements Sessions {
         using reader = this.persistence.open(session);
         return this.load(this.views.get(id)!, reader);
       });
-      const keys = history.index.attachments;
-      const attachments = this.ctx.get('harnessAttachments')?.scoped(id, keys).export();
-      if (!attachments && keys.size)
-        throw new DomainError('unavailable', 'Missing session resource provider');
-      return { ...record, log: exportHistory(record, history.entries()), attachments: attachments ?? {} };
+      return { record, log: history };
     });
   }
 
@@ -691,7 +673,7 @@ export class SessionRegistry implements Sessions {
     try {
       Object.freeze(ids);
       const settled = await Promise.allSettled(
-        [...this.resources].map(async (participant) => participant.drain?.(ids)),
+        [...this.resources].map(async (participant) => participant.drain(ids)),
       );
       const errors = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
       if (errors.length) throw new AggregateError(errors, 'Session resources could not be drained');
@@ -730,7 +712,6 @@ export class SessionRegistry implements Sessions {
 
   private async forget(ids: readonly string[]) {
     await this.forgetScopes?.(ids.map<ScopeAddress>((id) => `session:${id}`));
-    for (const participant of this.resources) participant.release?.(ids);
   }
 
   private async recover() {

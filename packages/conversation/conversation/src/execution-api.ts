@@ -10,7 +10,6 @@ import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } fro
 export interface PreparedInput extends ModelOptions {
   text: string;
   imageCount: number;
-  resources?: readonly string[];
   original: PreparedMessage;
   origin: MessageOrigin;
 }

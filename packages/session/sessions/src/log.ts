@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { SessionHistory, isHistoryNode } from './history.ts';
-import type { LogRecord, SessionCommit, SessionLogPort, SessionWrite, SessionResource } from './log-api.ts';
+import type { LogRecord, SessionCommit, SessionLogPort } from './log-api.ts';
 import type { SessionPersistence, SessionSnapshot, SessionWriter } from './persistence.ts';
 
 export class SessionLog extends SessionHistory implements SessionLogPort {
@@ -13,19 +13,18 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     private readonly changed: (commit: SessionCommit) => void,
     private readonly writeFailed: (error: unknown) => void,
     private readonly displayGroup: (record: LogRecord) => string | undefined,
-    private readonly retain: (keys: readonly string[], refs?: readonly SessionResource[]) => void,
   ) {
     super(session.record.id);
     this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
   }
 
-  append(event: SessionWrite, expectedLeafId?: string | null) {
+  append(event: LogRecord, expectedLeafId?: string | null) {
     if (event.type === 'branch-selection')
       throw new DomainError('invalid_input', 'Use select to change branches');
     return this.persist(event, this.leafId, expectedLeafId);
   }
 
-  appendAt(event: SessionWrite, parentId: string | null, expectedLeafId: string | null) {
+  appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
     if (!isHistoryNode(event)) throw new DomainError('invalid_input', 'Expected a history record');
     return this.persist(event, parentId, expectedLeafId);
   }
@@ -36,11 +35,7 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     if (leafId !== this.leafId) this.persist({ type: 'branch-selection' }, leafId, expectedLeafId);
   }
 
-  private persist(
-    { resources, ...event }: SessionWrite,
-    parentId: string | null,
-    expectedLeafId?: string | null,
-  ) {
+  private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
     if (this.closed) throw new Error('Session log is closed');
     const displayGroup =
       event.displays?.length && event.displayGroup === undefined ? this.displayGroup(event) : undefined;
@@ -49,8 +44,6 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
       parentId,
       expectedLeafId,
     );
-    if (entry.type === 'plugin-record' && entry.attachments?.length)
-      this.retain(entry.attachments, resources);
     try {
       this.writer.append(entry);
     } catch (error) {

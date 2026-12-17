@@ -1,4 +1,3 @@
-import { sessionFiles } from '@mini-harness/sessions/attachments';
 import { messageRecord, transcriptMessage } from '../src/transcript.ts';
 import { toolExecution } from '../src/tool-journal.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
@@ -20,7 +19,6 @@ import { withExecutionInput } from '../src/execution-input.ts';
 import { SessionReplay } from '../src/events.ts';
 import type { InputPart } from '@mini-harness/input';
 import type { ImagePart } from '@mini-harness/llm';
-import { stageFile } from '../../../../test/support/uploads.ts';
 import type { AssistantStreamEvent } from '../src/shared/stream.ts';
 import type { RunExecution } from '../src/index.ts';
 import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
@@ -64,7 +62,6 @@ async function fixture(
     { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
     { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
     { id: 'sessions', name: '@catyugu/mini-harness/sessions/host' },
-    { id: 'attachments', name: '@catyugu/mini-harness/attachments/host' },
     { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
     { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
     { id: 'tool-policy', name: '@catyugu/mini-harness/tool-policy/host' },
@@ -531,7 +528,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
         id: 'stale-level',
         mode: 'steer',
         origin: { source: 'user' },
-        original: { userText: 'Stale instruction', attachments: [] },
+        original: { userText: 'Stale instruction' },
         text: 'Stale instruction',
         imageCount: 0,
         model: { provider: model.provider, id: 'new-model' },
@@ -824,21 +821,16 @@ test('text models see historical placeholders in the request and audit snapshot,
     },
   });
   const log = sessions.log(record.id);
-  using originalFile = await stageFile(ctx, Buffer.from(image.data, 'base64'));
-  const part = { name: 'picture.png', id: originalFile.id };
+  const part = { name: 'picture.png', id: 'fixture-original' };
   const { original } = prepareInput('Historic image', [{ key: 'fixture.media', data: part, imageCount: 1 }]);
-  log.append({
-    ...messageRecord(
-      {
-        runId: 'historical-run',
-        message: { role: 'user', content: [modelImage], timestamp: 1 },
-        presentation: original,
-        origin: { source: 'user' },
-      },
-      [originalFile.id],
-    ),
-    resources: [originalFile],
-  });
+  log.append(
+    messageRecord({
+      runId: 'historical-run',
+      message: { role: 'user', content: [modelImage], timestamp: 1 },
+      presentation: original,
+      origin: { source: 'user' },
+    }),
+  );
   assert.deepEqual(modelMessages(log)[0]?.content, [modelImage]);
   const choice = { ...model, id: 'text-only' },
     signal = new AbortController().signal;
@@ -852,7 +844,6 @@ test('text models see historical placeholders in the request and audit snapshot,
   const [historical] = projectTimeline(log).timeline.filter(isViewMessage);
   assert.ok(historical?.role === 'user');
   assert.deepEqual(historical.parts, { 'fixture.media': part });
-  assert.equal(sessionFiles(ctx, record.id).read(originalFile.id)?.toString('base64'), image.data);
   const previous = projectTimeline(log);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),

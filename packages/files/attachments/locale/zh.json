@@ -3,6 +3,14 @@
     "@catyugu/mini-harness/attachments/host": {
       "title": "附件",
       "description": "保存不可变原件，在会话之间共享相同内容"
+    },
+    "@catyugu/mini-harness/attachments/input": {
+      "title": "文件上传",
+      "description": "将设备上的文件随消息一起发送。"
+    },
+    "@catyugu/mini-harness/attachments/conversation": {
+      "title": "历史附件",
+      "description": "预览、下载和导出消息中引用的附件。"
     }
   }
 }

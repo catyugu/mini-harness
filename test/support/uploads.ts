@@ -4,7 +4,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { sha256 } from '@mini-harness/platform/content-address';
-import type { InputContribution } from '@mini-harness/conversation';
+import type { InputPart } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
 
 export interface UploadFixtureFile {
@@ -82,14 +82,11 @@ export function uploadSelection(draftId: string, list: readonly UploadReceipt[])
 
 export function draftSizes(home: string) {
   const sizes: number[] = [];
-  for (const root of ['.uploads', 'attachments']) {
-    const entries = readdirSync(join(home, root), { recursive: true, withFileTypes: true });
-    const held = new Set(entries.filter((e) => e.name.startsWith('d.')).map((e) => e.parentPath));
-    for (const { name, parentPath } of entries) {
-      if (name.length !== 36 || (root === 'attachments' && !held.has(parentPath))) continue;
-      const stat = statSync(join(parentPath, name), { throwIfNoEntry: false });
-      if (stat?.isFile()) sizes.push(stat.size);
-    }
+  const entries = readdirSync(join(home, '.uploads'), { recursive: true, withFileTypes: true });
+  for (const { name, parentPath } of entries) {
+    if (name.length !== 36) continue;
+    const stat = statSync(join(parentPath, name), { throwIfNoEntry: false });
+    if (stat?.isFile()) sizes.push(stat.size);
   }
   return sizes;
 }
@@ -100,18 +97,17 @@ export function stageFile(ctx: Context, bytes: Buffer) {
 }
 
 export async function stagedInput(ctx: Context, files: UploadFixtureFile[]) {
-  const resources = await Promise.all(files.map(({ bytes }) => stageFile(ctx, bytes)));
-  const data = files.map(({ name, mimeType, bytes }, i) => ({
-    name,
-    mimeType,
-    id: resources[i]!.id,
-    size: bytes.length,
-  }));
+  const data = await Promise.all(
+    files.map(async ({ name, mimeType, bytes }) => {
+      using file = await stageFile(ctx, bytes);
+      file.publish();
+      return { name, mimeType, id: file.id, size: bytes.length };
+    }),
+  );
   return {
     key: 'attachments',
     data,
-    resources,
     imageCount: data.filter(({ mimeType }) => mimeType.startsWith('image/')).length,
     ...(data[0] ? { label: data[0].name, text: data.map(({ name }) => name).join('\n') } : {}),
-  } satisfies InputContribution;
+  } satisfies InputPart;
 }

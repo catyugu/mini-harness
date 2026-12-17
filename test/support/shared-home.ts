@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { seedRunningRun } from './runs.ts';
+import { historicalMessage, seedRunningRun } from './runs.ts';
 import { once } from 'node:events';
 import { bootProfile } from '@mini-harness/profile';
-import { stageFile } from './uploads.ts';
+import { stageFile, stagedInput } from './uploads.ts';
 import { getPaths } from '@mini-harness/platform/paths';
 
 const paths = getPaths();
@@ -44,15 +44,17 @@ await report(id);
 await sessions.delete([id]);
 await report((await seed('new')).id);
 const added = await sessions.create({ ownerId: id });
-const original = await stageFile(ctx, Buffer.from('durable'));
-sessions.log(added.id).append({
-  type: 'plugin-record',
-  namespace: 'cleanup',
-  data: null,
-  attachments: [original.id],
-  resources: [original],
-});
-original[Symbol.dispose]();
+const part = await stagedInput(ctx, [
+  { name: 'shared.txt', mimeType: 'text/plain', bytes: Buffer.from('durable') },
+]);
+sessions.log(added.id).append(
+  historicalMessage({
+    runId: 'shared',
+    message: { role: 'user', content: [{ type: 'text', text: 'shared' }], timestamp: 1 },
+    presentation: { userText: 'shared', attachments: part.data },
+    origin: { source: 'user' },
+  }),
+);
 await stageFile(ctx, Buffer.from('interrupted draft'));
 await report(added.id);
 ctx.on('profile/scopes-forgotten', () => report('hidden').then(() => {}));

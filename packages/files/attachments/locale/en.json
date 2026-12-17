@@ -3,6 +3,14 @@
     "@catyugu/mini-harness/attachments/host": {
       "title": "Attachments",
       "description": "Store and share immutable originals across conversations"
+    },
+    "@catyugu/mini-harness/attachments/input": {
+      "title": "File uploads",
+      "description": "Send files from your device as part of a message."
+    },
+    "@catyugu/mini-harness/attachments/conversation": {
+      "title": "Saved attachments",
+      "description": "Preview, download and export files referenced by messages."
     }
   }
 }

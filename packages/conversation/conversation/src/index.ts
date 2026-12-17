@@ -1,9 +1,9 @@
-import type { SessionWrite } from '@mini-harness/sessions/log-api';
 import type { RouteRequest } from '@mini-harness/transport';
 import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
+export { inputPresentation } from './inbox.ts';
 export { transcriptMessage, isUserRecord, deliveredMessage, transcriptSelection } from './transcript.ts';
 export { toolExecution, originalToolExecution, deliveredToolResult } from './tool-journal.ts';
 export type { SessionEvent } from './session-events.ts';
@@ -15,7 +15,7 @@ export type {
   RunExecution,
 } from './execution-api.ts';
 export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
-import type { SessionCreation, SessionResource } from '@mini-harness/sessions';
+import type { SessionCreation, LogRecord } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { InputPart, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
@@ -34,11 +34,6 @@ import type {
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
 export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
 
-export interface InputContribution extends InputPart {
-  /** Immutable Session resources referenced by the presentation. */
-  resources?: readonly SessionResource[];
-  settle?(accepted: boolean): void;
-}
 export interface InputTarget {
   readonly draftId: string;
   readonly workspaceId: string | null;
@@ -49,7 +44,7 @@ export interface InputTarget {
 export interface RunSubmission extends ModelOptions {
   message: string;
   /** Admitted exactly once, after the idempotency check. */
-  compose?: () => readonly InputContribution[];
+  compose?: () => readonly InputPart[];
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
@@ -89,8 +84,8 @@ export interface ConversationPort {
   /** Publish an asynchronous, idempotent plugin event independently of the Inbox. */
   postEvent(id: string, event: SessionEvent): void;
   hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>): boolean;
-  /** Prepare records and private resources for atomic session initialization. */
-  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): readonly SessionWrite[];
+  /** Prepare records for atomic session initialization. */
+  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): readonly LogRecord[];
   /** Dispatch pending input when unrestricted and return the live Run. */
   wake(id: string): TaskHandle<void> | undefined;
   /** Cancel only the matching live session task; pause the Inbox for an Agent Run. */
@@ -130,11 +125,7 @@ declare module '@mini-harness/cordis' {
   }
   interface Events {
     /** Resolve a named, bounded reference in the authenticated submission, not on replay. */
-    'conversation/compose'(
-      key: string,
-      reference: string,
-      target: InputTarget,
-    ): InputContribution | undefined;
+    'conversation/compose'(key: string, reference: string, target: InputTarget): InputPart | undefined;
     'conversation/execution-changed'(id: string): void;
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;

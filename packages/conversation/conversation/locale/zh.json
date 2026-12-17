@@ -15,10 +15,6 @@
     "conversation": {
       "title": "对话",
       "description": "显示选中的对话及其操作控件。"
-    },
-    "@catyugu/mini-harness/conversation/attachment-input": {
-      "title": "文件上传",
-      "description": "将设备上的文件随消息一起发送。"
     }
   }
 }

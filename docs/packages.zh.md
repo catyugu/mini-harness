@@ -47,7 +47,7 @@
 - [sessions](../packages/session/sessions/README.zh.md): 身份、分支和删除
 - [session-fs](../packages/session/session-fs/README.zh.md): 文件系统持久化
 - [conversation](../packages/conversation/conversation/README.zh.md): 收件箱、Run 策略和浏览器会话模型
-- [input](../packages/conversation/input/README.zh.md): 消息和附件准备
+- [input](../packages/conversation/input/README.zh.md): 消息准备与展示数据
 - [sending-mode](../packages/conversation/sending-mode/README.zh.md): 默认投递模式
 - [conversation-title](../packages/conversation/conversation-title/README.zh.md): 初始标题和生成标题
 - [agent-reasoning](../packages/conversation/agent-reasoning/README.zh.md): 推理记录和渲染
@@ -59,7 +59,7 @@
 - [workspaces](../packages/workspaces/README.zh.md): 已注册的根目录和作用域
 - [file-access](../packages/files/file-access/README.zh.md): 文件系统操作
 - [files](../packages/files/files/README.zh.md): 智能体文件工具和浏览器目录树
-- [attachments](../packages/files/attachments/README.zh.md)：共享原件与持有关系
+- [attachments](../packages/files/attachments/README.zh.md)：共享原件、上传草稿与历史访问
 - [file-upload](../packages/files/file-upload/README.zh.md)：独立流式上传
 - [file-preview](../packages/files/file-preview/README.zh.md): 预览和下载
 - [git-diff](../packages/git-diff/README.zh.md): 只读更改检查

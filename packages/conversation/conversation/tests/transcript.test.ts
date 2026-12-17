@@ -1,4 +1,5 @@
-import { stageFile, uploadClient } from '../../../../test/support/uploads.ts';
+import { exportHistory } from '@mini-harness/sessions/jsonl';
+import { stagedInput, uploadClient } from '../../../../test/support/uploads.ts';
 import {
   deliveredMessage,
   messageRecord,
@@ -235,8 +236,9 @@ test('tool execution stays auditable while accepted content is stored as a compa
   assert.throws(() => acceptToolResult(log, 'other-run', raw.id, []), /does not belong to this run/);
   const accepted = acceptToolResult(log, 'tool-run', raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.equal(deliveredMessage(log, accepted)?.runId, 'tool-run');
+  const exported = expectPresent(sessions.export([id])[0], 'exported session');
   assert.ok(
-    expectPresent(sessions.export([id])[0], 'exported session').log.length < 9000,
+    exportHistory(exported.record, exported.log.entries()).length < 9000,
     'Original content should not be duplicated',
   );
   assert.equal(modelContext(log).leafId, accepted.id);
@@ -257,7 +259,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
 });
 
 test('fork inherits complete context, accepted tool results and original uploads independently', async (t) => {
-  const { app, request, finish, base, headers } = await fixture(t);
+  const { app, request, finish, base, headers, mock } = await fixture(t);
   const {
     harnessSessions: sessions,
     harnessConversation: execution,
@@ -353,15 +355,16 @@ test('fork inherits complete context, accepted tool results and original uploads
   });
   const unused = Buffer.from('only on another branch');
   const unusedId = createHash('sha256').update(unused).digest('hex');
-  using otherUpload = await stageFile(app.runtime.ctx, unused);
+  const otherUpload = await stagedInput(app.runtime.ctx, [
+    { name: 'other.txt', mimeType: 'text/plain', bytes: unused },
+  ]);
   const other = log.appendAt(
-    {
-      type: 'plugin-record',
-      namespace: 'plugin:notes',
-      data: 'other branch',
-      attachments: [unusedId],
-      resources: [otherUpload],
-    },
+    messageRecord({
+      runId: 'another-branch',
+      message: user('other branch'),
+      presentation: { userText: 'other branch', attachments: otherUpload.data },
+      origin: { source: 'user' },
+    }),
     expectPresent(log.branch()[0], 'branch root').id,
     leaf.id,
   );
@@ -438,20 +441,21 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(scopeParentOf(sessions.scope(child.id)!), sessions.runScope(owner.id));
   assert.deepEqual(execution.history(child.id).timeline, []);
   assert.deepEqual(await sessions.delete([owner.id]), [owner.id, source.id, child.id]);
-  await app.runtime.stop();
-  await app.runtime.start();
-
-  const live = app.runtime.ctx;
-  const [exported] = live.harnessSessions.export([fork.id]);
+  const [exported] = (await request('/sessions/export', 'POST', { ids: [fork.id] })).body.sessions;
   assert.ok(exported);
   assert.deepEqual(exported.origin, fork.origin);
   assert.deepEqual(exported.attachments, { [contentId]: bytes.toString('base64') });
+  assert.equal((await uploads.request('/sessions/' + fork.id + '/attachments/' + unusedId)).status, 404);
+  await app.runtime.stop();
+  await app.runtime.start();
+  const live = app.runtime.ctx;
   assert.deepEqual(
     live.harnessSessions.inspectLog(fork.id, (log) => modelContext(log)),
     expected,
   );
 
   assert.equal(await sendRun(live, fork.id, 'Continue independently'), 'Mock response');
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only original uploads/);
   const executionAfterRestart = live.harnessConversation;
   const revision = await executionAfterRestart.revise(fork.id, {
     sourceEntryId: original.inputEntryId,

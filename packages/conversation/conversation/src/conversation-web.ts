@@ -1,5 +1,6 @@
 import type { RouteRequest } from '@mini-harness/transport';
-import type { InputContribution, InputTarget } from './index.ts';
+import type { InputTarget } from './index.ts';
+import type { InputPart } from '@mini-harness/input';
 import { DomainError } from '@mini-harness/platform/errors';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import type { Context, Plugin } from '@mini-harness/cordis';
@@ -18,34 +19,22 @@ function setupRoutes(ctx: Context) {
     harnessConversation: execution,
   } = ctx;
   // Resolve a contribution only after the durable message key is known to be new.
-  async function submit<T extends { draftId?: string; references?: Record<string, string> }, R>(
+  function submit<T extends { draftId?: string; references?: Record<string, string> }, R>(
     request: RouteRequest,
     input: T,
     context: Omit<InputTarget, 'request' | 'draftId'>,
-    accept: (
-      data: Omit<T, 'draftId' | 'references'> & { compose: () => InputContribution[] },
-    ) => R | Promise<R>,
+    accept: (data: Omit<T, 'draftId' | 'references'> & { compose: () => InputPart[] }) => R | Promise<R>,
   ) {
     const { draftId, references, ...fields } = input;
-    const parts: InputContribution[] = [];
-    let committed = false;
-    const compose = () => {
-      for (const [key, reference] of Object.entries(references ?? {})) {
+    const compose = () =>
+      Object.entries(references ?? {}).map(([key, reference]) => {
         if (!draftId) throw new DomainError('invalid_input', 'Missing draft identity');
         const part = ctx.bail('conversation/compose', key, reference, { ...context, draftId, request });
         if (!part || part.key !== key)
           throw new DomainError('invalid_input', 'Message content provider unavailable');
-        parts.push(part);
-      }
-      return parts;
-    };
-    try {
-      const result = await accept({ ...fields, compose });
-      committed = true;
-      return result;
-    } finally {
-      for (const part of parts) part.settle?.(committed);
-    }
+        return part;
+      });
+    return accept({ ...fields, compose });
   }
   function target(sessionId: string) {
     return { sessionId, workspaceId: sessions.assertAvailable(sessionId).workspaceId };

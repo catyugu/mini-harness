@@ -8,16 +8,19 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
-    "./web": "./src/web.ts",
     "./shared": {
       "browser": "./src/shared.ts",
       "default": "./src/shared.ts"
     },
-    "./drafts": "./src/drafts.ts",
-    "./input": "./src/input.ts",
-    "./browser": {
-      "types": "./src/browser/index.tsx",
-      "browser": "./src/browser/index.tsx"
+    "./input": "./src/drafts.ts",
+    "./conversation": "./src/conversation.ts",
+    "./frontend/browser": {
+      "types": "./src/browser/card.tsx",
+      "browser": "./src/browser/card.tsx"
+    },
+    "./frontend/browser/input": {
+      "types": "./src/browser/input.tsx",
+      "browser": "./src/browser/input.tsx"
     }
   },
   "dependencies": {
@@ -29,6 +32,9 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
-    "react": "19.3.1"
+    "react": "19.3.1",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
   }
 }

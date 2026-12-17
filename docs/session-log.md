@@ -10,10 +10,10 @@ English | [中文](session-log.zh.md)
 | ------------------------------ | -------------------------------------------------------------------------------------- |
 | `sessions.json`                | Version 3 catalog: published conversations and pending cleanup                         |
 | `sessions/<prefix>/<id>.jsonl` | Version 4 log; the prefix is the first 16 characters of the workspace ID, or `unbound` |
-| `attachments/<sha256>/<nonce>` | One read-only original per Home, shared by drafts and conversations                    |
+| `attachments/<sha256>/<nonce>` | One read-only original per digest in the Home                                          |
 | `storages/workspace.json`      | Workspace registry, separate from session metadata                                     |
 
-The version 3 catalog needs no migration. Its rows retain their order. An existing row without a generation keeps a stable identity until deletion; recreating the same ID gives it a new generation. The generation is private to Session FS, not part of exported conversation records.
+Use a fresh Home for this attachment layout. Previous upload formats are not read or migrated. The version 3 catalog itself is unchanged. Its rows retain their order. An existing row without a generation keeps a stable identity until deletion; recreating the same ID gives it a new generation. The generation is private to Session FS, not part of exported conversation records.
 
 Stop all instances before changing versions and back up the entire Home. A Home from an experimental build with `sessions/records/` is rejected, not treated as empty. To retrieve those conversations, run the matching build on a private copy of the Home and export from that copy. Preserve the original, including uploads and any backup. Do not combine the layouts or run different builds on the same Home.
 
@@ -21,7 +21,7 @@ Do not edit live logs. Replacing a Profile does not isolate session storage.
 
 ## Append and recovery
 
-The `session` header precedes newline-terminated events. Each has an increasing `seq`, a 32-digit hexadecimal `id`, `parentId`, timestamp and SHA-256 checksum. A parent references an earlier history node or is null. Resource owners retain references before acceptance. Appends call `fsync` before publishing changes. A write fault closes the writer.
+The `session` header precedes newline-terminated events. Each has an increasing `seq`, a 32-digit hexadecimal `id`, `parentId`, timestamp and SHA-256 checksum. A parent references an earlier history node or is null. The upload plugin publishes originals before recording references. Appends call `fsync` before publishing changes. A write fault closes the writer.
 
 The reader checks framing, checksums, order, identity and ancestry. A final line without a newline is unacknowledged. After verifying the complete prefix, read-only inspection ignores the tail and writable recovery can truncate it. A corrupt complete line stops loading; there is no repair by silently dropping history.
 
@@ -52,4 +52,4 @@ Context splices replace effective messages without changing full history. Displa
 
 ## Export and deletion
 
-Export requires idle conversations and includes owned descendants. The version 4 export contains metadata, full JSONL in `log` and base64 originals in `attachments`. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. There is no archive. Workspace removal does not delete project files.
+Export requires idle conversations and includes owned descendants. The version 4 export contains metadata, full JSONL in `log` and base64 originals in `attachments`. Treat it as sensitive. Deletion seals the tree, drains participants, atomically hides the tree and then removes scoped configuration and storage. Startup finishes committed cleanup. Published originals remain in the Home. There is no archive. Workspace removal does not delete project files.

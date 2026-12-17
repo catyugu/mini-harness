@@ -15,8 +15,6 @@ export interface PluginRecord<Data = unknown> {
   category?: 'state' | 'execution';
   /** Records with the same key share a latest-record index entry. */
   key?: string;
-  /** Attachments referenced by this record and included in a session export. */
-  attachments?: readonly string[];
 }
 
 export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch-selection' }) & {
@@ -60,18 +58,10 @@ export interface SessionLogReader {
   latest(namespace: string, key: string): PluginEntry<unknown> | undefined;
 }
 
-/** A provider-issued reference. A bare ID can only refer to already owned content. */
-export interface SessionResource {
-  readonly id: string;
-}
-
-/** Resources authorize the write. Only the record and its content IDs enter history. */
-export type SessionWrite = LogRecord & { readonly resources?: readonly SessionResource[] };
-
 export interface SessionLogPort extends SessionLogReader {
   /** Returns the immutable entry after flushing it to durable storage. */
-  append(event: SessionWrite, expectedLeafId?: string | null): SessionEntry;
+  append(event: LogRecord, expectedLeafId?: string | null): SessionEntry;
   /** Appends a history node at the given parent and selects it in one commit. */
-  appendAt(event: SessionWrite, parentId: string | null, expectedLeafId: string | null): SessionEntry;
+  appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
   select(leafId: string | null, expectedLeafId: string | null): void;
 }

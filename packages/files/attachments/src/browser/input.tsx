@@ -1,13 +1,10 @@
 import type { Context } from '@mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
-import {
-  createAttachmentDrafts,
-  DraftFiles,
-  AttachmentCards,
-  en,
-  zh,
-} from '@mini-harness/attachments/browser';
-import { contentKey, storedFiles } from '@mini-harness/attachments/shared';
+import { createAttachmentDrafts } from './drafts.ts';
+import { DraftFiles } from './index.tsx';
+import { previewSource } from './card.tsx';
+import { en, zh } from './locale.ts';
+import { contentKey, storedFiles } from '../shared.ts';
 
 function setup(ctx: Context) {
   const composer = ctx.miniComposer;
@@ -15,7 +12,7 @@ function setup(ctx: Context) {
   const drafts = createAttachmentDrafts(ctx, (id) => {
     if (composer.getSnapshot().draftId === id) composer.refresh();
   });
-  ctx.locale.register('attachments', { en, zh });
+  ctx.locale.register('attachment-input', { en, zh });
   ctx.on('composer/has-input', (id) => drafts.hasInput(id) || undefined);
   ctx.on('composer/blocked', (id) => drafts.blocked(id) || undefined);
   ctx.on('composer/submit', async (id, references) => {
@@ -34,7 +31,6 @@ function setup(ctx: Context) {
     pending.delete(contentKey);
   });
   ctx.on('composer/closed', drafts.close);
-  ctx.on('conversation/summary', (parts) => storedFiles(parts)[0]?.name);
   let picker: HTMLInputElement | null = null;
   const inputRef = (node: HTMLInputElement | null) => {
     picker = node;
@@ -62,20 +58,14 @@ function setup(ctx: Context) {
     description: { en: en.attachFiles, zh: zh.attachFiles },
     run: choose,
   });
-  const preview = {
-    getSnapshot: () => ctx.get('miniFilePreview'),
-    subscribe: (listener: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFilePreview') listener();
-      }),
-  };
+  const preview = previewSource(ctx);
   slots.inject('conversation.composer', () =>
     slots.register(
       {
         name: 'conversation.composer',
         id: 'attachment-input',
         order: -10,
-        locale: 'attachments',
+        locale: 'attachment-input',
         inject: () => ({ hooks: { draft: composer }, choose }),
       },
       ({ t, useDraft, choose }) => {
@@ -91,7 +81,7 @@ function setup(ctx: Context) {
       {
         name: 'conversation.composer-body',
         id: 'attachment-input',
-        locale: 'attachments',
+        locale: 'attachment-input',
         inject: () => ({
           hooks: { draft: composer, attachments: drafts.source, preview },
           add,
@@ -118,29 +108,6 @@ function setup(ctx: Context) {
           />
         );
       },
-    ),
-  );
-  slots.inject('conversation.user-content', () =>
-    slots.register(
-      {
-        name: 'conversation.user-content',
-        id: 'attachment-input',
-        locale: 'attachments',
-        inject: () => ({
-          hooks: { preview },
-          workspaceFor: (id: string) => ctx.miniSessions.find(id)?.workspaceId ?? undefined,
-        }),
-      },
-      ({ parts, scopeId: sessionId, signal, workspaceFor, t, usePreview }) => (
-        <AttachmentCards
-          files={storedFiles(parts)}
-          owner={sessionId}
-          signal={signal}
-          workspace={workspaceFor(sessionId)}
-          t={t}
-          preview={usePreview((value) => value)}
-        />
-      ),
     ),
   );
 }

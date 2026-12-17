@@ -101,35 +101,14 @@ test('a lost metadata acknowledgement blocks mutations until the provider is reo
   assert.equal(restored.rename(id, 'After reload').title, 'After reload');
 });
 
-test('initialization retains resources before publication and never serializes live grants', async (t) => {
+test('a complete initial snapshot publishes once and a fork inherits only its branch', async (t) => {
   const { ctx, sessions, persistence } = fixture(t);
   const owner = await sessions.create();
   const ownerLog = sessions.log(owner.id);
-  const id = 'ab'.repeat(32);
   const namespace = 'fixture';
-  const grant = { id };
-  for (const invalid of [id.slice(0, 32), id.toUpperCase()])
-    assert.throws(
-      () => ownerLog.append({ type: 'plugin-record', namespace, data: 'upload', attachments: [invalid] }),
-      /Invalid record attachment references/,
-    );
   const publications: string[] = [];
-  const retained = new Set<string>();
-  const unexpected = () => assert.fail('Unexpected attachment operation');
-  ctx.provide('harnessAttachments', {
-    stage: unexpected,
-    scoped: unexpected,
-    release: unexpected,
-    recover: unexpected,
-    retain(session, [ref], source, committed) {
-      if (ref !== grant && (source !== owner.id || !committed?.has(id))) throw new Error('Missing grant');
-      assert.equal(ref?.id, id);
-      retained.add(session);
-    },
-  });
-  ctx.on('session/membership-changed', (session) => {
-    assert.ok(retained.has(session));
-    publications.push(session);
+  ctx.on('session/membership-changed', (id) => {
+    publications.push(id);
   });
   const record = {
     type: 'plugin-record',
@@ -137,19 +116,12 @@ test('initialization retains resources before publication and never serializes l
     key: 'initial',
     namespace,
     data: 'initial',
-    attachments: [id],
   } as const;
-  const create = (ref: { id: string }) =>
-    sessions.create({ ownerId: owner.id }, { prepare: () => [{ ...record, resources: [ref] }] });
-  await assert.rejects(create({ id }), /persist/);
-  assert.deepEqual(sessions.list(), [owner]);
-  assert.deepEqual(publications, []);
-  const child = await create(grant);
+  const child = await sessions.create({ ownerId: owner.id }, { prepare: () => [record] });
   assert.equal(child.ownerId, owner.id);
   assert.deepEqual(publications, [child.id]);
   const [saved] = sessions.pluginRecords(child.id, namespace, { key: 'initial' });
   assert.equal(saved?.data, 'initial');
-  assert.ok(saved && !('resources' in saved));
   assert.deepEqual(
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
@@ -159,9 +131,7 @@ test('initialization retains resources before publication and never serializes l
   const leaf = ownerLog.append({
     type: 'plugin-record',
     namespace,
-    data: 'history',
-    attachments: [id],
-    resources: [grant],
+    data: { nested: ['history'] },
   });
   const origin = { sessionId: owner.id, entryId: leaf.id };
   const publish = persistence.create.bind(persistence);
@@ -182,8 +152,7 @@ test('initialization retains resources before publication and never serializes l
   await restored.recoverCleanup();
   const fork = restored.list().find((record) => record.origin)!;
   assert.deepEqual(fork.origin, origin);
-  assert.ok(retained.has(fork.id));
-  assert.ok(restored.historyPosition(fork.id)?.resources().has(id));
+  assert.deepEqual(restored.entry(fork.id, leaf.id), leaf);
   assert.equal(
     restored.inspectLog(fork.id, (log) => log.leafId),
     leaf.id,

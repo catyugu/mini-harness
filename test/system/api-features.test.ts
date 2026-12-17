@@ -1,4 +1,3 @@
-import { sessionFiles } from '@mini-harness/sessions/attachments';
 import { draftSizes, uploadClient, uploadSelection } from '../support/uploads.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -292,7 +291,10 @@ test('unbound conversations use the startup directory and read committed uploads
   let path = '';
   const { request, finish, mock, app, paths, base, headers } = await fixture(t, ({ messages }) => {
     if (messages.at(-1)?.role === 'tool') return 'Read complete';
-    const prompt = messages.find(({ role }) => role === 'system')?.content ?? '';
+    const prompt = messages
+      .filter(({ role }) => role === 'user')
+      .map(({ content }) => content)
+      .join('\n');
     const match = /Read-only original uploads[^\n]*\n("(?:[^"\\]|\\.)*")/.exec(prompt);
     assert.ok(match, 'The model must receive only its own original paths');
     path = JSON.parse(match[1]!);
@@ -356,12 +358,39 @@ test('unbound conversations use the startup directory and read committed uploads
     }
   }
   assert.equal(mock.requests.length, 0, 'uploading did not send a model request');
+  const rejected = await request(
+    '/sessions/' + session.id + '/runs',
+    'POST',
+    {
+      target: { leafId: null },
+      message: 'Invalid model',
+      model: { provider: 'missing', id: 'absent' },
+      ...selector,
+    },
+    uploads.credential,
+  );
+  assert.equal(rejected.status, 400);
+  assert.equal(
+    (await uploads.request('/sessions/' + session.id + '/attachments/' + attachmentId)).status,
+    404,
+  );
   const started = await submit();
   assert.equal(started.status, 202, JSON.stringify(started.body));
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   const repeated = await submit();
   assert.equal(repeated.status, 202);
   assert.equal(repeated.body.messageId, started.body.messageId);
+  const replay = await request(
+    '/sessions/' + session.id + '/runs',
+    'POST',
+    {
+      target: { leafId: (await request('/sessions/' + session.id + '/history')).body.leafId },
+      message: 'Second use',
+      ...selector,
+    },
+    uploads.credential,
+  );
+  assert.equal(replay.status, 403);
   assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
   const { body: history } = await request('/sessions/' + session.id + '/history');
   assert.match(JSON.stringify(mock.requests[0]), /Startup directory instructions/);
@@ -390,14 +419,22 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(statSync(path).nlink, 1);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
 
-  assert.equal(sessionFiles(app.runtime.ctx, sibling.id).read(attachmentId), undefined);
-  const forged = {
+  const download = (id: string) => uploads.request('/sessions/' + id + '/attachments/' + attachmentId);
+  const bytesOf = async (id: string) => Buffer.from(await (await download(id)).arrayBuffer());
+  sessions.log(sibling.id).append({
     type: 'plugin-record',
-    namespace: 'fixture',
-    data: 0,
-    attachments: [attachmentId],
-  } as const;
-  assert.throws(() => sessions.log(sibling.id).append(forged), /Missing original/);
+    namespace: 'plugin:fixture',
+    data: { attachments: [note.file] },
+  });
+  assert.equal((await download(sibling.id)).status, 404);
+  assert.deepEqual(
+    (await request('/sessions/export', 'POST', { ids: [sibling.id] })).body.sessions[0].attachments,
+    {},
+  );
+  assert.equal(
+    (await fetch(base + '/api/sessions/' + session.id + '/attachments/' + attachmentId)).status,
+    401,
+  );
   const siblingDraft = randomUUID();
   const survivorDraft = randomUUID();
   const pending = await uploads.put(
@@ -412,9 +449,14 @@ test('unbound conversations use the startup directory and read committed uploads
     { name: 'survivor.txt', mimeType: 'text/plain', bytes },
     0,
   );
-  assert.deepEqual(staged().sort(), [pending.file.size, survivor.file.size].sort());
+  assert.equal(survivor.file.id, attachmentId);
+  assert.deepEqual(staged(), [pending.file.size], 'a saved original does not need another staged copy');
   assert.equal((await request('/sessions/delete', 'POST', { ids: [sibling.id] })).status, 200);
-  assert.deepEqual(await waitUntil(staged, (sizes) => sizes.length === 1), [survivor.file.size]);
+  assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
+  assert.equal(
+    (await uploads.request(uploads.path(survivorDraft) + '/keep-alive', { method: 'POST' })).status,
+    200,
+  );
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
   const independent = await sessions.create({ workspaceId: null });
   const { draftId: copy, receipts } = await uploads.attach({ workspaceId: null, sessionId: independent.id }, [
@@ -423,14 +465,15 @@ test('unbound conversations use the startup directory and read committed uploads
   const accepted = await submit(uploads.credential, uploadSelection(copy, receipts), independent.id);
   assert.equal(accepted.status, 202);
   assert.equal((await finish(independent.id)).body.run.state, 'completed');
-  assert.deepEqual(sessionFiles(app.runtime.ctx, independent.id).paths(), [sourcePath]);
+  assert.equal(path, sourcePath);
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
-  assert.deepEqual(sessionFiles(app.runtime.ctx, fork.id).read(attachmentId), bytes);
+  assert.equal((await download(session.id)).status, 404);
+  assert.deepEqual(await bytesOf(fork.id), bytes);
   await sessions.delete([fork.id]);
-  assert.deepEqual(sessionFiles(app.runtime.ctx, independent.id).read(attachmentId), bytes);
+  assert.deepEqual(await bytesOf(independent.id), bytes);
   await sessions.delete([independent.id]);
-  assert.ok(existsSync(sourcePath), 'the independent draft still holds the original');
+  assert.equal((await download(independent.id)).status, 404);
   assert.equal((await uploads.request(uploads.path(survivorDraft), { method: 'DELETE' })).status, 200);
-  assert.equal(existsSync(sourcePath), false);
+  assert.ok(existsSync(sourcePath), 'a shared object is not swept on draft or session deletion');
   assert.deepEqual(await waitUntil(staged, (sizes) => !sizes.length), []);
 });

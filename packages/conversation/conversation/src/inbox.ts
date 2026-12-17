@@ -37,11 +37,14 @@ export function inboxRecord<Event extends InboxEvent>(event: Event): PluginRecor
     category: 'execution',
     data: event,
   };
-  if (event.type === 'enqueue') {
-    record.key = 'input:' + event.item.id;
-    if (event.item.resources?.length) record.attachments = [...event.item.resources];
-  }
+  if (event.type === 'enqueue') record.key = 'input:' + event.item.id;
   return record;
+}
+
+/** Original input on either side of the durable enqueue/delivery boundary. */
+export function inputPresentation(entry: SessionEntry) {
+  const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
+  return event?.type === 'enqueue' ? event.item.original : transcriptMessage(entry)?.presentation;
 }
 
 export function failedSubmission(log: SessionLogReader, runId: string) {

@@ -1,3 +1,4 @@
+import { exportHistory } from '@mini-harness/sessions/jsonl';
 import { uploadClient } from '../support/uploads.ts';
 import { readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';
@@ -156,10 +157,8 @@ test('conversation edits branch the native session instead of appending and enfo
   assert.equal(execution.history(session.id).leafId, after.leafId);
   assert.equal(execution.snapshot(session.id).inputs.length, acceptedFailures);
   assert.ok(execution.snapshot(session.id).inputs.every(({ state }) => state === 'failed'));
-  const exportFile = expectPresent(
-    app.runtime.ctx.harnessSessions.export([session.id])[0],
-    'exported session',
-  ).log;
+  const exported = expectPresent(app.runtime.ctx.harnessSessions.export([session.id])[0], 'exported session');
+  const exportFile = exportHistory(exported.record, exported.log.entries());
   for (const message of ['Original first', 'Original second', 'Revised first'])
     assert.ok(exportFile.includes(message));
   assert.equal(
