@@ -320,7 +320,6 @@ export const setup = async (ctx: Context) => {
                   {group.items.map((plugin) => {
                     const title = text(plugin.title);
                     const description = text(plugin.description);
-                    const switchVisible = plugin.external && plugin.toggle;
                     return (
                       <article className={css['catalog-row']!} key={plugin.id}>
                         <button
@@ -344,10 +343,10 @@ export const setup = async (ctx: Context) => {
                           plugin={plugin}
                           browserError={failures.get(plugin.id)}
                           title={title}
-                          switchVisible={switchVisible}
+                          switchVisible={plugin.external}
                           t={t}
                         />
-                        {switchVisible && (
+                        {plugin.external && (
                           <Toggle
                             plugin={plugin}
                             title={title}

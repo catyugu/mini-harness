@@ -16,10 +16,6 @@ test('settings sections remain independent of the plugin catalog and release ina
 }) => {
   const { host } = await launch({
     prepare(paths) {
-      const manifest = join(paths.home, 'profiles', 'web', 'package.json');
-      const value = JSON.parse(readFileSync(manifest, 'utf8'));
-      value.miniHarness.profile.toggles.push('ui-example');
-      writeFileSync(manifest, JSON.stringify(value));
       const folder = join(paths.plugins, 'ui-example');
       mkdirSync(folder);
       writeClientFixture(
@@ -160,7 +156,7 @@ test('a failed browser plugin reports the saved state and can be retried', async
     prepare(paths) {
       const manifest = join(paths.home, 'profiles', 'web', 'package.json');
       const value = JSON.parse(readFileSync(manifest, 'utf8'));
-      value.miniHarness.profile.toggles.push('retry-ui', 'agent');
+      value.miniHarness.profile.toggles.push('agent');
       writeFileSync(manifest, JSON.stringify(value));
       const folder = join(paths.plugins, 'retry-ui');
       mkdirSync(folder);
@@ -247,7 +243,7 @@ export function apply(ctx) {
   await expect(page.locator('[data-plugin-toggle="agent"]')).toHaveCount(0);
   const control = page.getByRole('switch', { name: 'Retry Ui' });
   await expect(page.locator('button[data-plugin-row="retry-dependent"]')).toBeAttached();
-  await expect(page.locator('[data-plugin-toggle="retry-dependent"]')).toHaveCount(0);
+  await expect(page.locator('[data-plugin-toggle="retry-dependent"]')).toBeVisible();
   await expect(control).not.toBeChecked();
   await control.click();
   await expect(page.getByText('Saved on the server. Browser plugins failed: retry-ui')).toBeVisible();

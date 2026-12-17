@@ -45,7 +45,7 @@ The shipped `profiles/defaults/web.yml` and `profiles/defaults/headless.yml` bot
 
 - `bundles` lists ordered exports of patch resources. Entries resolve from their declaring bundle. Bare overlay modules use the selected Profile's environment; relative paths resolve from the declaring file. There is no second lookup on failure.
 - `requires.services` demands root capabilities, not specific providers. `requires.entries` demands active Host IDs for behavior without a service. Replace a required provider in one transaction: disable it and enable a compatible alternative together. A missing requirement rejects startup or the candidate edit.
-- `toggles` selects built-in IDs shown as switches in Settings. It neither authorizes changes nor marks a service optional. An absent list exposes no switches. External switches are in Plugins. The same validation applies to YAML and GUI changes. Manifest edits need a restart.
+- `toggles` selects built-in IDs shown as switches in Settings. It neither authorizes changes nor marks a service optional. Omitting the list hides all built-in switches. Plugins always shows a switch for each external entry. The same validation applies to YAML and GUI changes. Manifest edits need a restart.
 
 ## Patch composition
 

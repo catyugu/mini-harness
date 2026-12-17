@@ -157,6 +157,7 @@ function setup(ctx: Context) {
         const source = profileModuleParent(module ?? '', declaration.source, file, paths.home, patches);
         const { title, description, icon, metadataError } = presentation(declaration, source);
         const diagnostic = error ?? metadataError;
+        const external = !builtIn(module ?? '');
         let state: PluginMetadata['state'] = 'inactive';
         if (disabled) state = 'disabled';
         else if (error) state = 'failed';
@@ -169,8 +170,8 @@ function setup(ctx: Context) {
           ...(icon === undefined ? {} : { icon }),
           ...(module === undefined ? {} : { module }),
           ...(diagnostic === undefined ? {} : { error: diagnostic }),
-          external: !builtIn(module ?? ''),
-          toggle: profile.toggles.includes(declaration.id),
+          external,
+          toggle: !external && profile.toggles.includes(declaration.id),
           state,
         };
       }),
