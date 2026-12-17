@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "peerDependencies": {
-    "@catyugu/mini-harness": "^0.1.1-alpha.1"
+    "@catyugu/mini-harness": "^0.1.1-alpha.2"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
