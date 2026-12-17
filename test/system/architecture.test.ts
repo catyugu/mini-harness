@@ -42,11 +42,16 @@ function checkCycles(graph: Map<string, Set<string>>) {
   for (const name of graph.keys()) visit(name);
 }
 
-function references(file: string) {
-  return moduleReferences(
-    ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true),
-  );
+const parsed = new Map<string, ts.SourceFile>();
+function source(file: string) {
+  let ast = parsed.get(file);
+  if (!ast) {
+    ast = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    parsed.set(file, ast);
+  }
+  return ast;
 }
+const references = (file: string) => moduleReferences(source(file));
 
 test('module bindings express an actual contract, including examples and code fences', () => {
   const check = (file: string, code: string) =>
@@ -168,12 +173,7 @@ test('workspace entry points belong to their owning package', () => {
       if (key === './frontend/browser')
         assert.ok(typeof entry !== 'string' && entry.browser && !entryTarget(entry, 'node'), reason);
       const file = join(root, directory, target);
-      for (const statement of ts.createSourceFile(
-        file,
-        readFileSync(file, 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-      ).statements)
+      for (const statement of source(file).statements)
         if (ts.isExportDeclaration(statement))
           assert.ok(statement.exportClause && ts.isNamedExports(statement.exportClause), reason);
     }
@@ -184,8 +184,7 @@ test('a Cordis capability contract has one owner', () => {
   const owners = new Map<string, string>();
   for (const { directory } of features) {
     for (const file of sources(join(root, directory, 'src'))) {
-      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-      for (const statement of source.statements) {
+      for (const statement of source(file).statements) {
         if (
           !ts.isModuleDeclaration(statement) ||
           !ts.isStringLiteral(statement.name) ||

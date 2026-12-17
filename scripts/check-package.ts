@@ -324,18 +324,10 @@ async function checkExamples(installation: InstalledPackage) {
     export default {provide:['harnessSkills'],apply(ctx){ctx.provide('harnessSkills',skills)}} satisfies Plugin.Object;
   `,
   );
-  await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'skills.ts'], { cwd: providerDirectory });
-  await execFile(
-    process.execPath,
-    [
-      tsc,
-      ...strict.slice(0, -1),
-      ...typedModules.filter((key) => key !== 'skills').map((key) => key + '.ts'),
-    ],
-    {
-      cwd: providerDirectory,
-    },
-  );
+  const compileHost = (...entries: string[]) =>
+    execFile(process.execPath, [tsc, ...strict.slice(0, -1), ...entries], { cwd: providerDirectory });
+  await compileHost('skills.ts');
+  await compileHost(...typedModules.filter((key) => key !== 'skills').map((key) => key + '.ts'));
   // Compile the Skills provider separately, not in a global workspace that already augments Context.
   await writeFile(
     join(providerDirectory, 'unowned.ts'),
@@ -780,24 +772,20 @@ async function checkExamples(installation: InstalledPackage) {
       const sharedStyles = await page
         .locator('link[data-shell-style]')
         .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
-      await configure([{ id: 'shared-provider', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'shared-provider', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
-      assert.deepEqual(
-        await page
-          .locator('link[data-shell-style]')
-          .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href)),
-        sharedStyles,
-      );
-      await configure([{ id: 'greeting-route', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'greeting-route', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
-      await configure([{ id: 'shared-consumer', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'shared-consumer', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
+      const sharedOne = page.getByRole('button', { name: 'Shared fixture 1' });
+      for (const id of ['shared-provider', 'greeting-route', 'shared-consumer']) {
+        await configure([{ id, disabled: true }]);
+        await expect(sharedOne).toHaveCount(0);
+        await configure([{ id, disabled: false }]);
+        await expect(sharedOne).toBeVisible({ timeout: 15000 });
+        if (id === 'shared-provider')
+          assert.deepEqual(
+            await page
+              .locator('link[data-shell-style]')
+              .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href)),
+            sharedStyles,
+          );
+      }
       const replacement = page.getByRole('textbox', { name: 'Replacement message' });
       await expect(replacement).toBeVisible({ timeout: 15000 });
       const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
@@ -938,37 +926,45 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       }
       const root = await lookup('');
       assert.ok(root.includes('@catyugu/mini-harness@' + process.argv[2]));
-      assert.ok((await lookup('zh/README')).includes('zh/guides'));
-      assert.ok((await lookup('en/SECURITY')).includes('en/packages/skills'));
-      assert.ok((await lookup('zh/cookbook/adding-a-tool')).includes('zh/examples/greeting-service'));
-      assert.ok((await lookup('en/examples/greeting-service')).includes('src/tool.ts'));
+      const cookbook = [
+        'creating-a-plugin', 'adding-a-tool', 'adding-a-settings-page',
+        'adding-a-ui-component', 'adding-a-model-provider', 'replacing-a-provider',
+      ];
+      const contracts = [
+        ['zh/README', 'zh/guides'],
+        ['en/SECURITY', 'en/packages/skills'],
+        ['zh/cookbook/adding-a-tool', 'zh/examples/greeting-service'],
+        ['en/examples/greeting-service', 'src/tool.ts'],
+        ['en/examples/greeting-service/src/tool.ts', 'scoped_greeting'],
+        ['zh/services/harnessTools', 'zh/modules/tools/ToolPort'],
+        ['zh/modules/tools', '@catyugu/mini-harness/tools'],
+        ['zh/modules/tools/ToolPort', 'register(tool:', 'requests cancellation'],
+        ['en/events', 'en/events/harness/ready'],
+        ['en/events/harness/ready', 'types → default'],
+        ['en/slots', 'en/slots/sidebar.actions'],
+        ['en/slots/sidebar.actions', 'types → browser'],
+        ['en/slots/app.root', 'app.root'],
+        ['en/factories/files.tree', 'occurrence', 'accessory', 'DirectoryProps'],
+        ['en/modules/settings/client', 'en/slots/settings.plugin'],
+        ['en/slots/settings.plugin', 'Browser slot'],
+        ['en/modules/ui-layout', 'types → browser'],
+        ['en/modules/profile/bootProfile', 'function bootProfile('],
+        ['en/modules/documentation', 'Plugin activation entry'],
+      ];
       for (const lang of ['en', 'zh']) {
-        for (const key of ['creating-a-plugin','adding-a-tool','adding-a-settings-page','adding-a-ui-component','adding-a-model-provider','replacing-a-provider'])
-          assert.ok(root.includes(lang + '/cookbook/' + key), key);
-        assert.ok((await lookup(lang + '/cookbook/adding-a-model-provider')).includes(lang + '/modules/llm/ModelSource'));
-        const guide = await lookup(lang + '/cookbook/adding-a-settings-page');
-        for (const path of ['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/plugin-config/defineConfig'])
-          assert.ok(guide.includes(lang + '/' + path), path);
+        for (const key of cookbook) assert.ok(root.includes(lang + '/cookbook/' + key), key);
+        contracts.push(
+          [lang + '/cookbook/adding-a-model-provider', lang + '/modules/llm/ModelSource'],
+          [lang + '/cookbook/adding-a-settings-page',
+            ...['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/plugin-config/defineConfig'].map(path => lang + '/' + path)],
+        );
         assert.match(await lookup(lang + '/modules/plugin-config/defineConfig'), /x-public.*x-editable/);
       }
-      assert.ok((await lookup('en/examples/greeting-service/src/tool.ts')).includes('scoped_greeting'));
-      assert.ok((await lookup('zh/services/harnessTools')).includes('zh/modules/tools/ToolPort'));
-      assert.ok((await lookup('zh/modules/tools')).includes('@catyugu/mini-harness/tools'));
-      const port = await lookup('zh/modules/tools/ToolPort');
-      assert.ok(port.includes('register(tool:') && port.includes('requests cancellation'));
-      assert.ok((await lookup('en/events')).includes('en/events/harness/ready'));
-      assert.ok((await lookup('en/events/harness/ready')).includes('types → default'));
-      assert.ok((await lookup('en/slots')).includes('en/slots/sidebar.actions'));
-      assert.ok((await lookup('en/slots/sidebar.actions')).includes('types → browser'));
-      assert.ok((await lookup('en/slots/app.root')).includes('app.root'));
-      const factory = await lookup('en/factories/files.tree');
-      assert.ok(factory.includes('occurrence') && factory.includes('accessory') && factory.includes('DirectoryProps'));
-      assert.ok(!(await lookup('en/slots')).includes('slots/accessory'));
-      assert.ok((await lookup('en/modules/settings/client')).includes('en/slots/settings.plugin'));
-      assert.ok((await lookup('en/slots/settings.plugin')).includes('Browser slot'));
-      assert.ok((await lookup('en/modules/ui-layout')).includes('types → browser'));
-      assert.ok((await lookup('en/modules/profile/bootProfile')).includes('function bootProfile('));
-      assert.ok((await lookup('en/modules/documentation')).includes('Plugin activation entry'));
+      for (const [path, ...links] of contracts) {
+        const text = await lookup(path);
+        for (const link of links) assert.ok(text.includes(link), path + ' lacks ' + link);
+        if (path === 'en/slots') assert.ok(!text.includes('slots/accessory'));
+      }
       process.stdout.write(JSON.stringify(responses));
     } finally {
       await loader.close();
