@@ -1,0 +1,153 @@
+/t-types:
+  en: 55e62ba184c19e28
+  zh: 4c60fe5c58fd66a1
+/t-types/t-1-define-public-types-beside-the-capability-they-describe:
+  en: 337d703c89247ed6
+  zh: f472c1df9716f3f0
+/t-types/t-1-define-public-types-beside-the-capability-they-describe/reason:
+  en: 1458b14d7e21d1b0
+  zh: 5575f5a58c12a120
+/t-types/t-1-define-public-types-beside-the-capability-they-describe/example-bad:
+  en: ec7d65466610f5dc
+  zh: 0e42c7f112823656
+/t-types/t-1-define-public-types-beside-the-capability-they-describe/example:
+  en: 000db5a6e7e25818
+  zh: c9a83ac799d285c7
+/t-types/t-1-define-public-types-beside-the-capability-they-describe/enforcement:
+  en: 34ff2c451ea4ade5
+  zh: 3b6321db82f967f1
+/t-types/t-2-publish-each-public-type-at-one-canonical-path:
+  en: c197532473f76701
+  zh: bcc031dbe54f0463
+/t-types/t-2-publish-each-public-type-at-one-canonical-path/reason:
+  en: 65c29b96b9b46c95
+  zh: 93be7305590f0151
+/t-types/t-2-publish-each-public-type-at-one-canonical-path/example-bad:
+  en: 9499e12eadb8a780
+  zh: 2ae9cfb3701eb061
+/t-types/t-2-publish-each-public-type-at-one-canonical-path/example:
+  en: 43c614a32ab4fdae
+  zh: cd5c3e4d39736285
+/t-types/t-2-publish-each-public-type-at-one-canonical-path/enforcement:
+  en: fdfa96fb0599b023
+  zh: 76f65938baf21039
+/t-types/t-3-use-a-types-condition-instead-of-a-types-subpath:
+  en: 952b5fdedcb8555c
+  zh: 1d767c059915f3cd
+/t-types/t-3-use-a-types-condition-instead-of-a-types-subpath/reason:
+  en: acfdd46908ce4b2a
+  zh: 56dc2f42dd5ccf3f
+/t-types/t-3-use-a-types-condition-instead-of-a-types-subpath/example-bad:
+  en: d49a6952de0b2c33
+  zh: d9e91c1e124aee49
+/t-types/t-3-use-a-types-condition-instead-of-a-types-subpath/example:
+  en: 37725713b04e4b09
+  zh: 9bd4175d8c7c75f8
+/t-types/t-3-use-a-types-condition-instead-of-a-types-subpath/enforcement:
+  en: 2d43700040921842
+  zh: a38e0206d6f3b9a9
+/t-types/t-4-do-not-re-export-types-from-another-owner:
+  en: cc03ec02a8c6457e
+  zh: eed497f5de446a22
+/t-types/t-4-do-not-re-export-types-from-another-owner/reason:
+  en: d51bf69a411eb9a7
+  zh: 0689e033ca7e3a94
+/t-types/t-4-do-not-re-export-types-from-another-owner/example-bad:
+  en: f6ebaee1fdfe3ce1
+  zh: 2f8516074e2fece8
+/t-types/t-4-do-not-re-export-types-from-another-owner/example:
+  en: 70367f5b43455088
+  zh: 72f70a708e488912
+/t-types/t-4-do-not-re-export-types-from-another-owner/enforcement:
+  en: 62a67fd5f39ae2e3
+  zh: 2ac5536158da84de
+/t-types/t-5-apply-environment-boundaries-to-type-edges:
+  en: e93dfa65c813eb80
+  zh: a71fcc516e65d0f0
+/t-types/t-5-apply-environment-boundaries-to-type-edges/reason:
+  en: a63fca16a05db3e5
+  zh: 41aa5d9a9f522d3e
+/t-types/t-5-apply-environment-boundaries-to-type-edges/example-bad:
+  en: adaecde6ddae11f9
+  zh: def670aaa7d5a9e0
+/t-types/t-5-apply-environment-boundaries-to-type-edges/example:
+  en: 927711d7dba13185
+  zh: 9c4a40c0fc0eaed8
+/t-types/t-5-apply-environment-boundaries-to-type-edges/enforcement:
+  en: f23ead592f7cf16e
+  zh: b18c4dd567ac79d8
+/t-types/t-6-keep-implementation-details-out-of-public-signatures:
+  en: 8492393537e7ef22
+  zh: d9845a9a465b7d0a
+/t-types/t-6-keep-implementation-details-out-of-public-signatures/reason:
+  en: 1a18722210dae2c2
+  zh: bccd2ce5c38c89fb
+/t-types/t-6-keep-implementation-details-out-of-public-signatures/example-bad:
+  en: b84395ff1af8842b
+  zh: e62de6cb249f5e9d
+/t-types/t-6-keep-implementation-details-out-of-public-signatures/example:
+  en: 22af6b88e3eaa6cc
+  zh: f684cf308f433335
+/t-types/t-6-keep-implementation-details-out-of-public-signatures/enforcement:
+  en: ad8ccbcccb1a4341
+  zh: ece2c30292a18fdf
+/t-types/t-7-require-a-domain-reason-for-a-type-only-package:
+  en: 97d2d7653cbefe3a
+  zh: 122753369764c396
+/t-types/t-7-require-a-domain-reason-for-a-type-only-package/reason:
+  en: 907030bf2c081fc7
+  zh: be55b98a46c31a7e
+/t-types/t-7-require-a-domain-reason-for-a-type-only-package/example-bad:
+  en: c36196abe5e375ae
+  zh: fdf4f5346e671c10
+/t-types/t-7-require-a-domain-reason-for-a-type-only-package/example:
+  en: e464badff3586de0
+  zh: 9c7992db80377702
+/t-types/t-7-require-a-domain-reason-for-a-type-only-package/enforcement:
+  en: 0bfe149d0683dd37
+  zh: 070802610324115e
+/t-types/t-8-derive-types-from-the-runtime-schema-where-possible:
+  en: b62d3703c4ab15aa
+  zh: adfb2d28ac51b074
+/t-types/t-8-derive-types-from-the-runtime-schema-where-possible/reason:
+  en: e2c262760f392821
+  zh: f1e2d84ac0931908
+/t-types/t-8-derive-types-from-the-runtime-schema-where-possible/example-bad:
+  en: 733242d3ad64058d
+  zh: e75d9062c243970f
+/t-types/t-8-derive-types-from-the-runtime-schema-where-possible/example:
+  en: 262bc266de846be1
+  zh: 894dc461fd97d74a
+/t-types/t-8-derive-types-from-the-runtime-schema-where-possible/enforcement:
+  en: 8c7c037298a551b9
+  zh: ef08342a6021406e
+/t-types/t-9-mark-type-only-edges-explicitly:
+  en: a71107db6c9c052c
+  zh: a83343dd67563ee8
+/t-types/t-9-mark-type-only-edges-explicitly/reason:
+  en: aa4f50a7583f3ecc
+  zh: 0b79b8d6dba3e57c
+/t-types/t-9-mark-type-only-edges-explicitly/example-bad:
+  en: 0342398601b3469b
+  zh: cd079152da1e16ef
+/t-types/t-9-mark-type-only-edges-explicitly/example:
+  en: 23b44573f2f11069
+  zh: 1f46655a10b11431
+/t-types/t-9-mark-type-only-edges-explicitly/enforcement:
+  en: 012c8f6295264c0b
+  zh: 30153cbdc76d63e6
+/t-types/t-10-do-not-duplicate-a-type-to-evade-its-dependency:
+  en: d624fb782764bb84
+  zh: 6343126f128fa494
+/t-types/t-10-do-not-duplicate-a-type-to-evade-its-dependency/reason:
+  en: 442589211a488b4b
+  zh: 48ea5da9526d59b4
+/t-types/t-10-do-not-duplicate-a-type-to-evade-its-dependency/example-bad:
+  en: 2a896c445e53167c
+  zh: c4b51c8be25db3e0
+/t-types/t-10-do-not-duplicate-a-type-to-evade-its-dependency/example:
+  en: f494ca5f54a37d94
+  zh: d5d7c88055520d13
+/t-types/t-10-do-not-duplicate-a-type-to-evade-its-dependency/enforcement:
+  en: dabe76101d467295
+  zh: 0679530952fcf1a8

@@ -1,0 +1,243 @@
+/p-packages:
+  en: a752be91f8c25e9a
+  zh: ffacd55b11b107c0
+/p-packages/p-1-keep-one-responsibility-per-package:
+  en: 4b8d4d56bfe6a94f
+  zh: a4216004f5b262f9
+/p-packages/p-1-keep-one-responsibility-per-package/reason:
+  en: cde9abf360b20d1a
+  zh: 4cc158af858b532c
+/p-packages/p-1-keep-one-responsibility-per-package/example-bad:
+  en: 95faf5d16e3ed930
+  zh: 2a4181f924c4712e
+/p-packages/p-1-keep-one-responsibility-per-package/example:
+  en: 57c569faec8ed237
+  zh: 7304885c092fc2f2
+/p-packages/p-1-keep-one-responsibility-per-package/enforcement:
+  en: 628db47f33497c06
+  zh: 61007b14885a86f1
+/p-packages/p-2-publish-only-the-four-standard-first-party-code-roots:
+  en: ef237b0e98ac8b71
+  zh: 9d2e0f23666def1a
+/p-packages/p-2-publish-only-the-four-standard-first-party-code-roots/reason:
+  en: 44fefa5c49936c79
+  zh: 6de12b1dd1d9349d
+/p-packages/p-2-publish-only-the-four-standard-first-party-code-roots/example-bad:
+  en: fba812daadcce58b
+  zh: f93abd481b881133
+/p-packages/p-2-publish-only-the-four-standard-first-party-code-roots/example:
+  en: 48b97e7984fba2ac
+  zh: 677de2284875b1d0
+/p-packages/p-2-publish-only-the-four-standard-first-party-code-roots/enforcement:
+  en: be8fd32089a0a60d
+  zh: 6e90bb535897828b
+/p-packages/p-3-give-independent-capabilities-independent-package-identities:
+  en: fcf01f157fcb65b7
+  zh: c27fcbf968d4daa5
+/p-packages/p-3-give-independent-capabilities-independent-package-identities/reason:
+  en: 878c5ac30eee862b
+  zh: 68d500045f8d3db2
+/p-packages/p-3-give-independent-capabilities-independent-package-identities/example-bad:
+  en: 316f01b96b72962a
+  zh: e6a1896db355f85c
+/p-packages/p-3-give-independent-capabilities-independent-package-identities/example:
+  en: e4867ce9394dea2b
+  zh: 917c99f4eff3f207
+/p-packages/p-3-give-independent-capabilities-independent-package-identities/enforcement:
+  en: 0081dabaef541bac
+  zh: 4334b79f7ae07219
+/p-packages/p-4-give-every-identity-and-state-one-owner:
+  en: cec3b09b06e8df4f
+  zh: 5ba1bffa85e499e9
+/p-packages/p-4-give-every-identity-and-state-one-owner/reason:
+  en: 6857d793e34f04f4
+  zh: 428a15373c017cd8
+/p-packages/p-4-give-every-identity-and-state-one-owner/example-bad:
+  en: c1bce235b889e5af
+  zh: b9fa57107049e980
+/p-packages/p-4-give-every-identity-and-state-one-owner/example:
+  en: 324350353087faab
+  zh: 6fee9fecc15fe409
+/p-packages/p-4-give-every-identity-and-state-one-owner/enforcement:
+  en: 65eb23b12237d9b4
+  zh: 63c9cb67aa415894
+/p-packages/p-5-import-another-package-only-at-its-declared-address:
+  en: c664cae07203cf34
+  zh: 549341a0ce986cd4
+/p-packages/p-5-import-another-package-only-at-its-declared-address/reason:
+  en: 1929f68d55c3c6bf
+  zh: 37de1fe250521bd6
+/p-packages/p-5-import-another-package-only-at-its-declared-address/example-bad:
+  en: 9cc4e5054a8d2154
+  zh: bf260c74014bb5dc
+/p-packages/p-5-import-another-package-only-at-its-declared-address/example:
+  en: 220070bcaeeb0623
+  zh: 7f813af68f8c4b2a
+/p-packages/p-5-import-another-package-only-at-its-declared-address/enforcement:
+  en: d28714eee475f4d7
+  zh: f987f62f21c2245d
+/p-packages/p-6-point-implementations-toward-their-contract:
+  en: f23914b3df25b025
+  zh: 5e19eefa8d4f98e8
+/p-packages/p-6-point-implementations-toward-their-contract/reason:
+  en: 4551a1b2e05b766b
+  zh: b62b8e0c2d82fe1f
+/p-packages/p-6-point-implementations-toward-their-contract/example-bad:
+  en: 1283bf5d31f00a47
+  zh: 32ec8f3323dc66df
+/p-packages/p-6-point-implementations-toward-their-contract/example:
+  en: e1d8ebe7ce0edc34
+  zh: 85e30d778e1a7d6a
+/p-packages/p-6-point-implementations-toward-their-contract/enforcement:
+  en: 9f1bf9c6295f0c3f
+  zh: a623e1cc495fc985
+/p-packages/p-7-keep-shared-and-client-closures-independent-of-host-implementations:
+  en: 0b5b0e82232bec67
+  zh: 59a296027aab911e
+/p-packages/p-7-keep-shared-and-client-closures-independent-of-host-implementations/reason:
+  en: 4c5bea02490eef77
+  zh: d8fbec265370b7c3
+/p-packages/p-7-keep-shared-and-client-closures-independent-of-host-implementations/example-bad:
+  en: 3e97913344ef9df4
+  zh: 45d28439ccf8fa89
+/p-packages/p-7-keep-shared-and-client-closures-independent-of-host-implementations/example:
+  en: b9646789245d9dd2
+  zh: b203d89da0f2f95a
+/p-packages/p-7-keep-shared-and-client-closures-independent-of-host-implementations/enforcement:
+  en: 889837b2e9ca5a90
+  zh: 0e4ba38e7d713de9
+/p-packages/p-8-do-not-collect-unrelated-helpers-in-an-importable-toolbox:
+  en: 4b97a0349d78c54b
+  zh: 11ca7f6e09ca8d01
+/p-packages/p-8-do-not-collect-unrelated-helpers-in-an-importable-toolbox/reason:
+  en: b312eb8c156ce770
+  zh: f31e07e1c72526b1
+/p-packages/p-8-do-not-collect-unrelated-helpers-in-an-importable-toolbox/example-bad:
+  en: 7de7dd539bc0b5b8
+  zh: 2d217ce5d1f739d1
+/p-packages/p-8-do-not-collect-unrelated-helpers-in-an-importable-toolbox/example:
+  en: 401440ef5222ca7e
+  zh: ec1686e7a0266019
+/p-packages/p-8-do-not-collect-unrelated-helpers-in-an-importable-toolbox/enforcement:
+  en: 31f70a1d754aaf00
+  zh: d33406dd8715b0f0
+/p-packages/p-9-do-not-forward-another-package-s-exports:
+  en: e7472ec8e24e667b
+  zh: 30dbb4ce9ffea296
+/p-packages/p-9-do-not-forward-another-package-s-exports/reason:
+  en: b2a1c4778197f1e6
+  zh: bb030fd2976f5aad
+/p-packages/p-9-do-not-forward-another-package-s-exports/example-bad:
+  en: 9dc052b7881ed4f7
+  zh: 6d77dbbf3cde4a78
+/p-packages/p-9-do-not-forward-another-package-s-exports/example:
+  en: 2191032fa0ecf4d1
+  zh: ac8f330841a42b18
+/p-packages/p-9-do-not-forward-another-package-s-exports/enforcement:
+  en: 74bdfe43324ae6e0
+  zh: 1762da97ba5127ce
+/p-packages/p-10-declare-actual-lifecycle-dependencies:
+  en: 08e5693d85a7c635
+  zh: 006010d4d21ce1bb
+/p-packages/p-10-declare-actual-lifecycle-dependencies/reason:
+  en: be904de4b9d34c97
+  zh: 8918c62652d1b595
+/p-packages/p-10-declare-actual-lifecycle-dependencies/example-bad:
+  en: 5718c3a764b0e6a8
+  zh: 0f8324bc36a2f975
+/p-packages/p-10-declare-actual-lifecycle-dependencies/example:
+  en: 56d43c1d86788e60
+  zh: ba8ebba5a8aa35ac
+/p-packages/p-10-declare-actual-lifecycle-dependencies/enforcement:
+  en: b069eae907d8923a
+  zh: f93bee983eabe3c6
+/p-packages/p-11-use-one-registration-mechanism-per-capability:
+  en: ed6411f3550b6eab
+  zh: c4f097207295ddd8
+/p-packages/p-11-use-one-registration-mechanism-per-capability/reason:
+  en: 0666e38e528d25d2
+  zh: 539413b612abb3b9
+/p-packages/p-11-use-one-registration-mechanism-per-capability/example-bad:
+  en: 2e4725c4ca4fb23e
+  zh: 4db2a283e17ba283
+/p-packages/p-11-use-one-registration-mechanism-per-capability/example:
+  en: d2533956bdb235b8
+  zh: f7773e2a0d52af58
+/p-packages/p-11-use-one-registration-mechanism-per-capability/enforcement:
+  en: acedeb0859eb6936
+  zh: 78249c8ddf8140a9
+/p-packages/p-12-remove-intermediaries-that-only-relay-calls:
+  en: d8bcd91889832d1d
+  zh: af98b61aa1b63a7e
+/p-packages/p-12-remove-intermediaries-that-only-relay-calls/reason:
+  en: 92d1896cde808314
+  zh: 120de2540663eadf
+/p-packages/p-12-remove-intermediaries-that-only-relay-calls/example-bad:
+  en: 4d2d4db3a4f51007
+  zh: 3916f9ec6f3b4802
+/p-packages/p-12-remove-intermediaries-that-only-relay-calls/example:
+  en: b306d52200a79c1b
+  zh: 5490fc0c6545963a
+/p-packages/p-12-remove-intermediaries-that-only-relay-calls/enforcement:
+  en: 7c41e331438c48d9
+  zh: cd01f89a1e819f6b
+/p-packages/p-13-keep-one-consumer-implementation-details-private:
+  en: ef7716df79af787a
+  zh: dcde8f66b6897435
+/p-packages/p-13-keep-one-consumer-implementation-details-private/reason:
+  en: cf94bf613339afb8
+  zh: 47a679b82db3cb87
+/p-packages/p-13-keep-one-consumer-implementation-details-private/example-bad:
+  en: ffc03a7a990d757d
+  zh: a7c320e16dcea9f5
+/p-packages/p-13-keep-one-consumer-implementation-details-private/example:
+  en: b2abb7a74eed4e2e
+  zh: 3a934e3b817a3530
+/p-packages/p-13-keep-one-consumer-implementation-details-private/enforcement:
+  en: 769c395f19403728
+  zh: b0173ac7b6f0ce0c
+/p-packages/p-14-make-activation-explicit:
+  en: f7ea0f00b195dbc8
+  zh: a1a5ca3192828cd4
+/p-packages/p-14-make-activation-explicit/reason:
+  en: 712b69727dc3209b
+  zh: 1036eabb77d59070
+/p-packages/p-14-make-activation-explicit/example-bad:
+  en: 86dac2a1118a87af
+  zh: 69499e9aa8e290de
+/p-packages/p-14-make-activation-explicit/example:
+  en: b01040c3e03916c1
+  zh: aa16cace9ee3b274
+/p-packages/p-14-make-activation-explicit/enforcement:
+  en: 5e33cbd349b65a5c
+  zh: 6d4dc58b09f7eb06
+/p-packages/p-15-preserve-capability-and-environment-boundaries-when-splitting-packages:
+  en: 3dd48f2bd5502a27
+  zh: d569a796e47cde9c
+/p-packages/p-15-preserve-capability-and-environment-boundaries-when-splitting-packages/reason:
+  en: 0309f8273f34e5a3
+  zh: 1ec23667c0c167b4
+/p-packages/p-15-preserve-capability-and-environment-boundaries-when-splitting-packages/example-bad:
+  en: d84b1bf96f9928a4
+  zh: 13c4a8339398817b
+/p-packages/p-15-preserve-capability-and-environment-boundaries-when-splitting-packages/example:
+  en: 50ee85fc4a90d24b
+  zh: b9993d4a84792870
+/p-packages/p-15-preserve-capability-and-environment-boundaries-when-splitting-packages/enforcement:
+  en: fdd6b920e6cd0638
+  zh: becdfc20e3c2080e
+/p-packages/p-16-make-published-capabilities-discoverable-in-the-installed-version:
+  en: 13f7716f146be7be
+  zh: 0565afc288f08e0b
+/p-packages/p-16-make-published-capabilities-discoverable-in-the-installed-version/reason:
+  en: 13b3ba339085c95a
+  zh: 3b00fd37c28a1753
+/p-packages/p-16-make-published-capabilities-discoverable-in-the-installed-version/example-bad:
+  en: 910e8b491bcbc2b8
+  zh: 1390d4f7e2e08122
+/p-packages/p-16-make-published-capabilities-discoverable-in-the-installed-version/example:
+  en: afefbe4b4f2e3a19
+  zh: 86ae8ce2b5942d1e
+/p-packages/p-16-make-published-capabilities-discoverable-in-the-installed-version/enforcement:
+  en: bbc10615e3fc47ca
+  zh: d9aa0c17a253f34e

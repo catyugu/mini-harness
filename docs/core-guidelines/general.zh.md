@@ -40,7 +40,7 @@ Callbacks caused bugs before, so prefer other designs where possible.
 
 ### 注解
 
-一个规则分组是本目录中除 `README.md` 外、以分组命名的一对双语文件，例如 `general.md` 和 `general.zh.md`。其一级标题为 `<Letter>: <Name>`，后接一段说明该分组范围的文字。`<Letter>` 由一个或多个大写字母组成，在各分组之间唯一。[README.zh.md](README.zh.md) 列出全部分组和规则；新增规则时在同一变更中把它加入其中。
+一个规则分组是本目录中除 `README.md` 外、以分组命名的一对双语文件，例如 `general.md` 和 `general.zh.md`。其一级标题为 `<Letter>: <Name>`，后接一段说明该分组范围的文字。`<Letter>` 由一个或多个大写字母组成，引用时带上分组文件路径（如 `prompt.md#p1` 与 `packages.md#p1`）。[README.zh.md](README.zh.md) 列出全部分组和规则；新增规则时在同一变更中把它加入其中。
 
 一条规则是所属分组文件中的一个二级标题 `<Letter>.<n>: <Title>`。标题前放一个 `<a id>` 锚点，取值为去掉点号的小写编号。`<n>` 按添加顺序从 1 开始计数。删除的规则编号不再复用。
 
