@@ -9,7 +9,7 @@ import { createNotifier } from '@mini-harness/ui-runtime';
 
 export function mountConversationLayout(ctx: Context, composerFace: ReturnType<typeof registerComposer>) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
-  const current = ctx.miniSessions.current;
+  const current = ctx.miniSelection.current;
   const titleChanges = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const titleSource = {
     getSnapshot: () => sessions.find(selection.activeConversation)?.title,

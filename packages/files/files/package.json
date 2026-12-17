@@ -29,8 +29,8 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
     "@mini-harness/tool-presentation": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/image-format": "workspace:*",
-    "@mini-harness/operation-error": "workspace:*"
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/conversation-composer": "workspace:*"
   }
 }

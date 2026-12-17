@@ -1,0 +1,26 @@
+{
+  "name": "@mini-harness/client-sessions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": {
+      "types": "./src/client.ts"
+    },
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/conversation-http": "workspace:*",
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/conversation-submission": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/session-data": "workspace:*",
+    "@mini-harness/session-http": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
+  }
+}

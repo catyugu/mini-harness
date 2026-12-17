@@ -3,10 +3,6 @@
     "@catyugu/mini-harness/conversation": {
       "title": "对话执行",
       "description": "协调对话运行与排队输入。"
-    },
-    "conversation": {
-      "title": "对话",
-      "description": "显示选中的对话及其操作控件。"
     }
   }
 }

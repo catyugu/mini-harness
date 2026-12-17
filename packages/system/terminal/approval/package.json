@@ -19,7 +19,6 @@
     }
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
@@ -32,6 +31,7 @@
     "@mini-harness/localized-text": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/plugin-config": "workspace:*",
-    "@mini-harness/session-log": "workspace:*"
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/conversation-composer": "workspace:*"
   }
 }

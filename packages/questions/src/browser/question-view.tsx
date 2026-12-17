@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import { Button, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
-import type { ClientSessions } from '@mini-harness/conversation/client';
+import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/client';
 import { toolRecordId } from '@mini-harness/tool-presentation';
 import type {} from '@mini-harness/settings/client';

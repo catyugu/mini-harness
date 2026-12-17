@@ -42,6 +42,7 @@
     "@mini-harness/session-transcript": "workspace:*",
     "@mini-harness/tool-journal": "workspace:*",
     "@mini-harness/agent-runner": "workspace:*",
-    "@mini-harness/run-hooks": "workspace:*"
+    "@mini-harness/run-hooks": "workspace:*",
+    "@mini-harness/conversation-composer": "workspace:*"
   }
 }

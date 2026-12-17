@@ -1,21 +1,13 @@
+import type {} from '@mini-harness/workspaces/client';
+import type {} from '@mini-harness/client-sessions/client';
+import type {} from '@mini-harness/session-selection/client';
+import { hasPluginTask } from '@mini-harness/conversation-stream';
 import { Service, type Context } from '@mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { RevisionTarget } from '@mini-harness/conversation-submission';
 import { RemoteError } from '@mini-harness/transport/client';
-import { en, zh } from '../locale.ts';
-import type {
-  Completer,
-  ComposerCommand,
-  ComposerDraft,
-  ComposerModel,
-  DraftSubmission,
-  SessionState,
-} from '../client.ts';
-
-export function hasPluginTask(data: SessionState['data']) {
-  const task = data?.summary.task;
-  return Boolean(task && task.id !== data?.run?.id);
-}
+import type { Completer, ComposerCommand, ComposerDraft, ComposerModel } from './client.ts';
+import type { DraftSubmission } from '@mini-harness/conversation-submission';
 
 interface DraftContent {
   text: string;
@@ -38,17 +30,34 @@ interface Drafts {
   submitting?: true;
 }
 
-function inputError(key: keyof typeof en, params?: Readonly<Record<string, string | number>>) {
-  const interpolate = (template: string) =>
-    template.replace(/\{([^{}]+)\}/g, (match, name: string) => String(params?.[name] ?? match));
-  const message = { en: interpolate(en[key]), zh: interpolate(zh[key]) };
-  return Object.assign(new Error(message.en), message);
+const errors = {
+  workspaceRequired: {
+    en: 'Add a workspace before starting a conversation.',
+    zh: '请先添加工作区，再开始对话。',
+  },
+  unavailablePart: {
+    en: 'Enable the original message content provider before editing or sending.',
+    zh: '请先启用原消息对应的内容插件，再编辑或发送。',
+  },
+  waitOperation: { en: 'Wait for the current operation to finish.', zh: '请等待当前操作完成。' },
+  changedBeforeEdit: {
+    en: 'Conversation changed; refresh before editing.',
+    zh: '对话已变化，请刷新后再编辑。',
+  },
+  submissionChanged: {
+    en: 'The earlier message was accepted. These edits were not sent. Start a new draft to send them separately.',
+    zh: '先前的消息已被接受。本次修改未发送；如需单独发送，请另开草稿。',
+  },
+};
+
+function inputError(key: keyof typeof errors) {
+  return Object.assign(new Error(errors[key].en), errors[key]);
 }
 
-export function createComposerModel(ctx: Context): ComposerModel {
+function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
   const { miniSelection: selection, miniSessions: sessions } = ctx;
-  const selected = sessions.current;
+  const selected = selection.current;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
   const blank = (content: Partial<DraftContent> = {}): Draft => ({
@@ -227,7 +236,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const source = readDraft();
     if (busy() || source.blocked || !source.hasInput) return;
     pendingEdit?.abort();
-    const visit = sessions.current.signal;
+    const visit = selection.current.signal;
     const { draftId, text } = source;
     await withSubmission(owner, current, async () => {
       const references = new Map<string, string>();
@@ -289,7 +298,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       pendingEdit?.abort();
       const controller = new AbortController();
       pendingEdit = controller;
-      const request = AbortSignal.any([signal, caller, ctx.miniSessions.current.signal, controller.signal]);
+      const request = AbortSignal.any([signal, caller, ctx.miniSelection.current.signal, controller.signal]);
       const next = blank({
         text: message.text,
         revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId }),
@@ -351,3 +360,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     send,
   };
 }
+
+export default {
+  inject: ['miniSelection', 'miniSessions', 'miniWorkspaces'],
+  provide: ['miniComposer'],
+  apply(ctx: Context) {
+    ctx.provide('miniComposer', Service.track(createComposerModel(ctx)));
+  },
+};

@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type { ComposerModel } from '@mini-harness/conversation/client';
+import type { ComposerModel } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
 import { ModelPicker } from './model-picker-view.tsx';

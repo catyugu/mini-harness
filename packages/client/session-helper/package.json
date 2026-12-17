@@ -15,7 +15,7 @@
     "react": "19.3.1",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/conversation-view": "workspace:*"
   }
 }

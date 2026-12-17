@@ -1,11 +1,17 @@
+import type {} from '@mini-harness/workspaces/client';
+import type {} from '@mini-harness/ui-layout';
+import { selectedSession } from './current.ts';
+import { syncWorkspaceTabs } from './tabs.ts';
+import type { CurrentSession } from './client.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { SelectionPort, SelectionState } from './client.ts';
 
 const workspaceKey = 'mini-harness-workspace';
 const sessionKey = 'mini-harness-active';
 
-export class Selection implements SelectionPort {
-  private current: Readonly<SelectionState> = {
+class Selection implements SelectionPort {
+  readonly current: CurrentSession;
+  private state: Readonly<SelectionState> = {
     workspaceId: localStorage.getItem(workspaceKey) ?? undefined,
     sessionId: undefined,
   };
@@ -18,36 +24,37 @@ export class Selection implements SelectionPort {
     const available = sessions.getSnapshot().filter(({ workspaceId }) => this.hasWorkspace(workspaceId));
     const initial =
       available.find(({ id }) => id === remembered) ??
-      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === this.current.workspaceId) ??
+      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === this.state.workspaceId) ??
       available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === null);
     if (initial) this.set(initial.workspaceId ?? undefined, initial.id);
     else sessionStorage.removeItem(sessionKey);
 
     ctx.effect(() => sessions.subscribe(this.reconcile));
     ctx.effect(() => workspaces.subscribe(this.reconcile));
+    this.current = selectedSession(ctx, this);
   }
 
-  getSnapshot = () => this.current;
+  getSnapshot = () => this.state;
 
   subscribe = (listener: () => void) => this.ctx.on('selection/changed', listener);
 
   get selectedWorkspace() {
-    return this.current.workspaceId;
+    return this.state.workspaceId;
   }
 
   get activeConversation() {
-    return this.current.sessionId;
+    return this.state.sessionId;
   }
 
   scope() {
-    return this.current.workspaceId
-      ? { workspaceId: this.current.workspaceId, sessionId: this.current.sessionId }
+    return this.state.workspaceId
+      ? { workspaceId: this.state.workspaceId, sessionId: this.state.sessionId }
       : undefined;
   }
 
   selectWorkspace(id: string) {
     if (!this.ctx.miniWorkspaces.find(id)) throw new Error('Workspace not found');
-    if (this.current.workspaceId !== id) this.set(id, undefined);
+    if (this.state.workspaceId !== id) this.set(id, undefined);
   }
 
   selectConversation(id: string) {
@@ -59,7 +66,7 @@ export class Selection implements SelectionPort {
   async removeConversations(ids: string[]) {
     const deletion = new Set(ids);
     this.deletions.add(deletion);
-    if (this.current.sessionId && this.isDeleting(this.current.sessionId)) this.clearConversation();
+    if (this.state.sessionId && this.isDeleting(this.state.sessionId)) this.clearConversation();
     try {
       await this.ctx.miniSessions.remove(ids);
     } finally {
@@ -68,7 +75,7 @@ export class Selection implements SelectionPort {
   }
 
   clearConversation() {
-    this.set(this.current.workspaceId, undefined, true);
+    this.set(this.state.workspaceId, undefined, true);
   }
 
   private isDeleting(id: string) {
@@ -88,19 +95,18 @@ export class Selection implements SelectionPort {
   }
 
   private reconcile = () => {
-    const active = this.ctx.miniSessions.find(this.current.sessionId);
+    const active = this.ctx.miniSessions.find(this.state.sessionId);
     if (active && this.hasWorkspace(active.workspaceId)) {
       this.set(active.workspaceId ?? undefined, active.id);
     } else {
-      const workspace = this.current.workspaceId && this.ctx.miniWorkspaces.find(this.current.workspaceId);
+      const workspace = this.state.workspaceId && this.ctx.miniWorkspaces.find(this.state.workspaceId);
       this.set(workspace ? workspace.id : this.ctx.miniWorkspaces.getSnapshot()[0]?.id, undefined);
     }
   };
 
   private set(workspace: string | undefined, conversation: string | undefined, forceVisit = false) {
-    if (!forceVisit && workspace === this.current.workspaceId && conversation === this.current.sessionId)
-      return;
-    this.current = { workspaceId: workspace, sessionId: conversation };
+    if (!forceVisit && workspace === this.state.workspaceId && conversation === this.state.sessionId) return;
+    this.state = { workspaceId: workspace, sessionId: conversation };
     if (workspace) localStorage.setItem(workspaceKey, workspace);
     else localStorage.removeItem(workspaceKey);
     if (conversation) sessionStorage.setItem(sessionKey, conversation);
@@ -108,3 +114,12 @@ export class Selection implements SelectionPort {
     void this.ctx.parallel('selection/changed').catch((error) => this.ctx.logger.error(error));
   }
 }
+
+export default {
+  inject: ['miniSessions', 'miniWorkspaces'],
+  provide: ['miniSelection'],
+  apply(ctx: Context) {
+    ctx.provide('miniSelection', new Selection(ctx));
+    ctx.inject(['miniTabs'], syncWorkspaceTabs);
+  },
+};

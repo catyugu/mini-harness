@@ -19,7 +19,6 @@
   },
   "dependencies": {
     "react": "19.3.1",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
@@ -27,6 +26,7 @@
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/image-format": "workspace:*",
     "@mini-harness/record-presentation": "workspace:*",
-    "@mini-harness/tool-display": "workspace:*"
+    "@mini-harness/tool-display": "workspace:*",
+    "@mini-harness/conversation-view": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import type { RecordViewProps } from '@mini-harness/conversation/client';
+import type { RecordViewProps } from '@mini-harness/conversation-view/client';
 import type { PropsLocale } from '@mini-harness/ui-slots';
 import css from './style.module.css';
 import { DisclosureRow } from '@mini-harness/ui-primitives';

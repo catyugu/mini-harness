@@ -1,12 +1,5 @@
-import type { RunInfo } from '@mini-harness/conversation-stream';
 import type { Context } from '@mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime';
-
-export function terminalResult(run?: Pick<RunInfo, 'id' | 'state'>): string | undefined {
-  return run && (run.state === 'completed' || run.state === 'failed' || run.state === 'interrupted')
-    ? run.id
-    : undefined;
-}
 
 /** Browser-local acknowledgement of a result identity, independent of its live run state. */
 export function createReceipts(ctx: Context) {

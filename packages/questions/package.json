@@ -15,7 +15,6 @@
     "./icon": "./icon.svg"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
@@ -34,6 +33,7 @@
     "@mini-harness/session-event": "workspace:*",
     "@mini-harness/session-transcript": "workspace:*",
     "@mini-harness/tool-journal": "workspace:*",
-    "@mini-harness/conversation-stream": "workspace:*"
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/client-sessions": "workspace:*"
   }
 }

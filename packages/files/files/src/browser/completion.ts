@@ -1,5 +1,5 @@
 import { wait } from '@mini-harness/transport/client';
-import type { Suggestion } from '@mini-harness/conversation/client';
+import type { Suggestion } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
 import { readDirectory } from './data.ts';
 

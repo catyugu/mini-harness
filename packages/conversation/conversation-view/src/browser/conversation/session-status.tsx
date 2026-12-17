@@ -1,6 +1,6 @@
 import css from '../style.module.css';
 import { useEffect, useState } from 'react';
-import type { SessionState } from '../client.ts';
+import type { SessionState } from '@mini-harness/client-sessions/client';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 
 function statusLabel(

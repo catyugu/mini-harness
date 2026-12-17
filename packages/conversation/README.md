@@ -31,3 +31,7 @@ Conversation decides when accepted input reaches a Run. Its neighboring plugins 
 | `run-hooks`                                        | Scoped input, tool-result and model-message transforms.                          |
 | `tool-display`                                     | Select and invoke a scoped tool presentation provider.                           |
 | `live-record`                                      | Validate and bind a live display to the producer identity.                       |
+| `client-sessions`                                  | Retains individual session mirrors, including a session not selected in the UI.  |
+| `session-selection`                                | Owns the active workspace, conversation and selection lifetime.                  |
+| `conversation-composer`                            | Owns editing, drafts, completions, and input submission.                         |
+| `conversation-view`                                | Independent browser conversation page, timeline and UI extension slots.          |

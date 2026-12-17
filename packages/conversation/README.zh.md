@@ -31,3 +31,7 @@
 | `run-hooks`                                           | 按作用域转换输入、工具结果与模型消息。               |
 | `tool-display`                                        | 选择并调用对应作用域的工具展示提供者。               |
 | `live-record`                                         | 验证实时展示内容并绑定到产生记录的身份。             |
+| `client-sessions`                                     | 持有各会话独立的镜像，包括界面未选中的会话。         |
+| `session-selection`                                   | 持有当前工作区、会话选择及其访问生命周期。           |
+| `conversation-composer`                               | 持有编辑状态、草稿、补全和输入提交逻辑。             |
+| `conversation-view`                                   | 独立的浏览器会话页面、时间线和界面扩展插槽。         |

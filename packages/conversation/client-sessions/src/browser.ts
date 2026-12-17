@@ -3,13 +3,13 @@ import { sessionEndpoints } from '@mini-harness/session-http/shared';
 import { conversationEndpoints } from '@mini-harness/conversation-http/shared';
 import type { Context } from '@mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation-stream';
-import type { ClientSessions } from '../client.ts';
+import type { ClientSessions } from './client.ts';
 import { createSession } from './model.ts';
-import { selectedSession } from './current.ts';
-import { createReceipts, terminalResult } from './receipts.ts';
+import { createReceipts } from './receipts.ts';
+import { terminalResult } from '@mini-harness/conversation-stream';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 
-export async function setupSessionData(ctx: Context) {
+async function setupSessionData(ctx: Context) {
   const byRecent = (a: SessionSummary, b: SessionSummary) => b.updatedAt.localeCompare(a.updatedAt);
   const sessions = new RemoteStore(
     ctx.fiber.signal,
@@ -58,7 +58,6 @@ export async function setupSessionData(ctx: Context) {
   sessions.subscribe(() => {
     for (const id of models.keys()) if (!service.find(id)) release(id);
   }, ctx.fiber.signal);
-  const selection = selectedSession(ctx);
   const receipts = createReceipts(ctx);
   const absent = { getSnapshot: () => undefined, subscribe: () => () => {} };
   const service: ClientSessions = {
@@ -66,7 +65,6 @@ export async function setupSessionData(ctx: Context) {
     markViewed(id, result) {
       if (terminalResult(models.get(id)?.model.getSnapshot().data?.run) === result) receipts.mark(id, result);
     },
-    current: selection.current,
     getSnapshot: sessions.getSnapshot,
     acquire(id, consumer) {
       consumer.throwIfAborted();
@@ -133,5 +131,6 @@ export async function setupSessionData(ctx: Context) {
     },
   };
   ctx.provide('miniSessions', service);
-  return selection.start;
 }
+
+export default { inject: ['miniProjections'], provide: ['miniSessions'], apply: setupSessionData };

@@ -2,7 +2,8 @@ import { isRunning, type InboxEntry, type RunHistoryEntry } from '@mini-harness/
 import { type LiveRecord } from '@mini-harness/record-presentation';
 import { assistantTextParts, deliveredAnswer } from '@mini-harness/transcript-view';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
-import type { MessageFooterTarget, RecordPlacement, SessionState } from '../client.ts';
+import type { MessageFooterTarget, RecordPlacement } from '../../client.ts';
+import type { SessionState } from '@mini-harness/client-sessions/client';
 
 export function hasContent(entry: RunHistoryEntry) {
   if (entry.type === 'continuation') return false;

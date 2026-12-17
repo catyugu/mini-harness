@@ -3,10 +3,6 @@
     "@catyugu/mini-harness/conversation": {
       "title": "Conversation execution",
       "description": "Coordinate conversation runs and queued input."
-    },
-    "conversation": {
-      "title": "Conversation",
-      "description": "Display the selected conversation and its controls"
     }
   }
 }

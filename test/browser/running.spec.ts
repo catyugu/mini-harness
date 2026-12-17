@@ -93,7 +93,7 @@ test('live Markdown survives reconnection and history remounting, then finalizes
 import { jsx } from 'react/jsx-runtime';
 export const inject = ['miniSessions', 'miniSelection', 'miniSlots', 'locale'];
 export function apply(ctx) {
-  const current = ctx.miniSessions.current;
+  const current = ctx.miniSelection.current;
   let retained;
   const retention = new AbortController();
   window.addEventListener('release-retained-session', () => retention.abort(), { once: true, signal: ctx.fiber.signal });

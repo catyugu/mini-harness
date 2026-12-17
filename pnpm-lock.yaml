@@ -66,9 +66,6 @@ importers:
       '@mini-harness/content-digest':
         specifier: workspace:*
         version: link:packages/platform/content-digest
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:packages/conversation/conversation
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:packages/conversation/conversation-stream
@@ -348,9 +345,6 @@ importers:
 
   packages/auto-continue:
     dependencies:
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../conversation/conversation
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation/conversation-stream
@@ -369,6 +363,9 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session/session-log
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../conversation/session-selection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../conversation/session-transcript
@@ -414,6 +411,9 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session/session-log
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../conversation/session-selection
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -501,9 +501,9 @@ importers:
 
   packages/client/session-helper:
     dependencies:
-      '@mini-harness/conversation':
+      '@mini-harness/conversation-view':
         specifier: workspace:*
-        version: link:../../conversation/conversation
+        version: link:../../conversation/conversation-view
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -594,6 +594,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation/conversation
+      '@mini-harness/conversation-composer':
+        specifier: workspace:*
+        version: link:../conversation/conversation-composer
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
@@ -663,9 +666,9 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:../../agent/agent
-      '@mini-harness/conversation':
+      '@mini-harness/conversation-view':
         specifier: workspace:*
-        version: link:../conversation
+        version: link:../conversation-view
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -727,14 +730,41 @@ importers:
         specifier: workspace:*
         version: link:../tool-display
 
+  packages/conversation/client-sessions:
+    dependencies:
+      '@mini-harness/conversation-http':
+        specifier: workspace:*
+        version: link:../conversation-http
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../conversation-stream
+      '@mini-harness/conversation-submission':
+        specifier: workspace:*
+        version: link:../conversation-submission
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../../session/session-data
+      '@mini-harness/session-http':
+        specifier: workspace:*
+        version: link:../../session/session-http
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+
   packages/conversation/conversation:
     dependencies:
       '@mini-harness/abort-wait':
         specifier: workspace:*
         version: link:../../platform/abort-wait
-      '@mini-harness/conversation-http':
-        specifier: workspace:*
-        version: link:../conversation-http
       '@mini-harness/conversation-inbox':
         specifier: workspace:*
         version: link:../conversation-inbox
@@ -759,9 +789,6 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-      '@mini-harness/localized-text':
-        specifier: workspace:*
-        version: link:../../platform/localized-text
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
@@ -777,18 +804,12 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
-      '@mini-harness/session-data':
-        specifier: workspace:*
-        version: link:../../session/session-data
       '@mini-harness/session-event':
         specifier: workspace:*
         version: link:../session-event
       '@mini-harness/session-event-delivery':
         specifier: workspace:*
         version: link:../session-event-delivery
-      '@mini-harness/session-http':
-        specifier: workspace:*
-        version: link:../../session/session-http
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
@@ -816,27 +837,6 @@ importers:
       '@mini-harness/transcript-view':
         specifier: workspace:*
         version: link:../transcript-view
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-layout':
-        specifier: workspace:*
-        version: link:../../client/ui-layout
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../../client/ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../../client/ui-slots
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
     devDependencies:
       '@mini-harness/model-audit':
         specifier: workspace:*
@@ -853,6 +853,39 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+
+  packages/conversation/conversation-composer:
+    dependencies:
+      '@mini-harness/client-sessions':
+        specifier: workspace:*
+        version: link:../client-sessions
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../conversation-stream
+      '@mini-harness/conversation-submission':
+        specifier: workspace:*
+        version: link:../conversation-submission
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/localized-text':
+        specifier: workspace:*
+        version: link:../../platform/localized-text
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../session-selection
+      '@mini-harness/transcript-view':
+        specifier: workspace:*
+        version: link:../transcript-view
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
 
   packages/conversation/conversation-http:
     dependencies:
@@ -985,6 +1018,51 @@ importers:
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
+
+  packages/conversation/conversation-view:
+    dependencies:
+      '@mini-harness/client-sessions':
+        specifier: workspace:*
+        version: link:../client-sessions
+      '@mini-harness/conversation-composer':
+        specifier: workspace:*
+        version: link:../conversation-composer
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../conversation-stream
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../input
+      '@mini-harness/record-presentation':
+        specifier: workspace:*
+        version: link:../../session/record-presentation
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../../session/session-data
+      '@mini-harness/transcript-view':
+        specifier: workspace:*
+        version: link:../transcript-view
+      '@mini-harness/ui-layout':
+        specifier: workspace:*
+        version: link:../../client/ui-layout
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/conversation/input:
     dependencies:
@@ -1201,6 +1279,24 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+
+  packages/conversation/session-selection:
+    dependencies:
+      '@mini-harness/client-sessions':
+        specifier: workspace:*
+        version: link:../client-sessions
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/ui-layout':
+        specifier: workspace:*
+        version: link:../../client/ui-layout
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
 
   packages/conversation/session-transcript:
     dependencies:
@@ -1428,9 +1524,9 @@ importers:
 
   packages/files/files:
     dependencies:
-      '@mini-harness/conversation':
+      '@mini-harness/conversation-composer':
         specifier: workspace:*
-        version: link:../../conversation/conversation
+        version: link:../../conversation/conversation-composer
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -1581,9 +1677,9 @@ importers:
 
   packages/model/models:
     dependencies:
-      '@mini-harness/conversation':
+      '@mini-harness/conversation-composer':
         specifier: workspace:*
-        version: link:../../conversation/conversation
+        version: link:../../conversation/conversation-composer
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -1824,9 +1920,9 @@ importers:
 
   packages/questions:
     dependencies:
-      '@mini-harness/conversation':
+      '@mini-harness/client-sessions':
         specifier: workspace:*
-        version: link:../conversation/conversation
+        version: link:../conversation/client-sessions
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation/conversation-stream
@@ -2146,9 +2242,9 @@ importers:
 
   packages/subagents:
     dependencies:
-      '@mini-harness/conversation':
+      '@mini-harness/client-sessions':
         specifier: workspace:*
-        version: link:../conversation/conversation
+        version: link:../conversation/client-sessions
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation/conversation-stream
@@ -2173,6 +2269,9 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session/session-log
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../conversation/session-selection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../conversation/session-transcript
@@ -2264,9 +2363,9 @@ importers:
 
   packages/system/terminal/approval:
     dependencies:
-      '@mini-harness/conversation':
+      '@mini-harness/conversation-composer':
         specifier: workspace:*
-        version: link:../../../conversation/conversation
+        version: link:../../../conversation/conversation-composer
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../../vendor/cordis
@@ -2315,9 +2414,9 @@ importers:
 
   packages/tool-presentation:
     dependencies:
-      '@mini-harness/conversation':
+      '@mini-harness/conversation-view':
         specifier: workspace:*
-        version: link:../conversation/conversation
+        version: link:../conversation/conversation-view
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis

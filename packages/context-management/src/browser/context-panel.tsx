@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import type { ComposerCommand } from '@mini-harness/conversation/client';
+import type { ComposerCommand } from '@mini-harness/conversation-composer/client';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/client';
@@ -264,7 +264,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const compactConversation = async () => {
     const sessionId = selection.getSnapshot().sessionId;
     if (!sessionId) throw new Error(t('openCompact'));
-    const visit = ctx.miniSessions.current.signal;
+    const visit = ctx.miniSelection.current.signal;
     const { outcome } = await remote.compact({ id: sessionId }, visit);
     if (visit.aborted) return;
     if (outcome !== 'compacted')

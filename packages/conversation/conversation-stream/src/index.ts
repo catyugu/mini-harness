@@ -338,3 +338,14 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
       return next;
   }
 }
+
+export function terminalResult(run?: Pick<RunInfo, 'id' | 'state'>): string | undefined {
+  return run && (run.state === 'completed' || run.state === 'failed' || run.state === 'interrupted')
+    ? run.id
+    : undefined;
+}
+
+export function hasPluginTask(data: Readonly<SessionSnapshot> | undefined) {
+  const task = data?.summary.task;
+  return Boolean(task && task.id !== data?.run?.id);
+}

@@ -3,7 +3,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
 import { promptState } from './prompt-editor.ts';
 import { EditorView } from '@codemirror/view';
-import type { Suggestion } from '../client.ts';
+import type { Suggestion } from '@mini-harness/conversation-composer/client';
 
 type Candidate = Suggestion & { name: string; section: string };
 
@@ -46,7 +46,7 @@ export function createComposer(
     state: state.create(model.getSnapshot().text, model.cursor()),
   });
   const prompt = editor.contentDOM;
-  let visit = ctx.miniSessions.current.signal;
+  let visit = ctx.miniSelection.current.signal;
   const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
   type Token = { start: number; end: number; query: string; kind: string };
@@ -113,8 +113,8 @@ export function createComposer(
     const value = model.getSnapshot().text;
     const before = text();
     const cursor = Math.min(model.cursor(), value.length);
-    if (visit !== ctx.miniSessions.current.signal) {
-      visit = ctx.miniSessions.current.signal;
+    if (visit !== ctx.miniSelection.current.signal) {
+      visit = ctx.miniSelection.current.signal;
       hide();
       editor.setState(state.create(value, cursor));
     } else if (before !== value) {

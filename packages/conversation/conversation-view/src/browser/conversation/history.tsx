@@ -15,12 +15,12 @@ import {
   ReferenceChip,
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
-import type { SessionState } from '../client.ts';
-import type { MessageFooterTarget } from '../client.ts';
+import type { SessionState } from '@mini-harness/client-sessions/client';
+import type { MessageFooterTarget } from '../../client.ts';
 import type { RenderSlot, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
-import { terminalResult } from '../session-data/receipts.ts';
+import { terminalResult } from '@mini-harness/conversation-stream';
 import { createTimeline, recordIdentity, type ExecutionPart, type TurnPart } from './timeline.ts';
 
 interface Visit {

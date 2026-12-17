@@ -8,6 +8,6 @@ The browser-only `session-helper` Entry contributes to `conversation.message-foo
 - **Edit message** restores a persisted user message and its original uploads into a draft. Submission sends the complete edited attachment list plus `sourceEntryId` and `expectedLeafId`. A stale leaf is a conflict. A successful edit creates another branch without overwriting the old one.
 - **Fork conversation here** copies history through a complete assistant turn into a new root conversation, retaining access to the included attachments.
 
-Use `@catyugu/mini-harness/conversation/client` to contribute actions. Keep commands in the controller and pass translated labels and callbacks to views. Revocation ends the action's view lifetime, not ownership of an existing composer draft.
+Use `@catyugu/mini-harness/conversation-view/client` to contribute actions. Keep commands in the controller and pass translated labels and callbacks to views. Revocation ends the action's view lifetime, not ownership of an existing composer draft.
 
 [Session export](../../session/session-export/README.md) is an independently activated Host plugin.

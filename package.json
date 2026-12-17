@@ -51,7 +51,6 @@
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugins": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/tool-presentation": "workspace:*",

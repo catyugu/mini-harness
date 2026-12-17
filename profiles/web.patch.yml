@@ -21,6 +21,12 @@
       name: '@catyugu/mini-harness/session-export'
     - id: conversation-services
       name: '@catyugu/mini-harness/conversation-http'
+    - id: session-selection
+      name: '@catyugu/mini-harness/session-selection/frontend/browser'
+      runtime: browser
+    - id: conversation-composer
+      name: '@catyugu/mini-harness/conversation-composer/frontend/browser'
+      runtime: browser
     - id: tool-policy-web
       name: '@catyugu/mini-harness/tool-policy/web'
     - id: ui-tool-policy
@@ -73,7 +79,7 @@
     - id: git-diff
       name: '@catyugu/mini-harness/git-diff/host'
     - id: conversation
-      name: '@catyugu/mini-harness/conversation/frontend/browser'
+      name: '@catyugu/mini-harness/conversation-view/frontend/browser'
       runtime: browser
     - id: sending-mode
       name: '@catyugu/mini-harness/sending-mode/host'

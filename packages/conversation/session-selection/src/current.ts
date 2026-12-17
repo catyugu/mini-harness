@@ -1,9 +1,10 @@
 import type { Context } from '@mini-harness/cordis';
-import type { ClientSession, CurrentSession } from '../client.ts';
+import type { ClientSession } from '@mini-harness/client-sessions/client';
+import type { CurrentSession, SelectionPort } from './client.ts';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
 /** One visit binding shared by the default view and feature plugins. */
-export function selectedSession(ctx: Context) {
+export function selectedSession(ctx: Context, selection: SelectionPort) {
   let session: ClientSession | undefined;
   let lifetime = new AbortController();
   let unsubscribe: (() => void) | undefined;
@@ -25,7 +26,7 @@ export function selectedSession(ctx: Context) {
     unsubscribe?.();
     lifetime.abort();
     lifetime = new AbortController();
-    const id = ctx.miniSelection.activeConversation;
+    const id = selection.activeConversation;
     session = id
       ? ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, lifetime.signal]))
       : undefined;
@@ -37,11 +38,7 @@ export function selectedSession(ctx: Context) {
     unsubscribe?.();
     lifetime.abort();
   });
-  return {
-    current,
-    start() {
-      ctx.on('selection/changed', select);
-      select();
-    },
-  };
+  ctx.on('selection/changed', select);
+  select();
+  return current;
 }

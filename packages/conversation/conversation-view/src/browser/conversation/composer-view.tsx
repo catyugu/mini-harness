@@ -17,7 +17,7 @@ import type {
 } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
-import { hasPluginTask } from './composer-model.ts';
+import { hasPluginTask } from '@mini-harness/conversation-stream';
 
 function SuggestionList({
   state: { entries, selected, emptyText, error },
@@ -98,7 +98,7 @@ function SuggestionList({
 
 export function registerComposer(ctx: Context) {
   const { miniComposer: model, miniSelection: selection } = ctx;
-  const current = ctx.miniSessions.current;
+  const current = ctx.miniSelection.current;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   const slots = ctx.miniSlots;

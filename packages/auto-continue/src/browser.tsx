@@ -1,7 +1,7 @@
 import type {} from '@mini-harness/settings/client';
 import { useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import type { SelectionPort } from '@mini-harness/conversation/client';
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { Button, Menu, ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
 import {
   clientConfig,

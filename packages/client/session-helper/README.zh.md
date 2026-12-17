@@ -8,6 +8,6 @@
 - **编辑消息**把已持久化的用户消息和原上传文件恢复到草稿。提交时发送编辑后的完整附件列表、`sourceEntryId` 和 `expectedLeafId`。叶节点已变化会引发冲突。编辑成功会创建另一条分支，不覆盖原分支。
 - **从此处分支对话**将截至助手完整一轮回复的历史复制为新的根对话，并保留对其中附件的访问。
 
-通过 `@catyugu/mini-harness/conversation/client` 添加操作。命令留在控制器内，视图只接收翻译后的标签和回调。撤销注册会结束操作的视图生命周期，但已有草稿仍归输入框管理。
+通过 `@catyugu/mini-harness/conversation-view/client` 添加操作。命令留在控制器内，视图只接收翻译后的标签和回调。撤销注册会结束操作的视图生命周期，但已有草稿仍归输入框管理。
 
 [会话导出](../../session/session-export/README.zh.md)是独立激活的 Host 插件。

@@ -42,3 +42,7 @@ export interface BranchSelectionInput {
   leafId: string | null;
   expectedLeafId: string | null;
 }
+
+export type DraftSubmission = Omit<RunSubmission, 'target' | 'compose' | 'fingerprint'> & {
+  references?: Record<string, string>;
+};
