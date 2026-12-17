@@ -138,8 +138,8 @@ test('a complete initial snapshot publishes once and a fork inherits only its br
   t.mock.method(
     persistence,
     'create',
-    (input: SessionSnapshotInput) => {
-      assert.ok(publish(input));
+    async (input: SessionSnapshotInput) => {
+      assert.ok(await publish(input));
       throw new SessionCommitError('Publication uncertain');
     },
     { times: 1 },

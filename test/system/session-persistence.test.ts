@@ -330,7 +330,7 @@ test(
     assert.equal(storage.stat(id), undefined);
     assert.equal(storage.stat(added), undefined);
     const input = { record: previous.record, owner: undefined, entries: [] };
-    assert.throws(() => storage.create(input), { code: 'conflict' });
+    await assert.rejects(storage.create(input), { code: 'conflict' });
     await storage.recover(async () => assert.fail('Peer still owns cleanup'));
     sessions.rename(owner, 'Still writable');
     peer.kill('SIGKILL');
@@ -378,6 +378,16 @@ test(
     assert.equal(records.historyPosition(local.id)?.sequence, 1);
     assert.deepEqual(await records.delete([owner]), [owner, child]);
     assert.deepEqual(records.list(), [local]);
-    assert.ok(runtime.ctx.harnessSessionPersistence.create(input));
+    // A separate catalog publisher may hold the lease during a durable flush.
+    const restored = runtime.ctx.harnessSessionPersistence;
+    let publication: ReturnType<typeof restored.create>;
+    {
+      using held = tryLease(join(paths.home, 'sessions.json.lock'));
+      assert.ok(held);
+      publication = restored.create(input);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(restored.stat(id), undefined);
+    }
+    assert.ok(await publication);
   },
 );

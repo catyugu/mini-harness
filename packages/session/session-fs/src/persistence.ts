@@ -56,7 +56,7 @@ export class SessionFS implements SessionPersistence {
     }
   }
 
-  create({ record, owner, entries, source }: SessionSnapshotInput): SessionSnapshot | undefined {
+  async create({ record, owner, entries, source }: SessionSnapshotInput) {
     validateSession(record);
     const { id, workspaceId } = record;
     using lease = this.hold([id]);
@@ -74,7 +74,7 @@ export class SessionFS implements SessionPersistence {
       return snapshot;
     };
     const staged = entries.length;
-    const created = this.directory.update((state) => {
+    const created = await this.directory.publish((state) => {
       if (state.published.has(id)) return;
       if (state.unpublished.has(id) || nativeFile(this.paths.home, record))
         throw new DomainError('conflict', 'Conversation storage already exists');
@@ -86,7 +86,7 @@ export class SessionFS implements SessionPersistence {
     const file = nativeFile(this.paths.home, record, true)!;
     writeFileSync(file, exportHistory(record, entries), { flag: 'wx', mode: 0o600, flush: true });
     syncDirectory(dirname(file));
-    return this.directory.update(publish);
+    return await this.directory.publish(publish);
   }
 
   rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot {
@@ -156,7 +156,7 @@ export class SessionFS implements SessionPersistence {
       }
       this.histories.delete(record.id);
     }
-    this.directory.update(({ unpublished }) => {
+    return this.directory.publish(({ unpublished }) => {
       for (const { id } of records)
         if (!unpublished.delete(id)) throw new Error('Missing unpublished conversation');
       return true;
@@ -168,7 +168,7 @@ export class SessionFS implements SessionPersistence {
     const ids = new Set(sessions.map(({ record }) => record.id));
     using lease = this.hold([...ids]);
     if (!lease) throw new DomainError('conflict', 'A conversation is open for writing in another instance');
-    const records = this.directory.update((state) => {
+    const records = await this.directory.publish((state) => {
       for (const { record } of state.published.values())
         if (record.ownerId && ids.has(record.ownerId) && !ids.has(record.id))
           throw new DomainError('conflict', 'The conversation tree changed before deletion');
@@ -182,19 +182,19 @@ export class SessionFS implements SessionPersistence {
       });
     });
     await forget([...ids]);
-    this.reclaim(records);
+    await this.reclaim(records);
   }
 
   async recover(forget: Forget) {
-    const batch = this.directory.read(({ unpublished }) => {
-      if (!unpublished.size) return;
-      const ids = [...unpublished.keys()];
-      const lease = this.hold(ids);
-      if (lease) return { lease, ids, records: [...unpublished.values()] };
-    });
-    if (!batch) return;
-    using _lease = batch.lease;
-    await forget(batch.ids);
-    this.reclaim(batch.records);
+    const ids = [...this.directory.pending.keys()];
+    if (!ids.length) return;
+    using lease = this.hold(ids);
+    if (!lease) return;
+    // Another Host may have finished cleanup before we claimed the IDs.
+    const pending = this.directory.pending;
+    const records = ids.flatMap((id) => pending.get(id) ?? []);
+    if (!records.length) return;
+    await forget(records.map(({ id }) => id));
+    await this.reclaim(records);
   }
 }

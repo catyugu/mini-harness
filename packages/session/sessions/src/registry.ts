@@ -348,7 +348,7 @@ export class SessionRegistry implements Sessions {
         using _workspace = session.workspaceId
           ? this.workspaceService()!.retain(session.workspaceId)
           : undefined;
-        saved = this.persistence.create({
+        saved = await this.persistence.create({
           record: session,
           owner,
           entries: history.entries(),
