@@ -35,3 +35,5 @@ Conversation decides when accepted input reaches a Run. Its neighboring plugins 
 | `session-selection`                                | Owns the active workspace, conversation and selection lifetime.                  |
 | `conversation-composer`                            | Owns editing, drafts, completions, and input submission.                         |
 | `conversation-view`                                | Independent browser conversation page, timeline and UI extension slots.          |
+
+The [default title provider](default-conversation-title/README.md) and [AI title provider](conversation-title/README.md) read the same original user input through the [title source](conversation-title-source/README.md).

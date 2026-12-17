@@ -8,7 +8,7 @@ import {
   installedAddress,
   resolveImports,
   workspacePackages,
-} from '@mini-harness/build/assembly';
+} from '@mini-harness/package-assembly';
 
 const workspace = workspacePackages();
 

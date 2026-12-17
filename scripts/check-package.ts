@@ -1,7 +1,7 @@
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { moduleReferences } from '@mini-harness/build/assembly';
+import { moduleReferences } from '@mini-harness/package-assembly';
 import { execFile as exec } from 'node:child_process';
 import {
   access,

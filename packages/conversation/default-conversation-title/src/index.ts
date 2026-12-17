@@ -1,6 +1,6 @@
 import type { DeliveredInput } from '@mini-harness/input/shared';
 import type { Plugin } from '@mini-harness/cordis';
-import { firstInputText } from './input.ts';
+import { firstInputText } from '@mini-harness/conversation-title-source';
 
 const plugin: Plugin.Object = {
   inject: ['harnessSessions'],

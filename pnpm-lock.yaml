@@ -117,6 +117,9 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:packages/platform/operation-error
+      '@mini-harness/package-assembly':
+        specifier: workspace:*
+        version: link:packages/tooling/package-assembly
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:packages/platform/plugin-config
@@ -1249,6 +1252,9 @@ importers:
 
   packages/conversation/conversation-title:
     dependencies:
+      '@mini-harness/conversation-title-source':
+        specifier: workspace:*
+        version: link:../conversation-title-source
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -1258,6 +1264,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
+
+  packages/conversation/conversation-title-source:
+    dependencies:
       '@mini-harness/session-projection':
         specifier: workspace:*
         version: link:../../session/session-projection
@@ -1312,6 +1321,18 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+
+  packages/conversation/default-conversation-title:
+    dependencies:
+      '@mini-harness/conversation-title-source':
+        specifier: workspace:*
+        version: link:../conversation-title-source
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../input
 
   packages/conversation/input:
     dependencies:
@@ -2695,17 +2716,19 @@ importers:
         version: 19.3.1
 
   packages/tooling/build:
-    dependencies:
-      yaml:
-        specifier: 2.8.2
-        version: 2.8.2
     devDependencies:
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
       vite:
         specifier: 7.3.8
         version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
+
+  packages/tooling/package-assembly:
+    dependencies:
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      yaml:
+        specifier: 2.8.2
+        version: 2.8.2
 
   packages/tools:
     dependencies:

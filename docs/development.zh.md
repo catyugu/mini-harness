@@ -33,7 +33,7 @@ pnpm run test:playwright
 
 TypeScript 输出 Node ESM 和声明。组装过程将每个工作区导出投影到单一安装包，并改写导入和模块增补。例如 `@mini-harness/conversation-stream` 变成 `@catyugu/mini-harness/conversation-stream`。解析使用 [Profile](profiles.zh.md) 规定的声明环境，不搜索文件系统。
 
-一次 Vite 构建消费浏览器激活导出和浏览器条件。Web 应用把 HTML 模板作为资源发布，把引导程序作为浏览器模块发布。纯浏览器导出没有 Node 目标。独立插件自行运行 TypeScript 和 Vite 构建。多工作区发行物可以复用 `@catyugu/mini-harness/build/assembly`。参见[打包](plugins.zh.md)。
+一次 Vite 构建消费浏览器激活导出和浏览器条件。Web 应用把 HTML 模板作为资源发布，把引导程序作为浏览器模块发布。纯浏览器导出没有 Node 目标。独立插件自行运行 TypeScript 和 Vite 构建。多工作区发行物可以复用 `@catyugu/mini-harness/package-assembly`。参见[打包](plugins.zh.md)。
 
 最终清单写入后，组装过程在 `dist/docs/reference/` 索引公开声明和配对文档。不要提交生成的导航。`npm pack ./dist` 创建普通发行包。验证会将该包安装到独立使用方，并与另一份移动模块、声明及浏览器资源且只改写清单的安装比较导航。重定位安装还会以本地模型夹具运行 Web 和 Headless。示例套件额外构建、打包、安装、调用并卸载四个[示例工程](../examples/README.zh.md)；普通 Node 和浏览器套件不执行此流程。
 

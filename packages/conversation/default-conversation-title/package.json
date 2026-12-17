@@ -1,0 +1,16 @@
+{
+  "name": "@mini-harness/default-conversation-title",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/conversation-title-source": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/input": "workspace:*"
+  }
+}

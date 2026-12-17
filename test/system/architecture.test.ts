@@ -10,7 +10,7 @@ import {
   readManifest,
   workspaceExport,
   workspacePackages,
-} from '@mini-harness/build/assembly';
+} from '@mini-harness/package-assembly';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const packages = join(root, 'packages');

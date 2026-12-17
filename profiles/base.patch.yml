@@ -52,7 +52,7 @@
     - id: agent-reasoning
       name: '@catyugu/mini-harness/agent-reasoning'
     - id: default-conversation-title
-      name: '@catyugu/mini-harness/conversation-title/default-conversation-title'
+      name: '@catyugu/mini-harness/default-conversation-title'
     - id: conversation-title
       name: '@catyugu/mini-harness/conversation-title'
     - id: recent-model

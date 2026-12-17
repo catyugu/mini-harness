@@ -4,15 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./assembly": "./src/assembly.ts",
-    "./tsconfig.json": "./tsconfig.json"
+    ".": "./src/index.ts"
   },
   "devDependencies": {
-    "vite": "7.3.8",
-    "typescript": "5.9.3"
-  },
-  "dependencies": {
-    "yaml": "2.8.2"
+    "vite": "7.3.8"
   }
 }

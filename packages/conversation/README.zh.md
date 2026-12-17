@@ -35,3 +35,5 @@
 | `session-selection`                                   | 持有当前工作区、会话选择及其访问生命周期。           |
 | `conversation-composer`                               | 持有编辑状态、草稿、补全和输入提交逻辑。             |
 | `conversation-view`                                   | 独立的浏览器会话页面、时间线和界面扩展插槽。         |
+
+标题由[默认提供方](default-conversation-title/README.zh.md)或 [AI 提供方](conversation-title/README.zh.md)设置；两者从[标题来源](conversation-title-source/README.zh.md)查找同一条原始用户输入。
