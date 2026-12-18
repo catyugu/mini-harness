@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -19,14 +19,11 @@ const vendor = join(root, 'vendor') + sep;
 const prefix = '@mini-harness/';
 const workspace = workspacePackages(root);
 const features = [...workspace.values()].filter(({ directory }) => directory.startsWith('packages/'));
-function sources(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const { name } = entry;
-    const path = join(directory, name);
-    if (entry.isDirectory()) return name === 'node_modules' ? [] : sources(path);
-    return /\.tsx?$/.test(name) ? [path] : [];
-  });
-}
+const sources = (directory: string) =>
+  globSync('**/*.{ts,tsx}', {
+    cwd: directory,
+    exclude: ['**/node_modules', '**/node_modules/**'],
+  }).map((file) => join(directory, file));
 
 function checkCycles(graph: Map<string, Set<string>>) {
   const visiting = new Set<string>();
