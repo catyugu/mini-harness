@@ -1,5 +1,5 @@
 import { defineProperty, type Awaitable, type Promisify } from '@mini-harness/cosmokit'
-import { Context } from './context.ts'
+import { Context } from './index.ts'
 import { Fiber, FiberState, resolveConfig } from './fiber.ts'
 import { DisposableList, symbols } from './utils.ts'
 
@@ -30,7 +30,7 @@ export type ThisType<F> = F extends (this: infer T, ...args: any) => any ? T : n
  */
 export type DispatchMode = 'emit' | 'parallel' | 'serial' | 'bail' | 'waterfall'
 
-declare module './context.ts' {
+declare module './index.ts' {
   export interface Context {
     /* eslint-disable max-len */
     /**
