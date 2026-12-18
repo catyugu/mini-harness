@@ -5,8 +5,8 @@
   "type": "module",
   "exports": {
     ".": {
-      "browser": "./src/context.ts",
-      "default": "./src/context.ts"
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
     }
   },
   "dependencies": {
