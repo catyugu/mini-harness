@@ -45,18 +45,13 @@ type RecordUpdate = Extract<StreamEvent, { type: 'record-update' }>;
 
 /** Shared by the live snapshot owner and its browser replica. Upserts preserve record order. */
 function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): LiveRecord[] {
+  if (event.operation === 'remove') return records.filter((record) => record.id !== event.id);
   const id = event.operation === 'set' ? event.record.id : event.id;
   const index = records.findIndex((record) => record.id === id);
-  if (event.operation === 'remove') return records.filter((record) => record.id !== id);
   const next = [...records];
   if (event.operation === 'set') {
-    const previous = next[index];
-    const streams = previous?.streams;
-    next.splice(
-      index < 0 ? next.length : index,
-      index < 0 ? 0 : 1,
-      streams ? { ...event.record, streams } : event.record,
-    );
+    const streams = records[index]?.streams;
+    next[index < 0 ? next.length : index] = streams ? { ...event.record, streams } : event.record;
   } else {
     const record = next[index];
     if (!record) throw new Error('Record has not been opened: ' + id);
