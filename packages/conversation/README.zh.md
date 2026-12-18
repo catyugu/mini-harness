@@ -12,7 +12,6 @@
 | [conversation-title](conversation-title/README.zh.md) | 提供确定性标题，也可让模型生成标题。                 |
 | `session-transcript`                                  | 读写会话消息记录。                                   |
 | `conversation-stream`                                 | 会话流的协议与增量状态。                             |
-| `transcript-view`                                     | 与客户端无关的消息和历史展示。                       |
 | `run-execution`                                       | 可替换的 Run 执行端口及其输入。                      |
 | `conversation-inbox`                                  | 管理排队输入、引导、恢复和重复提交检查。             |
 | `conversation-http`                                   | 会话 HTTP 传输与会话搜索，不持有收件箱。             |

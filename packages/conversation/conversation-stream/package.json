@@ -19,7 +19,6 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/record-presentation": "workspace:*",
     "@mini-harness/session-data": "workspace:*",
-    "@mini-harness/tasks": "workspace:*",
-    "@mini-harness/transcript-view": "workspace:*"
+    "@mini-harness/tasks": "workspace:*"
   }
 }

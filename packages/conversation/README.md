@@ -12,7 +12,6 @@ Conversation decides when accepted input reaches a Run. Its neighboring plugins 
 | [conversation-title](conversation-title/README.md) | Provides a deterministic title and optional model-generated titles.              |
 | `session-transcript`                               | Read and append transcript message records.                                      |
 | `conversation-stream`                              | Wire schema and incremental state of the conversation stream.                    |
-| `transcript-view`                                  | Client-neutral message and history presentation.                                 |
 | `run-execution`                                    | Replaceable Run execution port, including the input it accepts.                  |
 | `conversation-inbox`                               | Own queued inputs, steering, recovery and duplicate delivery checks.             |
 | `conversation-http`                                | Conversation HTTP transport and session search; does not own the Inbox.          |

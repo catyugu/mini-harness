@@ -1,7 +1,7 @@
 import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import type { ViewMessage } from '@mini-harness/transcript-view';
+import type { ViewMessage } from '@mini-harness/conversation-stream';
 import { type LiveRecord } from '@mini-harness/record-presentation';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 import {

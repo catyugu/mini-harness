@@ -1,19 +1,18 @@
-import { ownedRecord } from '@mini-harness/live-record';
 import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/session-log';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/immutable-json';
-import { validateRecordPresentation } from '@mini-harness/session-record-view';
+import { ownedRecord, validateRecordPresentation } from '@mini-harness/session-record-view';
 import type { RecordOwner, RecordPresentation, RecordPublisher } from '@mini-harness/record-presentation';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import {
   applyActivity,
   type SessionActivity,
-  type SessionEvent,
+  type SessionDelta,
   type StreamEvent,
 } from '@mini-harness/conversation-stream';
 
 interface ReplayListener {
-  emit(event: SessionEvent): void;
+  emit(event: SessionDelta): void;
   end(): void;
 }
 
@@ -41,10 +40,10 @@ export class SessionReplay {
   activity() {
     return this.live;
   }
-  private events: { event: SessionEvent; bytes: number }[] = [];
+  private events: { event: SessionDelta; bytes: number }[] = [];
   private bytes = 0;
-  private readonly listeners = new Map<(event: SessionEvent) => void, ReplayListener>();
-  private readonly pending: { event: SessionEvent; listeners: ReplayListener[] }[] = [];
+  private readonly listeners = new Map<(event: SessionDelta) => void, ReplayListener>();
+  private readonly pending: { event: SessionDelta; listeners: ReplayListener[] }[] = [];
   private draining = false;
 
   /** Publication rights are scoped to the current task and the caller's activation. */
@@ -118,7 +117,7 @@ export class SessionReplay {
 
   publish(event: StreamEvent) {
     const activity = applyActivity(this.live, event);
-    const item = { ...event, epoch: this.epoch, sequence: this.sequence + 1 } as SessionEvent;
+    const item: SessionDelta = { ...event, epoch: this.epoch, sequence: this.sequence + 1 };
     const bytes = Buffer.byteLength(JSON.stringify(item));
     freezeJson(activity);
     freezeJson(item);
@@ -156,11 +155,11 @@ export class SessionReplay {
   watch(
     after: number,
     epoch: string | undefined,
-    emit: (event: SessionEvent) => void,
-    snapshot: () => SessionEvent,
+    emit: (event: SessionDelta) => void,
+    snapshot: () => SessionDelta,
     end: () => void,
   ) {
-    let initial: SessionEvent[];
+    let initial: SessionDelta[];
     if (
       epoch !== this.epoch ||
       after > this.sequence ||

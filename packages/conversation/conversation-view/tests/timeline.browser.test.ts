@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SessionSnapshot, InboxEntry } from '@mini-harness/conversation-stream';
-import type { ViewMessage } from '@mini-harness/transcript-view';
+import type { ViewMessage } from '@mini-harness/conversation-stream';
 import { createTimeline } from '../src/browser/conversation/timeline.ts';
 import type { SessionState } from '@mini-harness/client-sessions/client';
 import type { RecordPlacement } from '../src/client.ts';

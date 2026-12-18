@@ -1,3 +1,4 @@
+import { DisplayRecordSchema, LiveRecordSchema } from '@mini-harness/record-presentation/shared';
 import { Type } from 'typebox';
 import { activeTaskStates, taskStates } from '@mini-harness/tasks';
 import { AssistantContentSchema, ResolvedModelOptionsSchema } from '@mini-harness/llm';
@@ -37,22 +38,6 @@ export const RunTerminationSchema = Type.Object({
   cancellationReason: RunInfoSchema.properties.cancellationReason,
   state: Type.Enum(['failed', 'cancelled', 'interrupted']),
 });
-export const DisplayRecordSchema = Type.Object({
-  type: Type.Literal('record'),
-  id: Type.String(),
-  plugin: Type.String(),
-  instanceId: Type.String(),
-  kind: Type.String(),
-  title: Type.String(),
-  content: Type.Optional(Type.Unknown()),
-});
-export const LiveRecordSchema = Type.Object({
-  ...DisplayRecordSchema.properties,
-  activity: Type.Optional(
-    Type.Union([Type.String(), Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) })]),
-  ),
-  streams: Type.Optional(Type.Record(Type.String(), Type.String())),
-});
 const message = {
   type: Type.Literal('message'),
   id: Type.String(),
@@ -73,7 +58,7 @@ export const HistoryEntrySchema = Type.Union([
     ...message,
     role: Type.Literal('assistant'),
     runId: Type.String(),
-    content: AssistantContentSchema,
+    content: Type.Immutable(AssistantContentSchema),
   }),
   Type.Object({ ...DisplayRecordSchema.properties, runId: Type.Optional(Type.String()) }),
   Type.Object({ type: Type.Literal('continuation'), id: Type.String(), runId: Type.String() }),
@@ -111,10 +96,10 @@ export const SessionSnapshotSchema = Type.Object({
   ...status,
   ...RunHistorySchema.properties,
   partial: Type.String(),
-  records: Type.Array(LiveRecordSchema),
+  records: Type.Immutable(Type.Array(Type.Immutable(LiveRecordSchema))),
   inputs: Type.Array(InboxEntrySchema),
 });
-export const SessionEventSchema = Type.Union([
+export const SessionDeltaSchema = Type.Union([
   Type.Object({ ...sequence, type: Type.Literal('assistant-start') }),
   Type.Object({ ...sequence, type: Type.Literal('delta'), text: Type.String() }),
   Type.Object({

@@ -2,7 +2,7 @@ import type { Context } from '@mini-harness/cordis';
 import {
   applySessionEvent,
   isRunning,
-  type SessionEvent,
+  type SessionDelta,
   type SessionSnapshot,
 } from '@mini-harness/conversation-stream';
 import { remoteCall, stream, RemoteError, wait } from '@mini-harness/transport/client';
@@ -44,7 +44,7 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
     { once: true },
   );
 
-  function accept(data: SessionSnapshot, event?: SessionEvent) {
+  function accept(data: SessionSnapshot, event?: SessionDelta) {
     const reset =
       !event ||
       event.type === 'snapshot' ||

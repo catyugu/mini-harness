@@ -4,7 +4,7 @@ import type { SessionHistoryPosition } from '@mini-harness/session-log';
 import type { Sessions } from '@mini-harness/sessions';
 import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
 import { eventDelivery } from '@mini-harness/session-event-delivery';
-import { deliveredAnswer } from '@mini-harness/transcript-view';
+import { deliveredAnswer } from '@mini-harness/conversation-stream';
 import { isRunning, type RunInfo } from '@mini-harness/conversation-stream';
 
 export const runNamespace = 'runs/history';

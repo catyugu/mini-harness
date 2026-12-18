@@ -1,4 +1,4 @@
-import type { ViewMessage } from '@mini-harness/transcript-view';
+import type { ViewMessage } from '@mini-harness/conversation-stream';
 import type { LiveRecord } from '@mini-harness/record-presentation';
 
 export const composerSlot = {

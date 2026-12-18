@@ -174,9 +174,6 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:packages/tools/tools
-      '@mini-harness/transcript-view':
-        specifier: workspace:*
-        version: link:packages/conversation/transcript-view
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:packages/transport
@@ -1061,9 +1058,6 @@ importers:
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../input
-      '@mini-harness/live-record':
-        specifier: workspace:*
-        version: link:../../session/live-record
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
@@ -1112,9 +1106,6 @@ importers:
       '@mini-harness/tool-journal':
         specifier: workspace:*
         version: link:../../tools/tool-journal
-      '@mini-harness/transcript-view':
-        specifier: workspace:*
-        version: link:../transcript-view
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -1161,9 +1152,6 @@ importers:
       '@mini-harness/session-selection':
         specifier: workspace:*
         version: link:../../session/session-selection
-      '@mini-harness/transcript-view':
-        specifier: workspace:*
-        version: link:../transcript-view
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1263,9 +1251,6 @@ importers:
       '@mini-harness/tasks':
         specifier: workspace:*
         version: link:../../tasks
-      '@mini-harness/transcript-view':
-        specifier: workspace:*
-        version: link:../transcript-view
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -1341,9 +1326,6 @@ importers:
       '@mini-harness/session-selection':
         specifier: workspace:*
         version: link:../../session/session-selection
-      '@mini-harness/transcript-view':
-        specifier: workspace:*
-        version: link:../transcript-view
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../../client/ui-layout
@@ -1506,18 +1488,6 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
-
-  packages/conversation/transcript-view:
-    dependencies:
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../input
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../../session/record-presentation
 
   packages/documentation:
     dependencies:
@@ -2502,21 +2472,6 @@ importers:
         specifier: workspace:*
         version: link:../../client/ui-runtime
 
-  packages/session/live-record:
-    dependencies:
-      '@mini-harness/conversation-stream':
-        specifier: workspace:*
-        version: link:../../conversation/conversation-stream
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../record-presentation
-      '@mini-harness/session-record-view':
-        specifier: workspace:*
-        version: link:../session-record-view
-      typebox:
-        specifier: 1.3.27
-        version: 1.3.27
-
   packages/session/record-owner:
     dependencies:
       '@mini-harness/cordis':
@@ -2537,6 +2492,9 @@ importers:
       '@mini-harness/localized-text':
         specifier: workspace:*
         version: link:../../platform/localized-text
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/session/session-data:
     dependencies:
@@ -2693,6 +2651,9 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session-log
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
 
   packages/session/session-selection:
     dependencies:
@@ -3165,9 +3126,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/live-record':
-        specifier: workspace:*
-        version: link:../../session/live-record
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
@@ -3180,6 +3138,9 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
+      '@mini-harness/session-record-view':
+        specifier: workspace:*
+        version: link:../../session/session-record-view
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools

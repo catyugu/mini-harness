@@ -7,7 +7,7 @@ import {
   SessionSummarySchema,
   SessionSnapshotSchema,
   RunHistorySchema,
-  SessionEventSchema,
+  SessionDeltaSchema,
   HistoryPositionSchema,
   InboxEntrySchema,
   MessageModeSchema,
@@ -156,7 +156,7 @@ export const conversationEndpoints = {
       epoch: Type.Optional(Type.String()),
       after: Type.Optional(Type.Integer({ minimum: 0 })),
     }),
-    output: SessionEventSchema,
+    output: SessionDeltaSchema,
     stream: true,
   }),
 };

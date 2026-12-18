@@ -3,11 +3,11 @@ import test from 'node:test';
 import { SessionReplay } from '../src/events.ts';
 import {
   applySessionEvent,
-  type SessionEvent,
+  type SessionDelta,
   type SessionSnapshot,
 } from '@mini-harness/conversation-stream';
 
-function snapshot(replay: SessionReplay, partial = ''): Extract<SessionEvent, { type: 'snapshot' }> {
+function snapshot(replay: SessionReplay, partial = ''): Extract<SessionDelta, { type: 'snapshot' }> {
   return {
     type: 'snapshot',
     epoch: replay.epoch,
@@ -43,7 +43,7 @@ test('watchers preserve reentrant publication order and skip cancelled deliverie
   };
   const seen = { first: [] as number[], second: [] as number[], joining: [] as number[] };
   const ended: string[] = [];
-  const receive = (name: keyof typeof states, event: SessionEvent) => {
+  const receive = (name: keyof typeof states, event: SessionDelta) => {
     seen[name].push(event.sequence);
     states[name] = applySessionEvent(states[name], event);
   };

@@ -4,7 +4,7 @@ import { modelContext, modelMessages } from '@mini-harness/model-context';
 import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/transcript-view';
+import { isViewMessage } from '@mini-harness/conversation-stream';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';

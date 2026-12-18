@@ -1,37 +1,5 @@
-import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
-import type { MessageOrigin } from '@mini-harness/input/shared';
-import type { NativeAssistantMessage, NativeContent } from '@mini-harness/llm';
-
-export type MessageContent = readonly NativeContent[];
-
-interface MessageFields {
-  type: 'message';
-  id: string;
-  parentId: string | null;
-  timestamp: number;
-}
-
-interface UserViewMessage extends MessageFields {
-  role: 'user';
-  runId: string;
-  text: string;
-  parts: Readonly<Record<string, unknown>>;
-  messageId?: string;
-  origin: MessageOrigin;
-}
-
-interface AssistantViewMessage extends MessageFields {
-  role: 'assistant';
-  runId: string;
-  content: NativeAssistantMessage['content'];
-}
-
-export type ViewMessage = UserViewMessage | AssistantViewMessage;
-
-export type HistoryEntry =
-  | ViewMessage
-  | (SessionDisplayRecord & { runId?: string })
-  | { type: 'continuation'; id: string; runId: string };
+import type { NativeAssistantMessage } from '@mini-harness/llm';
+import type { ViewMessage } from './index.ts';
 
 /** Preserve adjacent text fragments and paragraph boundaries between distinct blocks. */
 export function assistantTextParts(content: NativeAssistantMessage['content']) {

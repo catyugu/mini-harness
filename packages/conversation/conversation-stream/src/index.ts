@@ -2,19 +2,22 @@ import { terminal } from '@mini-harness/tasks';
 import { messageModes } from './modes.ts';
 export { messageModes };
 import type {
+  HistoryEntrySchema,
   InboxEntrySchema,
   RunHistorySchema,
   RunInfoSchema,
   RunSummarySchema,
   RunTerminationSchema,
-  SessionEventSchema,
+  SessionDeltaSchema,
   SessionSnapshotSchema,
   SessionSummarySchema,
 } from './shared.ts';
-import type { HistoryEntry } from '@mini-harness/transcript-view';
+export { assistantTextParts, deliveredAnswer, isViewMessage } from './message.ts';
 import type { LiveRecord } from '@mini-harness/record-presentation';
 import type { Static } from 'typebox';
 
+export type HistoryEntry = Static<typeof HistoryEntrySchema>;
+export type ViewMessage = Extract<HistoryEntry, { type: 'message' }>;
 export type RunInfo = Static<typeof RunInfoSchema>;
 export type RunTermination = Static<typeof RunTerminationSchema>;
 export type RunSummary = Static<typeof RunSummarySchema>;
@@ -27,31 +30,14 @@ export type MessageMode = (typeof messageModes)[number];
 export const defaultMessageMode: MessageMode = 'interrupt';
 
 export type InboxEntry = Static<typeof InboxEntrySchema>;
-export type RunHistory = Omit<Static<typeof RunHistorySchema>, 'timeline'> & {
-  timeline: RunHistoryEntry[];
-};
-
-export interface SessionActivity {
-  partial: string;
-  records: readonly Readonly<LiveRecord>[];
-}
-
+export type RunHistory = Static<typeof RunHistorySchema>;
 export type SessionSummary = Static<typeof SessionSummarySchema>;
-export type SessionSnapshot = Omit<
-  Static<typeof SessionSnapshotSchema>,
-  keyof RunHistory | keyof SessionActivity
-> &
-  RunHistory &
-  SessionActivity;
-
-type WireEvent = Static<typeof SessionEventSchema>;
+export type SessionSnapshot = Static<typeof SessionSnapshotSchema>;
+export type SessionActivity = Pick<SessionSnapshot, 'partial' | 'records'>;
 /** Session versions order durable commits and transient changes in one sequence. */
-export type SessionEvent =
-  | Exclude<WireEvent, { type: 'branch' | 'snapshot' }>
-  | (Omit<Extract<WireEvent, { type: 'branch' }>, 'entries'> & { entries: HistoryEntry[] })
-  | (SessionSnapshot & { type: 'snapshot' });
+export type SessionDelta = Static<typeof SessionDeltaSchema>;
 type Unsequenced<E> = E extends { sequence: number } ? Omit<E, 'sequence' | 'epoch'> : never;
-export type StreamEvent = Unsequenced<SessionEvent>;
+export type StreamEvent = Unsequenced<SessionDelta>;
 export type AssistantStreamEvent = Extract<StreamEvent, { type: 'assistant-start' | 'delta' }>;
 
 /** Volatile presentation updates. Only the producer interprets its data and channel names. */
@@ -147,7 +133,7 @@ export function runTermination(run: RunInfo): RunTermination | undefined {
 }
 
 /** The protocol reducer is shared by every Session mirror; it makes no feature decisions. */
-export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): SessionSnapshot {
+export function applySessionEvent(state: SessionSnapshot, event: SessionDelta): SessionSnapshot {
   if (event.type === 'snapshot') {
     const { type: _type, ...snapshot } = event;
     return snapshot;

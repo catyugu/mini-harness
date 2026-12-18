@@ -5,7 +5,7 @@ import { createTimelineProjection } from '../src/history.ts';
 import { modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '@mini-harness/model-request-history';
-import { isViewMessage } from '@mini-harness/transcript-view';
+import { isViewMessage } from '@mini-harness/conversation-stream';
 import type {
   ThinkingLevel,
   ImagePart,

@@ -1,5 +1,12 @@
+import { Check } from 'typebox/value';
+import { LiveRecordSchema } from '@mini-harness/record-presentation/shared';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
-import type { RecordPresentation, SessionDisplayRecord } from '@mini-harness/record-presentation';
+import type {
+  LiveRecord,
+  RecordOwner,
+  RecordPresentation,
+  SessionDisplayRecord,
+} from '@mini-harness/record-presentation';
 import type { SessionEntry } from '@mini-harness/session-log';
 
 /** Select content explicitly from the event, without interpreting its business meaning. */
@@ -57,4 +64,26 @@ export function displayRecords(entry: SessionEntry): SessionDisplayRecord[] {
     title: display.title,
     content: displayContent(entry, display),
   }));
+}
+
+export function ownedRecord(
+  owner: RecordOwner,
+  draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>,
+): LiveRecord {
+  const { id, kind, title, content, activity } = draft;
+  const record = JSON.parse(
+    JSON.stringify({
+      type: 'record',
+      id,
+      kind,
+      title,
+      content,
+      activity,
+      plugin: owner.pluginId,
+      instanceId: owner.instanceId,
+    }),
+  ) as LiveRecord;
+  if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
+  validateRecordPresentation({}, { ...record, owner });
+  return record;
 }
