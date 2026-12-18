@@ -159,25 +159,6 @@ function createComposerModel(
     else if (key() === origin) change();
   }
 
-  async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
-    const submitted = current.content;
-    delete current.submissionError;
-    owner.submitting = true;
-    change();
-    try {
-      await work();
-    } catch (error) {
-      if (submitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
-        current.submissionError =
-          error instanceof RemoteError && error.code === 'submission_changed'
-            ? inputError('submissionChanged')
-            : error;
-    } finally {
-      delete owner.submitting;
-      if (entry() === owner) change();
-    }
-  }
-
   function contribute<T>(entries: Map<string, T>, key: string, value: T) {
     entries.set(key, value);
     ctx.emit('composer/completions-changed');
@@ -244,7 +225,11 @@ function createComposerModel(
     pendingEdit?.abort();
     const visit = selection.current.signal;
     const { draftId, text } = source;
-    await withSubmission(owner, current, async () => {
+    const admitted = current.content;
+    delete current.submissionError;
+    owner.submitting = true;
+    change();
+    try {
       const references = new Map<string, string>();
       await ctx.parallel('composer/submit', draftId, references);
       if (current.required?.some((key) => !references.has(key))) throw inputError('unavailablePart');
@@ -263,7 +248,16 @@ function createComposerModel(
       else if (owner.input === current)
         owner.input = blank(current.content === submitted ? {} : current.content);
       if (entry() === owner) change();
-    });
+    } catch (error) {
+      if (admitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
+        current.submissionError =
+          error instanceof RemoteError && error.code === 'submission_changed'
+            ? inputError('submissionChanged')
+            : error;
+    } finally {
+      delete owner.submitting;
+      if (entry() === owner) change();
+    }
   }
 
   return {

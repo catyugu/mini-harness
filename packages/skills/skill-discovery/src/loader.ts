@@ -1,10 +1,10 @@
-import type { Skills } from '@mini-harness/skills';
+import type { SkillInfo, Skills } from '@mini-harness/skills';
 import { constants, type Stats } from 'node:fs';
 import { open, opendir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
-type Skill = { name: string; description: string; content: string; file: string; root: string };
+type Skill = SkillInfo & { content: string; file: string; root: string };
 export type SkillRoots = (cwd: string) => readonly string[];
 
 export function defaultSkillRoots(appHome: string, userHome = homedir()): SkillRoots {
@@ -161,16 +161,13 @@ export function parseSkill(
   source: string,
   fallback: string,
 ): Pick<Skill, 'name' | 'description' | 'content'> | undefined {
-  const match = source.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
-  if (!match) return;
-  const [, frontmatter, content] = match;
+  const [, frontmatter, content] =
+    source.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/) ?? [];
   if (frontmatter === undefined || content === undefined) return;
   const fields: Record<string, string> = {};
   const lines = frontmatter.split(/\r?\n/);
   for (let i = 0, line; (line = lines[i]) !== undefined; i++) {
-    const field = /^(name|description):\s*(.*?)\s*$/.exec(line);
-    if (!field) continue;
-    const [, key, initial] = field;
+    const [, key, initial] = /^(name|description):\s*(.*?)\s*$/.exec(line) ?? [];
     if (key === undefined || initial === undefined) continue;
     let value = initial;
     if (/^[>|][-+]?$/.test(value)) {

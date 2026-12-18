@@ -1,3 +1,5 @@
+import type { LocaleDictOf } from '@mini-harness/client-locale';
+
 export const en = {
   title: 'Auto continue',
   off: 'Off',
@@ -20,7 +22,7 @@ export const en = {
   saved: 'Saved',
   restore: 'Restore default',
 };
-export const zh: Record<keyof typeof en, string> = {
+export const zh: LocaleDictOf<'auto-continue'> = {
   title: '自动继续',
   off: '关闭',
   recovery: '仅故障恢复',

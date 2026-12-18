@@ -1,3 +1,5 @@
+import type { LocaleDictOf } from '@mini-harness/client-locale';
+
 export const en = {
   invalidLink: 'Invalid file link.',
   anchorsUnsupported: 'File link anchors are not supported.',
@@ -74,7 +76,7 @@ export const en = {
     'Permanently delete workspace "{name}" and its {count} conversations (including child conversations)? Workspace files will be kept.',
   openToExport: 'Open a conversation to export it.',
 } as const;
-export const zh: Record<keyof typeof en, string> = {
+export const zh: LocaleDictOf<'conversation'> = {
   invalidLink: '文件链接无效。',
   anchorsUnsupported: '暂不支持文件链接中的锚点。',
   message: '消息',

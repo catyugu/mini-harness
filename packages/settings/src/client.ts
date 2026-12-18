@@ -1,6 +1,7 @@
 export const pluginSettings = 'settings.plugin';
 export const settingsSection = 'settings.section';
 
+import type { SlotOwnerProps } from '@mini-harness/ui-slots';
 import type { PluginIcon } from '@mini-harness/plugin-icon';
 
 declare module '@mini-harness/cordis' {
@@ -15,7 +16,7 @@ declare module '@mini-harness/ui-slots' {
   interface SlotFactoryMap {
     'settings.section.view': {
       scope: 'root';
-      props: SlotMap['settings.section']['props'] & { id: string };
+      props: SlotOwnerProps<'settings.section'> & { id: string };
       children: { 'settings.section': { kind: 'list'; scope: 'root' } };
     };
   }

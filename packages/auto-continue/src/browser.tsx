@@ -1,3 +1,4 @@
+import { composerSlot } from '@mini-harness/conversation-view/client';
 import { draftOption } from '@mini-harness/conversation-composer/client';
 import { pluginSettings } from '@mini-harness/settings/client';
 import { useState } from 'react';
@@ -98,10 +99,10 @@ function setup(ctx: Context) {
     sync: (_, reconnect, id) => resources.invalidate((key) => reconnect || !id || id === key),
   });
   ctx.miniProjections.register('plugins', { sync: () => resources.invalidate() });
-  ctx.miniSlots.inject('conversation.composer', () =>
+  ctx.miniSlots.inject(composerSlot.name, () =>
     ctx.miniSlots.register(
       {
-        name: 'conversation.composer',
+        name: composerSlot.name,
         id: locale,
         locale,
         inject: (id) => ({

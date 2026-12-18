@@ -1,3 +1,5 @@
+import type { LocaleDictOf } from '@mini-harness/client-locale';
+
 export const en = {
   waitSeconds: 'Time to wait for an answer (seconds)',
   waiting: 'Awaiting an answer',
@@ -24,7 +26,7 @@ export const en = {
   submit: 'Submit',
   openQuestions: 'Open questions',
 } as const;
-export const zh: Record<keyof typeof en, string> = {
+export const zh: LocaleDictOf<'questions'> = {
   waitSeconds: '等待回答的时间（秒）',
   waiting: '等待回答',
   pending: '待处理',

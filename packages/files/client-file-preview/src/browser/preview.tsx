@@ -398,10 +398,9 @@ export function setup(ctx: Context) {
   });
   const directories = { getSnapshot: () => tree, subscribe: changes.subscribe };
   const face = previewInjection(open, sources, directories, () => workspace);
-  const inject = () => face;
   ctx.miniSlots.inject('panel.tab', () =>
     ctx.miniSlots.register(
-      { name: 'panel.tab', key: 'file-preview.resource', locale: 'preview', inject },
+      { name: 'panel.tab', key: 'file-preview.resource', locale: 'preview', inject: () => face },
       function PreviewTab(props) {
         return <SidebarView {...props} resource={props.data as PreviewResource} />;
       },
@@ -455,7 +454,6 @@ export function setup(ctx: Context) {
   let modal:
     | { id: number; resource: PreviewResource; kind: 'media' | 'dialog'; signal: AbortSignal; close(): void }
     | undefined;
-  const read = () => modal;
   ctx.on('layout/tab-scope-changed', () => modal?.close());
 
   ctx.miniSlots.inject('dialog.root', () =>
@@ -463,7 +461,7 @@ export function setup(ctx: Context) {
       {
         name: 'dialog.root',
         id: 'file-preview',
-        inject: () => ({ ...face, hooks: { ...face.hooks, modal: { getSnapshot: read, subscribe } } }),
+        inject: () => ({ ...face, hooks: { ...face.hooks, modal: { getSnapshot: () => modal, subscribe } } }),
         locale: 'preview',
       },
       function PreviewDialog({ useModal, ...props }) {

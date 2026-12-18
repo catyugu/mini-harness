@@ -15,19 +15,14 @@ import {
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
 import type { SessionState } from '@mini-harness/client-sessions/client';
-import type { MessageFooterTarget } from '../../client.ts';
+import type { MessageFooterContext, MessageFooterTarget } from '../../client.ts';
 import type { RenderSlot, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots';
 import { references, workspaceReference } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { type RunTermination, type InboxEntry, terminalResult } from '@mini-harness/conversation-stream';
 import { createTimeline, recordIdentity, type ExecutionPart, type TurnPart } from './timeline.ts';
 
-interface Visit {
-  workspaceId: string | undefined;
-  sessionId: string;
-  leafId: string | null;
-  signal: AbortSignal;
-}
+type Visit = Pick<MessageFooterContext, 'sessionId' | 'leafId' | 'signal'>;
 
 function Footer({
   renderSlot,
@@ -346,8 +341,6 @@ export function registerHistory(ctx: Context) {
         const run = useSession((value) => value?.data?.run);
         const leafId = useSession((value) => value?.data?.leafId);
         const rows = useRows((value) => value);
-        const workspaceId = useSession((value) => value?.data?.summary.workspaceId ?? undefined);
-        const visitSignal = signal;
         const sending = useComposer((value) => value.awaitingAcceptance);
         const sessions = useSessions((value) => value);
         const viewport = useRef<HTMLElement>(null);
@@ -389,7 +382,7 @@ export function registerHistory(ctx: Context) {
           return () => resize.disconnect();
         }, [following, scroll, returnToBottom]);
 
-        useLayoutEffect(returnToBottom, [visitSignal, returnToBottom]);
+        useLayoutEffect(returnToBottom, [signal, returnToBottom]);
         useLayoutEffect(() => {
           if (sending) returnToBottom();
         }, [sending, returnToBottom]);
@@ -398,13 +391,12 @@ export function registerHistory(ctx: Context) {
           () =>
             sessionId && leafId !== undefined
               ? {
-                  workspaceId,
                   sessionId,
                   leafId,
-                  signal: visitSignal,
+                  signal,
                 }
               : undefined,
-          [sessionId, workspaceId, leafId, visitSignal],
+          [sessionId, leafId, signal],
         );
 
         useLayoutEffect(() => {
@@ -413,13 +405,7 @@ export function registerHistory(ctx: Context) {
           if (!target || !root || !sessionId || !result) return;
           let visible = false;
           const acknowledge = () => {
-            if (
-              !visible ||
-              document.visibilityState !== 'visible' ||
-              !root.clientHeight ||
-              signal.aborted ||
-              visitSignal.aborted
-            )
+            if (!visible || document.visibilityState !== 'visible' || !root.clientHeight || signal.aborted)
               return;
             const bounds = target.getBoundingClientRect();
             const front = document.elementFromPoint(
@@ -447,7 +433,7 @@ export function registerHistory(ctx: Context) {
             document.removeEventListener('close', acknowledge, true);
             document.removeEventListener('toggle', acknowledge, true);
           };
-        }, [sessionId, result, signal, visitSignal]);
+        }, [sessionId, result, signal]);
 
         function userMessage(message: UserMessage | (InboxEntry & { type: 'input' }), visit: Visit) {
           const text = message.text;

@@ -776,12 +776,18 @@ importers:
 
   packages/auto-continue:
     dependencies:
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../client/locale
       '@mini-harness/conversation-composer':
         specifier: workspace:*
         version: link:../conversation/conversation-composer
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:../conversation/conversation-stream
+      '@mini-harness/conversation-view':
+        specifier: workspace:*
+        version: link:../conversation/conversation-view
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
@@ -1296,6 +1302,9 @@ importers:
 
   packages/conversation/conversation-view:
     dependencies:
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../../client/locale
       '@mini-harness/client-sessions':
         specifier: workspace:*
         version: link:../../session/client-sessions
@@ -1320,6 +1329,9 @@ importers:
       '@mini-harness/session-data':
         specifier: workspace:*
         version: link:../../session/session-data
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../../session/session-selection
       '@mini-harness/transcript-view':
         specifier: workspace:*
         version: link:../transcript-view
@@ -1509,6 +1521,9 @@ importers:
 
   packages/files/client-file-preview:
     dependencies:
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../../client/locale
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -1587,6 +1602,9 @@ importers:
 
   packages/files/files:
     dependencies:
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../../client/locale
       '@mini-harness/conversation-composer':
         specifier: workspace:*
         version: link:../../conversation/conversation-composer
@@ -1599,6 +1617,9 @@ importers:
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../file-preview
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../../session/session-selection
       '@mini-harness/tool-presentation':
         specifier: workspace:*
         version: link:../../tool-presentation
@@ -2374,6 +2395,9 @@ importers:
 
   packages/questions:
     dependencies:
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../client/locale
       '@mini-harness/client-sessions':
         specifier: workspace:*
         version: link:../session/client-sessions
@@ -2819,9 +2843,21 @@ importers:
 
   packages/skills/skills:
     dependencies:
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../../client/locale
+      '@mini-harness/conversation-composer':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-composer
+      '@mini-harness/conversation-view':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-view
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../../session/session-selection
       '@mini-harness/tool-presentation':
         specifier: workspace:*
         version: link:../../tool-presentation

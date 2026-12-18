@@ -1,9 +1,14 @@
 import type { ViewMessage } from '@mini-harness/transcript-view';
 import type { LiveRecord } from '@mini-harness/record-presentation';
 
+export const composerSlot = {
+  name: 'conversation.composer',
+  declaration: { kind: 'list', scope: 'optional-resource' },
+} as const;
+
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {
-    'conversation.composer': { kind: 'list'; scope: 'optional-resource' };
+    [composerSlot.name]: typeof composerSlot.declaration;
     'conversation.composer-body': { kind: 'list'; scope: 'optional-resource' };
     'conversation.user-content': {
       kind: 'list';

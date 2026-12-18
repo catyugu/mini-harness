@@ -1,3 +1,5 @@
+import type { LocaleDictOf } from '@mini-harness/client-locale';
+
 export const en = {
   downloadFile: 'Download file',
   copyFile: 'Copy file',
@@ -19,7 +21,7 @@ export const en = {
   invalidLink: 'Invalid link encoding.',
   anchorsUnsupported: 'Document anchors are not supported.',
 } as const;
-export const zh: Record<keyof typeof en, string> = {
+export const zh: LocaleDictOf<'preview'> = {
   downloadFile: '下载文件',
   copyFile: '复制文件',
   loadingFile: '正在加载文件…',

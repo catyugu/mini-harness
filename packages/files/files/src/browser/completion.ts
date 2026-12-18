@@ -1,9 +1,14 @@
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { wait } from '@mini-harness/transport/client';
 import type { Suggestion } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
 import { readDirectory } from './data.ts';
 
-export function fileCompletion(ctx: Context) {
+export function fileCompletion(
+  ctx: Pick<Context, 'emit' | 'locale' | 'remote.files' | 'miniComposer'> & {
+    miniSelection: Pick<SelectionPort, 'scope'>;
+  },
+) {
   const files = ctx['remote.files'];
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('files');

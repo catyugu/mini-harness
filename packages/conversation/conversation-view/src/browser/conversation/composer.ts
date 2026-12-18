@@ -1,3 +1,4 @@
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { workspaceReference } from './file-references.ts';
 import css from '../style.module.css';
 import type { Context } from '@mini-harness/cordis';
@@ -23,7 +24,9 @@ function sectionKey(group: Suggestion['group']) {
 }
 
 export function createComposer(
-  ctx: Context,
+  ctx: Pick<Context, 'get' | 'on' | 'locale' | 'miniComposer'> & {
+    miniSelection: Pick<SelectionPort, 'current' | 'scope'>;
+  },
   { form, suggestions, host }: { form: HTMLFormElement; suggestions: HTMLDivElement; host: HTMLElement },
   setSuggestions: Dispatch<SetStateAction<Suggestions>>,
   signal: AbortSignal,
@@ -48,7 +51,7 @@ export function createComposer(
     state: state.create(model.getSnapshot().text, model.cursor()),
   });
   const prompt = editor.contentDOM;
-  let visit = ctx.miniSelection.current.signal;
+  let visit = selection.current.signal;
   const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
   type Token = { start: number; end: number; query: string; kind: string };
@@ -115,8 +118,8 @@ export function createComposer(
     const value = model.getSnapshot().text;
     const before = text();
     const cursor = Math.min(model.cursor(), value.length);
-    if (visit !== ctx.miniSelection.current.signal) {
-      visit = ctx.miniSelection.current.signal;
+    if (visit !== selection.current.signal) {
+      visit = selection.current.signal;
       hide();
       editor.setState(state.create(value, cursor));
     } else if (before !== value) {

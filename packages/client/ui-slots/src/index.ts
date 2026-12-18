@@ -210,7 +210,6 @@ export interface LocaleNamespaceMap {
   common: keyof typeof en;
 }
 export type LocaleNamespace = keyof LocaleNamespaceMap & string;
-export type LocaleDictOf<N extends LocaleNamespace> = Record<LocaleNamespaceMap[N] & string, string>;
 export type Translate<K extends string = string> = (
   key: K,
   params?: Readonly<Record<string, string | number>>,

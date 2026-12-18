@@ -14,7 +14,8 @@
     "@mini-harness/files": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/workspace-links": "workspace:*"
+    "@mini-harness/workspace-links": "workspace:*",
+    "@mini-harness/client-locale": "workspace:*"
   },
   "exports": {
     "./frontend/browser": {

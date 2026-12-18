@@ -1,8 +1,16 @@
+import type { SelectionPort } from '@mini-harness/session-selection/client';
+import type { ComposerCommand } from '@mini-harness/conversation-composer/client';
+import type { SkillInfo } from '../index.ts';
+import { composerSlot } from '@mini-harness/conversation-view/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
+
+function skillCommand({ name, description }: SkillInfo): ComposerCommand {
+  return { name: 'skill:' + name, aliases: [name], description, group: { en: 'Skill', zh: '技能' } };
+}
 
 export const setup = (ctx: Context) => {
   const remote = ctx['remote.skills'];
@@ -20,7 +28,7 @@ export const setup = (ctx: Context) => {
   const selection = ctx.miniSelection;
   const resources = createResourceProvider(
     {
-      key: ({ workspaceId, sessionId }: { workspaceId: string; sessionId: string | undefined }) =>
+      key: ({ workspaceId, sessionId }: NonNullable<ReturnType<SelectionPort['scope']>>) =>
         JSON.stringify([workspaceId, sessionId]),
       load: ({ workspaceId, sessionId }, signal) =>
         remote.list({ id: workspaceId, ...(sessionId ? { sessionId } : {}) }, signal),
@@ -36,14 +44,7 @@ export const setup = (ctx: Context) => {
     if (previous === skills) return;
     previous = skills;
     for (const dispose of commands) dispose();
-    commands = (skills ?? []).map((skill) =>
-      ctx.miniComposer.command({
-        name: 'skill:' + skill.name,
-        aliases: [skill.name],
-        description: skill.description,
-        group: { en: 'Skill', zh: '技能' },
-      }),
-    );
+    commands = (skills ?? []).map((skill) => ctx.miniComposer.command(skillCommand(skill)));
   };
   ctx.effect(() => {
     let release = () => {};
@@ -65,10 +66,10 @@ export const setup = (ctx: Context) => {
     };
   });
 
-  ctx.miniSlots.inject('conversation.composer', () =>
+  ctx.miniSlots.inject(composerSlot.name, () =>
     ctx.miniSlots.register(
       {
-        name: 'conversation.composer',
+        name: composerSlot.name,
         id: 'skills',
         inject: () => ({
           hooks: { selection },
