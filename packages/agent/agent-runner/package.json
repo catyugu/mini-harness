@@ -22,6 +22,8 @@
     "@mini-harness/session-transcript": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tool-display": "workspace:*",
-    "@mini-harness/model-request": "workspace:*"
+    "@mini-harness/model-request": "workspace:*",
+    "@mini-harness/model-selection": "workspace:*",
+    "@mini-harness/model-preference": "workspace:*"
   }
 }

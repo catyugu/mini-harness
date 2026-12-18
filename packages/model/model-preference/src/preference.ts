@@ -3,8 +3,19 @@ import { Type, type Static } from 'typebox';
 import { defineConfig } from '@mini-harness/plugin-config';
 import { entryAddress } from '@mini-harness/scopes';
 import type { DeliveredInput } from '@mini-harness/input/shared';
-import { ModelChoiceSchema } from '@mini-harness/llm';
-import type { ModelPreference } from '@mini-harness/model-selection';
+import { ModelChoiceSchema, type ModelChoice } from '@mini-harness/llm';
+export interface ModelPreference {
+  recent(): ModelChoice | null;
+}
+
+declare module '@mini-harness/cordis' {
+  interface Context {
+    harnessModelPreference: ModelPreference;
+  }
+  interface Events {
+    'models/recent-changed'(): void;
+  }
+}
 
 const schema = Type.Object({ model: Type.Union([ModelChoiceSchema, Type.Null()], { default: null }) });
 type Config = Static<typeof schema>;
@@ -36,6 +47,6 @@ export default {
         const model = current();
         return model ? { ...model } : null;
       },
-    } satisfies ModelPreference);
+    });
   },
 } satisfies Plugin.Object<Config>;

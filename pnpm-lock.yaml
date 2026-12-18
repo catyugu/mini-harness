@@ -267,12 +267,18 @@ importers:
       '@mini-harness/model-context':
         specifier: workspace:*
         version: link:../../model/model-context
+      '@mini-harness/model-preference':
+        specifier: workspace:*
+        version: link:../../model/model-preference
       '@mini-harness/model-request':
         specifier: workspace:*
         version: link:../../model/model-request
       '@mini-harness/model-request-history':
         specifier: workspace:*
         version: link:../../model/model-request-history
+      '@mini-harness/model-selection':
+        specifier: workspace:*
+        version: link:../../model/model-selection
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
@@ -1941,9 +1947,6 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
-      '@mini-harness/model-selection':
-        specifier: workspace:*
-        version: link:../model-selection
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../../plugins/plugin-config
@@ -2010,6 +2013,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
+      '@mini-harness/model-preference':
+        specifier: workspace:*
+        version: link:../model-preference
       '@mini-harness/model-selection':
         specifier: workspace:*
         version: link:../model-selection

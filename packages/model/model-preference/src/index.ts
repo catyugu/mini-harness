@@ -1,1 +1,1 @@
-export { default } from './preference.ts';
+export { default, type ModelPreference } from './preference.ts';

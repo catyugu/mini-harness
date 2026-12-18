@@ -1,7 +1,1 @@
-export {
-  default,
-  type ModelSelectionPolicy,
-  type ModelPreference,
-  thinkingPreference,
-  resolveThinking,
-} from './selection.ts';
+export { default, type ModelSelectionPolicy, thinkingPreference, resolveThinking } from './selection.ts';

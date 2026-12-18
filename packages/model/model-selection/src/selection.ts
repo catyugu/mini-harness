@@ -17,10 +17,6 @@ export type ModelSelectionPolicy = (
   previous: ResolvedModelOptions | undefined,
 ) => { binding: ModelBinding; thinkingLevel?: ThinkingLevel } | string;
 
-export interface ModelPreference {
-  recent(): ModelChoice | null;
-}
-
 export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {
   return explicit === undefined ? inherited : (explicit ?? undefined);
 }
@@ -39,11 +35,7 @@ export function resolveThinking(
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessModelPreference: ModelPreference;
     harnessModelSelection: ModelSelectionPolicy;
-  }
-  interface Events {
-    'models/recent-changed'(): void;
   }
 }
 
