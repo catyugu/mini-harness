@@ -1,6 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
-import { recordOwner } from '@mini-harness/record-owner';
+import { recordOwner } from '@mini-harness/session-record-view';
 import { defineProjection } from '@mini-harness/session-projection';
 import { createHash } from 'node:crypto';
 import type {

@@ -7,8 +7,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
     "typebox": "1.3.27"
   }

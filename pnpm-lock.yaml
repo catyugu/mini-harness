@@ -1158,9 +1158,6 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
-      '@mini-harness/record-owner':
-        specifier: workspace:*
-        version: link:../../session/record-owner
       '@mini-harness/record-presentation':
         specifier: workspace:*
         version: link:../../session/record-presentation
@@ -1858,9 +1855,6 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
-      '@mini-harness/record-owner':
-        specifier: workspace:*
-        version: link:../../session/record-owner
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
@@ -1870,6 +1864,9 @@ importers:
       '@mini-harness/session-projection':
         specifier: workspace:*
         version: link:../../session/session-projection
+      '@mini-harness/session-record-view':
+        specifier: workspace:*
+        version: link:../../session/session-record-view
 
   packages/model/model-preference:
     dependencies:
@@ -2412,21 +2409,6 @@ importers:
         specifier: workspace:*
         version: link:../../client/ui-runtime
 
-  packages/session/record-owner:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-loader
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../record-presentation
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../../plugins/scopes
-
   packages/session/record-presentation:
     dependencies:
       '@mini-harness/localized-text':
@@ -2582,12 +2564,21 @@ importers:
 
   packages/session/session-record-view:
     dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
       '@mini-harness/cordis-include':
         specifier: workspace:*
         version: link:../../../vendor/cordis-include
+      '@mini-harness/cordis-loader':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-loader
       '@mini-harness/record-presentation':
         specifier: workspace:*
         version: link:../record-presentation
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session-log
@@ -3063,9 +3054,6 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-      '@mini-harness/record-owner':
-        specifier: workspace:*
-        version: link:../../session/record-owner
       '@mini-harness/record-presentation':
         specifier: workspace:*
         version: link:../../session/record-presentation

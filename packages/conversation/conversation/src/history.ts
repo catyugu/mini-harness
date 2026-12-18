@@ -76,9 +76,8 @@ function projectEntry(log: SessionLogReader, entry: SessionEntry, projectTool: P
   const delivered = deliveredToolResult(log, entry);
   const tool = delivered ?? toolExecution(entry);
   const displayRunId = (tool ?? data)?.runId ?? entry.displayGroup;
-  const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
-    displayRunId === undefined ? record : { ...record, runId: displayRunId },
-  );
+  const entries: HistoryEntry[] = displayRecords(entry);
+  if (displayRunId !== undefined) for (const display of entries) display.runId = displayRunId;
   const delivery = eventDelivery(entry);
   if (delivery) entries.push({ type: 'continuation', id: entry.id, runId: delivery.runId });
   if (data) entries.push(displayMessage(entry, data.message, data.runId));

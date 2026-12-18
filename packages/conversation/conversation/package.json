@@ -22,7 +22,6 @@
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/session-projection": "workspace:*",
     "@mini-harness/session-record-view": "workspace:*",
-    "@mini-harness/record-owner": "workspace:*",
     "@mini-harness/session-event": "workspace:*",
     "@mini-harness/session-event-delivery": "workspace:*",
     "@mini-harness/session-transcript": "workspace:*",

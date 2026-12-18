@@ -3,8 +3,7 @@ import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/s
 import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
 import type { NativeToolMessage, ToolCallPart } from '@mini-harness/llm';
-import { ownedRecord } from '@mini-harness/session-record-view';
-import { recordOwner } from '@mini-harness/record-owner';
+import { ownedRecord, recordOwner } from '@mini-harness/session-record-view';
 
 export type ToolPresentationActivity =
   | { type: 'progress'; call: ToolCallPart; content?: NativeToolMessage['content'] }

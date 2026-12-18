@@ -1,3 +1,6 @@
+import type { Context } from '@mini-harness/cordis';
+import { entryFiber } from '@mini-harness/cordis-loader';
+import { entryAddress } from '@mini-harness/scopes';
 import { Check } from 'typebox/value';
 import { LiveRecordSchema } from '@mini-harness/record-presentation/shared';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
@@ -28,27 +31,26 @@ export function displayContent(event: object, display: RecordPresentation): unkn
 
 export function validateRecordPresentation(event: object, display: RecordPresentation) {
   if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
-  const { owner } = display;
+  const { owner, id, kind, title, source } = display;
   if (
-    !owner ||
-    typeof owner.pluginId !== 'string' ||
-    !pluginIdPattern.test(owner.pluginId) ||
-    typeof owner.instanceId !== 'string' ||
-    !ownsRecord(owner.pluginId, owner.instanceId) ||
-    (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
-    typeof display.kind !== 'string' ||
-    !display.kind.trim() ||
-    typeof display.title !== 'string' ||
-    !display.title.trim() ||
-    display.title.length > 140 ||
-    (display.source !== undefined &&
-      (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
+    !ownsRecord(owner?.pluginId, owner?.instanceId) ||
+    (id !== undefined && typeof id !== 'string') ||
+    typeof kind !== 'string' ||
+    typeof title !== 'string' ||
+    !hasDisplayText(id, kind, title) ||
+    (source !== undefined && (!Array.isArray(source) || !source.length || Object.hasOwn(display, 'content')))
   )
     throw new Error('Invalid record presentation');
   displayContent(event, display);
 }
 
-function ownsRecord(pluginId: string, instanceId: string) {
+function hasDisplayText(id: string | undefined, kind: string, title: string) {
+  return id?.trim() !== '' && kind.trim() !== '' && title.trim() !== '' && title.length <= 140;
+}
+
+function ownsRecord(pluginId: unknown, instanceId: unknown) {
+  if (typeof pluginId !== 'string' || !pluginIdPattern.test(pluginId) || typeof instanceId !== 'string')
+    return false;
   if (instanceId === pluginId) return true;
   const slash = instanceId.indexOf('/');
   return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
@@ -71,6 +73,7 @@ export function ownedRecord(
   draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>,
 ): LiveRecord {
   const { id, kind, title, content, activity } = draft;
+  const { pluginId, instanceId } = owner;
   const record: unknown = JSON.parse(
     JSON.stringify({
       type: 'record',
@@ -79,11 +82,23 @@ export function ownedRecord(
       title,
       content,
       activity,
-      plugin: owner.pluginId,
-      instanceId: owner.instanceId,
+      plugin: pluginId,
+      instanceId,
     }),
   );
   if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
-  validateRecordPresentation({}, { ...record, owner });
+  if (!ownsRecord(pluginId, instanceId) || !hasDisplayText(record.id, record.kind, record.title))
+    throw new Error('Invalid record presentation');
   return record;
+}
+
+/** Resolve the producing Fiber independently of the display payload. */
+export function recordOwner(context: Context): RecordOwner {
+  const entry = entryFiber(context);
+  if (!entry) {
+    const id = 'fiber-' + context.fiber.uid;
+    return { pluginId: id, instanceId: id };
+  }
+  const { id, scope } = entryAddress(entry);
+  return { pluginId: id, instanceId: scope ? scope + '/' + id : id };
 }

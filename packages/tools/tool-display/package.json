@@ -10,7 +10,6 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/record-presentation": "workspace:*",
-    "@mini-harness/record-owner": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/session-record-view": "workspace:*"

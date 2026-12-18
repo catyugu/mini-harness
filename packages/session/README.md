@@ -12,14 +12,13 @@ A branch, an owned child session and a stored file have different lifetimes. Cha
 | `session-data`                             | Session metadata and its wire schema.                                           |
 | `session-log`                              | Typed log records and the read/write port.                                      |
 | `record-presentation`                      | Public record presentation and live display contract.                           |
-| `session-record-view`                      | Validate presentation and project displayed records.                            |
+| `session-record-view`                      | Resolve producer identity, validate presentation and project displayed records. |
 | `session-store`                            | Replaceable persistence contract and snapshot validation.                       |
 | `session-jsonl`                            | Versioned JSONL history encoding used by the file backend and portable exports. |
 | `session-projection`                       | Incremental projections over a session log.                                     |
 | `session-http`                             | HTTP adapter and its shared endpoint schema.                                    |
 
 - [client-sessions](client-sessions/README.md): Retains individual session mirrors, including a session not selected in the UI.
-- [record-owner](record-owner/README.md): Resolve the producing Fiber to a stable record owner.
 - [session-event](session-event/README.md): Identity and decoding of a posted conversation event.
 - [session-event-delivery](session-event-delivery/README.md): Branch-aware event delivery and acknowledgements.
 - [session-selection](session-selection/README.md): Owns the active workspace, conversation and selection lifetime.

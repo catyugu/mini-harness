@@ -54,7 +54,7 @@ import {
 } from '@mini-harness/conversation-inbox';
 
 import { ActiveRun, SessionReplay } from './events.ts';
-import { recordOwner } from '@mini-harness/record-owner';
+import { recordOwner } from '@mini-harness/session-record-view';
 import { createTimelineProjection } from './history.ts';
 import { presentTool } from '@mini-harness/tool-display';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
