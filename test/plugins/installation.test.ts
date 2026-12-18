@@ -43,12 +43,32 @@ test(
   'Profile npm dependencies resolve ordinary modules and browser build output',
   { timeout: 45000 },
   async (t) => {
+    const started = performance.now();
+    const trace = (event: string) =>
+      process.stderr.write(
+        '[installation ' + (performance.now() - started).toFixed() + 'ms] ' + event + '\n',
+      );
+    trace('begin fixture');
+    const subprocess = async (
+      label: string,
+      argv: string[],
+      options: { cwd: string; env: NodeJS.ProcessEnv; timeout?: number },
+    ) => {
+      const pending = execFile(process.execPath, argv, options);
+      trace('begin ' + label + ' pid=' + pending.child.pid);
+      pending.child.once('exit', (code, signal) =>
+        trace('exit ' + label + ' code=' + code + ' signal=' + signal),
+      );
+      return pending;
+    };
     const { paths, root } = createFixturePaths('http://127.0.0.1:1/v1');
     const packages = new Map<string, { version: string; bytes: Buffer; manifest: object }[]>();
     const tarballs = new Map<string, Buffer>();
     let origin: string;
     const registry = createServer((req, res) => {
       const path = decodeURIComponent(req.url ?? '/');
+      trace('registry ' + path);
+      res.once('finish', () => trace('registry finished ' + path + ' ' + res.statusCode));
       const versions = packages.get(path.slice(1));
       const tarball = tarballs.get(path);
       if (tarball) return res.end(tarball);
@@ -79,9 +99,13 @@ test(
     });
     let app: Awaited<ReturnType<typeof createMiniHarnessServer>> | undefined;
     t.after(async () => {
+      trace('begin teardown');
       await app?.close();
+      trace('app teardown done');
       await new Promise<void>((done) => registry.close(() => done()));
+      trace('registry closed');
       rmSync(root, { recursive: true, force: true });
+      trace('teardown done');
     });
     await new Promise<void>((done) => registry.listen(0, '127.0.0.1', done));
     const address = registry.address();
@@ -97,7 +121,7 @@ test(
       npm_config_ignore_scripts: 'true',
     };
     const run = (...args: string[]) =>
-      execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
+      subprocess('plugin ' + args.join(' '), [cli, 'web', 'plugin', ...args], {
         env,
         cwd: paths.cwd,
         timeout: 12000,
@@ -141,7 +165,7 @@ test(
         writeFileSync(target, source);
       }
       const args = ['pack', '--ignore-scripts', '--json'];
-      const result = await execFile(process.execPath, [npmCli, ...args], { cwd, env });
+      const result = await subprocess('pack ' + name + '@' + version, [npmCli, ...args], { cwd, env });
       const { filename } = parseNpmPackResult(result.stdout);
       const bytes = readFileSync(join(cwd, filename));
       tarballs.set('/' + name + '/-/' + version + '.tgz', bytes);
@@ -221,11 +245,20 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       },
     ]);
 
+    trace('begin app startup');
     app = await createMiniHarnessServer(paths);
     const port = await app.listen(0);
+    trace('listening');
     const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
+    const observedFetch = async (url: string, init?: RequestInit) => {
+      const target = (init?.method ?? 'GET') + ' ' + new URL(url).pathname;
+      trace('begin ' + target);
+      const response = await fetch(url, init);
+      trace('headers ' + target + ' ' + response.status);
+      return response;
+    };
     const request = (path: string, method = 'GET', body?: object) =>
-      fetch('http://127.0.0.1:' + port + '/api' + path, {
+      observedFetch('http://127.0.0.1:' + port + '/api' + path, {
         method,
         headers,
         body: JSON.stringify(body),
@@ -247,7 +280,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     const bootstrap = await (await request('/bootstrap')).json();
     const entry = bootstrap.ui.find((entry: { id: string }) => entry.id === id);
     assert.deepEqual(bootstrap.settings[id].config, { greeting: 'preserved' });
-    const asset = (path: string) => fetch('http://127.0.0.1:' + port + path);
+    const asset = (path: string) => observedFetch('http://127.0.0.1:' + port + path);
     assert.equal(await (await asset(entry.browser)).text(), files['dist/browser/main.js']);
     const css = await asset(entry.styles[0]);
     assert.match(css.headers.get('Content-Type') ?? '', /^text\/css/);
@@ -280,7 +313,9 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     assert.deepEqual(independentProfile.settings[standalone].config, { label: 'independent client' });
     assert.equal((await asset(independent.browser)).status, 200);
     await expectStatus(request('/extensions/' + id + '/label'), 404);
+    trace('begin app close');
     await app.close();
+    trace('app closed');
     app = undefined;
     await run('remove', name, '--no-audit', '--no-fund');
     // npm dependency operations do not mutate the explicit Profile composition.
