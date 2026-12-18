@@ -141,7 +141,9 @@ export function writeReference(directory: string, packageRoots: ReadonlyMap<stri
         activations.push(entry.slice(2));
     }
     for (const item of items) {
-      const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
+      const symbol = checker.getMergedSymbol(
+        item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item,
+      );
       if (!symbol.declarations?.length) throw new Error(entry + ': unresolved ' + item.name);
       const local = symbol.declarations.filter((node) => inside(node.getSourceFile()));
       const owner = packageRoots.get(entry);
