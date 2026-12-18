@@ -12,8 +12,7 @@
     },
     ".": "./src/index.ts",
     "./client": {
-      "types": "./src/client.ts",
-      "browser": "./src/client.ts"
+      "types": "./src/client.ts"
     }
   },
   "dependencies": {
