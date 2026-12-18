@@ -12,23 +12,12 @@ export function ratioIssue({ retainRatio, targetRatio, triggerRatio }: ContextSe
     return 'Use 0 < retain < target < trigger < 100%.';
 }
 
+const ratioBounds = { exclusiveMinimum: 0, exclusiveMaximum: 1 };
 const fields = {
   autoCompact: Type.Boolean({ default: true }),
-  triggerRatio: Type.Number({
-    default: 0.8,
-    exclusiveMinimum: 0,
-    exclusiveMaximum: 1,
-  }),
-  targetRatio: Type.Number({
-    default: 0.6,
-    exclusiveMinimum: 0,
-    exclusiveMaximum: 1,
-  }),
-  retainRatio: Type.Number({
-    default: 0.16,
-    exclusiveMinimum: 0,
-    exclusiveMaximum: 1,
-  }),
+  triggerRatio: Type.Number({ default: 0.8, ...ratioBounds }),
+  targetRatio: Type.Number({ default: 0.6, ...ratioBounds }),
+  retainRatio: Type.Number({ default: 0.16, ...ratioBounds }),
   summaryModel: Type.Union(
     [
       Type.Null(),
@@ -100,11 +89,6 @@ export const contextRemote = defineRemoteService('remote.context-management', {
 declare module '@mini-harness/cordis' {
   interface Context {
     'remote.context-management': Remote.Client<typeof contextRemote>;
-  }
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
     harnessContextManagement: {
       compact(id: string): Promise<'compacted' | 'unchanged' | 'cancelled'>;
       inspect(id: string): ContextState;

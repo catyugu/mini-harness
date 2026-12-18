@@ -67,12 +67,6 @@ export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: To
 export type WorkOutput = Static<typeof WorkOutputSchema>;
 export type OutputChunk = WorkOutput['chunks'][number];
 
-declare module '@mini-harness/cordis' {
-  interface Context {
-    'remote.background': Remote.Client<typeof backgroundRemote>;
-  }
-}
-
 export interface BackgroundPort {
   list(sessionId: string): readonly ReadonlyData<Work>[];
   output(sessionId: string, id: string, cursor?: number): WorkOutput;
@@ -81,6 +75,7 @@ export interface BackgroundPort {
 
 declare module '@mini-harness/cordis' {
   interface Context {
+    'remote.background': Remote.Client<typeof backgroundRemote>;
     harnessBackground: BackgroundPort;
   }
   interface Events {
