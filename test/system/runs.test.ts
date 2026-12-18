@@ -777,6 +777,12 @@ test('a settlement write failure reports a Session Log diagnostic on the live Se
   const run = expectPresent(execution.currentRun(id), 'active run');
   const failed = assert.rejects(run.result, /Run settlement could not be saved/);
   await entered.promise;
+  const settled: string[] = [];
+  t.after(
+    ctx.on('runs/ended', ({ id }) => {
+      settled.push(id);
+    }),
+  );
   const stream = await fetch(base + '/api/sessions/' + id + '/events', { headers });
   const write = fs.writeSync;
   const fault = t.mock.method(fs, 'writeSync', ((...args: Parameters<typeof write>) => {
@@ -799,11 +805,14 @@ test('a settlement write failure reports a Session Log diagnostic on the live Se
   }
   const events = await readEventsUntil(
     stream,
-    (event) => event.type === 'run' && event.run.state === 'completed',
+    (event) => event.type === 'summary' && event.summary.logError !== undefined && !event.summary.task,
   );
+  assert.ok(events.every((event) => !('run' in event) || event.run?.state !== 'completed'));
   const terminal = events.at(-1);
-  assert.ok(terminal?.type === 'run');
-  assert.equal(terminal.run.state, 'completed');
+  assert.ok(terminal?.type === 'summary');
+  assert.equal(terminal.run, undefined);
+  assert.match(terminal.summary.logError ?? '', /Injected settlement failure/);
+  assert.deepEqual(settled, []);
   assert.equal(execution.currentRun(id), undefined);
   const {
     body: [summary],
@@ -815,29 +824,66 @@ test('a settlement write failure reports a Session Log diagnostic on the live Se
 test('a terminal observer can start the next Run without losing its live owner', async (t) => {
   const entered = gate();
   const held = gate();
+  const settle = gate();
   t.after(held.release);
+  t.after(settle.release);
   const { app } = await fixture(t, async ({ messages }) => {
     if (messages.at(-1)?.content === 'Second input') {
       entered.release();
       await held.promise;
       return 'Second answer';
     }
+    await settle.promise;
     return 'First answer';
   });
-  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const { id } = await sessions.create();
   execution.send(id, { message: 'First input', origin: { source: 'user' } });
   const first = expectPresent(execution.currentRun(id), 'first Run');
   const snapshot = execution.snapshot(id);
   let next: typeof first | undefined;
+  const order: string[] = [];
+  let ownerWhileCommitting: string | undefined;
+  let blockedDuringCommit = false;
+  t.after(
+    ctx.on('session/changed', ({ id: sessionId, commit }) => {
+      const entry = commit?.entry;
+      if (
+        sessionId !== id ||
+        entry?.type !== 'plugin-record' ||
+        entry.namespace !== 'runs/history' ||
+        entry.key !== first.id ||
+        (entry.data as { state: string }).state !== 'completed'
+      )
+        return;
+      order.push('durable');
+      ownerWhileCommitting = execution.currentRun(id)?.id;
+      try {
+        void execution.runTask(id, async () => {});
+      } catch {
+        blockedDuringCommit = true;
+      }
+    }),
+  );
+  t.after(
+    ctx.on('runs/ended', (run) => {
+      if (run.id === first.id) order.push('ended');
+    }),
+  );
   t.after(
     execution.watch(id, snapshot.sequence, snapshot.epoch, (event) => {
       if (event.type !== 'run' || event.run.id !== first.id || event.run.state !== 'completed') return;
+      order.push('published');
       execution.send(id, { message: 'Second input', origin: { source: 'user' } });
       next = execution.currentRun(id);
     }),
   );
+  settle.release();
   await first.result;
+  assert.deepEqual(order, ['durable', 'published', 'ended']);
+  assert.equal(ownerWhileCommitting, first.id);
+  assert.equal(blockedDuringCommit, true);
   const second = expectPresent(next, 'Run started by the terminal observer');
   assert.equal(execution.currentRun(id)?.id, second.id);
   await entered.promise;

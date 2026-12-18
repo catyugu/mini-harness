@@ -125,8 +125,8 @@ const eventProjection = defineProjection({
   view: (state) => state,
 });
 
-export function pendingEvents(log: SessionLogReader) {
-  return [...eventProjection(log).pending.values()];
+export function pendingEvents(log: SessionLogReader): ReadonlyMap<string, string> {
+  return eventProjection(log).pending;
 }
 
 export function deliverEvents(
@@ -134,8 +134,9 @@ export function deliverEvents(
   runId: string,
   select: (events: readonly SessionEvent[]) => ResolvedModelOptions,
 ) {
-  const eventIds = pendingEvents(log);
-  if (!eventIds.length) return false;
+  const pending = pendingEvents(log);
+  if (!pending.size) return false;
+  const eventIds = [...pending.values()];
   const events = eventIds.map((id) => sessionEvent(log.entry(id))!);
   const data: EventDelivery = { eventIds, runId, selection: select(events) };
   log.append({ type: 'plugin-record', namespace: deliveryNamespace, data });
