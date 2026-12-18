@@ -849,7 +849,9 @@ async function checkExamples(installation: InstalledPackage) {
       const workbench = page.getByRole('textbox', { name: 'Workbench input' });
       await workbench.fill('Installed independent frontend');
       await page.getByRole('button', { name: 'Send', exact: true }).click();
-      await expect(page.getByText('Installed independent frontend', { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('paragraph').filter({ hasText: /^Installed independent frontend$/ }),
+      ).toBeVisible();
     } finally {
       await browser.close();
     }
