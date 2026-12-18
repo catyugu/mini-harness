@@ -1,9 +1,9 @@
 import type { DirectorySnapshot } from '../client.ts';
-import type { WorkspaceFileScope, WorkspaceFilePath } from '@mini-harness/workspaces';
+import type { WorkspaceFileScope, WorkspaceFilePath } from '@mini-harness/workspaces/shared';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import type { WorkspacesData } from '@mini-harness/workspaces/client';
 import type { FilePreviewPort } from '@mini-harness/file-preview/client';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/shared';
 import type { Context } from '@mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import { createDirectory, readDirectory, type Directory } from './data.ts';

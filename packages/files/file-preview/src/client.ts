@@ -1,4 +1,4 @@
-import type { WorkspaceFilePath } from '@mini-harness/workspaces';
+import type { WorkspaceFilePath } from '@mini-harness/workspaces/shared';
 interface FileLabel {
   name: string;
   mimeType: string;

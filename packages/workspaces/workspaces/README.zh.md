@@ -25,4 +25,4 @@ export function registerProject(ctx: Context, absolutePath: string) {
 
 注册、重命名和排序在短期租约内重读最新目录表，其他进程在下次查询时可见。删除会话期间工作区仍处于预留状态，但不占目录表租约。不能向正在移除的工作区发布新会话。
 
-工作区文件调用方通过 `WorkspaceFileScope` 保留原工作区和可选会话。`WorkspaceFilePath` 将该作用域与相对路径组合，`workspaceFileInput` 从中生成带作用域的请求。
+从 `@catyugu/mini-harness/workspaces/shared` 导入纯路径契约。工作区文件调用方通过 `WorkspaceFileScope` 保留原工作区和可选会话。`WorkspaceFilePath` 将该作用域与相对路径组合，`workspaceFileInput` 从中生成带作用域的请求。

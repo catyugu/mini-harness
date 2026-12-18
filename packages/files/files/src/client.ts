@@ -1,4 +1,4 @@
-import type { WorkspaceFileScope } from '@mini-harness/workspaces';
+import type { WorkspaceFileScope } from '@mini-harness/workspaces/shared';
 import type { OutputOf } from '@mini-harness/transport/shared';
 import type { filesRemote } from './index.ts';
 import type { ResourceSnapshot } from '@mini-harness/ui-runtime';

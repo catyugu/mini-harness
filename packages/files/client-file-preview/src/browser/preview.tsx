@@ -9,12 +9,8 @@ import {
 } from '@mini-harness/ui-runtime';
 import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
-import {
-  isCanonicalWorkspacePath,
-  normalizeWorkspacePath,
-  codeExtensions,
-  extension,
-} from '@mini-harness/workspaces';
+import { codeExtensions, extension } from '@mini-harness/workspaces';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/shared';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';

@@ -14,6 +14,10 @@
     },
     "./client": {
       "types": "./src/client.ts"
+    },
+    "./shared": {
+      "browser": "./src/shared/path.ts",
+      "default": "./src/shared/path.ts"
     }
   },
   "dependencies": {

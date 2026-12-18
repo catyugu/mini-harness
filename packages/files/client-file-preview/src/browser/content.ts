@@ -7,7 +7,7 @@ import {
   type previewRemote,
   type PreviewContent as RemoteContent,
 } from '@mini-harness/file-preview/shared';
-import { workspaceFileInput } from '@mini-harness/workspaces';
+import { workspaceFileInput } from '@mini-harness/workspaces/shared';
 import type { PreviewResource } from '@mini-harness/file-preview/client';
 
 export type PreviewContent =
