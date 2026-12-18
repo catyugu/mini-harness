@@ -13,7 +13,6 @@ This directory is not an import address. Each independent contract has one owner
 - `@catyugu/mini-harness/image-format`: Recognize image media types and byte signatures.
 - `@catyugu/mini-harness/operation-error`: Classify errors safe to show to callers.
 - `@catyugu/mini-harness/localized-text`: Describe translatable text without a renderer.
-- `@catyugu/mini-harness/plugin-icon`: Describe a symbolic or inline icon without a renderer.
 - `@catyugu/mini-harness/abort-wait`: Cancel a wait, not the operation.
 - `@catyugu/mini-harness/yaml-edit`: Edit YAML without changing other aliases.
 

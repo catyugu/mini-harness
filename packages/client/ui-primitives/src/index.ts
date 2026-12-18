@@ -1,5 +1,5 @@
 export { Button } from './browser/button-view.tsx';
-export { Icon } from './browser/icon-view.tsx';
+export { Icon, type IconSource } from './browser/icon-view.tsx';
 export { SettingsForm } from './browser/settings-form.tsx';
 export { ConfigField } from './browser/config-field.tsx';
 export { trapTab } from './browser/dialog.ts';

@@ -1,9 +1,9 @@
-import { HttpReply, json } from '@mini-harness/http-response';
 import { randomUUID } from 'node:crypto';
 import { FiberState, Service, type Context, type Fiber } from '@mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
-import { HttpError, type EndpointHandler, type RouteHandler, type RoutePort } from '@mini-harness/transport';
+import { HttpReply, json, HttpError } from '@mini-harness/transport';
+import type { EndpointHandler, RouteHandler, RoutePort } from '@mini-harness/transport';
 import {
   RemoteProviderSchema,
   remoteSignature,

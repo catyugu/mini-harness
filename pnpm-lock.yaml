@@ -476,9 +476,6 @@ importers:
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../../vendor/cordis-loader
-      '@mini-harness/http-response':
-        specifier: workspace:*
-        version: link:../../transport/http-response
       '@mini-harness/module-resolution':
         specifier: workspace:*
         version: link:../module-resolution
@@ -989,9 +986,6 @@ importers:
 
   packages/client/ui-primitives:
     dependencies:
-      '@mini-harness/plugin-icon':
-        specifier: workspace:*
-        version: link:../../platform/plugin-icon
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -2214,8 +2208,6 @@ importers:
 
   packages/platform/path-containment: {}
 
-  packages/platform/plugin-icon: {}
-
   packages/platform/string-delta: {}
 
   packages/platform/yaml-edit:
@@ -2804,9 +2796,6 @@ importers:
       '@mini-harness/plugin-configuration':
         specifier: workspace:*
         version: link:../plugins/plugin-configuration
-      '@mini-harness/plugin-icon':
-        specifier: workspace:*
-        version: link:../platform/plugin-icon
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../plugins/scopes
@@ -3335,16 +3324,11 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/transport/http-response: {}
-
   packages/transport/http-routes:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/http-response':
-        specifier: workspace:*
-        version: link:../http-response
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:..

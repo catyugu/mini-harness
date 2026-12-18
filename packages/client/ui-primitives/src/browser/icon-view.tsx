@@ -1,4 +1,5 @@
-import type { PluginIcon } from '@mini-harness/plugin-icon';
+/** Symbol name or inline SVG geometry accepted by Icon. */
+export type IconSource = string | { path: string; viewBox?: string };
 
 const paths = {
   light:
@@ -55,7 +56,7 @@ export function Icon({
   className,
   weight = 'regular',
 }: {
-  name?: PluginIcon;
+  name?: IconSource;
   className?: string;
   weight?: 'regular' | 'medium';
 }) {

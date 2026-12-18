@@ -13,7 +13,6 @@
 - `@catyugu/mini-harness/image-format`: 识别图像的媒体类型和字节签名.
 - `@catyugu/mini-harness/operation-error`: 表示可向调用方展示的操作错误.
 - `@catyugu/mini-harness/localized-text`: 描述可翻译的文本，不依赖渲染器.
-- `@catyugu/mini-harness/plugin-icon`: 描述符号或内嵌图标，不依赖渲染器.
 - `@catyugu/mini-harness/abort-wait`: 取消等待而不取消操作本身.
 - `@catyugu/mini-harness/yaml-edit`: 编辑 YAML 时不更改其他别名.
 

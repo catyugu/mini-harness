@@ -24,8 +24,7 @@
     "@mini-harness/plugin-config": "workspace:*",
     "typebox": "1.3.27",
     "@mini-harness/browser-profile": "workspace:*",
-    "@mini-harness/projection-notices": "workspace:*",
-    "@mini-harness/http-response": "workspace:*"
+    "@mini-harness/projection-notices": "workspace:*"
   },
   "files": [
     "public"
