@@ -1,6 +1,6 @@
 import ts from 'typescript';
 
-export function moduleReferences(source: ts.SourceFile) {
+export function moduleReferences(source: ts.SourceFile, policy?: 'first-party') {
   const imports: ts.StringLiteral[] = [];
   function visit(node: ts.Node) {
     let literal: ts.Node | undefined;
@@ -10,6 +10,7 @@ export function moduleReferences(source: ts.SourceFile) {
         ? node.exportClause
         : !node.importClause?.name && node.importClause?.namedBindings;
       if (
+        policy === 'first-party' &&
         literal &&
         bindings &&
         (ts.isNamedImports(bindings) || ts.isNamedExports(bindings)) &&

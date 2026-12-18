@@ -42,20 +42,13 @@ function checkCycles(graph: Map<string, Set<string>>) {
   for (const name of graph.keys()) visit(name);
 }
 
-const parsed = new Map<string, ts.SourceFile>();
-function source(file: string) {
-  let ast = parsed.get(file);
-  if (!ast) {
-    ast = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    parsed.set(file, ast);
-  }
-  return ast;
-}
-const references = (file: string) => moduleReferences(source(file));
+const source = (file: string) =>
+  ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
+const references = (file: string) => moduleReferences(source(file), 'first-party');
 
 test('module bindings express an actual contract, including examples and code fences', () => {
   const check = (file: string, code: string) =>
-    moduleReferences(ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true));
+    moduleReferences(ts.createSourceFile(file, code, ts.ScriptTarget.Latest), 'first-party');
   for (const form of ['import', 'export', 'import type', 'export type'])
     assert.throws(
       () => check('negative.ts', form + ' { /* comment */\n } from "plugin";'),
@@ -65,19 +58,11 @@ test('module bindings express an actual contract, including examples and code fe
     'valid.ts',
     'export {}; import "./style.css"; import Owner, {} from "plugin"; export type { Service } from "owner";',
   );
-  for (const file of globSync(['examples/*/src/**/*.ts', 'examples/*/src/**/*.tsx'], { cwd: root }))
-    references(join(root, file));
-  for (const file of globSync('**/*.md', {
-    cwd: root,
-    exclude: [
-      'vendor/**',
-      '**/node_modules/**',
-      '**/dist/**',
-      'coverage/**',
-      'test-results/**',
-      'playwright-report/**',
-    ],
-  }))
+  const external = ts.createSourceFile('fixture.ts', 'import {} from "fixture";', ts.ScriptTarget.Latest);
+  assert.equal(moduleReferences(external)[0]?.text, 'fixture');
+  const audited = { cwd: root, exclude: ['**/node_modules/**', '**/dist/**'] };
+  for (const file of globSync('examples/**/src/**/*.{ts,tsx}', audited)) references(join(root, file));
+  for (const file of globSync(['*.md', '{docs,examples,packages}/**/*.md'], audited))
     marked.walkTokens(marked.lexer(readFileSync(join(root, file), 'utf8')), (part) => {
       if (part.type === 'code' && /^(tsx?|jsx?|typescript|javascript)$/.test(part.lang ?? ''))
         check(file + (/x$/.test(part.lang!) ? '.tsx' : '.ts'), part.text);

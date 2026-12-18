@@ -32,29 +32,25 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
       const cwd = join(paths.home, 'default-workspace');
       mkdirSync(cwd, { recursive: true });
       addWebProfileEntries(paths, [{ id: 'conversation', disabled: true }]);
-      for (const [id, service] of [
-        ['alternate-tree', 'miniFileTree'],
-        ['alternate-preview', 'miniFilePreview'],
-      ] as const) {
-        const folder = join(paths.plugins, id);
-        mkdirSync(folder);
-        writeClientFixture(
-          folder,
-          `
-          export const provide = ['${service}'];
-          export function apply(ctx) {
-            ctx.provide('${service}', {
-              open(path, scope) { document.body.dataset.opened = typeof path === 'string' ? path : path.path; },
-              target(resource) { return {kind: 'tab', owner: resource.workspaceId}; },
-            });
-          }
-        `,
-        );
-        installClientFixture(paths, id);
-        addWebProfileEntries(paths, [
-          { insert: [{ id, name: id + '/frontend/browser', runtime: 'browser', disabled: true }] },
-        ]);
-      }
+      const previews = {
+        'alternate-tree': ['miniFileTree', 'open(path) { document.body.dataset.opened = path; }'],
+        'alternate-preview': [
+          'miniFilePreview',
+          'open({path}) { document.body.dataset.opened = path; }, target({workspaceId}) { return {kind: "tab", owner: workspaceId}; }',
+        ],
+      };
+      addWebProfileEntries(paths, [
+        {
+          insert: Object.entries(previews).map(([id, [service, opener]]) => {
+            writeClientFixture(
+              join(paths.plugins, id),
+              `export const provide = ['${service}']; export function apply(ctx) { ctx.provide('${service}', { ${opener} }); }`,
+            );
+            installClientFixture(paths, id);
+            return { id, name: id + '/frontend/browser', runtime: 'browser', disabled: true };
+          }),
+        },
+      ]);
       mkdirSync(join(cwd, 'docs', 'nested'), { recursive: true });
       writeFileSync(join(cwd, 'docs', 'nested', 'child.txt'), 'Nested content');
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
