@@ -78,20 +78,18 @@ test('root, parent and directory links are followed once per file, including Win
   symlinkSync(root, linkedParent, 'junction');
   const roots = [join(linkedParent, 'low'), join(linkedParent, 'high', 'multiple')];
   const loader = loaderFrom(...roots);
-  const [skill] = await loader.discover(root);
+  const skill = await loader.load(root, 'linked');
   assert.deepEqual(
     (await loader.list(root)).map(({ name }) => name),
     ['linked'],
   );
-  assert.ok(skill);
   assert.equal(skill.root, roots[1]);
   assert.equal(skill.content, 'External instructions');
   if (process.platform !== 'win32') {
     const fileLink = join(root, 'file-link');
     mkdirSync(fileLink);
     symlinkSync(join(outside, 'nested', 'SKILL.md'), join(fileLink, 'SKILL.md'), 'file');
-    const [linked] = await loaderFrom(...roots, fileLink).discover(root);
-    assert.ok(linked);
+    const linked = await loaderFrom(...roots, fileLink).load(root, 'linked');
     assert.equal(linked.file, skill.file);
     assert.equal(linked.root, fileLink);
   }
@@ -103,7 +101,7 @@ test('skill discovery rejects invalid frontmatter and bounds both initial and ra
   const skills = join(root, 'skills');
   mkdirSync(skills);
   writeSkill(join(skills, 'large'), 'large', 'x'.repeat(129 * 1024));
-  assert.deepEqual(await loaderFrom(skills).discover(join(root, 'workspace')), []);
+  assert.deepEqual(await loaderFrom(skills).list(join(root, 'workspace')), []);
   assert.equal(parseSkill('---\nname: ../bad\ndescription: Bad\n---\nx', 'bad'), undefined);
   assert.equal(parseSkill('no frontmatter', 'bad'), undefined);
   const file = join(skills, 'SKILL.md');
@@ -140,7 +138,7 @@ test('skill discovery rejects invalid frontmatter and bounds both initial and ra
   }) as typeof fs.promises.open);
   syncBuiltinESMExports();
   try {
-    const discovered = await loaderFrom(skills).discover(join(root, 'workspace'));
+    const discovered = await loaderFrom(skills).list(join(root, 'workspace'));
     assert.equal(
       intercepted,
       true,
@@ -186,7 +184,7 @@ test('large directories have a bounded discovery budget and their iterators are 
   }) as any);
   syncBuiltinESMExports();
   try {
-    assert.deepEqual(await loaderFrom(secondRoot, skills).discover(join(root, 'workspace')), []);
+    assert.deepEqual(await loaderFrom(secondRoot, skills).list(join(root, 'workspace')), []);
     assert.ok(
       inspected > 0 && inspected < 10000,
       'Discovery must stop before exhausting an oversized directory',
