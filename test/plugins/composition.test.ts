@@ -564,7 +564,7 @@ test('scoped models support inheritance without expanding global subagent author
     paths.plugins,
     'scoped-models',
     `
-import { resolveThinking } from '@catyugu/mini-harness/model-selection/shared';
+import { supportedThinking } from '@catyugu/mini-harness/model-selection/shared';
 export const inject = ["harnessModels"];
 export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {
@@ -607,9 +607,9 @@ export const apply = (ctx) => {
       ctx.provide('harnessModelSelection', ({ models }, requested, previous) => {
         const binding = models.resolve(requested.model ?? previous?.model ?? allowed);
         if (!binding) return 'Model unavailable';
-        const thinking = resolveThinking(binding.capabilities, requested.thinkingLevel, previous?.thinkingLevel);
-        if (typeof thinking === 'string') return thinking;
-        return { binding, ...thinking };
+        const thinkingLevel = supportedThinking(binding.capabilities.thinkingLevels, requested.thinkingLevel, previous?.thinkingLevel);
+        if (!thinkingLevel && requested.thinkingLevel != null) return 'Unsupported thinking level';
+        return { binding, ...(thinkingLevel && { thinkingLevel }) };
       });
     };
 `,

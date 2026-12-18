@@ -1,37 +1,23 @@
-import type {
-  ModelChoice,
-  ModelSelection,
-  ProviderModel,
-  ResolvedModelOptions,
-  ThinkingLevel,
-} from '@mini-harness/llm';
+import type { ModelChoice, ModelSelection, ThinkingLevel } from '@mini-harness/llm';
 
-/** Explicit choices never fall through. Only the caller knows which candidates are available. */
-export function defaultModel<T>(
+export function modelCandidates(
   requested: ModelSelection | undefined,
-  previous: ModelChoice | undefined,
-  recent: ModelChoice | undefined,
-  resolve: (choice: ModelSelection) => T | undefined,
-): T | undefined {
-  if (requested) return resolve(requested);
-  const inherited = previous && resolve(previous);
-  if (
-    inherited !== undefined ||
-    !recent ||
-    (previous?.provider === recent.provider && previous.id === recent.id)
-  )
-    return inherited;
-  return resolve(recent);
+  inherited: ModelChoice | undefined,
+  recent: ModelChoice | null | undefined,
+): readonly ModelSelection[] {
+  if (requested) return [requested];
+  const candidates = inherited ? [inherited] : [];
+  if (recent && (inherited?.provider !== recent.provider || inherited.id !== recent.id))
+    candidates.push(recent);
+  return candidates;
 }
 
-export function resolveThinking(
-  capabilities: Pick<ProviderModel, 'thinkingLevels'>,
+/** Null means no supported level. Only admission can reject an explicit request. */
+export function supportedThinking(
+  levels: readonly ThinkingLevel[],
   explicit?: ThinkingLevel | null,
   inherited?: ThinkingLevel,
-): Pick<ResolvedModelOptions, 'thinkingLevel'> | string {
+): ThinkingLevel | null {
   const level = explicit === undefined ? inherited : explicit;
-  if (level == null) return {};
-  if (capabilities.thinkingLevels.includes(level)) return { thinkingLevel: level };
-  if (explicit !== undefined) return 'The selected model does not support thinking level: ' + explicit;
-  return {};
+  return level && levels.includes(level) ? level : null;
 }

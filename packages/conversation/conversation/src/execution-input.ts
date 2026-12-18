@@ -100,17 +100,16 @@ export async function withExecutionInput(
             mode: item.mode,
             leafId: item.revision ? item.revision.parentId : log.leafId,
           });
-          if (typeof value === 'string') throw new DomainError('invalid_input', value);
-          return { kind: 'prepared', value } as const;
+          return typeof value === 'string' ? { error: new DomainError('invalid_input', value) } : { value };
         } catch (error) {
-          return { kind: 'failed', error } as const;
+          return { error };
         }
       });
       if (!outcome) continue;
       const delivered = await atDelivery(() => {
         if (inbox.next(mode)?.id !== item.id) return;
         try {
-          if (outcome.kind === 'failed') throw outcome.error;
+          if ('error' in outcome) throw outcome.error;
           if (item.revision) assertNoPendingInput(log, item.id);
           commit(item, outcome.value, item.id, item.revision);
           return item;

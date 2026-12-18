@@ -84,14 +84,14 @@ function createComposerModel(
     return entry;
   }
   const entry = () => entryFor(key());
-  const draft = () => entry().edit ?? entry().input;
+  const draft = (owner = entry()) => owner.edit ?? owner.input;
   const busy = () => {
     const current = selected.getSnapshot();
     return Boolean(current && !current.data) || current?.operation || entry().submitting;
   };
   let pendingEdit: AbortController | undefined;
-  function readDraft(): ComposerDraft {
-    const current = draft();
+  function readDraft(owner = entry()): ComposerDraft {
+    const current = draft(owner);
     const { draftId } = current;
     const sessionId = selection.activeConversation;
     const workspaceId =
@@ -103,7 +103,7 @@ function createComposerModel(
       ...(sessionId ? { sessionId } : {}),
       blocked: Boolean(ctx.bail('composer/blocked', draftId)),
       hasInput: Boolean(current.content.text.trim() || ctx.bail('composer/has-input', draftId)),
-      awaitingAcceptance: Boolean(entry().submitting),
+      awaitingAcceptance: Boolean(owner.submitting),
       ...(current.submissionError === undefined ? {} : { submissionError: current.submissionError }),
     });
   }
@@ -133,10 +133,10 @@ function createComposerModel(
   ctx.effect(() => sessions.subscribe(prune));
   ctx.effect(() => workspaces.subscribe(prune));
   function discard() {
-    if (entry().submitting) return;
-    pendingEdit?.abort();
     const owner = entry();
-    finish(owner.edit ?? owner.input);
+    if (owner.submitting) return;
+    pendingEdit?.abort();
+    finish(draft(owner));
     if (owner.edit) delete owner.edit;
     else owner.input = blank();
     change(true);
@@ -212,7 +212,7 @@ function createComposerModel(
   async function send() {
     if (hasPluginTask(selected.getSnapshot()?.data)) return;
     const owner = entry();
-    const current = owner.edit ?? owner.input;
+    const current = draft(owner);
     const command = exactCommand();
     if (command?.run) {
       current.cursor = { start: 0, end: 0 };
@@ -220,12 +220,11 @@ function createComposerModel(
       return execute(command.run);
     }
     const submitted = current.content;
-    const source = readDraft();
+    const source = readDraft(owner);
     if (busy() || source.blocked || !source.hasInput) return;
     pendingEdit?.abort();
     const visit = selection.current.signal;
     const { draftId, text } = source;
-    const admitted = current.content;
     delete current.submissionError;
     owner.submitting = true;
     change();
@@ -247,9 +246,8 @@ function createComposerModel(
       if (owner.edit === current) delete owner.edit;
       else if (owner.input === current)
         owner.input = blank(current.content === submitted ? {} : current.content);
-      if (entry() === owner) change();
     } catch (error) {
-      if (admitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
+      if (submitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
         current.submissionError =
           error instanceof RemoteError && error.code === 'submission_changed'
             ? inputError('submissionChanged')

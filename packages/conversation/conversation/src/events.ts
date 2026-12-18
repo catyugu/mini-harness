@@ -1,4 +1,4 @@
-import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/session-log';
+import type { LogRecord, SessionLogPort } from '@mini-harness/session-log';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/immutable-json';
 import { ownedRecord, validateRecordPresentation } from '@mini-harness/session-record-view';
@@ -199,12 +199,9 @@ export class SessionReplay {
   }
 }
 
-export class ActiveRun {
+export interface ActiveRun {
+  readonly handle: TaskHandle<void>;
+  readonly log: SessionLogPort;
+  readonly pending: { inputs: ReadonlySet<string>; events: ReadonlySet<string> };
   writeError?: Error;
-
-  constructor(
-    readonly handle: TaskHandle<void>,
-    readonly log: SessionLogReader,
-    readonly pending: { inputs: ReadonlySet<string>; events: ReadonlySet<string> },
-  ) {}
 }

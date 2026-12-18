@@ -17,33 +17,11 @@ import {
 import type { ModelChoice } from '@mini-harness/llm';
 import type { RecordPresentation } from '@mini-harness/record-presentation';
 
-/** Changes relative to the parent branch's model context, not a copied transcript. */
-export interface MessagePatch<Message = NativeMessage> {
+/** Replace intervals of the parent branch's effective context atomically. */
+export interface ContextReplacement {
   start: number;
   deleteCount: number;
-  insert: readonly Message[];
-}
-
-export function applyMessagePatch<Message>(
-  messages: Message[],
-  patch: MessagePatch<Message>,
-  end = messages.length,
-) {
-  const { start, deleteCount, insert } = patch;
-  if (
-    !Number.isSafeInteger(start) ||
-    start < 0 ||
-    !Number.isSafeInteger(deleteCount) ||
-    deleteCount < 0 ||
-    start + deleteCount > end ||
-    !Array.isArray(insert)
-  )
-    throw new Error('Invalid message splice');
-  messages.splice(start, deleteCount, ...insert);
-}
-
-/** Replace intervals of the parent branch's effective context atomically. */
-export interface ContextReplacement extends MessagePatch {
+  insert: readonly NativeMessage[];
   /** Keep the original content reference for one-for-one edits. */
   preserveSource?: true;
 }
@@ -75,24 +53,21 @@ function applyReplacements(
   replacementId: string,
 ) {
   let end = entries.length;
-  for (const patch of replacements) {
-    const { start, deleteCount, insert, preserveSource } = patch;
-    if (deleteCount === 0 || !Array.isArray(insert) || (preserveSource && insert.length !== deleteCount))
+  for (const { start, deleteCount, insert, preserveSource } of replacements) {
+    if (
+      !Number.isSafeInteger(start) ||
+      start < 0 ||
+      !Number.isSafeInteger(deleteCount) ||
+      deleteCount <= 0 ||
+      start + deleteCount > end ||
+      !Array.isArray(insert) ||
+      (preserveSource && insert.length !== deleteCount)
+    )
       throw new Error('Invalid context replacement interval');
-    applyMessagePatch(
-      entries,
-      {
-        start,
-        deleteCount,
-        insert: insert.map((message, index) =>
-          Object.freeze({
-            entryId: preserveSource ? entries[start + index]?.entryId : replacementId,
-            message,
-          }),
-        ),
-      },
-      end,
+    const next = insert.map((message, index) =>
+      Object.freeze({ entryId: preserveSource ? entries[start + index]!.entryId : replacementId, message }),
     );
+    entries.splice(start, deleteCount, ...next);
     end = start;
   }
 }
@@ -132,7 +107,7 @@ function acceptMessage(state: ContextFold, entry: SourcedMessage) {
         state.pending.set(call.id, { entryId, call, timestamp: message.timestamp });
 }
 
-const contextProjection = defineProjection({
+export const modelContext = defineProjection({
   source: 'branch',
   initial: (): ContextFold => ({ entries: [], pending: new Map() }),
   apply(state, entry, log) {
@@ -158,8 +133,6 @@ const contextProjection = defineProjection({
     return Object.freeze({ leafId, entries: Object.freeze(entries) });
   },
 });
-
-export const modelContext = contextProjection;
 
 export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
   return modelContext(log, leafId).entries.map(({ message }) => message);

@@ -8,6 +8,11 @@ import type { ToolResult } from '@mini-harness/tools';
 import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/shared';
 import type { NativeAssistantMessage, NativeUserMessage } from '@mini-harness/llm';
 
+export function gate() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { promise, release: () => resolve() };
+}
+
 export async function sendRun(
   { harnessConversation: execution }: Pick<Context, 'harnessConversation'>,
   id: string,

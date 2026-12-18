@@ -2,11 +2,12 @@ import {
   defineProjection,
   recordIn,
   type PluginEntry,
+  type SessionEntry,
   type SessionHistoryPosition,
+  type SessionLogPort,
 } from '@mini-harness/session-log';
 import type { Sessions } from '@mini-harness/sessions';
-import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
-import { eventDelivery } from '@mini-harness/session-event-delivery';
+import { transcriptMessage } from '@mini-harness/session-transcript';
 import { deliveredAnswer } from '@mini-harness/conversation-stream';
 import { isRunning, type RunInfo } from '@mini-harness/conversation-stream';
 
@@ -21,46 +22,43 @@ function onBranch({ parentId, data }: PluginEntry<RunInfo>, branch?: Branch) {
     : branch.contains(data.inputEntryId) && branch.contains(parentId);
 }
 
-type RunLedger = {
-  rows: Map<string, PluginEntry<RunInfo>>;
-  appended: PluginEntry<RunInfo>[];
-  sequence: number;
-  leafId: string | null;
-  last?: PluginEntry<RunInfo>;
-  latest?: PluginEntry<RunInfo>;
-};
-
-// Physical order decides overwrites. Branch eligibility is independent of the last physical record.
+// Physical overwrites are independent of the latest Run eligible on the selected branch.
 export const runHistory = defineProjection({
   source: 'log',
-  initial: (): RunLedger => ({ rows: new Map(), appended: [], sequence: 0, leafId: null }),
+  initial: () => ({
+    rows: new Map<string, PluginEntry<RunInfo>>(),
+    last: undefined as PluginEntry<RunInfo> | undefined,
+  }),
   apply(ledger, entry) {
     const record = recordIn<RunInfo>(entry, runNamespace);
     if (!record) return;
     ledger.rows.delete(record.data.id);
     ledger.rows.set(record.data.id, record);
     ledger.last = record;
-    ledger.appended.push(record);
   },
-  view(ledger, position: SessionHistoryPosition, leafId) {
+  view(
+    { rows, last },
+    position: SessionHistoryPosition,
+    leafId,
+    appended,
+    previous?: { latest: RunInfo | undefined },
+  ) {
     const branch = { leafId, contains: position.branchMembership(leafId) };
-    const { rows, last, latest } = ledger;
-    const onSelectedBranch = (row: PluginEntry<RunInfo>) =>
-      rows.get(row.data.id) === row && onBranch(row, branch);
-    if (
-      position.branchAnchor(ledger.sequence, leafId) !== ledger.leafId ||
-      (latest !== undefined && !onSelectedBranch(latest))
-    ) {
-      delete ledger.latest;
-      for (const row of rows.values()) if (onBranch(row, branch)) ledger.latest = row;
-    } else {
-      for (const row of ledger.appended) if (onSelectedBranch(row)) ledger.latest = row;
+    function latest(entries: Iterable<SessionEntry>) {
+      let result: PluginEntry<RunInfo> | undefined;
+      for (const entry of entries) {
+        const row = recordIn<RunInfo>(entry, runNamespace);
+        if (row && rows.get(row.data.id) === row && onBranch(row, branch)) result = row;
+      }
+      return result;
     }
-    ledger.leafId = leafId;
-    ledger.sequence = position.sequence;
-    ledger.appended.length = 0;
+    const candidate = previous?.latest && rows.get(previous.latest.id);
+    const retained = candidate?.data === previous?.latest && candidate && onBranch(candidate, branch);
+    const current =
+      latest(appended) ??
+      (retained ? candidate : previous && !previous.latest ? undefined : latest(rows.values()));
     return {
-      latest: ledger.latest?.data,
+      latest: current?.data,
       unfinished: last && isRunning(last.data) ? last.data : undefined,
       settlement(id: string) {
         const run = rows.get(id)?.data;
@@ -73,32 +71,14 @@ export const runHistory = defineProjection({
   },
 }).indexed;
 
-export const runMessages = defineProjection({
-  source: 'branch',
-  initial: () => new Map<string, Pick<RunInfo, 'inputEntryId' | 'assistantEntryId'>>(),
-  apply(runs, entry) {
-    const message = transcriptMessage(entry);
-    const event = eventDelivery(entry);
-    const runId = message?.runId ?? event?.runId;
-    if (!runId) return;
-    const current = runs.get(runId) ?? { inputEntryId: null };
-    if (isUserRecord(message) || event) {
-      if (!event || current.inputEntryId === null) current.inputEntryId = entry.id;
-      delete current.assistantEntryId;
-    } else if (message?.message.role === 'assistant') current.assistantEntryId = entry.id;
-    runs.set(runId, current);
-  },
-  view: (runs) => runs,
-});
-
 export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined {
   if (run.state !== 'completed' || !run.assistantEntryId) return;
   const message = transcriptMessage(sessions.entry(run.sessionId, run.assistantEntryId))?.message;
   if (message?.role === 'assistant') return deliveredAnswer(message.content);
 }
 
-export function recordRun(sessions: Sessions, run: RunInfo) {
-  sessions.log(run.sessionId).append({
+export function recordRun(log: SessionLogPort, run: RunInfo) {
+  log.append({
     type: 'plugin-record',
     namespace: runNamespace,
     category: 'execution',

@@ -1258,9 +1258,6 @@ importers:
       '@mini-harness/frontend-contribution':
         specifier: workspace:*
         version: link:../../app/frontend-contribution
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../input
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
@@ -2663,9 +2660,6 @@ importers:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../platform/operation-error
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport

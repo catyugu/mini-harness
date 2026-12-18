@@ -33,6 +33,7 @@ import {
 } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import {
+  runMessageAddresses,
   toolCall,
   transcriptMessage,
   transcriptNamespace,
@@ -54,11 +55,11 @@ import {
   replayedSubmission,
 } from '@mini-harness/conversation-inbox';
 
-import { ActiveRun, SessionReplay } from './events.ts';
+import { type ActiveRun, SessionReplay } from './events.ts';
 import { recordOwner } from '@mini-harness/session-record-view';
 import { createTimelineProjection } from './history.ts';
 import { presentTool } from '@mini-harness/tool-display';
-import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
+import { recordRun, runAnswer, runHistory, runNamespace } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
 import type {
   BranchSelectionInput,
@@ -77,15 +78,24 @@ function assertHistoryPointer(value: unknown): asserts value is string | null {
     throw new DomainError('invalid_input', 'Invalid history position');
 }
 
-function samePending(
-  previous: ActiveRun['pending'],
-  inputs: ReadonlyMap<string, unknown>,
-  events: ReadonlyMap<string, string>,
-) {
-  if (inputs.size !== previous.inputs.size || events.size !== previous.events.size) return false;
-  for (const id of previous.inputs) if (!inputs.has(id)) return false;
-  for (const id of events.values()) if (!previous.events.has(id)) return false;
+function knownIds(previous: ReadonlySet<string>, size: number, ids: Iterable<string>) {
+  if (previous.size !== size) return false;
+  for (const id of ids) if (!previous.has(id)) return false;
   return true;
+}
+
+function pendingWork(log: SessionLogReader, previous?: ActiveRun['pending']) {
+  const { paused, pending: inputs } = inboxProjection(log);
+  if (paused) return;
+  const events = pendingEvents(log);
+  if (!inputs.size && !events.size) return;
+  if (
+    previous &&
+    knownIds(previous.inputs, inputs.size, inputs.keys()) &&
+    knownIds(previous.events, events.size, events.values())
+  )
+    return;
+  return { inputs: new Set(inputs.keys()), events: new Set(events.values()) };
 }
 
 class Conversation implements ConversationPort {
@@ -153,7 +163,7 @@ class Conversation implements ConversationPort {
 
   records(id: string): RecordPublisher {
     const task = this.laneTask(id);
-    if (!task || terminal(task.snapshot().state)) throw new Error('No active conversation task');
+    if (!task) throw new Error('No active conversation task');
     return this.replay(id).records(recordOwner(Service.caller(this)), Service.callerSignal(this), task);
   }
 
@@ -164,17 +174,8 @@ class Conversation implements ConversationPort {
     });
   }
 
-  private launch(
-    id: string,
-    log: SessionLogPort,
-    inbox: ReturnType<typeof inboxProjection>,
-    events: ReadonlyMap<string, string>,
-  ) {
-    if (this.recoverRun(log)) {
-      inbox = inboxProjection(log);
-      events = pendingEvents(log);
-    }
-    const pending = { inputs: new Set(inbox.pending.keys()), events: new Set(events.values()) };
+  private launch(log: SessionLogPort, pending: ActiveRun['pending']) {
+    const id = log.sessionId;
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
@@ -205,13 +206,13 @@ class Conversation implements ConversationPort {
     const result = task.result.finally(() => {
       if (run.writeError) throw run.writeError;
     });
-    run = new ActiveRun({ ...task, result }, log, pending);
+    run = { handle: { ...task, result }, log, pending };
     void result.catch(() => {});
     const snapshot = task.snapshot();
     let info: RunInfo;
     try {
       info = this.projectRun(run, snapshot);
-      recordRun(this.registry, info);
+      recordRun(log, info);
     } catch (error) {
       task.cancel(error);
       throw error;
@@ -228,7 +229,7 @@ class Conversation implements ConversationPort {
       ...task,
       sessionId: run.log.sessionId,
       inputEntryId: null,
-      ...runMessages(run.log).get(task.id),
+      ...runMessageAddresses(run.log, task.id),
     };
     if (task.state === 'cancelled') {
       if (run.handle.signal.reason === interruptReason) info.cancellationReason = 'interrupt';
@@ -246,7 +247,7 @@ class Conversation implements ConversationPort {
     try {
       if (run && settlement) {
         try {
-          recordRun(this.registry, settlement);
+          recordRun(run.log, settlement);
         } catch (error) {
           run.writeError = new Error('Run settlement could not be saved', { cause: error });
           this.ctx.logger.error('Could not record run ' + task.id, error);
@@ -323,11 +324,17 @@ class Conversation implements ConversationPort {
     if (entry.id === leafId) {
       if (entry.parentId !== previousLeafId) return this.publishSnapshot(id);
       try {
-        const log = this.registry.log(id);
-        const commit = this.timeline.entry(log, entry);
-        const inputs = transcriptMessage(entry)?.messageId ? { inputs: this.inputs(id) } : {};
-        const status = this.status(id, log.position);
-        this.replay(id).publish({ type: 'branch', leafId, ...commit, ...inputs, ...status });
+        this.registry.inspectLog(id, (log) => {
+          const commit = this.timeline.entry(log, entry);
+          const inputs = transcriptMessage(entry)?.messageId ? { inputs: inboxProjection(log).inputs() } : {};
+          this.replay(id).publish({
+            type: 'branch',
+            leafId,
+            ...commit,
+            ...inputs,
+            ...this.status(id, log.position),
+          });
+        });
       } catch (error) {
         this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
         this.publishSnapshot(id);
@@ -583,7 +590,7 @@ class Conversation implements ConversationPort {
 
   stop(id: string, taskId: string) {
     const current = this.laneTask(id);
-    if (current?.id !== taskId || terminal(current.snapshot().state)) return false;
+    if (current?.id !== taskId) return false;
     this.assertOpen();
     if (this.currentRun(id)?.id !== taskId) return current.cancel(stopReason);
     let cancelled: boolean;
@@ -607,23 +614,22 @@ class Conversation implements ConversationPort {
       const scope = this.registry.admissionScope(id);
       if (!scope) return;
       if (this.inputRestriction(id, scope)) return active;
-      const log = this.registry.log(id);
-      const inbox = inboxProjection(log);
-      if (inbox.paused) return active;
-      const pending = inbox.pending;
       if (run) {
-        for (const { id, mode } of pending.values()) {
-          if (mode !== 'interrupt' || run.pending.inputs.has(id)) continue;
-          run.handle.cancel(interruptReason);
-          break;
-        }
+        const { paused, pending } = inboxProjection(run.log);
+        if (!paused)
+          for (const item of pending.values()) {
+            if (item.mode !== 'interrupt' || run.pending.inputs.has(item.id)) continue;
+            run.handle.cancel(interruptReason);
+            break;
+          }
         return active;
       }
-      const events = pendingEvents(log);
-      if (!pending.size && !events.size) return;
-      // The live indexes can change in place. Compare their IDs with the captured Run.
-      if (previous && samePending(previous, pending, events)) return;
-      return this.launch(id, log, inbox, events);
+      const reader = this.registry.inspectLog(id, (log) => ({ log, work: pendingWork(log, previous) }));
+      if (!reader.work) return;
+      const log = this.registry.log(id);
+      const recovered = this.recoverRun(log);
+      const work = recovered || reader.log !== log ? pendingWork(log, previous) : reader.work;
+      if (work) return this.launch(log, work);
     } catch (error) {
       // A peer can acquire the writer or delete the session after admission.
       if (error instanceof DomainError && (error.code === 'conflict' || error.code === 'not_found')) return;
@@ -661,12 +667,12 @@ class Conversation implements ConversationPort {
     if (!run) return;
     const interrupted: RunInfo = {
       ...run,
-      ...runMessages(log).get(run.id),
+      ...runMessageAddresses(log, run.id),
       state: 'interrupted',
       finishedAt: new Date().toISOString(),
       error: 'Run interrupted before settlement was recorded',
     };
-    recordRun(this.registry, interrupted);
+    recordRun(log, interrupted);
     this.runEnded(interrupted);
     return true;
   }
@@ -695,13 +701,10 @@ class Conversation implements ConversationPort {
   }
 
   toolCallParent(id: string, runId: string, callId: string) {
-    if (this.currentRun(id)?.id !== runId)
-      throw new DomainError('not_found', 'Tool call not found in active conversation history');
-    return this.registry.inspectLog(id, (log) => {
-      const call = toolCall(log, runId, callId);
-      if (call) return call.entry.parentId;
-      throw new DomainError('not_found', 'Tool call not found in active conversation history');
-    });
+    const run = this.activeRuns.get(id);
+    const call = run?.handle.id === runId && toolCall(run.log, runId, callId);
+    if (call) return call.entry.parentId;
+    throw new DomainError('not_found', 'Tool call not found in active conversation history');
   }
 
   retry(id: string, runId: string, expectedLeafId: string | null, requested: UserRetry) {
@@ -733,7 +736,8 @@ class Conversation implements ConversationPort {
     };
     this.validateDelivery(log, event);
     new Inbox(log).resume();
-    this.postEvent(id, event);
+    postEvent(log, event);
+    this.wake(id);
   }
 
   history(id: string, leafId?: string | null) {
@@ -793,8 +797,9 @@ class Conversation implements ConversationPort {
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     this.assertOpen();
-    new Inbox(this.registry.log(id)).cancel(itemId);
-    return this.inputs(id);
+    const log = this.registry.log(id);
+    new Inbox(log).cancel(itemId);
+    return inboxProjection(log).inputs();
   }
 
   private async withTaskContext<T>(id: string, task: TaskContext, work: (ctx: Context) => Promise<T>) {

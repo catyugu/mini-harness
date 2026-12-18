@@ -108,35 +108,48 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
   return { type: 'plugin-record', namespace: transcriptNamespace, data: input };
 }
 
-/** Last delivered selection on the chosen branch, independent of effective context edits. */
-export const transcriptSelection = defineProjection({
-  source: 'branch',
-  initial: (): { selection?: ResolvedModelOptions } => ({}),
-  apply(state, entry) {
-    const selection = transcriptMessage(entry)?.selection ?? eventDelivery(entry)?.selection;
-    if (selection) state.selection = selection;
-  },
-  view: (state) => state.selection,
-});
-
+type RunMessages = { inputEntryId: string | null; assistantEntryId?: string };
 const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
-const calls = defineProjection({
+
+const transcriptBranch = defineProjection({
   source: 'branch',
-  initial: () => new Map<string, Readonly<{ entry: SessionEntry; call: StoredData<ToolCallPart> }>>(),
+  initial: () => ({
+    selection: undefined as ResolvedModelOptions | undefined,
+    messages: new Map<string, RunMessages>(),
+    calls: new Map<string, Readonly<{ entry: SessionEntry; call: StoredData<ToolCallPart> }>>(),
+  }),
   apply(state, entry) {
     const record = transcriptMessage(entry);
-    if (record?.message.role !== 'assistant') return;
-    for (const part of record.message.content) {
-      if (part.type === 'toolCall')
-        state.set(callKey(record.runId, part.id), Object.freeze({ entry, call: part }));
+    const delivery = record ? undefined : eventDelivery(entry);
+    const item = record ?? delivery;
+    if (!item) return;
+    if (item.selection) state.selection = item.selection;
+    const previous = state.messages.get(item.runId) ?? { inputEntryId: null };
+    if (record?.message.role === 'assistant') {
+      previous.assistantEntryId = entry.id;
+      for (const call of record.message.content)
+        if (call.type === 'toolCall')
+          state.calls.set(callKey(item.runId, call.id), Object.freeze({ entry, call }));
+    } else {
+      if (!delivery || previous.inputEntryId === null) previous.inputEntryId = entry.id;
+      delete previous.assistantEntryId;
     }
+    state.messages.set(item.runId, previous);
   },
   view: (state) => state,
 });
 
+export function transcriptSelection(log: SessionLogReader, leafId = log.leafId) {
+  return transcriptBranch(log, leafId).selection;
+}
+
+export function runMessageAddresses(log: SessionLogReader, runId: string): Readonly<RunMessages> | undefined {
+  return transcriptBranch(log).messages.get(runId);
+}
+
 /** Selected-branch call metadata is shared by domain queries and presentation. */
 export function toolCall(log: SessionLogReader, runId: string, callId: string, leafId = log.leafId) {
-  return calls(log, leafId).get(callKey(runId, callId));
+  return transcriptBranch(log, leafId).calls.get(callKey(runId, callId));
 }
 
 /** Read the message actually delivered to the model, without exposing its storage encoding. */

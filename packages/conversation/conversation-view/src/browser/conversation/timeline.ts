@@ -26,37 +26,6 @@ export const recordIdentity = (record: LiveRecord) => JSON.stringify([record.ins
 const entryIdentity = (entry: RunHistoryEntry) =>
   entry.type === 'record' ? recordIdentity(entry) : entry.type + ':' + entry.id;
 
-/** Committed delivery facts determine response spans, regardless of record placement. */
-function projectResponses(entries: readonly RunHistoryEntry[]) {
-  const byRun = new Map<string, string>();
-  const byEntry = new Map<string, string>();
-  const footers = new Map<string, AssistantFooter>();
-  for (const entry of entries) {
-    if (entry.type === 'termination') continue;
-    const { runId } = entry;
-    if (!runId) continue;
-    if (entry.type === 'message' && entry.role === 'user') {
-      byRun.set(runId, responseIdentity(runId, entry.id));
-      continue;
-    }
-    if (entry.type === 'continuation' && !byRun.has(runId))
-      byRun.set(runId, responseIdentity(runId, entry.id));
-    const identity = byRun.get(runId) ?? responseIdentity(runId);
-    byEntry.set(entryIdentity(entry), identity);
-    const previous = footers.get(identity);
-    if (entry.type === 'continuation') {
-      if (previous) footers.set(identity, { ...previous, rawText: '' });
-    } else if (entry.type === 'message' && entry.role === 'assistant') {
-      footers.set(identity, {
-        type: 'assistant-turn',
-        messages: previous ? [...previous.messages, entry] : [entry],
-        rawText: deliveredAnswer(entry.content) ?? '',
-      });
-    }
-  }
-  return { byRun, byEntry, footers };
-}
-
 interface Turn {
   type: 'turn';
   id: string;
@@ -98,13 +67,34 @@ export function createTimeline(
   let prefix: HistoryRow[] = [];
   let turn: Turn | undefined;
   let boundary: string | null = null;
-  let logical = projectResponses([]);
+  const responses = new Map<string, string>();
+  const footers = new Map<string, AssistantFooter>();
   const decorated = new WeakMap<Turn, { footer: AssistantFooter; row: Turn }>();
   let processed = 0;
   let last: RunHistoryEntry | undefined;
   let previous: Readonly<SessionState>['data'];
   let definitions: readonly { key: string; metadata?: RecordPlacement }[] = [];
   const { notify, subscribe } = createNotifier(signal);
+  function accept(entry: RunHistoryEntry) {
+    if (entry.type === 'termination' || !entry.runId) return;
+    const { runId } = entry;
+    if (
+      (entry.type === 'message' && entry.role === 'user') ||
+      (entry.type === 'continuation' && !responses.has(runId))
+    )
+      responses.set(runId, responseIdentity(runId, entry.id));
+    const id = responses.get(runId) ?? responseIdentity(runId);
+    const old = footers.get(id);
+    if (entry.type === 'continuation' && old) footers.set(id, { ...old, rawText: '' });
+    if (entry.type === 'message' && entry.role === 'assistant')
+      footers.set(id, {
+        type: 'assistant-turn',
+        messages: old ? [...old.messages, entry] : [entry],
+        rawText: deliveredAnswer(entry.content) ?? '',
+      });
+    return id;
+  }
+
   function read() {
     const data = session.getSnapshot()?.data;
     const views = renderers.getSnapshot();
@@ -121,13 +111,14 @@ export function createTimeline(
     )
       return rows;
     const entries = data?.timeline ?? [];
-    if (data?.timeline !== previous?.timeline) logical = projectResponses(entries);
     const count = entries.length;
     if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
       prefix = [];
       turn = undefined;
       boundary = null;
       processed = 0;
+      responses.clear();
+      footers.clear();
     } else turn = clone(turn);
     function finish(target: HistoryRow[]) {
       if (turn?.parts.length) target.push(turn);
@@ -150,7 +141,7 @@ export function createTimeline(
     }
     for (; processed < count; processed++) {
       const entry = entries[processed]!;
-      const identity = logical.byEntry.get(entryIdentity(entry));
+      const identity = accept(entry);
       if (entry.type === 'continuation') {
         finish(prefix);
         boundary = entryIdentity(entry);
@@ -182,7 +173,7 @@ export function createTimeline(
     turn = clone(active);
     const tail: HistoryRow[] = [];
     const running = data?.run && isRunning(data.run) ? data.run : undefined;
-    const openResponse = running && (logical.byRun.get(running.id) ?? responseIdentity(running.id));
+    const openResponse = running && (responses.get(running.id) ?? responseIdentity(running.id));
     for (const record of data?.records ?? []) {
       if (openResponse && grouped(record)) appendRecord(response(tail, openResponse), record);
       else {
@@ -206,7 +197,7 @@ export function createTimeline(
       const row = next[index]!;
       if (row.type !== 'turn' || seen.has(row.responseId)) continue;
       seen.add(row.responseId);
-      const footer = logical.footers.get(row.responseId);
+      const footer = footers.get(row.responseId);
       if (!footer || row.responseId === openResponse) continue;
       let cached = decorated.get(row);
       if (cached?.footer !== footer) {

@@ -25,6 +25,7 @@ export interface ConfigForm<T> extends Observable<ConfigSnapshotView<T>> {
 
 type SettingsFieldWrite = { kind: 'set'; value: unknown } | { kind: 'clear' };
 type FieldDraft = { text: string | undefined; write: SettingsFieldWrite | { kind: 'invalid' } | undefined };
+type SaveState = { kind: 'saving' } | { kind: 'saved' } | { kind: 'failed'; error: unknown };
 
 export interface SettingsFieldSpec<K extends string = string> {
   field: K;
@@ -36,17 +37,6 @@ export interface SettingsFieldState {
   text: string;
   overridden: boolean;
   invalid: boolean;
-}
-
-interface SettingsFormState<K extends string = string> {
-  fields: Readonly<Record<K, SettingsFieldState>>;
-  writable: boolean;
-  dirty: boolean;
-  invalid: boolean;
-  saving: boolean;
-  saved: boolean;
-  reason: unknown;
-  error: unknown;
 }
 
 export function settingsNumberField<K extends string>(field: K): SettingsFieldSpec<K> {
@@ -70,16 +60,12 @@ export function settingsTextField<K extends string>(field: K): SettingsFieldSpec
 }
 
 /** One plugin form stages field text over the accepted document; only save writes. */
-export class SettingsFormModel<T, K extends keyof T & string> implements Observable<SettingsFormState<K>> {
+export class SettingsFormModel<T, K extends keyof T & string> {
   private readonly specs: Map<K, SettingsFieldSpec<K>>;
-  private readonly staged = new Map<K, FieldDraft>();
-  private readonly notifications: ReturnType<typeof createNotifier>;
   private readonly readers = new Set<() => void>();
-  private baseline: ConfigSnapshotView<T> | undefined;
-  private operation: object | undefined;
-  private saved = false;
-  private error: unknown;
-  private snapshot: SettingsFormState<K>;
+  private draft: { baseline: ConfigSnapshotView<T>; fields: Map<K, FieldDraft> } | undefined;
+  private saveState: SaveState | undefined;
+  private snapshot;
 
   constructor(
     private readonly source: ConfigForm<T>,
@@ -87,11 +73,18 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
     private readonly signal: AbortSignal,
   ) {
     this.specs = new Map(specs.map((spec) => [spec.field, spec]));
-    this.notifications = createNotifier(signal);
     this.snapshot = this.read();
     if (!signal.aborted) {
       const unsubscribe = source.subscribe(() => this.publish());
-      signal.addEventListener('abort', unsubscribe, { once: true });
+      signal.addEventListener(
+        'abort',
+        () => {
+          unsubscribe();
+          this.readers.clear();
+          this.actions.discard();
+        },
+        { once: true },
+      );
     }
   }
 
@@ -99,16 +92,11 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
 
   subscribe = (listener: () => void) => {
     if (this.signal.aborted) return () => {};
-    const unsubscribe = this.notifications.subscribe(listener);
-    this.readers.add(unsubscribe);
-    const release = () => {
-      if (!this.readers.delete(unsubscribe)) return;
-      unsubscribe();
-      this.signal.removeEventListener('abort', release);
-      if (!this.readers.size) this.actions.discard();
+    const reader = () => listener();
+    this.readers.add(reader);
+    return () => {
+      if (this.readers.delete(reader) && !this.readers.size) this.actions.discard();
     };
-    this.signal.addEventListener('abort', release, { once: true });
-    return release;
   };
 
   readonly actions = {
@@ -119,24 +107,21 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
     discard: () => {
       // Another settings surface can still be reading this registration-owned draft.
       if (this.readers.size) return;
-      if (!this.staged.size && !this.operation && !this.error && !this.saved) return;
-      this.staged.clear();
-      this.baseline = undefined;
-      this.operation = undefined;
-      this.error = undefined;
-      this.saved = false;
+      if (!this.draft && !this.saveState) return;
+      this.draft = undefined;
+      this.saveState = undefined;
       this.publish();
     },
   };
 
   private stage(field: K, text?: string) {
     const accepted = this.source.getSnapshot();
-    if (this.operation || !accepted.editable || this.signal.aborted) return;
+    if (this.saveState?.kind === 'saving' || !accepted.editable || this.signal.aborted) return;
     const spec = this.specs.get(field);
     if (!spec) throw new Error('Unknown settings field: ' + field);
-    const previous = this.staged.get(field);
+    const previous = this.draft?.fields.get(field);
     if (previous ? previous.text === text : spec.format(accepted.config[field]) === text) return;
-    const baseline = (this.baseline ??= accepted);
+    const { baseline, fields } = (this.draft ??= { baseline: accepted, fields: new Map() });
     const value = baseline.config[field];
     const write =
       text === undefined ? { kind: 'clear' as const } : (spec.parse(text) ?? { kind: 'invalid' as const });
@@ -144,26 +129,25 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
       write.kind === 'set'
         ? deepEqual(write.value, value, true)
         : write.kind === 'clear' && !Object.hasOwn(baseline.override ?? {}, field);
-    if (text === spec.format(value) || (text === undefined && unchanged)) this.staged.delete(field);
-    else this.staged.set(field, { text, write: unchanged ? undefined : write });
-    if (!this.staged.size) this.baseline = undefined;
-    this.error = undefined;
-    this.saved = false;
+    if (text === spec.format(value) || (text === undefined && unchanged)) fields.delete(field);
+    else fields.set(field, { text, write: unchanged ? undefined : write });
+    if (!fields.size) this.draft = undefined;
+    this.saveState = undefined;
     this.publish();
   }
 
-  private read(): SettingsFormState<K> {
+  private read() {
     const accepted = this.source.getSnapshot();
     let dirty = false,
       invalid = false;
     const fields: Record<K, SettingsFieldState> = Object.create(null);
     for (const [field, spec] of this.specs) {
-      const edit = this.staged.get(field);
+      const edit = this.draft?.fields.get(field);
       const write = edit?.write;
       const bad = write?.kind === 'invalid';
       fields[field] = {
         text: edit
-          ? (edit.text ?? spec.format(this.baseline?.inherited?.[field]))
+          ? (edit.text ?? spec.format(this.draft?.baseline.inherited?.[field]))
           : spec.format(accepted.config[field]),
         overridden: write ? write.kind === 'set' : Object.hasOwn(accepted.override ?? {}, field),
         invalid: bad,
@@ -171,55 +155,58 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
       dirty ||= !!write;
       invalid ||= bad;
     }
+    const view: Readonly<typeof fields> = fields;
     return {
-      fields,
+      fields: view,
       writable: accepted.editable,
       dirty,
       invalid,
-      saving: this.operation !== undefined,
-      saved: this.saved,
+      saving: this.saveState?.kind === 'saving',
+      saved: this.saveState?.kind === 'saved',
       reason: accepted.reason,
-      error: this.error,
+      error: this.saveState?.kind === 'failed' ? this.saveState.error : undefined,
     };
   }
 
   private async save(restore: boolean) {
     const state = this.snapshot;
-    if (this.operation || !state.writable || (!restore && (!state.dirty || state.invalid))) return;
-    const baseline = this.baseline ?? this.source.getSnapshot();
+    if (state.saving || !state.writable || (!restore && (!state.dirty || state.invalid))) return;
+    const draft = this.draft;
+    const baseline = draft?.baseline ?? this.source.getSnapshot();
     if (!baseline.editable) return;
-    const operation = {};
-    this.operation = operation;
-    this.error = undefined;
-    this.saved = false;
+    const operation: SaveState = { kind: 'saving' };
+    this.saveState = operation;
     this.publish();
+    if (this.saveState !== operation) return;
+    let outcome: SaveState = { kind: 'saved' };
     try {
       if (restore) await this.source.restore(baseline.version);
       else {
         const next = { ...baseline.override };
-        for (const [field, { write }] of this.staged) {
+        for (const [field, { write }] of draft?.fields ?? []) {
           if (write?.kind === 'set') next[field] = write.value;
           else if (write?.kind === 'clear') delete next[field];
         }
         await this.source.save(next as Partial<T>, baseline.version);
       }
-      if (this.operation !== operation) return;
-      this.staged.clear();
-      this.baseline = undefined;
-      this.saved = true;
     } catch (error) {
-      if (this.operation === operation) this.error = error;
-    } finally {
-      if (this.operation === operation) {
-        this.operation = undefined;
-        this.publish();
-      }
+      outcome = { kind: 'failed', error };
     }
+    if (this.saveState !== operation) return;
+    if (outcome.kind === 'saved') this.draft = undefined;
+    this.saveState = outcome;
+    this.publish();
   }
 
   private publish() {
     this.snapshot = this.read();
-    this.notifications.notify();
+    for (const reader of this.readers) {
+      try {
+        reader();
+      } catch (error) {
+        console.error(error);
+      }
+    }
   }
 }
 
@@ -252,14 +239,15 @@ export function clientConfig<S extends TObject>(
   const refuse = () => {
     throw new RemoteError(snapshot.reason?.code ?? 'readonly', snapshot.reason?.detail ?? '', 409);
   };
-  let submit: (version: string, config: Partial<Static<S>> | null) => Promise<typeof snapshot> = refuse;
-  let sync: (() => void) | undefined;
+  let activation: { sync(): void; submit: typeof submit } | undefined;
+  const submit = (version: string, config: Partial<Static<S>> | null): Promise<typeof snapshot> =>
+    activation?.submit(version, config) ?? refuse();
   ctx.effect(() =>
     source.subscribe(() => {
       const current = source.getSnapshot();
       if (!current || !Check(schema, current.config)) return disable({ code: 'owner_unavailable' });
-      disable({ code: sync ? 'loading_config' : 'unavailable' }, current.config);
-      sync?.();
+      disable({ code: activation ? 'loading_config' : 'unavailable' }, current.config);
+      activation?.sync();
     }),
   );
   ctx.inject({ 'remote.configuration': configurationRemote }, (owner) => {
@@ -297,19 +285,21 @@ export function clientConfig<S extends TObject>(
       publish(value);
       return accepted;
     }
-    const failed = (error: unknown) => {
-      if (signal.aborted) return;
-      if (error instanceof RemoteError) disable({ code: error.code, detail: error.detail });
-      else disable({ code: 'unavailable', detail: String(error) });
-    };
-    sync = () => {
+    function sync() {
       pending ??= reconcile()
-        .catch(failed)
+        .catch((error: unknown) => {
+          if (signal.aborted) return;
+          disable(
+            error instanceof RemoteError
+              ? { code: error.code, detail: error.detail }
+              : { code: 'unavailable', detail: String(error) },
+          );
+        })
         .finally(() => {
           pending = undefined;
         });
-    };
-    submit = async (version, config) => {
+    }
+    async function write(version: string, config: Partial<Static<S>> | null) {
       if (pending) await pending;
       signal.throwIfAborted();
       if (!snapshot.editable) refuse();
@@ -321,13 +311,13 @@ export function clientConfig<S extends TObject>(
       } finally {
         if (pending === writing) {
           pending = undefined;
-          if (!signal.aborted && snapshot.reason?.code === 'loading_config') sync?.();
+          if (!signal.aborted && snapshot.reason?.code === 'loading_config') sync();
         }
       }
-    };
+    }
+    activation = { sync, submit: write };
     owner.effect(() => () => {
-      sync = undefined;
-      submit = refuse;
+      activation = undefined;
       disable({ code: 'unavailable' });
     });
     sync();

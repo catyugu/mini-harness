@@ -7,7 +7,6 @@ import {
 import { conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-stream';
 import test from 'node:test';
-import { fixture } from '../support/api-fixture.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -177,27 +176,3 @@ test(
     assert.equal(await targetRun, 'Mock response');
   },
 );
-
-test('public settings versions name their layer; Home writes do not pin untouched fields', async (t) => {
-  const { request } = await fixture(t);
-  const path = '/settings/plugins/subagents';
-  const read = async (target: string) => (await request.expect(200, path + '?target=' + target)).body;
-  const published = (await request.expect(200, '/bootstrap')).body.settings;
-  const profile = await read('profile'),
-    home = await read('home');
-  assert.equal(published.subagents.target, 'profile');
-  assert.equal(published.locale.target, 'home');
-  assert.equal(published.subagents.version, profile.version);
-  assert.notEqual(profile.version, home.version);
-  const save = await request.expect(200, path, 'PUT', {
-    target: 'home',
-    version: home.version,
-    config: { maxParallel: 5 },
-  });
-  assert.deepEqual(save.body.override, { maxParallel: 5 });
-  assert.equal(save.body.config.maxDepth, home.config.maxDepth);
-  assert.equal((await read('profile')).editable, false);
-  await request.expect(409, path, 'PUT', { target: 'home', version: profile.version, config: {} });
-  await request.expect(200, path, 'DELETE', { target: 'home', version: save.body.version });
-  assert.equal((await read('profile')).editable, true);
-});

@@ -7,14 +7,6 @@
 }
 .model-picker-control > p {
   color: var(--danger);
-  margin: 0;
-}
-.model-controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space);
-  min-width: 0;
 }
 .model-select > span {
   min-width: 0;
@@ -25,24 +17,20 @@
 .model-select {
   min-width: 0;
   justify-content: space-between;
+  gap: 6px;
+  padding-inline: 8px;
+  font-size: var(--font-meta);
 }
 .model-picker-control {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-.model-controls .model-picker-control {
   max-width: 260px;
 }
 .model-select svg {
   flex: 0 0 12px;
   height: 12px;
   transform: rotate(90deg);
-}
-.model-controls .model-select {
-  gap: 6px;
-  padding-inline: 8px;
-  font-size: var(--font-meta);
 }
 .model-picker {
   width: 320px;

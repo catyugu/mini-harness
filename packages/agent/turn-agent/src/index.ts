@@ -1,5 +1,5 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
-import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
+import { assistantFailed, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from '@mini-harness/agent';
 import { executeToolCalls } from '@mini-harness/tool-execution';
 import { requestModel } from '@mini-harness/model-request';
@@ -31,8 +31,7 @@ class AgentLoop implements AgentPort {
           ...(input.retry ? { retry: input.retry } : {}),
           async recover(request, failure) {
             const next = await step.recover?.(request, failure);
-            if (!next) return;
-            input.onEvent?.({ type: 'assistant-start' });
+            if (next) input.onEvent?.({ type: 'assistant-start' });
             return next;
           },
         },
@@ -53,7 +52,6 @@ class AgentLoop implements AgentPort {
         }
         knownCalls.add(id);
       }
-      validateNativeMessage(result);
       input.onEvent?.({ type: 'assistant', message: result, ...(diagnostic ? { diagnostic } : {}) });
       if (assistantFailed(result)) {
         signal.throwIfAborted();

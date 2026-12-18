@@ -7,9 +7,9 @@ import {
   settingsNumberField,
   settingsTextField,
 } from '@mini-harness/config-editor/client';
-import { createNotifier } from '@mini-harness/ui-runtime';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema, shellLimits, terminalRemote, type ShellInfo } from '@mini-harness/terminal/shared';
+import { ConfigSchema, shellLimits, terminalRemote } from '@mini-harness/terminal/shared';
 import { en, zh } from './locale.ts';
 
 type ApprovalFields = Pick<
@@ -33,28 +33,21 @@ function registerConfiguration(ctx: Context) {
   const remote = ctx['remote.terminal'];
   ctx.locale.register('terminal-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
-  let status: { shells?: ShellInfo[]; error?: unknown } = {};
-  const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  const dialects = {
-    getSnapshot: () => status,
-    subscribe: notifications.subscribe,
-  };
-  const publish = (value: typeof status) => {
-    status = value;
-    notifications.notify();
-  };
-  let revision = 0;
-  async function refresh() {
-    const request = ++revision;
-    try {
-      const shells = await remote.dialects({});
-      if (request === revision && !ctx.fiber.signal.aborted) publish({ shells });
-    } catch (error) {
-      if (request === revision && !ctx.fiber.signal.aborted) publish({ error });
-    }
-  }
-  ctx.effect(() => ctx.miniConfig.resolve(configuration.id).subscribe(refresh));
-  void refresh();
+  const resources = createResourceProvider(
+    {
+      key: (id: string) => id,
+      load: (_, signal) =>
+        remote.dialects({}, signal).then(
+          (shells) => ({ shells }),
+          (error: unknown) => ({ error }),
+        ),
+    },
+    ctx.fiber,
+    (error) => ctx.logger.error(error),
+  );
+  const { id } = configuration;
+  const dialects = resources.acquire(id, ctx.fiber.signal);
+  ctx.effect(() => ctx.miniConfig.resolve(id).subscribe(() => void resources.refresh(id)));
 
   const form = new SettingsFormModel(
     configuration,
@@ -73,11 +66,14 @@ function registerConfiguration(ctx: Context) {
       },
       function TerminalConfiguration({ renderSlot, useStore, actions, useDialects, t, formatError }) {
         const state = useStore((value) => value);
-        const { shells, error } = useDialects((value) => value);
+        const result = useDialects(({ data }) => data);
+        const shells = result && 'shells' in result ? result.shells : undefined;
         if (!shells)
           return (
             <p className={css.hint!} role="status">
-              {error ? formatError(error) : t('loadingInterpreters')}
+              {result && 'error' in result && result.error
+                ? formatError(result.error)
+                : t('loadingInterpreters')}
             </p>
           );
         const selected = state.fields.shell.text;

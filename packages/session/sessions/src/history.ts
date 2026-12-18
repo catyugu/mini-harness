@@ -22,7 +22,7 @@ export class HistoryIndex {
   modifiedAt?: string;
   leafId: string | null = null;
 
-  private *ancestors(leafId: string | null) {
+  *ancestors(leafId: string | null) {
     for (let id = leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
   }
 
@@ -101,14 +101,7 @@ export class SessionHistory implements SessionLogReader {
 
   branch(leafId: string | null = this.leafId) {
     this.assertAnchor(leafId);
-    const entries: SessionEntry[] = [];
-    for (
-      let entry = leafId && this.entry(leafId);
-      entry;
-      entry = entry.parentId && this.entry(entry.parentId)
-    )
-      entries.push(entry);
-    return entries.reverse();
+    return Array.from(this.index.ancestors(leafId), (id) => this.entry(id)!).reverse();
   }
 
   heads() {
@@ -183,7 +176,9 @@ export class SessionHistory implements SessionLogReader {
     if (entry.type === 'plugin-record') {
       let records = this.index.records.get(entry.namespace);
       if (!records) this.index.records.set(entry.namespace, (records = new Map()));
-      records.set(entry.key ?? entry.id, entry.id);
+      const key = entry.key ?? entry.id;
+      records.delete(key);
+      records.set(key, entry.id);
     }
   }
 }

@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import { defaultModel, resolveThinking } from './shared.ts';
+import { modelCandidates, supportedThinking } from './shared.ts';
 import {
   type ModelBinding,
   type ModelCatalogPort,
@@ -23,10 +23,17 @@ declare module '@mini-harness/cordis' {
 }
 
 const defaultSelection: ModelSelectionPolicy = ({ models, recent }, item, previous) => {
-  const binding = defaultModel(item.model, previous?.model, recent, (choice) => models.resolve(choice));
-  if (binding) {
-    const thinking = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
-    return typeof thinking === 'string' ? thinking : { binding, ...thinking };
+  for (const choice of modelCandidates(item.model, previous?.model, recent)) {
+    const binding = models.resolve(choice);
+    if (!binding) continue;
+    const thinkingLevel = supportedThinking(
+      binding.capabilities.thinkingLevels,
+      item.thinkingLevel,
+      previous?.thinkingLevel,
+    );
+    if (!thinkingLevel && item.thinkingLevel != null)
+      return 'The selected model does not support thinking level: ' + item.thinkingLevel;
+    return { binding, ...(thinkingLevel && { thinkingLevel }) };
   }
   if (!item.model) return 'Configure a model before sending a message';
   const suffix = item.model.id === undefined ? '' : '/' + item.model.id;

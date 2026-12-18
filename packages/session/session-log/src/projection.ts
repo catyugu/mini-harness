@@ -6,102 +6,111 @@ export interface ProjectionDefinition<State, View, Source = SessionLogReader> {
   source: 'log' | 'branch' | 'branch-log';
   initial(): State;
   apply(state: State, entry: SessionEntry, log: Source): void;
-  view(state: State, log: Source, leafId: string | null): View;
+  view(
+    state: State,
+    log: Source,
+    leafId: string | null,
+    entries: readonly SessionEntry[],
+    previous?: NoInfer<View>,
+  ): View;
 }
 
 export function defineProjection<State, View, Source extends object = SessionLogReader>(
   definition: ProjectionDefinition<State, View, Source>,
 ) {
-  type Reader = Source & SessionLogReader;
-  const states = new WeakMap<
-    Source,
-    {
-      sequence: number;
-      leafId: string | null;
-      state: State;
-      view: View;
-    }
-  >();
-  const read = (log: Reader, leafId = log.leafId): View => {
-    let cached = states.get(log);
-    let entries: SessionEntry[];
-    if (definition.source === 'log') entries = log.entries(cached?.sequence ?? 0);
-    else {
-      const branch: SessionEntry[] = [];
-      let ancestor = leafId;
-      let reusable = cached?.leafId;
-      while (ancestor !== null && ancestor !== reusable) {
-        const entry = log.entry(ancestor);
-        if (!entry || entry.type !== 'plugin-record' || entry.category !== undefined)
-          throw new DomainError('invalid_input', 'Unknown session branch');
-        // An older suffix needs a full fold. Continue towards the root without retracing it.
-        if (cached && entry.seq <= cached.sequence) reusable = undefined;
-        branch.push(entry);
-        ancestor = entry.parentId;
-      }
-      if (cached && ancestor !== reusable) {
-        cached = undefined;
-        states.delete(log);
-      }
-      entries = definition.source === 'branch' ? branch.reverse() : log.entries(cached?.sequence ?? 0);
-    }
-    if (!cached || entries.length || cached.leafId !== leafId) {
-      let selected = entries;
-      if (definition.source === 'branch-log') {
-        const onBranch = log.position.branchMembership(leafId);
-        selected = entries.filter(
-          (entry) =>
-            entry.type !== 'branch-selection' && onBranch(entry.category ? entry.parentId : entry.id),
-        );
-      }
-      cached = reduce(log, leafId, selected, entries.at(-1)?.seq ?? cached?.sequence ?? 0);
-    }
-    return cached.view;
-  };
+  type Fold = { sequence: number; leafId: string | null; state: State; view: View };
+  const states = new WeakMap<Source, Fold>();
 
-  function reduce(source: Source, leafId: string | null, entries: readonly SessionEntry[], sequence: number) {
+  function reduce(
+    log: Source,
+    leafId: string | null,
+    entries: readonly SessionEntry[],
+    sequence: number,
+    cached?: Fold,
+    previous?: View,
+  ): View {
     try {
-      const state = states.get(source)?.state ?? definition.initial();
-      for (const entry of entries) definition.apply(state, entry, source);
-      const cached = {
-        sequence,
-        leafId,
-        state,
-        view: definition.view(state, source, leafId),
-      };
-      states.set(source, cached);
-      return cached;
+      const state = cached?.state ?? definition.initial();
+      for (const entry of entries) definition.apply(state, entry, log);
+      const view = definition.view(state, log, leafId, entries, previous);
+      states.set(log, { sequence, leafId, state, view });
+      return view;
     } catch (error) {
-      // A failed fold may have mutated its state without advancing the cursor.
-      states.delete(source);
+      // Do not reuse a fold that failed after mutating its state.
+      states.delete(log);
       throw error;
     }
   }
 
+  const continues = (position: SessionHistoryPosition, cached: Fold, leafId = position.leafId) =>
+    cached.leafId === leafId || position.branchAnchor(cached.sequence, leafId) === cached.leafId;
+  const read = (log: Source & SessionLogReader, leafId = log.leafId): View => {
+    let cached = states.get(log);
+    const { source } = definition;
+    if (source !== 'log') {
+      assertLeaf(log, leafId);
+      if (cached && !continues(log.position, cached, leafId)) cached = undefined;
+    }
+    const sequence = cached?.sequence ?? 0;
+    const entries =
+      source === 'branch' ? branchSuffix(log, leafId, cached?.leafId ?? null) : log.entries(sequence);
+    if (!entries.length && cached?.leafId === leafId) return cached.view;
+    const member = source === 'branch-log' && log.position.branchMembership(leafId);
+    const selected = member
+      ? entries.filter(
+          (entry) => entry.type !== 'branch-selection' && member(entry.category ? entry.parentId : entry.id),
+        )
+      : entries;
+    return reduce(log, leafId, selected, entries.at(-1)?.seq ?? sequence, cached);
+  };
+
   /** Adapt Sessions' native namespace index without loading unrelated transcript payloads. */
   read.indexed = (
-    source: Source & SessionHistoryPosition,
+    log: Source & SessionHistoryPosition,
     entries: (after: number) => readonly SessionEntry[],
   ): View => {
     if (definition.source !== 'log') throw new Error('Indexed projections require physical-log order');
-    const cached = states.get(source);
-    if (cached?.sequence === source.sequence && cached.leafId === source.leafId) return cached.view;
+    const { sequence, leafId } = log;
+    const cached = states.get(log);
+    if (cached?.sequence === sequence && cached.leafId === leafId) return cached.view;
     const appended = entries(cached?.sequence ?? 0);
-    if (cached && !appended.length && cached.leafId === source.leafId) {
-      cached.sequence = source.sequence;
+    if (cached?.leafId === leafId && !appended.length) {
+      cached.sequence = sequence;
       return cached.view;
     }
-    return reduce(source, source.leafId, appended, source.sequence).view;
+    return reduce(
+      log,
+      leafId,
+      appended,
+      sequence,
+      cached,
+      cached && continues(log, cached) ? cached.view : undefined,
+    );
   };
   return read;
 }
 
+function assertLeaf(log: SessionLogReader, leafId: string | null) {
+  if (leafId === null || leafId === log.leafId) return;
+  const leaf = log.entry(leafId);
+  if (!leaf || leaf.type !== 'plugin-record' || leaf.category !== undefined)
+    throw new DomainError('invalid_input', 'Unknown session branch');
+}
+
+function branchSuffix(log: SessionLogReader, leafId: string | null, after: string | null) {
+  const entries: SessionEntry[] = [];
+  while (leafId !== null && leafId !== after) {
+    const entry = log.entry(leafId);
+    if (!entry || entry.type !== 'plugin-record' || entry.category !== undefined)
+      throw new DomainError('invalid_input', 'Unknown session branch');
+    entries.push(entry);
+    leafId = entry.parentId;
+  }
+  return entries.reverse();
+}
+
 /** Find an entry on a branch via native topology, not a separate record index. */
 export function branchEntry(log: SessionLogReader, id: string, leafId = log.leafId) {
-  if (leafId !== null && leafId !== log.leafId) {
-    const leaf = log.entry(leafId);
-    if (!leaf || leaf.type !== 'plugin-record' || leaf.category !== undefined)
-      throw new DomainError('invalid_input', 'Unknown session branch');
-  }
+  assertLeaf(log, leafId);
   if (log.position.branchMembership(leafId)(id)) return log.entry(id);
 }

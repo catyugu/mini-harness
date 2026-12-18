@@ -34,7 +34,7 @@ function setup(ctx: Context) {
   ) => {
     const log = sessions.log(step.sessionId);
     const { signal: _, ...prepared } = await new ContextManagement(
-      step.models,
+      step.resolveModel,
       step.binding,
       step.retry,
       step.recordAuxiliaryRequest,
@@ -70,7 +70,7 @@ function setup(ctx: Context) {
         if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
         const { model, capabilities } = binding;
         const manager = new ContextManagement(
-          models,
+          models.resolve.bind(models),
           binding,
           modelRetryPolicy(scoped),
           recordModelRequests(scoped, log, { purpose: 'summary', taskId }),

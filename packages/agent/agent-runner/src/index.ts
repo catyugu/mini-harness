@@ -36,9 +36,9 @@ import {
 import type { PrepareDelivery, RunExecutionInput } from '@mini-harness/run-execution';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */
-export interface RequestPreparation extends StepContext {
+export interface RequestPreparation extends Omit<StepContext, 'model'> {
   readonly binding: ModelBinding;
-  readonly models: Pick<ModelCatalogPort, 'resolve'>;
+  readonly resolveModel: ModelCatalogPort['resolve'];
   readonly retry: (failure: ModelFailure) => Promise<number | undefined>;
   readonly recordAuxiliaryRequest: ModelRequestLifecycle;
   projectMessages(entries: readonly ProjectedMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
@@ -69,22 +69,6 @@ function selectInput(
   const selected = policy({ models, recent: preference?.recent() ?? undefined }, item, previous);
   if (typeof selected === 'string') return selected;
   return imageInputError(selected.binding.capabilities, images) ?? selected;
-}
-
-async function executeSession(sessions: Sessions, scope: Context, id: string, input: RunExecutionInput) {
-  const required = ['harnessModels', 'harnessModelSelection', 'harnessAgent', 'harnessToolScheduler'];
-  const dependencies = scope.inject(required, () => {});
-  try {
-    const fiber = await dependencies;
-    if (fiber.state !== FiberState.ACTIVE)
-      throw new DomainError(
-        'unavailable',
-        'Conversation execution requires Models, Model Selection, Agent and a Tool Scheduler',
-      );
-    await input.task.runIn(fiber, () => runAgent(sessions, fiber.ctx, id, input));
-  } finally {
-    await dependencies.dispose();
-  }
 }
 
 async function runAgent(
@@ -135,25 +119,25 @@ async function runAgent(
     return { selection: { model, ...settings }, content };
   };
 
-  const advance = () =>
-    options.advance({
-      prepare,
-      selectEvents: (events) => {
-        signal.throwIfAborted();
-        const requested = modelOptions(events);
-        if (typeof requested === 'string') throw new DomainError('invalid_input', requested);
-        const selected = selectInput(ctx, requested, transcriptSelection(log));
-        if (typeof selected === 'string') throw new DomainError('invalid_input', selected);
-        const { binding, ...settings } = selected;
-        return { model: binding.model, ...settings };
-      },
-    });
+  const delivery: Parameters<RunExecutionInput['advance']>[0] = {
+    prepare,
+    selectEvents(events) {
+      signal.throwIfAborted();
+      const requested = modelOptions(events);
+      if (typeof requested === 'string') throw new DomainError('invalid_input', requested);
+      const selected = selectInput(ctx, requested, transcriptSelection(log));
+      if (typeof selected === 'string') throw new DomainError('invalid_input', selected);
+      const { binding, ...settings } = selected;
+      return { model: binding.model, ...settings };
+    },
+  };
+  const advance = () => options.advance(delivery);
   if (!(await advance())) return;
   const retry = modelRetryPolicy(ctx);
   const scope = scopeOf(ctx);
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
-  const modelLookup: RequestPreparation['models'] = { resolve: (choice) => models.resolve(choice) };
+  const resolveModel = models.resolve.bind(models);
   const recordAuxiliaryRequest = recordModelRequests(ctx, log, { purpose: 'summary', taskId: runId });
   const source = Object.freeze({ sessionId: id, runId });
   const publishTool = (activity: Exclude<ToolPresentationActivity, { type: 'history' }>) =>
@@ -172,14 +156,15 @@ async function runAgent(
     if (!current) throw new Error('Configure a model before sending a message');
     const { model, thinkingLevel } = current;
     const cwd = sessions.workingDirectory(id);
-    const step: StepContext = { sessionId: id, turn, cwd, model, signal };
-    const binding = models.resolve(model);
+    const step = { sessionId: id, turn, cwd, signal };
+    const binding = resolveModel(model);
     if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
     const { capabilities } = binding;
     const projectMessages = async (entries: readonly ProjectedMessage[], requestSignal: AbortSignal) => {
       const hooks = ctx.events.listeners('runs/project-messages', target);
       const projected = await applyTransforms(hooks, hooks.length ? structuredClone(entries) : entries, {
         ...step,
+        model,
         signal: requestSignal,
       });
       return prepareModelMessages(
@@ -208,7 +193,7 @@ async function runAgent(
     const preparation: RequestPreparation = {
       ...step,
       binding,
-      models: modelLookup,
+      resolveModel,
       retry,
       recordAuxiliaryRequest,
       projectMessages,
@@ -246,6 +231,7 @@ async function runAgent(
               ? (content) =>
                   applyTransforms(hooks, content, {
                     ...step,
+                    model,
                     signal,
                     tool: fact.toolName,
                     callId: fact.toolCallId,
@@ -293,7 +279,23 @@ const plugin: Plugin.Object = {
         const selected = selectInput(scope, input, previous, 'imageCount' in input ? input.imageCount : 0);
         return typeof selected === 'string' ? selected : undefined;
       },
-      execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),
+      async execute(scope, id, input) {
+        const dependencies = scope.inject(
+          ['harnessModels', 'harnessModelSelection', 'harnessAgent', 'harnessToolScheduler'],
+          () => {},
+        );
+        try {
+          const fiber = await dependencies;
+          if (fiber.state !== FiberState.ACTIVE)
+            throw new DomainError(
+              'unavailable',
+              'Conversation execution requires Models, Model Selection, Agent and a Tool Scheduler',
+            );
+          await input.task.runIn(fiber, () => runAgent(ctx.harnessSessions, fiber.ctx, id, input));
+        } finally {
+          await dependencies.dispose();
+        }
+      },
     });
   },
 };

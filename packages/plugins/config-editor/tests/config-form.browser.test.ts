@@ -114,6 +114,24 @@ test('settings drafts retain invalid text and rejected edits until the final rea
   model.actions.edit('label', 'New label');
   await model.actions.save();
   assert.equal(model.getSnapshot().fields.label.text, 'New label');
+  // Repeat undo with an inherited value and an equal authored override.
+  for (const overridden of [false, true]) {
+    const original = overridden ? { limit: 4 } : {};
+    publish(original);
+    const text = overridden ? '4' : '04.0';
+    model.actions.edit('limit', '9');
+    model.actions.edit('limit', text);
+    assert.deepEqual(model.getSnapshot().fields.limit, { text, invalid: false, overridden });
+    assert.equal(model.getSnapshot().dirty, false);
+    model.actions.edit('label', ' changed ');
+    await model.actions.save();
+    assert.deepEqual(writes.pop(), { ...original, label: 'changed' });
+  }
+  model.actions.resetField('limit');
+  model.actions.edit('label', '   ');
+  assert.equal(model.getSnapshot().fields.label.text, '   ');
+  await model.actions.save();
+  assert.deepEqual(writes.pop(), {});
   refreshed();
   const last = model.getSnapshot();
   lifetime.abort();
@@ -158,28 +176,6 @@ test('a closed form cannot publish an accepted or refused stale write into a reo
     });
     reopen();
   }
-  lifetime.abort();
-});
-
-test('undo preserves inheritance, explicit reset removes even an equal override', async () => {
-  const { model, publish, writes, lifetime } = configuration();
-  for (const overridden of [false, true]) {
-    const original = overridden ? { limit: 4 } : {};
-    publish(original);
-    const text = overridden ? '4' : '04.0';
-    model.actions.edit('limit', '9');
-    model.actions.edit('limit', text);
-    assert.deepEqual(model.getSnapshot().fields.limit, { text, invalid: false, overridden });
-    assert.equal(model.getSnapshot().dirty, false);
-    model.actions.edit('label', ' changed ');
-    await model.actions.save();
-    assert.deepEqual(writes.pop(), { ...original, label: 'changed' });
-  }
-  model.actions.resetField('limit');
-  model.actions.edit('label', '   ');
-  assert.equal(model.getSnapshot().fields.label.text, '   ');
-  await model.actions.save();
-  assert.deepEqual(writes.pop(), {});
   lifetime.abort();
 });
 

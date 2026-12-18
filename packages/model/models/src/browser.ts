@@ -11,7 +11,7 @@ const setup = async (ctx: Context) => {
   await state.refresh();
   const catalog: ModelsData = {
     getSnapshot: state.getSnapshot,
-    subscribe: (listener: () => void) => state.subscribe(listener, ctx.fiber.signal),
+    subscribe: state.subscribe,
   };
   ctx.locale.register('models', { en, zh });
   ctx.provide('miniModels', catalog);
