@@ -21,7 +21,7 @@ export const en = {
   invalidLink: 'Invalid link encoding.',
   anchorsUnsupported: 'Document anchors are not supported.',
 } as const;
-export const zh: LocaleDictOf<'preview'> = {
+export const zh = {
   downloadFile: '下载文件',
   copyFile: '复制文件',
   loadingFile: '正在加载文件…',
@@ -41,7 +41,7 @@ export const zh: LocaleDictOf<'preview'> = {
   lineLimit: '… 预览仅显示前 5,000 行。',
   invalidLink: '链接编码无效。',
   anchorsUnsupported: '不支持文档内锚点。',
-};
+} satisfies LocaleDictOf<'preview'>;
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     preview: keyof typeof en;

@@ -22,7 +22,7 @@ export const en = {
   saved: 'Saved',
   restore: 'Restore default',
 };
-export const zh: LocaleDictOf<'auto-continue'> = {
+export const zh = {
   title: '自动继续',
   off: '关闭',
   recovery: '仅故障恢复',
@@ -43,4 +43,4 @@ export const zh: LocaleDictOf<'auto-continue'> = {
   save: '应用',
   saved: '已保存',
   restore: '恢复默认',
-};
+} satisfies LocaleDictOf<'auto-continue'>;

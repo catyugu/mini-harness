@@ -26,7 +26,7 @@ export const en = {
   submit: 'Submit',
   openQuestions: 'Open questions',
 } as const;
-export const zh: LocaleDictOf<'questions'> = {
+export const zh = {
   waitSeconds: '等待回答的时间（秒）',
   waiting: '等待回答',
   pending: '待处理',
@@ -51,7 +51,7 @@ export const zh: LocaleDictOf<'questions'> = {
   useRecommended: '使用推荐答案',
   submit: '提交',
   openQuestions: '打开问题',
-};
+} satisfies LocaleDictOf<'questions'>;
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     questions: keyof typeof en;
