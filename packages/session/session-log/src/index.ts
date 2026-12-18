@@ -53,7 +53,10 @@ export interface SessionHistoryPosition {
   readonly modifiedAt: string;
   readonly sequence: number;
   readonly leafId: string | null;
-  ancestors(): Iterable<string>;
+  /** Membership for a fixed branch, valid even after the selected leaf changes. */
+  branchMembership(leafId?: string | null): (id: string | null) => boolean;
+  /** Newest selected ancestor committed by this physical sequence. */
+  branchAnchor(sequence: number, leafId?: string | null): string | null;
   hasRecords(namespace: string): boolean;
 }
 
@@ -77,3 +80,5 @@ export interface SessionLogPort extends SessionLogReader {
   appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
   select(leafId: string | null, expectedLeafId: string | null): void;
 }
+
+export { branchEntry, defineProjection, type ProjectionDefinition } from './projection.ts';

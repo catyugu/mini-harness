@@ -13,15 +13,17 @@ test('an extension owns its authenticated routes and native branch records witho
   writeFileSync(
     join(folder, 'plugin.js'),
     `
+import { recordOwner } from '@catyugu/mini-harness/session-record-view';
 export const inject = ["harnessRoutes","harnessSessions"];
 
 export const apply = (ctx) => {
+    const owner = recordOwner(ctx);
     ctx.harnessRoutes.raw('POST', '/api/extensions/records/entries', async ({ body }) => {
       const { id, value } = await body();
-      return ctx.harnessSessions.records(id, { pluginId: 'records', instanceId: 'records' }).append(value, { kind: 'progress', title: 'Progress', content: 'Browser summary' });
+      return ctx.harnessSessions.records(id, owner).append(value, { kind: 'progress', title: 'Progress', content: 'Browser summary' });
     });
-    ctx.harnessRoutes.raw('GET', '/api/extensions/records/entries', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), { pluginId: 'records', instanceId: 'records' }).list());
-    ctx.harnessRoutes.raw('GET', '/api/extensions/records/notes', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), { pluginId: 'records', instanceId: 'records' }).list().map(({ data }) => data.note));
+    ctx.harnessRoutes.raw('GET', '/api/extensions/records/entries', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), owner).list());
+    ctx.harnessRoutes.raw('GET', '/api/extensions/records/notes', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), owner).list().map(({ data }) => data.note));
   };
 `,
   );

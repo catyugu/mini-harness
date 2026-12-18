@@ -8,4 +8,4 @@
 
 - 浏览器：`@catyugu/mini-harness/config-editor/client`（`clientConfig`, `SettingsFormModel`）。
 
-`miniConfig.resolve(entryId)` 独立于浏览器条目列表和设置窗口，跟踪指定 Host 条目。移除所有者会发布缺失状态，编辑值只更新其来源。`clientConfig` 按共享模式校验，区分当前值、继承值和本层写入值。保存时携带已接受的版本。参见[设置](../../settings/README.zh.md)。
+`miniConfig.resolve(entryId)` 独立于浏览器条目列表和设置窗口，跟踪指定 Host 条目。移除所有者会发布缺失状态，编辑值只更新其来源。`clientConfig` 按共享模式校验，区分当前值、继承值和本层写入值。编辑器随远端服务加载，保存时携带请求层的版本，而不是另一层的发布版本。字段改回原值不会新写覆盖；显式恢复则会删除该字段的覆盖。参见[设置](../../settings/README.zh.md)。

@@ -1,6 +1,5 @@
-import { branchEntry } from '@mini-harness/session-projection';
+import { branchEntry, entryIdPattern, type SessionLogReader } from '@mini-harness/session-log';
 import { randomUUID } from 'node:crypto';
-import { entryIdPattern, type SessionLogReader } from '@mini-harness/session-log';
 import { prepareInput } from '@mini-harness/input';
 import { modelOptions, type ModelOptions } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/operation-error';

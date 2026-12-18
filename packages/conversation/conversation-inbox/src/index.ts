@@ -1,14 +1,14 @@
-import { defineProjection } from '@mini-harness/session-projection';
-import { transcriptMessage, transcriptNamespace } from '@mini-harness/session-transcript';
-import type { SessionHistoryPosition } from '@mini-harness/session-log';
-import type { Sessions } from '@mini-harness/sessions';
 import {
+  defineProjection,
+  type SessionHistoryPosition,
   recordIn,
   type PluginRecord,
   type SessionLogPort,
   type SessionLogReader,
   type SessionEntry,
 } from '@mini-harness/session-log';
+import { transcriptMessage, transcriptNamespace } from '@mini-harness/session-transcript';
+import type { Sessions } from '@mini-harness/sessions';
 import {
   defaultMessageMode,
   messageModes,
@@ -215,18 +215,15 @@ export class Inbox {
     return requested ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
   }
 
-  pending() {
-    return [...this.state.pending.values()];
-  }
-
   next(mode?: MessageMode) {
-    const pending = this.pending();
-    if (mode) return pending.find((item) => item.mode === mode);
-    return (
-      pending.find((item) => item.mode === 'interrupt') ??
-      pending.find((item) => item.mode === 'steer') ??
-      pending[0]
-    );
+    let first: InboxItem | undefined, steer: InboxItem | undefined;
+    for (const item of this.state.pending.values()) {
+      if (item.mode === (mode ?? 'interrupt')) return item;
+      if (mode) continue;
+      first ??= item;
+      if (item.mode === 'steer') steer ??= item;
+    }
+    return steer ?? first;
   }
 
   fail(item: InboxItem, runId: string, reason: string) {
@@ -238,10 +235,10 @@ export class Inbox {
   }
 
   private discard(matches: (item: Pick<InboxItem, 'id' | 'mode'>) => boolean, includeFailed = true) {
-    const items = includeFailed
-      ? [...this.pending(), ...[...this.state.failures.values()].map(({ item }) => item)]
-      : this.pending();
-    const ids = items.filter(matches).map((item) => item.id);
+    const ids: string[] = [];
+    const { pending, failures } = this.state;
+    for (const item of pending.values()) if (matches(item)) ids.push(item.id);
+    if (includeFailed) for (const { item } of failures.values()) if (matches(item)) ids.push(item.id);
     if (ids.length) this.append({ type: 'cancel', ids });
   }
 

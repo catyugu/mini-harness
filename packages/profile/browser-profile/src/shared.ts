@@ -9,6 +9,7 @@ const BrowserEntrySchema = Type.Object({
   config: Type.Optional(Type.Unknown()),
 });
 const PublicPluginConfigSchema = Type.Object({
+  target: Type.Union([Type.Literal('profile'), Type.Literal('home')]),
   config: Type.Record(Type.String(), Type.Unknown()),
   version: Type.String(),
 });

@@ -106,11 +106,13 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
   }
 }
 
+const timelineKey = (entry: RunHistoryEntry) =>
+  entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
+
 /** Apply history entries in commit order; a new presentation replaces the same owned record. */
 export function mergeTimeline(timeline: Map<string, RunHistoryEntry>, entries: readonly RunHistoryEntry[]) {
   for (const entry of entries) {
-    const key =
-      entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
+    const key = timelineKey(entry);
     timeline.delete(key);
     timeline.set(key, entry);
   }
@@ -160,15 +162,13 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionDelta): 
       return { ...next, timeline };
     }
     case 'branch': {
+      const committed = mergeTimeline(new Map<string, RunHistoryEntry>(), event.entries);
       return {
         ...next,
         leafId: event.leafId,
-        timeline: [
-          ...mergeTimeline(new Map<string, RunHistoryEntry>(), [
-            ...state.timeline,
-            ...event.entries,
-          ]).values(),
-        ],
+        timeline: committed.size
+          ? [...state.timeline.filter((entry) => !committed.has(timelineKey(entry))), ...committed.values()]
+          : state.timeline,
         ...(event.inputs === undefined ? {} : { inputs: event.inputs }),
         ...(event.selection ? { selection: event.selection } : {}),
       };

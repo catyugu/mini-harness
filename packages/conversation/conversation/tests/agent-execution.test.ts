@@ -153,7 +153,7 @@ async function fixture(
         },
         () => {},
       );
-      while (new Inbox(log).pending().length)
+      while (new Inbox(log).next())
         await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
           withExecutionInput(
             ctx,
@@ -585,7 +585,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
       .find(({ toolCallId }) => toolCallId === 'steered-call')?.state,
     'finished',
   );
-  assert.deepEqual(new Inbox(log).pending(), []);
+  assert.equal(new Inbox(log).next(), undefined);
   assert.deepEqual(
     inboxProjection(log)
       .inputs()

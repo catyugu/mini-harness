@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
-import type { SessionHistoryPosition, SessionLogReader } from '@mini-harness/session-log';
-import { branchEntry, defineProjection } from '@mini-harness/session-projection';
+import {
+  type SessionHistoryPosition,
+  type SessionLogReader,
+  branchEntry,
+  defineProjection,
+} from '@mini-harness/session-log';
 import { displayRecords } from '@mini-harness/session-record-view';
 import { SessionRegistry } from '../src/registry.ts';
 
@@ -82,6 +86,7 @@ test('selection restores a history node without changing the heads', async (t) =
   assert.equal(log.entries().length, 2);
   assert.throws(() => log.appendAt(note('invalid'), operational.id, first.id), /Unknown session branch/);
   assert.throws(() => log.branch(operational.id), /Unknown session branch/);
+  assert.throws(() => branchEntry(log, first.id, operational.id), /Unknown session branch/);
   const tail = log.append(note('continued'));
   const second = log.appendAt(note('revised'), null, tail.id);
   assert.deepEqual(notes(log), ['revised']);
@@ -118,6 +123,7 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
     view: (values) => [...values],
   });
   const first = log.append(note('first'));
+  const firstBranch = log.position.branchMembership();
   log.append({ ...note('first operation'), category: 'execution' });
   assert.deepEqual(reduce(log), ['first', 'first operation']);
   assert.equal(applied, 2);
@@ -130,6 +136,8 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
   log.select(first.id, second.id);
   assert.deepEqual(reduce(log), ['first', 'first operation']);
   const other = log.append(note('other'));
+  assert.equal(firstBranch(first.id), true);
+  assert.equal(firstBranch(other.id), false);
   log.append({ ...note('other operation'), category: 'execution' });
   assert.deepEqual(reduce(log), ['first', 'first operation', 'other', 'other operation']);
   assert.deepEqual(

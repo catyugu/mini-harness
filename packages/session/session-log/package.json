@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mini-harness/record-presentation": "workspace:*"
+    "@mini-harness/record-presentation": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*"
   }
 }

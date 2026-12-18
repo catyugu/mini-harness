@@ -22,7 +22,5 @@
     "@mini-harness/session-record-view": "workspace:*",
     "@mini-harness/session-store": "workspace:*"
   },
-  "devDependencies": {
-    "@mini-harness/session-projection": "workspace:*"
-  }
+  "devDependencies": {}
 }

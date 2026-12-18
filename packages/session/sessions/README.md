@@ -29,7 +29,7 @@ Use `admissionScope(id)` before scheduling background work. Missing, deleting an
 
 ## Derived views
 
-Use `defineProjection` from `@catyugu/mini-harness/session-projection`. Select physical order (`log`), selected history (`branch`) or history plus associated operational records (`branch-log`). The driver tracks ancestry, cursors and source changes. `indexed(position, read)` can query just new namespace entries with `after`. Do not retain a separate log cache.
+Use `defineProjection` from `@catyugu/mini-harness/session-log`. Select physical order (`log`), selected history (`branch`) or history plus associated operational records (`branch-log`). HistoryIndex supplies branch membership; the driver tracks reducer cursors and source changes. `indexed(position, read)` can query just new namespace entries with `after`. Do not retain a separate log cache.
 
 ## Lifetime
 

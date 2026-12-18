@@ -132,13 +132,13 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
     ...empty,
     ui: [{ id: 'example', browser, styles: [] }],
     settings: {
-      example: { config: { a: 1, b: 2 }, version: 'first' },
-      peer: { config: {}, version: 'second' },
+      example: { target: 'profile' as const, config: { a: 1, b: 2 }, version: 'first' },
+      peer: { target: 'home' as const, config: {}, version: 'second' },
     },
   };
   const failed = await modules.sync({
     ...snapshot,
-    settings: { example: { config: {}, version: 'rejected' } },
+    settings: { example: { target: 'profile' as const, config: {}, version: 'rejected' } },
   });
   assert.match(String(failed.get('example')), /wrong configuration revision/);
   const reconciled = await Promise.all([modules.sync(snapshot), modules.sync(empty)]);
@@ -153,7 +153,10 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
   await modules.sync(snapshot);
   await modules.sync({
     ...snapshot,
-    settings: { ...snapshot.settings, example: { config: { b: 2, a: 1 }, version: 'first' } },
+    settings: {
+      ...snapshot.settings,
+      example: { target: 'profile' as const, config: { b: 2, a: 1 }, version: 'first' },
+    },
   });
   assert.strictEqual(config.getSnapshot(), snapshot.settings.example);
   await modules.sync(empty);

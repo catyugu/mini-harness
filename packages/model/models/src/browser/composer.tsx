@@ -1,14 +1,27 @@
 import css from './style.module.css';
+import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComposerModel } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
-import { ModelPicker } from './model-picker-view.tsx';
-import { thinkingPreference } from '@mini-harness/model-selection';
-import type { ModelPickerHandle } from '../client.ts';
+import type { ModelSelection, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
+import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
+import { modelCandidates, supportedThinking } from '@mini-harness/model-selection/shared';
+import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
+
+type Pane = 'closed' | 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
+const key = ({ provider, id }: ModelSelection) => JSON.stringify([provider, id]);
+const thinkingLabels: Record<ThinkingLevel, string> = {
+  off: 'Off',
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra high',
+  max: 'Max',
+};
+const thinkingLabel = (level: ThinkingLevel | null) => (level ? thinkingLabels[level] : 'Default');
 
 export function registerModelControls(ctx: Context) {
   const model: ComposerModel = ctx.miniComposer;
-  const catalog = ctx.miniModels;
   const picker = { current: null as ModelPickerHandle | null };
   model.command({
     name: 'model',
@@ -31,20 +44,18 @@ export function registerModelControls(ctx: Context) {
           'conversation.model.pane': { kind: 'keyed', scope: 'optional-resource' },
         },
         inject: (sessionId) => ({
-          hooks: { composer: model, catalog, session: ctx.miniSessions.source(sessionId) },
+          hooks: { composer: model, catalog: ctx.miniModels, session: ctx.miniSessions.source(sessionId) },
           picker,
-          select: (next: ModelChoice) => {
+          select: ({ provider, id, thinkingLevels }: ModelSummary) => {
             const options = model.getSnapshot().options;
-            const { thinkingLevel } = options;
-            const levels = catalog
-              .getSnapshot()
-              .models.find(
-                ({ provider, id }) => provider === next.provider && id === next.id,
-              )?.thinkingLevels;
-            if (thinkingLevel != null && levels && !levels.includes(thinkingLevel))
-              model.setOptions({ ...options, model: next, thinkingLevel: null });
-            else if (options.model?.provider !== next.provider || options.model.id !== next.id)
-              model.setOptions({ ...options, model: next });
+            const reset =
+              options.thinkingLevel != null && !supportedThinking(thinkingLevels, options.thinkingLevel);
+            if (reset || options.model?.provider !== provider || options.model.id !== id)
+              model.setOptions({
+                ...options,
+                model: { provider, id },
+                ...(reset && { thinkingLevel: null }),
+              });
           },
           think: (thinkingLevel: ThinkingLevel | null) => {
             const options = model.getSnapshot().options;
@@ -53,49 +64,297 @@ export function registerModelControls(ctx: Context) {
         }),
         locale: 'models',
       },
-      function ModelControls({
-        signal,
+      function ModelPicker({
         useComposer,
-        scopeId: sessionId,
+        scopeId,
         useCatalog,
         useSession,
-        renderSlot,
         picker,
         select,
         think,
+        signal,
+        renderSlot,
         t,
-        text,
         formatError,
       }) {
-        const draft = useComposer((value) => value);
-        const options = draft.options;
-        const directory = useCatalog((value) => value);
-        const state = useSession((value) => value);
-        const previous = state?.data?.selection?.model;
-        const choice =
-          options.model ?? previous ?? (sessionId && !state?.data ? undefined : directory.recent);
-        const summary = directory.models.find(
-          (entry) => entry.provider === choice?.provider && entry.id === choice.id,
-        );
-        const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
-        const levels = summary?.thinkingLevels ?? [];
+        const options = useComposer((draft) => draft.options);
+        const awaiting = useComposer((draft) => draft.awaitingAcceptance);
+        const { models, recent } = useCatalog((value) => value);
+        const previous = useSession((state) => (state?.data ? state.data.selection : null));
+        const loading = Boolean(scopeId && previous === null);
+        const locked = loading || awaiting;
+        const [active, setPane] = useState<Pane>('closed');
+        const [query, setQuery] = useState('');
+        const [cursor, setCursor] = useState<string>();
+        const [notice, setNotice] = useState('');
+        const body = useRef<HTMLDivElement>(null);
+        const input = useRef<HTMLInputElement>(null);
+        const listId = useId();
+        const { provider, configured } = useMemo(() => {
+          const names = new Map(
+            models.map(({ provider, providerName }) => [provider, providerName ?? provider]),
+          );
+          const provider = (id: string) => names.get(id) ?? id;
+          const sorted = models
+            .filter((model) => model.configured)
+            .sort(
+              (a, b) =>
+                provider(a.provider).localeCompare(provider(b.provider)) ||
+                a.provider.localeCompare(b.provider) ||
+                a.name.localeCompare(b.name),
+            );
+          return { provider, configured: new Map(sorted.map((model) => [key(model), model])) };
+        }, [models]);
+        let selected: ModelSummary | undefined;
+        for (const choice of modelCandidates(options.model, previous?.model, loading ? null : recent)) {
+          selected = configured.get(key(choice));
+          if (selected) break;
+        }
+        const choice = selected ?? options.model;
+        const levels = selected?.thinkingLevels ?? [];
+        const thinking = supportedThinking(levels, options.thinkingLevel, previous?.thinkingLevel);
+        const pane = active === 'thinking' && !levels.length ? 'root' : active;
+        const open = pane !== 'closed';
+        const { keys, groups } = useMemo(() => {
+          const keys: string[] = [];
+          const groups = new Map<string, [string, ModelSummary][]>();
+          if (pane === 'models') {
+            const terms = query.trim().toLowerCase().split(/\s+/);
+            for (const entry of configured) {
+              const [id, model] = entry;
+              if (
+                query &&
+                !terms.every((term) =>
+                  [model.name, model.id, provider(model.provider), model.provider].some((label) =>
+                    label.toLowerCase().includes(term),
+                  ),
+                )
+              )
+                continue;
+              keys.push(id);
+              const group = groups.get(model.provider);
+              if (group) group.push(entry);
+              else groups.set(model.provider, [entry]);
+            }
+          }
+          return { keys, groups };
+        }, [pane, query, configured, provider]);
+        const chosen = selected && key(selected);
+        let highlighted = keys[0];
+        if (cursor && keys.includes(cursor)) highlighted = cursor;
+        else if (chosen && keys.includes(chosen)) highlighted = chosen;
+        const label = (model: ModelSummary, placement: 'trigger' | 'menu' | 'option') =>
+          renderSlot(
+            'conversation.model.label',
+            {
+              provider: { id: model.provider, name: provider(model.provider) },
+              model,
+              placement,
+              selected: model === selected,
+            },
+            { fallback: model.name },
+          );
+        const name = selected?.name ?? choice?.id ?? (choice ? provider(choice.provider) : t('chooseModel'));
+        const caption = selected ? label(selected, 'trigger') : name;
+        const dismiss = () => setPane('closed');
+        function show(next: Pane = 'root') {
+          if (locked || signal.aborted) return;
+          setPane(next);
+          setQuery('');
+          setCursor(undefined);
+        }
+        useImperativeHandle(picker, () => ({ open: () => show('models') }));
+        useLayoutEffect(() => {
+          if (!open) return;
+          const mobile = matchMedia('(pointer: coarse)').matches;
+          if (pane === 'models' && !mobile) input.current?.focus();
+          else
+            (
+              body.current?.querySelector<HTMLElement>(
+                '[aria-checked="true"], [data-model-root], [autofocus]',
+              ) ?? body.current
+            )?.focus();
+        }, [pane, open]);
+        function choose(model: ModelSummary) {
+          if (locked || signal.aborted) return;
+          dismiss();
+          try {
+            select(model);
+          } catch (error) {
+            setNotice(formatError(error));
+          }
+        }
+        const back = () => setPane('root');
+        const controls = { locked, dismiss, reportFailure: setNotice };
+        let title: string;
+        if (pane === 'closed' || pane === 'root') title = t('chooseModel');
+        else if (pane === 'models') title = t('configuredModels');
+        else if (pane === 'thinking') title = t('thinking');
+        else title = pane.title;
         return (
-          <div className={css['model-controls']!}>
-            <ModelPicker
-              directory={directory}
-              choice={choice ?? null}
-              select={select}
-              think={think}
-              thinking={thinking !== undefined && levels.includes(thinking) ? thinking : null}
-              levels={levels}
-              locked={Boolean(sessionId && !state?.data) || draft.awaitingAcceptance}
-              signal={signal}
-              ref={picker}
-              renderSlot={renderSlot}
-              t={t}
-              text={text}
-              formatError={formatError}
-            />
+          <div className={css['model-picker-control']}>
+            <Menu
+              open={open}
+              onClose={dismiss}
+              side="top"
+              align="end"
+              label={title}
+              listClassName={css['model-picker']!}
+              anchor={
+                <Button
+                  variant="toolbar"
+                  className={css['model-select']}
+                  aria-label={choice ? t('modelLabel', { name }) : t('chooseModel')}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  disabled={locked}
+                  onClick={() => (open ? dismiss() : show())}
+                >
+                  <span>{caption}</span>
+                  {levels.length > 0 && <small>{thinkingLabel(thinking)}</small>}
+                  <Icon name="chevron" />
+                </Button>
+              }
+            >
+              <div
+                ref={body}
+                className={css['model-pane']}
+                tabIndex={-1}
+                data-model-pane={typeof pane === 'string' ? pane : pane.key}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (
+                    pane !== 'root' &&
+                    (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey))
+                  ) {
+                    event.preventDefault();
+                    back();
+                  }
+                }}
+              >
+                {pane !== 'root' && (
+                  <MenuItemButton onClick={back}>
+                    <Icon name="chevron" />
+                    {t('back')}
+                  </MenuItemButton>
+                )}
+                {pane === 'root' && (
+                  <>
+                    <MenuItemButton
+                      className={css['model-setting']}
+                      data-model-root
+                      onClick={() => show('models')}
+                    >
+                      <span>{t('model')}</span>
+                      <span className={css['model-value']}>{selected ? label(selected, 'menu') : name}</span>
+                      <Icon name="chevron" />
+                    </MenuItemButton>
+                    {levels.length > 0 && (
+                      <MenuItemButton className={css['model-setting']} onClick={() => show('thinking')}>
+                        <span>{t('thinking')}</span>
+                        <span className={css['model-value']}>{thinkingLabel(thinking)}</span>
+                        <Icon name="chevron" />
+                      </MenuItemButton>
+                    )}
+                    {renderSlot('conversation.model.options', {
+                      ...controls,
+                      openPane: (pane) => setPane(pane),
+                    })}
+                  </>
+                )}
+                {pane === 'models' && (
+                  <>
+                    <Input
+                      ref={input}
+                      className={css['model-search']}
+                      type="search"
+                      role="combobox"
+                      aria-label={t('searchModels')}
+                      aria-controls={listId}
+                      aria-autocomplete="list"
+                      aria-expanded
+                      aria-activedescendant={
+                        highlighted ? listId + '-' + encodeURIComponent(highlighted) : undefined
+                      }
+                      placeholder={t('searchModels')}
+                      value={query}
+                      onChange={({ currentTarget }) => {
+                        setQuery(currentTarget.value);
+                        setCursor(undefined);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.nativeEvent.isComposing || !keys.length) return;
+                        if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
+                          event.preventDefault();
+                          const model = highlighted && configured.get(highlighted);
+                          if (model) choose(model);
+                        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                          event.preventDefault();
+                          const index = highlighted ? keys.indexOf(highlighted) : 0;
+                          const next =
+                            keys[(index + (event.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length];
+                          setCursor(next);
+                          if (next)
+                            document
+                              .getElementById(listId + '-' + encodeURIComponent(next))
+                              ?.scrollIntoView({ block: 'nearest' });
+                        }
+                      }}
+                    />
+                    <div id={listId} className={css['model-results']}>
+                      {[...groups].map(([providerId, entries]) => (
+                        <MenuGroup key={providerId} label={provider(providerId)}>
+                          {entries.map(([id, model]) => (
+                            <MenuItemButton
+                              key={id}
+                              id={listId + '-' + encodeURIComponent(id)}
+                              className={css['model-option']}
+                              role="menuitemradio"
+                              aria-checked={model === selected}
+                              data-highlighted={id === highlighted || undefined}
+                              disabled={locked}
+                              onPointerMove={() => setCursor(id)}
+                              onClick={() => choose(model)}
+                            >
+                              <span>
+                                <strong>{label(model, 'option')}</strong>
+                                {model.id !== model.name && <small>{model.id}</small>}
+                                <small>{t(model.input.includes('image') ? 'textImages' : 'textOnly')}</small>
+                              </span>
+                            </MenuItemButton>
+                          ))}
+                        </MenuGroup>
+                      ))}
+                    </div>
+                    {!keys.length && (
+                      <p role="status">{t(configured.size ? 'noMatches' : 'configureProvider')}</p>
+                    )}
+                  </>
+                )}
+                {pane === 'thinking' && (
+                  <>
+                    {[null, ...levels].map((level) => (
+                      <MenuItemButton
+                        key={level ?? 'default'}
+                        role="menuitemradio"
+                        aria-checked={level === thinking}
+                        disabled={locked}
+                        onClick={() => {
+                          if (signal.aborted || locked) return;
+                          dismiss();
+                          think(level);
+                        }}
+                      >
+                        {thinkingLabel(level)}
+                      </MenuItemButton>
+                    ))}
+                  </>
+                )}
+                {typeof pane === 'object' &&
+                  renderSlot('conversation.model.pane', controls, { entryKey: pane.key })}
+              </div>
+            </Menu>
+            {notice && <p role="status">{notice}</p>}
           </div>
         );
       },

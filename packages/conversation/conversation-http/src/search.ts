@@ -1,5 +1,5 @@
 import { transcriptMessage } from '@mini-harness/session-transcript';
-import { defineProjection } from '@mini-harness/session-projection';
+import { defineProjection } from '@mini-harness/session-log';
 import { scheduler } from 'node:timers/promises';
 import type { SessionSearchResult } from '@mini-harness/session-data';
 import type { Sessions } from '@mini-harness/sessions';

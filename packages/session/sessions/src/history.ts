@@ -15,11 +15,26 @@ import {
 import type { SessionRecord } from '@mini-harness/session-data';
 
 export class HistoryIndex {
+  private readonly selected = new Set<string>();
   readonly records = new Map<string, Map<string, string>>();
   readonly entries = new Map<string, Pick<SessionEntry, 'seq' | 'parentId'>>();
   constructor(readonly createdAt: string) {}
   modifiedAt?: string;
   leafId: string | null = null;
+
+  *ancestors(leafId: string | null) {
+    for (let id = leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
+  }
+
+  select(leafId: string | null) {
+    if (leafId === this.leafId) return;
+    if (leafId !== null && this.entries.get(leafId)!.parentId === this.leafId) this.selected.add(leafId);
+    else {
+      this.selected.clear();
+      for (const id of this.ancestors(leafId)) this.selected.add(id);
+    }
+    this.leafId = leafId;
+  }
 
   readonly position: SessionHistoryPosition = (() => {
     const index = this;
@@ -34,8 +49,17 @@ export class HistoryIndex {
       get leafId() {
         return index.leafId;
       },
-      *ancestors() {
-        for (let id = index.leafId; id !== null; id = index.entries.get(id)!.parentId) yield id;
+      branchMembership(leafId = index.leafId) {
+        let historical: Set<string> | undefined;
+        return (id: string | null) =>
+          id === null ||
+          (leafId === index.leafId
+            ? index.selected.has(id)
+            : (historical ??= new Set(index.ancestors(leafId))).has(id));
+      },
+      branchAnchor(sequence: number, leafId = index.leafId) {
+        for (const id of index.ancestors(leafId)) if (index.entries.get(id)!.seq <= sequence) return id;
+        return null;
       },
       hasRecords: (namespace: string) => index.records.has(namespace),
     });
@@ -77,14 +101,7 @@ export class SessionHistory implements SessionLogReader {
 
   branch(leafId: string | null = this.leafId) {
     this.assertAnchor(leafId);
-    const entries: SessionEntry[] = [];
-    for (
-      let entry = leafId && this.entry(leafId);
-      entry;
-      entry = entry.parentId && this.entry(entry.parentId)
-    )
-      entries.push(entry);
-    return entries.reverse();
+    return Array.from(this.index.ancestors(leafId), (id) => this.entry(id)!).reverse();
   }
 
   heads() {
@@ -150,16 +167,18 @@ export class SessionHistory implements SessionLogReader {
     this.index.entries.set(entry.id, { seq: entry.seq, parentId: entry.parentId });
     this.index.modifiedAt = entry.timestamp;
     if (entry.type === 'branch-selection') {
-      this.index.leafId = entry.parentId;
+      this.index.select(entry.parentId);
     } else if (isHistoryNode(entry)) {
       if (entry.parentId !== null) this.branchHeads.delete(entry.parentId);
       this.branchHeads.add(entry.id);
-      this.index.leafId = entry.id;
+      this.index.select(entry.id);
     }
     if (entry.type === 'plugin-record') {
       let records = this.index.records.get(entry.namespace);
       if (!records) this.index.records.set(entry.namespace, (records = new Map()));
-      records.set(entry.key ?? entry.id, entry.id);
+      const key = entry.key ?? entry.id;
+      records.delete(key);
+      records.set(key, entry.id);
     }
   }
 }

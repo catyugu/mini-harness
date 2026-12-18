@@ -20,12 +20,8 @@ import {
   sendRun,
   toolRecords,
   sessionTools,
+  gate,
 } from '../support/runs.ts';
-
-function gate() {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  return { promise, release: () => resolve() };
-}
 
 function agentTool(ctx: Context, resourceId: string, name: string) {
   return expectPresent(

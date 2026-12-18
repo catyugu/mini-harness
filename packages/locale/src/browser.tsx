@@ -15,7 +15,9 @@ function setup(ctx: Context) {
   const configuration = clientConfig(ctx, LocaleConfigSchema, browserPluginId(ctx), 'home');
   const locale = Service.track(
     new LocaleRuntime(ctx, async (preference) => {
-      await configuration.save({ preference }, configuration.getSnapshot().version);
+      const { version } = configuration.getSnapshot();
+      if (version === null) throw new Error('Locale configuration is unavailable');
+      await configuration.save({ preference }, version);
     }),
   );
   ctx.provide('locale', locale);
@@ -24,10 +26,6 @@ function setup(ctx: Context) {
   const sync = () => locale.adopt(configuration.getSnapshot().config.preference);
   sync();
   ctx.effect(() => configuration.subscribe(sync));
-  void configuration
-    .load()
-    .then(sync)
-    .catch((error: unknown) => ctx.logger.error(error));
 
   const form = new SettingsFormModel(configuration, [settingsTextField('preference')], ctx.fiber.signal);
   ctx.miniSlots.inject('settings.general.item', () =>

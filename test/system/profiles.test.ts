@@ -985,6 +985,8 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
       }));
       const result = await app.ctx.harnessAgent.run({
         signal,
+        scheduleTools: scheduler,
+        execution: {},
         prepare() {
           const binding = app.ctx.harnessModels.resolve(model);
           assert.ok(binding);
@@ -996,14 +998,12 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
               systemPrompt: '',
               tools: schemas,
             },
-            scheduleTools: scheduler,
             tools,
-            execution: {
-              bind: () => async (result) => {
-                const { toolCallId, toolName, content, state, timestamp } = result;
+            bindTool:
+              () =>
+              async ({ toolCallId, toolName, content, state, timestamp }) => {
                 messages.push({ role: 'toolResult', toolCallId, toolName, content, state, timestamp });
               },
-            },
           };
         },
         onEvent(event) {

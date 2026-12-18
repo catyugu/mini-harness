@@ -22,22 +22,23 @@ export function respond(
 ) {
   return agent.run({
     signal,
+    scheduleTools,
+    execution: {},
     prepare() {
       const binding = models.resolve(request.model);
       if (!binding) throw new Error('Model unavailable');
       return {
         binding,
         request,
-        scheduleTools,
         tools: new Map(),
-        execution: { bind: () => async () => {} },
+        bindTool: () => async () => {},
       };
     },
   });
 }
 ```
 
-`prepare(turn)` supplies the binding, request, scheduler and tool map. For another turn, retain assistant messages from `onEvent` and tool results from the delivery function returned by `execution.bind`. Build the next request from that history. `afterTurn` can request another turn after accepting new input.
+`prepare(turn)` supplies the model binding, request, tool map and settlement binding. The scheduler and execution hooks belong to the run. For another turn, retain assistant messages from `onEvent` and tool results from the delivery function returned by `bindTool`. Build the next request from that history. `afterTurn` can request another turn after accepting new input.
 
 The caller supplies tool schemas. Agent rejects duplicate call IDs. [Tools](../../tools/tools/README.md) rejects repeated invocation or missing settlement before the next model turn. Replacement executors must emit an `assistant` event for every completed message, including the final one: Conversation persists those events.
 

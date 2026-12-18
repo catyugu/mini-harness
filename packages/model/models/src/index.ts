@@ -1,8 +1,7 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { ModelPreference } from '@mini-harness/model-preference';
 import type { Context } from '@mini-harness/cordis';
-import { modelRemote } from './shared/endpoints.ts';
-import type { ModelDirectory } from './shared.ts';
+import { modelRemote, type ModelDirectory } from './shared.ts';
 
 const inject = ['harnessModels', 'harnessRoutes', 'harnessChanges'];
 

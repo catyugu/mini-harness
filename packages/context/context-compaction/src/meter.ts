@@ -7,8 +7,7 @@ import type {
   NativeContent,
   NativeMessage,
 } from '@mini-harness/llm';
-import type { SessionLogReader } from '@mini-harness/session-log';
-import { defineProjection } from '@mini-harness/session-projection';
+import { type SessionLogReader, defineProjection } from '@mini-harness/session-log';
 import { DomainError } from '@mini-harness/operation-error';
 
 function units(character: string) {

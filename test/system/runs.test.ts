@@ -1,6 +1,7 @@
 import { savedInput } from '../support/uploads.ts';
 import { modelMessages } from '@mini-harness/model-context';
 import { SessionCommitError } from '@mini-harness/session-store';
+import type { SessionLogReader } from '@mini-harness/session-log';
 import { sessionEvent } from '@mini-harness/session-event';
 import {
   historicalMessage,
@@ -11,18 +12,17 @@ import {
   seedInbox,
   seedRunningRun,
   readEventsUntil,
+  gate,
 } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-stream';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs, { readFileSync, readdirSync, rmSync } from 'node:fs';
+import fs, { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
-import { createMiniHarnessServer } from '../support/profile.ts';
 import { applySessionEvent, type SessionDelta } from '@mini-harness/conversation-stream';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 function sessionLogFile(home: string, id: string) {
   const entry = expectPresent(
@@ -34,14 +34,6 @@ function sessionLogFile(home: string, id: string) {
   return join(entry.parentPath, entry.name);
 }
 
-function gate() {
-  let release: () => void;
-  const promise = new Promise<void>((done) => {
-    release = done;
-  });
-  return { promise, release: () => release() };
-}
-
 test(
   'HTTP disconnect keeps the native run alive and reconnect replays from a cursor',
   { timeout: 15000 },
@@ -49,27 +41,25 @@ test(
     const entered = gate(),
       held = gate();
     t.after(held.release);
-    const { app, paths, base, headers } = await fixture(t, async () => {
+    const { app, paths, base, headers, request } = await fixture(t, async () => {
       entered.release();
       await held.promise;
       return 'Reconnected response';
     });
     const item = await app.runtime.ctx.harnessSessions.create();
     const controller = new AbortController();
-    const start = await fetch(base + '/api/sessions/' + item.id + '/runs', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        message: 'Keep working',
-        messageId: 'reconnect-input',
-        target: { leafId: null },
-      }),
+    const route = '/sessions/' + item.id;
+    const { body: receipt } = await request.expect(202, route + '/runs', 'POST', {
+      message: 'Keep working',
+      messageId: 'reconnect-input',
+      target: { leafId: null },
     });
-    assert.equal(start.status, 202);
-    assert.deepEqual(await start.json(), { messageId: 'reconnect-input' });
+    assert.deepEqual(receipt, { messageId: 'reconnect-input' });
     const {
-      run: { id: runId },
-    } = await (await fetch(base + '/api/sessions/' + item.id + '/history', { headers })).json();
+      body: {
+        run: { id: runId },
+      },
+    } = await request.expect(200, route + '/history');
     const response = await fetch(base + '/api/sessions/' + item.id + '/events', {
       headers,
       signal: controller.signal,
@@ -89,7 +79,7 @@ test(
     controller.abort();
     await reader.cancel().catch(() => {});
     assert.equal(Boolean(app.runtime.ctx.harnessConversation.currentRun(item.id)), true);
-    const status = await (await fetch(base + '/api/sessions/' + item.id + '/history', { headers })).json();
+    const { body: status } = await request.expect(200, route + '/history');
     assert.equal(status.run.state, 'running');
     const { harnessConversation: execution } = app.runtime.ctx;
     const pending = execution.currentRun(item.id)?.result;
@@ -101,17 +91,10 @@ test(
       namespace: 'plugin:fixture',
       data: 'private record',
     });
-    const selectRoute = base + '/api/sessions/' + item.id + '/branches/select';
-    assert.equal(
-      (
-        await fetch(selectRoute, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ leafId: null, expectedLeafId: record.id }),
-        })
-      ).status,
-      409,
-    );
+    await request.expect(409, route + '/branches/select', 'POST', {
+      leafId: null,
+      expectedLeafId: record.id,
+    });
     const branch = observed.find((event) => event.type === 'branch');
     assert.equal(branch?.leafId, record.id);
     assert.deepEqual(branch?.entries, []);
@@ -187,7 +170,8 @@ test(
   async (t) => {
     const entered = gate();
     const held = gate();
-    const mock = await createMockProvider(async ({ messages }) => {
+    t.after(held.release);
+    const { app } = await fixture(t, async ({ messages }) => {
       assert.ok(
         messages.some(
           ({ role, content }) =>
@@ -197,14 +181,6 @@ test(
       entered.release();
       await held.promise;
       return 'Recovered';
-    });
-    const { root, paths } = createFixturePaths(mock.url);
-    const app = await createMiniHarnessServer(paths);
-    t.after(async () => {
-      held.release();
-      await app.close();
-      await mock.close();
-      rmSync(root, { recursive: true, force: true });
     });
     const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
     const { id } = await sessions.create();
@@ -277,15 +253,19 @@ test(
     );
     assert.equal(execution.info(id)?.assistantEntryId, undefined);
     const current = execution.snapshot(id);
-    const log = sessions.log.bind(sessions);
+    const inspect = sessions.inspectLog.bind(sessions);
     let failProjection = true;
-    const fault = t.mock.method(sessions, 'log', (sessionId: string) => {
-      if (sessionId === id && failProjection) {
-        failProjection = false;
-        throw new Error('Fixture projection failure');
-      }
-      return log(sessionId);
-    });
+    const fault = t.mock.method(
+      sessions,
+      'inspectLog',
+      <T>(sessionId: string, read: (log: SessionLogReader) => T) => {
+        if (sessionId === id && failProjection) {
+          failProjection = false;
+          throw new Error('Fixture projection failure');
+        }
+        return inspect(sessionId, read);
+      },
+    );
     let closed = false;
     execution.watch(
       id,
@@ -323,18 +303,11 @@ test(
     const held = gate();
     const entered = gate();
     let requests = 0;
-    const mock = await createMockProvider(async () => {
+    t.after(held.release);
+    const { app } = await fixture(t, async () => {
       if (++requests === 2) entered.release();
       await held.promise;
       return 'Done';
-    });
-    const { root, paths } = createFixturePaths(mock.url);
-    const app = await createMiniHarnessServer(paths);
-    t.after(async () => {
-      held.release();
-      await app.close();
-      await mock.close();
-      rmSync(root, { recursive: true, force: true });
     });
     const parent = await app.runtime.ctx.harnessSessions.create(),
       other = await app.runtime.ctx.harnessSessions.create();
@@ -777,6 +750,12 @@ test('a settlement write failure reports a Session Log diagnostic on the live Se
   const run = expectPresent(execution.currentRun(id), 'active run');
   const failed = assert.rejects(run.result, /Run settlement could not be saved/);
   await entered.promise;
+  const settled: string[] = [];
+  t.after(
+    ctx.on('runs/ended', ({ id }) => {
+      settled.push(id);
+    }),
+  );
   const stream = await fetch(base + '/api/sessions/' + id + '/events', { headers });
   const write = fs.writeSync;
   const fault = t.mock.method(fs, 'writeSync', ((...args: Parameters<typeof write>) => {
@@ -799,11 +778,14 @@ test('a settlement write failure reports a Session Log diagnostic on the live Se
   }
   const events = await readEventsUntil(
     stream,
-    (event) => event.type === 'run' && event.run.state === 'completed',
+    (event) => event.type === 'summary' && event.summary.logError !== undefined && !event.summary.task,
   );
+  assert.ok(events.every((event) => !('run' in event) || event.run?.state !== 'completed'));
   const terminal = events.at(-1);
-  assert.ok(terminal?.type === 'run');
-  assert.equal(terminal.run.state, 'completed');
+  assert.ok(terminal?.type === 'summary');
+  assert.equal(terminal.run, undefined);
+  assert.match(terminal.summary.logError ?? '', /Injected settlement failure/);
+  assert.deepEqual(settled, []);
   assert.equal(execution.currentRun(id), undefined);
   const {
     body: [summary],
@@ -815,29 +797,63 @@ test('a settlement write failure reports a Session Log diagnostic on the live Se
 test('a terminal observer can start the next Run without losing its live owner', async (t) => {
   const entered = gate();
   const held = gate();
+  const settle = gate();
   t.after(held.release);
+  t.after(settle.release);
   const { app } = await fixture(t, async ({ messages }) => {
     if (messages.at(-1)?.content === 'Second input') {
       entered.release();
       await held.promise;
       return 'Second answer';
     }
+    await settle.promise;
     return 'First answer';
   });
-  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const { id } = await sessions.create();
   execution.send(id, { message: 'First input', origin: { source: 'user' } });
   const first = expectPresent(execution.currentRun(id), 'first Run');
   const snapshot = execution.snapshot(id);
   let next: typeof first | undefined;
+  const order: unknown[] = [];
+  t.after(
+    ctx.on('session/changed', ({ id: sessionId, commit }) => {
+      const entry = commit?.entry;
+      if (
+        sessionId !== id ||
+        entry?.type !== 'plugin-record' ||
+        entry.namespace !== 'runs/history' ||
+        entry.key !== first.id ||
+        (entry.data as { state: string }).state !== 'completed'
+      )
+        return;
+      const owner = execution.currentRun(id)?.id;
+      let denied;
+      try {
+        void execution.runTask(id, async () => {});
+      } catch (error) {
+        denied = error instanceof Error && error.message;
+      }
+      order.push(['durable', owner, denied]);
+    }),
+  );
+  t.after(
+    ctx.on('runs/ended', ({ id }) => {
+      if (id === first.id) order.push('ended');
+    }),
+  );
   t.after(
     execution.watch(id, snapshot.sequence, snapshot.epoch, (event) => {
       if (event.type !== 'run' || event.run.id !== first.id || event.run.state !== 'completed') return;
+      order.push('published');
       execution.send(id, { message: 'Second input', origin: { source: 'user' } });
       next = execution.currentRun(id);
     }),
   );
+  settle.release();
   await first.result;
+  assert.deepEqual(order, [['durable', first.id, 'Conversation is already running'], 'published', 'ended']);
   const second = expectPresent(next, 'Run started by the terminal observer');
   assert.equal(execution.currentRun(id)?.id, second.id);
   await entered.promise;
@@ -1172,11 +1188,10 @@ test(
     const abort = gate();
     const cleanup = gate();
     let calls = 0;
-    const mock = await createMockProvider(({ messages }) =>
+    t.after(cleanup.release);
+    const { app, mock } = await fixture(t, ({ messages }) =>
       messages.at(-1)?.content === 'Hold tool' ? { tool: 'hold_tool', args: {} } : 'Resumed',
     );
-    const { root, paths } = createFixturePaths(mock.url);
-    const app = await createMiniHarnessServer(paths);
     const ctx = app.runtime.ctx;
     const { harnessConversation: execution } = ctx;
     const sessions = ctx.harnessSessions;
@@ -1194,13 +1209,7 @@ test(
         return { state: 'finished', content: [] };
       },
     });
-    t.after(async () => {
-      cleanup.release();
-      await remove();
-      await app.close();
-      await mock.close();
-      rmSync(root, { recursive: true, force: true });
-    });
+    t.after(remove);
     const { id } = await sessions.create();
     const user = { source: 'user' } as const;
     execution.send(id, { message: 'Hold tool', origin: user });
@@ -1243,15 +1252,8 @@ test(
 test('independent work releases the conversation lane without consuming or interrupting queued input', async (t) => {
   const entered = gate();
   const release = gate();
-  const mock = await createMockProvider(() => 'Delivered');
-  const { root, paths } = createFixturePaths(mock.url);
-  const app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    release.release();
-    await app.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
+  t.after(release.release);
+  const { app, mock } = await fixture(t, () => 'Delivered');
   const ctx = app.runtime.ctx;
   const execution = ctx.harnessConversation;
   const { id } = await ctx.harnessSessions.create();

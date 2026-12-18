@@ -12,6 +12,6 @@ Mutable sources emit `models/source-changed` with `catalog` for structure or `au
 
 ## Selection in the browser
 
-`miniModels` projects the directory; the Host admits requests. A new draft follows the visible configured [recent choice](../model-preference/README.md) unless explicitly overridden. Without one it shows **Choose model**. Existing conversations retain branch choices. [Model selection](../model-selection/README.md) owns resolution.
+`miniModels` projects the directory; the Host admits requests. Without an explicit choice, the picker previews the branch model if it is still configured, then the visible [recent choice](../model-preference/README.md), or **Choose model** if neither is available. This preview does not change the draft. The scoped Host [selection policy](../model-selection/README.md) can resolve a different model.
 
 Search matches every word, case-insensitively, across provider and model names or IDs. Clearing restores provider groups. The model and thinking panes are separate. Extensions can contribute to `conversation.model.label`, `conversation.model.options` and `conversation.model.pane`.

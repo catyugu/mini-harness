@@ -1,10 +1,9 @@
-import { branchEntry } from '@mini-harness/session-projection';
+import { branchEntry, type SessionLogPort } from '@mini-harness/session-log';
 import type { Context } from '@mini-harness/cordis';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/operation-error';
 import { waitFor } from '@mini-harness/abort-wait';
 import { scopeTarget } from '@mini-harness/scopes';
-import type { SessionLogPort } from '@mini-harness/session-log';
 import { deliverEvents, toolAcknowledgements } from '@mini-harness/session-event-delivery';
 import { messageRecord, toolCall } from '@mini-harness/session-transcript';
 import type { TaskContext } from '@mini-harness/tasks';
@@ -101,17 +100,16 @@ export async function withExecutionInput(
             mode: item.mode,
             leafId: item.revision ? item.revision.parentId : log.leafId,
           });
-          if (typeof value === 'string') throw new DomainError('invalid_input', value);
-          return { kind: 'prepared', value } as const;
+          return typeof value === 'string' ? { error: new DomainError('invalid_input', value) } : { value };
         } catch (error) {
-          return { kind: 'failed', error } as const;
+          return { error };
         }
       });
       if (!outcome) continue;
       const delivered = await atDelivery(() => {
         if (inbox.next(mode)?.id !== item.id) return;
         try {
-          if (outcome.kind === 'failed') throw outcome.error;
+          if ('error' in outcome) throw outcome.error;
           if (item.revision) assertNoPendingInput(log, item.id);
           commit(item, outcome.value, item.id, item.revision);
           return item;

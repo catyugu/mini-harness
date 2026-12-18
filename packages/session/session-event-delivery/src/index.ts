@@ -6,18 +6,18 @@ import {
   type SessionEventIdentity,
 } from '@mini-harness/session-event';
 import type { ToolAcknowledgementSource } from '@mini-harness/tool-journal';
-import { defineProjection } from '@mini-harness/session-projection';
-import type { Sessions } from '@mini-harness/sessions';
-import { toolEventAcknowledgements } from '@mini-harness/tool-journal';
-import type { Context } from '@mini-harness/cordis';
-import { scopeTarget } from '@mini-harness/scopes';
-import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import {
+  defineProjection,
   recordIn,
   type SessionEntry,
   type SessionLogReader,
   type SessionLogPort,
 } from '@mini-harness/session-log';
+import type { Sessions } from '@mini-harness/sessions';
+import { toolEventAcknowledgements } from '@mini-harness/tool-journal';
+import type { Context } from '@mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/scopes';
+import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { NativeUserMessage, ResolvedModelOptions } from '@mini-harness/llm';
 
 declare module '@mini-harness/cordis' {
@@ -125,8 +125,8 @@ const eventProjection = defineProjection({
   view: (state) => state,
 });
 
-export function pendingEvents(log: SessionLogReader) {
-  return [...eventProjection(log).pending.values()];
+export function pendingEvents(log: SessionLogReader): ReadonlyMap<string, string> {
+  return eventProjection(log).pending;
 }
 
 export function deliverEvents(
@@ -134,8 +134,9 @@ export function deliverEvents(
   runId: string,
   select: (events: readonly SessionEvent[]) => ResolvedModelOptions,
 ) {
-  const eventIds = pendingEvents(log);
-  if (!eventIds.length) return false;
+  const pending = pendingEvents(log);
+  if (!pending.size) return false;
+  const eventIds = [...pending.values()];
   const events = eventIds.map((id) => sessionEvent(log.entry(id))!);
   const data: EventDelivery = { eventIds, runId, selection: select(events) };
   log.append({ type: 'plugin-record', namespace: deliveryNamespace, data });

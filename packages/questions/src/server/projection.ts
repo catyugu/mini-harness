@@ -1,10 +1,13 @@
-import { defineProjection } from '@mini-harness/session-projection';
-import type { SessionLogReader } from '@mini-harness/session-log';
+import {
+  defineProjection,
+  type SessionLogReader,
+  recordIn,
+  type SessionEntry,
+} from '@mini-harness/session-log';
 import { transcriptMessage } from '@mini-harness/session-transcript';
 import { toolExecution } from '@mini-harness/tool-journal';
 import { sessionEvent } from '@mini-harness/session-event';
 import { type RunInfo } from '@mini-harness/conversation-stream';
-import { recordIn, type SessionEntry } from '@mini-harness/session-log';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
 import type { QuestionBatch } from '../shared/endpoints.ts';
 import { callKey, toolName, readQuestions } from '../shared/schema.ts';

@@ -491,23 +491,25 @@ export class SessionRegistry implements Sessions {
       this.indexed(id, (index, read) => {
         const addresses = index.records.get(namespace);
         if (!addresses) return [];
-        const candidates =
-          query && 'key' in query
-            ? [addresses.get(query.key)].filter((entryId) => entryId !== undefined)
-            : Array.from(addresses).flatMap(([key, entryId]) =>
-                !query?.keyPrefix || key.startsWith(query.keyPrefix) ? [entryId] : [],
-              );
-        const limit = query && 'limit' in query ? query.limit : undefined;
-        const after = query && 'after' in query ? (query.after ?? 0) : 0;
-        const ordered = candidates
-          .filter((entryId) => index.entries.get(entryId)!.seq > after)
-          .sort((left, right) => index.entries.get(left)!.seq - index.entries.get(right)!.seq);
-        const selected = ordered.slice(limit === undefined ? 0 : Math.max(0, ordered.length - limit));
-        return selected.map((entryId) => {
+        const readRecord = (entryId: string) => {
           const entry = recordIn<Data>(read(entryId), namespace);
           if (!entry) throw new Error('Invalid indexed plugin record');
           return entry;
-        });
+        };
+        if (query && 'key' in query) {
+          const found = addresses.get(query.key);
+          return found === undefined ? [] : [readRecord(found)];
+        }
+        const selected: string[] = [];
+        for (const [key, entryId] of addresses)
+          if (
+            (!query?.keyPrefix || key.startsWith(query.keyPrefix)) &&
+            index.entries.get(entryId)!.seq > (query?.after ?? 0)
+          )
+            selected.push(entryId);
+        return selected
+          .slice(query?.limit === undefined ? 0 : Math.max(0, selected.length - query.limit))
+          .map(readRecord);
       }) ?? []
     );
   }

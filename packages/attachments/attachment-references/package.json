@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@mini-harness/conversation-inbox": "workspace:*",
-    "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/session-projection": "workspace:*"
+    "@mini-harness/session-log": "workspace:*"
   }
 }

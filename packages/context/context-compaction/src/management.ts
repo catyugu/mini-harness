@@ -18,8 +18,7 @@ import {
   type ContextReplacement,
   type SessionContext,
 } from '@mini-harness/model-context';
-import type { SessionLogPort } from '@mini-harness/session-log';
-import { defineProjection } from '@mini-harness/session-projection';
+import { type SessionLogPort, defineProjection } from '@mini-harness/session-log';
 import type { ContextSettings } from '@mini-harness/context-management/shared';
 import {
   checkpoint,
@@ -75,7 +74,7 @@ function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
 
 export class ContextManagement {
   constructor(
-    private readonly models: Pick<ModelCatalogPort, 'resolve'>,
+    private readonly resolveModel: ModelCatalogPort['resolve'],
     private readonly binding: ModelBinding,
     private readonly retry: (failure: ModelFailure) => Promise<number | undefined>,
     private readonly onRequest: ModelRequestLifecycle,
@@ -131,7 +130,7 @@ export class ContextManagement {
     const retain = Math.ceil(
       (Math.min(counts.budget, counts.messages) * settings.retainRatio) / messageScale,
     );
-    const binding = settings.summaryModel ? this.models.resolve(settings.summaryModel) : this.binding;
+    const binding = settings.summaryModel ? this.resolveModel(settings.summaryModel) : this.binding;
     if (!binding) throw new DomainError('invalid_input', 'Summary model is unavailable');
     const { model, capabilities } = binding;
     const protectedStart = pendingInputStart(log, projection);

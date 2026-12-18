@@ -13,18 +13,19 @@ export function browserPluginId(ctx: Context) {
   return pluginEntryFiber(ctx).entry!.options.id;
 }
 
-export interface ConfigSnapshotView<T> extends Omit<ConfigSnapshot, 'config' | 'inherited'> {
+export type ConfigSnapshotView<T> = Omit<ConfigSnapshot, 'config' | 'inherited' | 'version' | 'editable'> & {
   readonly config: Readonly<T>;
   readonly inherited: Readonly<T> | null;
-}
+} & ({ editable: false; version: string | null } | { editable: true; version: string });
 export interface ConfigForm<T> extends Observable<ConfigSnapshotView<T>> {
   readonly id: string;
-  load(): Promise<void>;
   save(config: Partial<T>, version: string): Promise<ConfigSnapshotView<T>>;
   restore(version: string): Promise<ConfigSnapshotView<T>>;
 }
 
 type SettingsFieldWrite = { kind: 'set'; value: unknown } | { kind: 'clear' };
+type FieldDraft = { text: string | undefined; write: SettingsFieldWrite | { kind: 'invalid' } | undefined };
+type SaveState = { kind: 'saving' } | { kind: 'saved' } | { kind: 'failed'; error: unknown };
 
 export interface SettingsFieldSpec<K extends string = string> {
   field: K;
@@ -36,17 +37,6 @@ export interface SettingsFieldState {
   text: string;
   overridden: boolean;
   invalid: boolean;
-}
-
-interface SettingsFormState<K extends string = string> {
-  fields: Readonly<Record<K, SettingsFieldState>>;
-  writable: boolean;
-  dirty: boolean;
-  invalid: boolean;
-  saving: boolean;
-  saved: boolean;
-  reason: unknown;
-  error: unknown;
 }
 
 export function settingsNumberField<K extends string>(field: K): SettingsFieldSpec<K> {
@@ -70,16 +60,12 @@ export function settingsTextField<K extends string>(field: K): SettingsFieldSpec
 }
 
 /** One plugin form stages field text over the accepted document; only save writes. */
-export class SettingsFormModel<T, K extends keyof T & string> implements Observable<SettingsFormState<K>> {
+export class SettingsFormModel<T, K extends keyof T & string> {
   private readonly specs: Map<K, SettingsFieldSpec<K>>;
-  private readonly staged = new Map<K, { text: string; clear: boolean }>();
-  private readonly notifications: ReturnType<typeof createNotifier>;
-  private readers = 0;
-  private baseline: ConfigSnapshotView<T> | undefined;
-  private operation: object | undefined;
-  private saved = false;
-  private error: unknown;
-  private snapshot: SettingsFormState<K>;
+  private readonly readers = new Set<() => void>();
+  private draft: { baseline: ConfigSnapshotView<T>; fields: Map<K, FieldDraft> } | undefined;
+  private saveState: SaveState | undefined;
+  private snapshot;
 
   constructor(
     private readonly source: ConfigForm<T>,
@@ -87,11 +73,18 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
     private readonly signal: AbortSignal,
   ) {
     this.specs = new Map(specs.map((spec) => [spec.field, spec]));
-    this.notifications = createNotifier(signal);
     this.snapshot = this.read();
     if (!signal.aborted) {
       const unsubscribe = source.subscribe(() => this.publish());
-      signal.addEventListener('abort', unsubscribe, { once: true });
+      signal.addEventListener(
+        'abort',
+        () => {
+          unsubscribe();
+          this.readers.clear();
+          this.actions.discard();
+        },
+        { once: true },
+      );
     }
   }
 
@@ -99,128 +92,121 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
 
   subscribe = (listener: () => void) => {
     if (this.signal.aborted) return () => {};
-    const unsubscribe = this.notifications.subscribe(listener);
-    this.readers += 1;
-    let active = true;
-    const release = () => {
-      if (!active) return;
-      active = false;
-      unsubscribe();
-      this.signal.removeEventListener('abort', release);
-      this.readers -= 1;
-      if (!this.readers) this.actions.discard();
+    const reader = () => listener();
+    this.readers.add(reader);
+    return () => {
+      if (this.readers.delete(reader) && !this.readers.size) this.actions.discard();
     };
-    this.signal.addEventListener('abort', release, { once: true });
-    return release;
   };
 
   readonly actions = {
-    edit: (field: K, text: string) => this.stage(field, { text, clear: false }),
-    resetField: (field: K) =>
-      this.stage(field, {
-        text: this.spec(field).format(this.source.getSnapshot().inherited?.[field]),
-        clear: true,
-      }),
+    edit: (field: K, text: string) => this.stage(field, text),
+    resetField: (field: K) => this.stage(field),
     save: () => this.save(false),
     restore: () => this.save(true),
     discard: () => {
       // Another settings surface can still be reading this registration-owned draft.
-      if (this.readers) return;
-      if (!this.staged.size && !this.operation && !this.error && !this.saved) return;
-      this.staged.clear();
-      this.baseline = undefined;
-      this.operation = undefined;
-      this.error = undefined;
-      this.saved = false;
+      if (this.readers.size) return;
+      if (!this.draft && !this.saveState) return;
+      this.draft = undefined;
+      this.saveState = undefined;
       this.publish();
     },
   };
 
-  private stage(field: K, edit: { text: string; clear: boolean }) {
-    if (this.operation || !this.source.getSnapshot().editable) return;
-    this.spec(field);
-    this.baseline ??= this.source.getSnapshot();
-    this.staged.set(field, edit);
-    this.error = undefined;
-    this.saved = false;
+  private stage(field: K, text?: string) {
+    const accepted = this.source.getSnapshot();
+    if (this.saveState?.kind === 'saving' || !accepted.editable || this.signal.aborted) return;
+    const spec = this.specs.get(field);
+    if (!spec) throw new Error('Unknown settings field: ' + field);
+    const previous = this.draft?.fields.get(field);
+    if (previous ? previous.text === text : spec.format(accepted.config[field]) === text) return;
+    const { baseline, fields } = (this.draft ??= { baseline: accepted, fields: new Map() });
+    const value = baseline.config[field];
+    const write =
+      text === undefined ? { kind: 'clear' as const } : (spec.parse(text) ?? { kind: 'invalid' as const });
+    const unchanged =
+      write.kind === 'set'
+        ? deepEqual(write.value, value, true)
+        : write.kind === 'clear' && !Object.hasOwn(baseline.override ?? {}, field);
+    if (text === spec.format(value) || (text === undefined && unchanged)) fields.delete(field);
+    else fields.set(field, { text, write: unchanged ? undefined : write });
+    if (!fields.size) this.draft = undefined;
+    this.saveState = undefined;
     this.publish();
   }
 
-  private spec(field: K) {
-    const spec = this.specs.get(field);
-    if (!spec) throw new Error('Unknown settings field: ' + field);
-    return spec;
-  }
-
-  private read(): SettingsFormState<K> {
+  private read() {
     const accepted = this.source.getSnapshot();
-    const fields = Object.fromEntries(
-      [...this.specs].map(([field, spec]) => {
-        const staged = this.staged.get(field);
-        const write = staged && (staged.clear ? { kind: 'clear' as const } : spec.parse(staged.text));
-        return [
-          field,
-          {
-            text: staged?.text ?? spec.format(accepted.config[field]),
-            overridden: staged ? write?.kind === 'set' : Object.hasOwn(accepted.override ?? {}, field),
-            invalid: Boolean(staged && !write),
-          },
-        ];
-      }),
-    ) as Record<K, SettingsFieldState>;
+    let dirty = false,
+      invalid = false;
+    const fields: Record<K, SettingsFieldState> = Object.create(null);
+    for (const [field, spec] of this.specs) {
+      const edit = this.draft?.fields.get(field);
+      const write = edit?.write;
+      const bad = write?.kind === 'invalid';
+      fields[field] = {
+        text: edit
+          ? (edit.text ?? spec.format(this.draft?.baseline.inherited?.[field]))
+          : spec.format(accepted.config[field]),
+        overridden: write ? write.kind === 'set' : Object.hasOwn(accepted.override ?? {}, field),
+        invalid: bad,
+      };
+      dirty ||= !!write;
+      invalid ||= bad;
+    }
+    const view: Readonly<typeof fields> = fields;
     return {
-      fields,
+      fields: view,
       writable: accepted.editable,
-      dirty: [...this.staged].some(([field, edit]) =>
-        edit.clear
-          ? Object.hasOwn(this.baseline?.override ?? {}, field)
-          : edit.text !== this.spec(field).format(this.baseline?.config[field]),
-      ),
-      invalid: [...this.specs.keys()].some((field) => fields[field].invalid),
-      saving: this.operation !== undefined,
-      saved: this.saved,
+      dirty,
+      invalid,
+      saving: this.saveState?.kind === 'saving',
+      saved: this.saveState?.kind === 'saved',
       reason: accepted.reason,
-      error: this.error,
+      error: this.saveState?.kind === 'failed' ? this.saveState.error : undefined,
     };
   }
 
   private async save(restore: boolean) {
     const state = this.snapshot;
-    if (this.operation || !state.writable || (!restore && (!state.dirty || state.invalid))) return;
-    const baseline = this.baseline ?? this.source.getSnapshot();
-    const operation = {};
-    this.operation = operation;
-    this.error = undefined;
-    this.saved = false;
+    if (state.saving || !state.writable || (!restore && (!state.dirty || state.invalid))) return;
+    const draft = this.draft;
+    const baseline = draft?.baseline ?? this.source.getSnapshot();
+    if (!baseline.editable) return;
+    const operation: SaveState = { kind: 'saving' };
+    this.saveState = operation;
     this.publish();
+    if (this.saveState !== operation) return;
+    let outcome: SaveState = { kind: 'saved' };
     try {
       if (restore) await this.source.restore(baseline.version);
       else {
         const next = { ...baseline.override };
-        for (const [field, edit] of this.staged) {
-          const write = edit.clear ? { kind: 'clear' as const } : this.spec(field).parse(edit.text);
+        for (const [field, { write }] of draft?.fields ?? []) {
           if (write?.kind === 'set') next[field] = write.value;
           else if (write?.kind === 'clear') delete next[field];
         }
         await this.source.save(next as Partial<T>, baseline.version);
       }
-      if (this.operation !== operation) return;
-      this.staged.clear();
-      this.baseline = undefined;
-      this.saved = true;
     } catch (error) {
-      if (this.operation === operation) this.error = error;
-    } finally {
-      if (this.operation === operation) {
-        this.operation = undefined;
-        this.publish();
-      }
+      outcome = { kind: 'failed', error };
     }
+    if (this.saveState !== operation) return;
+    if (outcome.kind === 'saved') this.draft = undefined;
+    this.saveState = outcome;
+    this.publish();
   }
 
   private publish() {
     this.snapshot = this.read();
-    this.notifications.notify();
+    for (const reader of this.readers) {
+      try {
+        reader();
+      } catch (error) {
+        console.error(error);
+      }
+    }
   }
 }
 
@@ -240,113 +226,111 @@ export function clientConfig<S extends TObject>(
     config: initial.config,
     inherited: null,
     override: null,
-    version: initial.version,
+    version: initial.target === target ? initial.version : null,
     editable: false,
     reason: { code: 'loading_config' },
   };
-  let loading: Promise<void> | undefined;
-  let remote: Context['remote.configuration'] | undefined;
-  const configuration = () => {
-    if (!remote) throw new RemoteError('unavailable', 'Configuration service unavailable', 503);
-    return remote;
-  };
-  const accept = (value: ConfigSnapshot): ConfigSnapshotView<Static<S>> => {
-    if (!Check(schema, value.config))
-      throw new RemoteError('invalid_response', 'Invalid configuration: ' + id, 500);
-    if (value.inherited !== null && !Check(schema, value.inherited))
-      throw new RemoteError('invalid_response', 'Invalid inherited configuration: ' + id, 500);
-    const current = source.getSnapshot();
-    if (!current || !Check(schema, current.config)) throw new RemoteError('owner_unavailable', id, 404);
-    const accepted = { ...value, config: value.config, inherited: value.inherited };
-    if (value.version === current.version) {
-      snapshot = { ...accepted, config: current.config };
-      notify();
-    }
-    return accepted;
-  };
-  const load = () => {
-    loading ??= (async () => {
-      for (;;) {
-        ctx.fiber.signal.throwIfAborted();
-        const value = await configuration().read({ id, target });
-        if (source.getSnapshot()?.version !== value.version) await ctx.miniBrowserProfile.refresh();
-        if (!source.getSnapshot()) throw new RemoteError('owner_unavailable', id, 404);
-        if (source.getSnapshot()?.version !== value.version) continue;
-        accept(value);
-        return;
-      }
-    })().finally(() => {
-      loading = undefined;
-    });
-    return loading;
-  };
-  const failed = (error: unknown) => {
-    if (ctx.fiber.signal.aborted) return;
-    const detail = error instanceof Error ? error.message : String(error);
-    const reason =
-      error instanceof RemoteError
-        ? { code: error.code, detail: error.detail }
-        : { code: 'unavailable', detail };
-    snapshot = { ...snapshot, editable: false, reason };
+  const publish = (next: typeof snapshot) => {
+    snapshot = next;
     notify();
   };
+  const disable = (reason: NonNullable<ConfigSnapshot['reason']>, config = snapshot.config) =>
+    publish({ ...snapshot, config, editable: false, reason });
+  const refuse = () => {
+    throw new RemoteError(snapshot.reason?.code ?? 'readonly', snapshot.reason?.detail ?? '', 409);
+  };
+  let activation: { sync(): void; submit: typeof submit } | undefined;
+  const submit = (version: string, config: Partial<Static<S>> | null): Promise<typeof snapshot> =>
+    activation?.submit(version, config) ?? refuse();
   ctx.effect(() =>
     source.subscribe(() => {
       const current = source.getSnapshot();
-      if (!current || !Check(schema, current.config)) {
-        snapshot = { ...snapshot, editable: false, reason: { code: 'owner_unavailable' } };
-        notify();
-        return;
-      }
-      const unchanged =
-        snapshot.version === current.version && deepEqual(snapshot.config, current.config, true);
-      if (unchanged && snapshot.reason?.code !== 'owner_unavailable') return;
-      snapshot = {
-        ...snapshot,
-        config: current.config,
-        version: current.version,
-        editable: false,
-        reason: { code: 'loading_config' },
-      };
-      notify();
-      void load().catch(failed);
+      if (!current || !Check(schema, current.config)) return disable({ code: 'owner_unavailable' });
+      disable({ code: activation ? 'loading_config' : 'unavailable' }, current.config);
+      activation?.sync();
     }),
   );
   ctx.inject({ 'remote.configuration': configurationRemote }, (owner) => {
-    remote = owner['remote.configuration'];
-    void Promise.resolve(loading)
-      .catch(() => {})
-      .then(load)
-      .catch(failed);
+    const remote = owner['remote.configuration'];
+    const signal = owner.fiber.signal;
+    const read = () => remote.read({ id, target });
+    let pending: Promise<unknown> | undefined;
+    function checked(value: ConfigSnapshot) {
+      signal.throwIfAborted();
+      if (!Check(schema, value.config) || (value.inherited !== null && !Check(schema, value.inherited)))
+        throw new RemoteError('invalid_response', 'Invalid configuration: ' + id, 500);
+      return { ...value, config: value.config, inherited: value.inherited };
+    }
+    async function reconcile(request?: Promise<ConfigSnapshot>) {
+      let observed = source.getSnapshot();
+      const accepted = checked(await (request ?? read()));
+      let value = accepted;
+      // A different target's version is not a token for this write. Its public
+      // source must remain stable across the read, with the same effective value.
+      const matches = () =>
+        observed &&
+        observed === source.getSnapshot() &&
+        (observed.target !== target || observed.version === value.version) &&
+        deepEqual(observed.config, value.config, true);
+      if (request || !matches()) {
+        await ctx.miniBrowserProfile.refresh();
+        signal.throwIfAborted();
+        if (!matches()) {
+          observed = source.getSnapshot();
+          value = checked(await read());
+          if (!source.getSnapshot()) throw new RemoteError('owner_unavailable', id, 404);
+          if (!matches()) throw new RemoteError('conflict', 'Configuration is out of sync: ' + id, 409);
+        }
+      }
+      publish(value);
+      return accepted;
+    }
+    function sync() {
+      pending ??= reconcile()
+        .catch((error: unknown) => {
+          if (signal.aborted) return;
+          disable(
+            error instanceof RemoteError
+              ? { code: error.code, detail: error.detail }
+              : { code: 'unavailable', detail: String(error) },
+          );
+        })
+        .finally(() => {
+          pending = undefined;
+        });
+    }
+    async function write(version: string, config: Partial<Static<S>> | null) {
+      if (pending) await pending;
+      signal.throwIfAborted();
+      if (!snapshot.editable) refuse();
+      const address = { id, target, version };
+      const request = config === null ? remote.restore(address) : remote.write({ ...address, config });
+      const writing = (pending = reconcile(request));
+      try {
+        return await writing;
+      } finally {
+        if (pending === writing) {
+          pending = undefined;
+          if (!signal.aborted && snapshot.reason?.code === 'loading_config') sync();
+        }
+      }
+    }
+    activation = { sync, submit: write };
     owner.effect(() => () => {
-      remote = undefined;
-      snapshot = { ...snapshot, editable: false, reason: { code: 'unavailable' } };
-      notify();
+      activation = undefined;
+      disable({ code: 'unavailable' });
     });
+    sync();
   });
-  void load().catch(failed);
   return {
     id,
     getSnapshot: () => snapshot,
     subscribe,
-    load,
     async save(config, version) {
       if (!Check(editableSchema, config))
         throw new RemoteError('invalid_input', 'Invalid configuration: ' + id, 400);
-      await loading;
-      if (!snapshot.editable)
-        throw new RemoteError(snapshot.reason?.code ?? 'readonly', snapshot.reason?.detail ?? '', 409);
-      const accepted = await configuration().write({ id, target, version, config });
-      await ctx.miniBrowserProfile.refresh();
-      return accept(accepted);
+      return submit(version, config);
     },
-    async restore(version) {
-      await loading;
-      if (!snapshot.editable)
-        throw new RemoteError(snapshot.reason?.code ?? 'readonly', snapshot.reason?.detail ?? '', 409);
-      const accepted = await configuration().restore({ id, target, version });
-      await ctx.miniBrowserProfile.refresh();
-      return accept(accepted);
-    },
+    restore: async (version) => submit(version, null),
   };
 }

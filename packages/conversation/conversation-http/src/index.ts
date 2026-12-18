@@ -1,7 +1,6 @@
 import { requestClient, type RouteRequest } from '@mini-harness/transport';
 import { sha256 } from '@mini-harness/content-digest';
 import type { InputTarget } from '@mini-harness/conversation-submission';
-import type { InputPart } from '@mini-harness/input/shared';
 import { DomainError } from '@mini-harness/operation-error';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import type { Context, Plugin } from '@mini-harness/cordis';
@@ -20,22 +19,14 @@ function setupRoutes(ctx: Context) {
     harnessConversation: execution,
   } = ctx;
   // Resolve a contribution only after the durable message key is known to be new.
-  function submit<
+  function submission<
     T extends {
       references?: Record<string, string>;
       target?: unknown;
       expectedLeafId?: string | null;
       messageId?: string;
     },
-    R,
-  >(
-    request: RouteRequest,
-    input: T,
-    context: Omit<InputTarget, 'client' | 'messageId'>,
-    accept: (
-      data: Omit<T, 'references'> & { fingerprint: string; compose: (messageId: string) => InputPart[] },
-    ) => R,
-  ) {
+  >(request: RouteRequest, input: T, context: Omit<InputTarget, 'client' | 'messageId'>) {
     const { references, ...fields } = input;
     const parts = Object.entries(references ?? {});
     const client = parts.length ? requestClient(request.request.headers) : undefined;
@@ -60,7 +51,7 @@ function setupRoutes(ctx: Context) {
         return part;
       });
     };
-    return accept({ ...fields, fingerprint, compose });
+    return { ...fields, fingerprint, compose };
   }
   function target(sessionId: string) {
     return { sessionId, workspaceId: sessions.assertAvailable(sessionId).workspaceId };
@@ -77,7 +68,7 @@ function setupRoutes(ctx: Context) {
     return records.map(({ id }) => execution.summary(id));
   });
   routes.register(conversationEndpoints.create, (input, request) =>
-    submit(request, input, { workspaceId: input.workspaceId ?? null }, (data) => execution.create(data)),
+    execution.create(submission(request, input, { workspaceId: input.workspaceId ?? null })),
   );
   routes.register(conversationEndpoints.snapshot, ({ id }) => execution.snapshot(id));
   routes.register(conversationEndpoints.history, ({ id, leafId }) => execution.history(id, leafId || null));
@@ -99,11 +90,12 @@ function setupRoutes(ctx: Context) {
   routes.register(endpoints.fork, ({ id, sourceEntryId, ...input }) =>
     sessions.fork({ sessionId: id, entryId: sourceEntryId }, input),
   );
-  routes.register(endpoints.revise, ({ id, ...input }, request) =>
-    submit(request, input, { ...target(id), sourceEntryId: input.sourceEntryId }, (data) => ({
-      messageId: execution.revise(id, data),
-    })),
-  );
+  routes.register(endpoints.revise, ({ id, ...input }, request) => ({
+    messageId: execution.revise(
+      id,
+      submission(request, input, { ...target(id), sourceEntryId: input.sourceEntryId }),
+    ),
+  }));
   routes.register(endpoints.discardQueue, ({ id }, { signal }) =>
     execution.cancelQueue(id, undefined, signal),
   );
@@ -123,9 +115,7 @@ function setupRoutes(ctx: Context) {
     });
     return { ok: true as const };
   });
-  routes.register(endpoints.submit, ({ id, ...input }, request) =>
-    submit(request, input, target(id), (data) => ({
-      messageId: execution.send(id, { ...data, origin: { source: 'user' } }),
-    })),
-  );
+  routes.register(endpoints.submit, ({ id, ...input }, request) => ({
+    messageId: execution.send(id, { ...submission(request, input, target(id)), origin: { source: 'user' } }),
+  }));
 }

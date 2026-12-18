@@ -3,8 +3,7 @@ import { contextSplice } from '@mini-harness/model-context';
 import { toolExecution } from '@mini-harness/tool-journal';
 import { transcriptMessage } from '@mini-harness/session-transcript';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm';
-import type { SessionEntry, SessionLogReader } from '@mini-harness/session-log';
-import { defineProjection } from '@mini-harness/session-projection';
+import { type SessionEntry, type SessionLogReader, defineProjection } from '@mini-harness/session-log';
 import type { ContextState, TokenTotals } from '@mini-harness/context-management/shared';
 
 type Observation = { id: string; parentId: string | null } & (

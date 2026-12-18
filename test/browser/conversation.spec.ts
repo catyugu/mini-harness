@@ -428,7 +428,7 @@ test('the model picker filters providers and restores an accepted choice after r
   launch,
 }) => {
   const secondaryName = 'Secondary Model with extended context and reasoning preview';
-  const { host, mock } = await launch({
+  const { host, mock, paths } = await launch({
     prepare(paths) {
       const models = readProviderConfiguration(paths.home);
       const first = models.models[0]!;
@@ -454,24 +454,25 @@ test('the model picker filters providers and restores an accepted choice after r
       writeProviderConfiguration(paths.home, models);
     },
   });
-  const setRecent = (id: string | null) =>
-    patchSettings(host, [
-      { id: 'recent-model', config: { model: id ? { provider: 'local-mock', id } : null } },
-    ]);
-  await setRecent(null);
+  const recent = (id: string | null) => ({
+    id: 'recent-model',
+    config: { model: id ? { provider: 'local-mock', id } : null },
+  });
+  await patchSettings(host, [recent(null)]);
   await openApp(page, host);
   await expect(modelButton(page)).toHaveAccessibleName('Choose model');
   const draft = page.getByRole('textbox', { name: 'Message' });
+  const replies = page.locator('[data-message-role=assistant]');
   await draft.fill('New model conversation');
   await draft.press('Enter');
   await expect(page.locator('#submissionError')).toContainText('Configure a model before sending a message');
-  await setRecent('mock-model');
+  await patchSettings(host, [recent('mock-model')]);
   await expect(modelButton(page)).toHaveAccessibleName('Model: Mock Model');
-  await setRecent('second-model');
+  await patchSettings(host, [recent('second-model')]);
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await expect(draft).toHaveText('New model conversation');
   await draft.press('Enter');
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response', firstAnswerTimeout);
+  await expect(replies).toHaveText('Mock response', firstAnswerTimeout);
   expect(mock.requests.at(-1)?.model).toBe('second-model');
 
   await page.getByLabel('New conversation', { exact: true }).click();
@@ -480,7 +481,7 @@ test('the model picker filters providers and restores an accepted choice after r
   const updated = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/models' && response.ok(),
   );
-  await setRecent('mock-model');
+  await patchSettings(host, [recent('mock-model')]);
   await updated;
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await modelButton(page).click();
@@ -539,7 +540,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Message' }).fill('New model conversation');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response', firstAnswerTimeout);
+  await expect(replies).toHaveText('Mock response', firstAnswerTimeout);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
   expect(mock.requests.at(-1)?.model).toBe('second-model');
   await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
@@ -554,6 +555,23 @@ test('the model picker filters providers and restores an accepted choice after r
   const translatedLevels = page.getByRole('menu', { name: '思考强度', exact: true });
   await expect(translatedLevels.getByRole('menuitemradio', { name: 'Default', exact: true })).toBeVisible();
   await expect(translatedLevels.getByRole('menuitemradio', { name: 'High', exact: true })).toBeChecked();
+  await translatedModel.click();
+
+  const {
+    id,
+    models: [first],
+    ...provider
+  } = readProviderConfiguration(paths.home);
+  await patchSettings(host, [
+    recent('mock-model'),
+    { id: 'pi', config: { providers: { [id]: { ...provider, models: [first] } } } },
+  ]);
+  await expect(page.getByRole('button', { name: '模型：Mock Model', exact: true })).toBeVisible();
+  const followUp = page.getByRole('textbox', { name: '消息', exact: true });
+  await followUp.fill('Continue after the branch model was removed');
+  await followUp.press('Enter');
+  await expect(replies).toHaveCount(2);
+  expect(mock.requests.at(-1)?.model).toBe('mock-model');
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {

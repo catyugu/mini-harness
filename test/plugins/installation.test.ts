@@ -1,5 +1,5 @@
 import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
-import { expectStatus, fixture, editConfiguration } from '../support/api-fixture.ts';
+import { expectStatus, fixture } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,8 @@ import { execFile as exec } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
 import { writeJson } from '@mini-harness/file-io';
@@ -16,15 +17,28 @@ import { createFixturePaths } from '../support/mock-provider.ts';
 import { parseNpmPackResult } from '../../scripts/npm-pack.ts';
 
 const execFile = promisify(exec);
-const npmCli =
-  process.env.MINI_HARNESS_NPM_CLI ??
-  resolve(
-    dirname(process.execPath),
-    process.platform === 'win32'
-      ? 'node_modules/npm/bin/npm-cli.js'
-      : '../lib/node_modules/npm/bin/npm-cli.js',
-  );
 const cli = resolve('dist/bin/mini-harness.js');
+
+/** A test registry serves synthetic packages, independent of the npm CLI used to install them. */
+function fixtureTarball(files: Record<string, string>) {
+  const blocks: Buffer[] = [];
+  for (const [name, source] of Object.entries(files)) {
+    const contents = Buffer.from(source);
+    const header = Buffer.alloc(512);
+    const path = 'package/' + name;
+    assert.ok(Buffer.byteLength(path) < 100, 'Fixture path must fit a ustar header');
+    header.write(path);
+    header.write('0000644\0', 100);
+    header.write(contents.length.toString(8).padStart(11, '0') + '\0', 124);
+    header.fill(32, 148, 156);
+    header.write('0', 156);
+    header.write('ustar\0' + '00', 257);
+    const checksum = header.reduce((sum, byte) => sum + byte, 0);
+    header.write(checksum.toString(8).padStart(6, '0') + '\0 ', 148);
+    blocks.push(header, contents, Buffer.alloc((512 - (contents.length % 512)) % 512));
+  }
+  return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+}
 
 test('npm pack output accepts both array and npm 12 keyed objects', () => {
   const result = { name: 'probe-pkg', filename: 'probe-pkg-1.0.0.tgz', files: [{ path: 'package.json' }] };
@@ -78,10 +92,17 @@ test(
       );
     });
     let app: Awaited<ReturnType<typeof createMiniHarnessServer>> | undefined;
+    let childClosed: Promise<void> | undefined;
     t.after(async () => {
-      await app?.close();
-      await new Promise<void>((done) => registry.close(() => done()));
-      rmSync(root, { recursive: true, force: true });
+      try {
+        await childClosed;
+        await app?.close();
+      } finally {
+        const closed = new Promise<void>((done) => registry.close(() => done()));
+        registry.closeAllConnections();
+        await closed;
+        rmSync(root, { recursive: true, force: true });
+      }
     });
     await new Promise<void>((done) => registry.listen(0, '127.0.0.1', done));
     const address = registry.address();
@@ -96,21 +117,19 @@ test(
       npm_config_prefer_online: 'true',
       npm_config_ignore_scripts: 'true',
     };
-    const run = (...args: string[]) =>
-      execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
+    const run = (...args: string[]) => {
+      const child = execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
         env,
         cwd: paths.cwd,
-        timeout: 12000,
+        // The test owns the deadline; npm must exit successfully, not just print success.
+        signal: t.signal,
+        killSignal: 'SIGKILL',
       });
+      childClosed = new Promise((resolve) => child.child.once('close', () => resolve()));
+      return child;
+    };
 
-    async function publish(
-      name: string,
-      version: string,
-      files: Record<string, string>,
-      dependencies?: object,
-    ) {
-      const cwd = join(root, 'fixture-' + name.split('/').at(-1) + '-' + version);
-      mkdirSync(cwd);
+    function publish(name: string, version: string, files: Record<string, string>, dependencies?: object) {
       let exports: string | Record<string, string> = './index.js';
       if (!files['index.js']) {
         exports = {};
@@ -134,16 +153,7 @@ test(
         exports,
         scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('installed-by-npm', 'yes')\"" },
       };
-      writeJson(join(cwd, 'package.json'), manifest);
-      for (const [file, source] of Object.entries(files)) {
-        const target = join(cwd, file);
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, source);
-      }
-      const args = ['pack', '--ignore-scripts', '--json'];
-      const result = await execFile(process.execPath, [npmCli, ...args], { cwd, env });
-      const { filename } = parseNpmPackResult(result.stdout);
-      const bytes = readFileSync(join(cwd, filename));
+      const bytes = fixtureTarball({ ...files, 'package.json': JSON.stringify(manifest) });
       tarballs.set('/' + name + '/-/' + version + '.tgz', bytes);
       packages.set(name, [...(packages.get(name) ?? []), { version, bytes, manifest }]);
     }
@@ -188,10 +198,10 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       'private.js': 'export const privateValue = "not published";',
       'dist/browser/chunks/feature.mjs': 'export const feature = true;',
     };
-    await publish('mini-setup-helper', '1.0.0', {
+    publish('mini-setup-helper', '1.0.0', {
       'index.js': 'export const label = "From dependency";',
     });
-    await publish(name, '1.0.0', files, { 'mini-setup-helper': '1.0.0' });
+    publish(name, '1.0.0', files, { 'mini-setup-helper': '1.0.0' });
     const directory = join(paths.home, 'profiles', 'web');
     const profileFile = join(directory, 'cordis.patch.yml');
     const original = parse(readFileSync(profileFile, 'utf8'));
@@ -201,7 +211,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     assert.equal(lock.packages['node_modules/mini-setup-helper'].version, '1.0.0');
     assert.equal(lock.packages['node_modules/' + name].version, '1.0.0');
     assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
-    await publish(name, '1.1.0', files, { 'mini-setup-helper': '1.0.0' });
+    publish(name, '1.1.0', files, { 'mini-setup-helper': '1.0.0' });
     await run('add', name + '@1.1.0', '--no-audit', '--no-fund', '--ignore-scripts');
     lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/' + name].version, '1.1.0');
@@ -357,6 +367,7 @@ test('browser entries receive and edit only their public configuration', async (
       properties: {
         label: { type: 'string', default: 'Visible', 'x-public': true, 'x-editable': true },
         detail: { type: 'string', default: 'Original' },
+        limit: { type: 'integer', default: 30, 'x-public': true, 'x-editable': true },
       },
     }),
   );
@@ -371,13 +382,38 @@ test('browser entries receive and edit only their public configuration', async (
       ],
     },
   ]);
-  const entry = async () => (await request('/bootstrap')).body.settings['config-visibility'];
-  assert.deepEqual((await entry()).config, { label: 'Visible' });
+  const path = '/settings/plugins/config-visibility';
+  const read = async (target: string) => (await request.expect(200, path + '?target=' + target)).body;
+  const write = (status: number, target: string, version: string, config: object) =>
+    request.expect(status, path, 'PUT', { target, version, config });
+  const visible = { label: 'Visible', limit: 30 };
+  const bootstrap = (await request('/bootstrap')).body.settings;
+  assert.deepEqual(bootstrap['config-visibility'].config, visible);
+  assert.equal(bootstrap.locale.target, 'home');
   await request.expect(404, '/settings');
   await request.configure([{ id: 'config-visibility', config: { detail: 'Host-only data' } }]);
-  assert.doesNotMatch(JSON.stringify((await request('/bootstrap')).body), /Host-only data/);
-  assert.deepEqual((await entry()).config, { label: 'Visible' });
-  assert.equal((await editConfiguration(request, 'config-visibility', { detail: 'Updated' })).status, 400);
-  assert.equal((await editConfiguration(request, 'config-visibility', { label: 'Updated' })).status, 200);
-  assert.deepEqual((await entry()).config, { label: 'Updated' });
+  const current = (await request('/bootstrap')).body;
+  assert.doesNotMatch(JSON.stringify(current), /Host-only data/);
+  const profile = await read('profile'),
+    home = await read('home');
+  assert.deepEqual(current.settings['config-visibility'], {
+    target: 'profile',
+    version: profile.version,
+    config: visible,
+  });
+  assert.notEqual(home.version, profile.version);
+  await write(400, 'profile', profile.version, { detail: 'Updated' });
+  await write(409, 'home', profile.version, { label: 'Wrong layer' });
+  const saved = (await write(200, 'home', home.version, { label: 'Home' })).body;
+  assert.deepEqual(saved.override, { label: 'Home' });
+  assert.deepEqual(saved.config, { ...visible, label: 'Home' });
+  assert.equal((await read('profile')).editable, false);
+  await request.expect(200, path, 'DELETE', { target: 'home', version: saved.version });
+  const restored = await read('profile');
+  assert.equal(restored.editable, true);
+  await write(200, 'profile', restored.version, { label: 'Updated' });
+  assert.deepEqual((await request('/bootstrap')).body.settings['config-visibility'].config, {
+    ...visible,
+    label: 'Updated',
+  });
 });

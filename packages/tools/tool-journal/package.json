@@ -11,7 +11,6 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/session-event": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/session-projection": "workspace:*",
     "@mini-harness/string-delta": "workspace:*",
     "@mini-harness/tools": "workspace:*"
   }

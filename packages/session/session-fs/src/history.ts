@@ -67,13 +67,18 @@ function parseRecord(line: string): SessionEntry {
 
 const noFollow = constants.O_NOFOLLOW ?? 0;
 
-function readFile(handle: number, file: string, session: SessionRecord, descriptor: Stats) {
-  const bytes = Buffer.alloc(descriptor.size);
-  for (let offset = 0; offset < bytes.length; ) {
-    const count = readSync(handle, bytes, offset, bytes.length - offset, offset);
-    if (!count) throw new Error('Session file size changed while reading');
+function readBytes(handle: number, start: number, length: number, error: string) {
+  const bytes = Buffer.alloc(length);
+  for (let offset = 0; offset < length; ) {
+    const count = readSync(handle, bytes, offset, length - offset, start + offset);
+    if (!count) throw new Error(error);
     offset += count;
   }
+  return bytes;
+}
+
+function readFile(handle: number, file: string, session: SessionRecord, descriptor: Stats) {
+  const bytes = readBytes(handle, 0, descriptor.size, 'Session file size changed while reading');
   checkFile(handle, file, descriptor);
   const end = bytes.lastIndexOf(10) + 1;
   const entries: SessionEntry[] = [];
@@ -159,12 +164,7 @@ export class HistoryReader implements SessionReader {
       throw new Error('Missing indexed session record');
     if (checkFile(handle, file, index).size < index.length)
       throw new Error('Acknowledged session history is truncated');
-    const bytes = Buffer.alloc(address.length);
-    for (let offset = 0; offset < bytes.length; ) {
-      const read = readSync(handle, bytes, offset, bytes.length - offset, address.offset + offset);
-      if (read === 0) throw new Error('Indexed session record is incomplete');
-      offset += read;
-    }
+    const bytes = readBytes(handle, address.offset, address.length, 'Indexed session record is incomplete');
     const entry = parseRecord(bytes.toString('utf8'));
     if (entry.seq !== seq) throw new Error('Indexed session record has changed');
     return entry;
