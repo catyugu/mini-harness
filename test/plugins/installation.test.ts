@@ -7,8 +7,7 @@ import { execFile as exec } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, join, resolve } from 'node:path';
-import { ensureProfile } from '@mini-harness/profile';
+import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
@@ -54,58 +53,16 @@ test('npm pack output accepts both array and npm 12 keyed objects', () => {
   );
 });
 
-const cases = [
-  { name: 'Profile npm dependencies resolve ordinary modules and browser build output', direct: false },
-];
-if (
-  process.env.MINI_HARNESS_PLAIN_NPM_PROBE === '1' ||
-  (process.env.GITHUB_ACTIONS === 'true' &&
-    process.platform === 'win32' &&
-    process.version.startsWith('v24.'))
-)
-  cases.unshift({ name: 'Diagnostic: ordinary npm process with the same registry fixture', direct: true });
-for (const { name: testName, direct } of cases)
-  test(testName, { timeout: 45000 }, async (t) => {
+test(
+  'Profile npm dependencies resolve ordinary modules and browser build output',
+  { timeout: 45000 },
+  async (t) => {
     const { paths, root } = createFixturePaths('http://127.0.0.1:1/v1');
-    const started = performance.now();
-    const trace = (label: string) =>
-      process.stderr.write(
-        '[install-probe ' + (performance.now() - started).toFixed() + 'ms] ' + label + '\n',
-      );
-    const monitor = join(root, 'monitor.cjs');
-    writeFileSync(
-      monitor,
-      `
-const start = performance.now();
-const trace = (label) => process.stderr.write('[child ' + (performance.now() - start).toFixed() + 'ms] ' + label + '\\n');
-trace('initial node preload');
-const fs = require('node:fs');
-const native = require('node:module');
-let modules = 0;
-native.registerHooks({
-  load(url, context, next) {
-    if (url.startsWith('file:')) modules++;
-    if (url.endsWith('/npm/bin/npm-cli.js')) trace('enter npm cli; modules=' + modules);
-    return next(url, context);
-  },
-});
-process.once('beforeExit', (code) => trace('beforeExit ' + code + '; modules=' + modules));
-process.once('exit', (code) => trace('exit event ' + code));
-const exit = process.exit;
-process.exit = (code) => {
-  process.once('exit', () => fs.writeSync(2, '[child ' + (performance.now() - start).toFixed() + 'ms] all installed exit listeners returned\\n'));
-  return exit.call(process, code);
-};
-setTimeout(() => trace('resources after 8s: ' + process.getActiveResourcesInfo().join(',')), 8000).unref();
-`,
-    );
     const packages = new Map<string, { version: string; bytes: Buffer; manifest: object }[]>();
     const tarballs = new Map<string, Buffer>();
     let origin: string;
     const registry = createServer((req, res) => {
       const path = decodeURIComponent(req.url ?? '/');
-      trace('registry ' + req.method + ' ' + path);
-      res.once('finish', () => trace('response ' + path + ' ' + res.statusCode));
       const versions = packages.get(path.slice(1));
       const tarball = tarballs.get(path);
       if (tarball) return res.end(tarball);
@@ -135,10 +92,17 @@ setTimeout(() => trace('resources after 8s: ' + process.getActiveResourcesInfo()
       );
     });
     let app: Awaited<ReturnType<typeof createMiniHarnessServer>> | undefined;
+    let childClosed: Promise<void> | undefined;
     t.after(async () => {
-      await app?.close();
-      await new Promise<void>((done) => registry.close(() => done()));
-      rmSync(root, { recursive: true, force: true });
+      try {
+        await childClosed;
+        await app?.close();
+      } finally {
+        const closed = new Promise<void>((done) => registry.close(() => done()));
+        registry.closeAllConnections();
+        await closed;
+        rmSync(root, { recursive: true, force: true });
+      }
     });
     await new Promise<void>((done) => registry.listen(0, '127.0.0.1', done));
     const address = registry.address();
@@ -153,51 +117,15 @@ setTimeout(() => trace('resources after 8s: ' + process.getActiveResourcesInfo()
       npm_config_prefer_online: 'true',
       npm_config_ignore_scripts: 'true',
     };
-    const npm =
-      process.env.MINI_HARNESS_NPM_CLI ??
-      resolve(
-        dirname(process.execPath),
-        process.platform === 'win32'
-          ? 'node_modules/npm/bin/npm-cli.js'
-          : '../lib/node_modules/npm/bin/npm-cli.js',
-      );
-    const cwd = direct ? ensureProfile('web', paths) : paths.cwd;
     const run = (...args: string[]) => {
-      const operation = (direct ? 'plain npm ' : 'harness npm ') + args[0];
-      const child = execFile(
-        process.execPath,
-        ['--require', monitor, ...(direct ? [npm] : [cli, 'web', 'plugin']), ...args],
-        {
-          env: { ...env, npm_config_install_links: 'false' },
-          cwd,
-          timeout: 12000,
-        },
-      );
-      trace('begin ' + operation + ' pid=' + child.child.pid);
-      child.child.stdout?.on('data', (data) => trace(operation + ' stdout ' + String(data).trim()));
-      child.child.stderr?.on('data', (data) => {
-        for (const line of String(data).split(/\r?\n/))
-          if (line.startsWith('[child ')) {
-            trace(operation + ' ' + line);
-            if (
-              !direct &&
-              process.platform === 'win32' &&
-              line.includes('all installed exit listeners returned')
-            ) {
-              const probe = setTimeout(() => {
-                if (child.child.exitCode !== null || child.child.signalCode !== null) return;
-                try {
-                  process.kill(child.child.pid!, 0);
-                  trace(operation + ' OS process still alive after all JS exit listeners');
-                } catch (error) {
-                  trace(operation + ' process probe: ' + (error as NodeJS.ErrnoException).code);
-                }
-              }, 150);
-              probe.unref();
-            }
-          }
+      const child = execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
+        env,
+        cwd: paths.cwd,
+        // The test owns the deadline; npm must exit successfully, not just print success.
+        signal: t.signal,
+        killSignal: 'SIGKILL',
       });
-      child.child.once('exit', (code, signal) => trace('exit ' + operation + ' ' + code + '/' + signal));
+      childClosed = new Promise((resolve) => child.child.once('close', () => resolve()));
       return child;
     };
 
@@ -375,7 +303,8 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
     assert.equal(manifest.dependencies?.[name], undefined);
     assert.ok(!existsSync(join(directory, 'node_modules', name)));
-  });
+  },
+);
 
 test('local modules mount and unmount without a separate installer', async (t) => {
   const { paths, request, base } = await fixture(t);
