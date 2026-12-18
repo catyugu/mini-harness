@@ -1,6 +1,7 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { DomainError } from '@mini-harness/operation-error';
 import { gitRemote } from './shared.ts';
+import type { RoutePort } from '@mini-harness/transport';
 import type { ProcessPort } from '@mini-harness/process';
 import type { ProfileScopes } from '@mini-harness/scopes';
 import type { Context, Plugin } from '@mini-harness/cordis';
@@ -8,7 +9,8 @@ import { GitInspection } from './server/git.ts';
 
 function setup(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/git-diff/frontend/browser');
-  const { harnessRoutes: routes, harnessWorkspaces: workspaces } = ctx;
+  const routes: Pick<RoutePort, 'expose'> = ctx.harnessRoutes;
+  const workspaces = ctx.harnessWorkspaces;
   const scopes: ProfileScopes = ctx.harnessProfileScopes;
   async function inspection(id: string, sessionId: string | undefined, signal: AbortSignal) {
     const { root, files } = await workspaces.files(id, sessionId ?? null, signal);

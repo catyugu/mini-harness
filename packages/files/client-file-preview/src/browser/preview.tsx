@@ -348,8 +348,7 @@ export function setup(ctx: Context) {
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace') return workspaceFileKey(resource);
-    if (resource.kind === 'remote') return JSON.stringify([resource.kind, resource.path]);
-    return JSON.stringify([resource.kind, resource.key]);
+    return JSON.stringify([resource.kind, resource.kind === 'remote' ? resource.path : resource.key]);
   }
   const sources = createResourceProvider(
     {

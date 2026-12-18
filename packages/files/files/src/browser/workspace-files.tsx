@@ -119,7 +119,7 @@ export function setup(ctx: Context) {
     const file = { ...resource, path: normalizeWorkspacePath(resource.path) };
     tab.open({
       owner: file.workspaceId,
-      key: file.sessionId === undefined ? file.path : '\0' + workspaceFileKey(file),
+      key: workspaceFileKey(file),
       data: createDirectory(ctx, file, directories),
     });
   }

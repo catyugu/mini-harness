@@ -512,9 +512,21 @@ importers:
 
   packages/approval/approval:
     dependencies:
+      '@mini-harness/browser-profile':
+        specifier: workspace:*
+        version: link:../../app/browser-profile
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../../client/locale
+      '@mini-harness/client-sessions':
+        specifier: workspace:*
+        version: link:../../session/client-sessions
       '@mini-harness/conversation-composer':
         specifier: workspace:*
         version: link:../../conversation/conversation-composer
+      '@mini-harness/conversation-view':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-view
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -524,6 +536,9 @@ importers:
       '@mini-harness/plugin-config':
         specifier: workspace:*
         version: link:../../plugins/plugin-config
+      '@mini-harness/session-selection':
+        specifier: workspace:*
+        version: link:../../session/session-selection
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools/tools

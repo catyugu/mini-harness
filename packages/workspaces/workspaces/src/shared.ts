@@ -22,9 +22,9 @@ export interface WorkspaceFile {
   path: string;
 }
 
-/** Stable across reloads; an unscoped workspace file keeps its published preview tab key. */
+/** Stable workspace, session and path identity for resource caches and tabs. */
 export function workspaceFileKey({ workspaceId, sessionId, path }: WorkspaceFile) {
-  return JSON.stringify(['workspace', workspaceId, path, ...(sessionId === undefined ? [] : [sessionId])]);
+  return JSON.stringify([workspaceId, sessionId, path]);
 }
 
 /** Route inputs omit the optional session only when the path was originally unscoped. */

@@ -1,7 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
 import { RemoteStore } from '@mini-harness/ui-runtime';
-import { Check } from 'typebox/value';
-import { ConfigSchema } from '../index.ts';
 import { createApprovalMode } from './mode.ts';
 
 export async function setupApprovalData(ctx: Context) {
@@ -16,15 +14,8 @@ export async function setupApprovalData(ctx: Context) {
   });
   await store.refresh();
   ctx.miniProjections.register('approvals', store);
-  const defaults = ctx.miniConfig.resolve('approval');
-  const mode = createApprovalMode(ctx, () => {
-    const config = defaults.getSnapshot()?.config;
-    if (!Check(ConfigSchema, config)) throw new Error('Approval configuration is unavailable');
-    return config.defaultMode;
-  });
-  ctx.effect(() => defaults.subscribe(mode.refreshDraft));
   ctx.provide('miniApprovals', {
-    mode,
+    mode: createApprovalMode(ctx, ctx.miniConfig.resolve('approval')),
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     async decide(id, choice) {

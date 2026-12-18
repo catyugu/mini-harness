@@ -1,3 +1,4 @@
+import { composerSlot } from '@mini-harness/conversation-view/client';
 import { approvalRemote } from './index.ts';
 import type { Context } from '@mini-harness/cordis';
 import { Button, Menu, useListbox } from '@mini-harness/ui-primitives';
@@ -9,10 +10,10 @@ import { en, zh } from './browser/locale.ts';
 function registerControl(ctx: Context) {
   const { mode } = ctx.miniApprovals;
 
-  ctx.miniSlots.inject('conversation.composer', () =>
+  ctx.miniSlots.inject(composerSlot.name, () =>
     ctx.miniSlots.register(
       {
-        name: 'conversation.composer',
+        name: composerSlot.name,
         id: 'approval',
         order: -100,
         inject: (sessionId) => ({

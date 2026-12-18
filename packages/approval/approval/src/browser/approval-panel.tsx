@@ -2,6 +2,7 @@ import css from './style.module.css';
 import { useEffect, useState } from 'react';
 import { Button, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
+import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { approvalChoices, type ApprovalChoice } from '../index.ts';
 import type { ApprovalView } from '../client.ts';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
@@ -69,16 +70,17 @@ function ApprovalCard({
 
 export function registerApprovals(ctx: Context) {
   const { miniApprovals: approvals, miniComposer: composer } = ctx;
+  const sessions: Pick<ClientSessions, 'source' | 'acquire'> = ctx.miniSessions;
   return ctx.miniSlots.inject('conversation.composer-header', () =>
     ctx.miniSlots.register(
       {
         name: 'conversation.composer-header',
         id: 'approval',
         inject: (sessionId) => ({
-          hooks: { approvals, session: ctx.miniSessions.source(sessionId), composer },
+          hooks: { approvals, session: sessions.source(sessionId), composer },
           decide: (approval: ApprovalView, choice: ApprovalChoice) => approvals.decide(approval.id, choice),
           cancel: async (taskId: string, signal: AbortSignal) => {
-            if (sessionId) await ctx.miniSessions.acquire(sessionId, signal).cancel(taskId);
+            if (sessionId) await sessions.acquire(sessionId, signal).cancel(taskId);
           },
         }),
         locale: 'approval',
