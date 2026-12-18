@@ -6,9 +6,8 @@ import type { ToolExecution, ToolScheduler } from '@mini-harness/tool-execution'
 export interface AgentTurn {
   binding: ModelBinding;
   request: ModelRequestSnapshot;
-  scheduleTools: ToolScheduler;
   tools: ReadonlyMap<string, ResolvedTool>;
-  execution: Omit<ToolExecution, 'signal'>;
+  bindTool: ToolExecution['bind'];
   /** Observe each request version and its attempts for this turn. */
   onRequest?: ModelRequestLifecycle;
   /** Repair the actual failed request within this turn, or decline recovery. */
@@ -33,6 +32,8 @@ export type AgentEvent =
 
 export type AgentRun = {
   signal: AbortSignal;
+  scheduleTools: ToolScheduler;
+  execution: Omit<ToolExecution, 'signal' | 'bind'>;
   onEvent?(event: AgentEvent): void;
   retry?(failure: ModelFailure): number | undefined | Promise<number | undefined>;
   /** The caller owns the context and supplies a complete turn. */
