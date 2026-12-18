@@ -1,6 +1,6 @@
 import { Type, type Static } from 'typebox';
 import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
-import { publicConfigSchema } from '@mini-harness/plugin-config';
+import { publicConfigSchema } from '@mini-harness/config-schema';
 
 export const modes = ['off', 'recovery', 'loop'] as const;
 const mode = Type.Enum(modes);

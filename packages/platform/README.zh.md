@@ -19,3 +19,6 @@
 租约文件持久保留。`tryLease` 不等待；`acquireLease` 接受截止时间和取消信号；同步的 `withLease` 最多重试 40 毫秒。不要替换仍被持有的旁文件，也不要在等待网络时持有文档租约。
 
 - [string-delta](string-delta/README.zh.md): 编码并还原两个字符串间的差异。
+
+- [environment](environment/README.zh.md): Home 与工作目录身份.
+- [module-resolution](module-resolution/README.zh.md): 从声明模块解析 ESM.

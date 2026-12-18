@@ -13,7 +13,7 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/model-context": "workspace:*",
-    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/model-journal": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/record-presentation": "workspace:*",
     "@mini-harness/run-execution": "workspace:*",

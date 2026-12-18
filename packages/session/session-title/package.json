@@ -1,0 +1,17 @@
+{
+  "name": "@mini-harness/session-title",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/input": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/sessions": "workspace:*"
+  }
+}

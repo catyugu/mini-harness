@@ -38,7 +38,7 @@
     "@mini-harness/model-audit": "workspace:*",
     "@mini-harness/session-jsonl": "workspace:*",
     "@mini-harness/model-context": "workspace:*",
-    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/model-journal": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/tool-execution": "workspace:*"
   }

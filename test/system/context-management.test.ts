@@ -3,7 +3,7 @@ import { prepareInput } from '@mini-harness/input';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
-import { modelRecord } from '@mini-harness/model-request-history';
+import { modelRecord } from '@mini-harness/model-journal';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';

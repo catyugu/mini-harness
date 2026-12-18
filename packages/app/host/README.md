@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Host starts each [Profile](../profile/README.md) under a fresh ID. In the canonical Home, `instances/<id>.json` stores a private loopback endpoint and a separate random secret. A live process holds `instances/<id>.lease`. Discovery verifies live endpoints; a free lease permits crash cleanup. The ID is public, not a credential. Neither PID nor Profile is a control target.
+Host starts each [Profile](../../profile/profile/README.md) under a fresh ID. In the canonical Home, `instances/<id>.json` stores a private loopback endpoint and a separate random secret. A live process holds `instances/<id>.lease`. Discovery verifies live endpoints; a free lease permits crash cleanup. The ID is public, not a credential. Neither PID nor Profile is a control target.
 
 Launchers validate plugin options once per process under `.admission.lock`. The serving process releases it after initialization and publication of the starting instance, before activation. A closing instance releases its own lease without waiting for admission. Package operations and template replacement hold it through the entire offline change and reject any live or unverifiable owner. Ordinary inspection needs no exclusive Home. Data owners, not Host, coordinate shared state.
 

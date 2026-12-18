@@ -153,12 +153,15 @@ export function deliveredMessage(
 /** First identified user submission in physical journal order, independent of the selected branch. */
 export const firstUserInput = defineProjection({
   source: 'log',
-  initial: (): { first?: { id: string; presentation: StoredData<PreparedMessage> } } => ({}),
+  initial: (): { first?: { id: string; text: string } } => ({}),
   apply(state, entry) {
     if (state.first) return;
     const input = transcriptMessage(entry);
     if (isUserRecord(input) && input.messageId && input.origin.source === 'user')
-      state.first = Object.freeze({ id: entry.id, presentation: input.presentation });
+      state.first = Object.freeze({
+        id: entry.id,
+        text: input.presentation.userText || input.presentation.label || '',
+      });
   },
   view: (state) => state.first,
 });

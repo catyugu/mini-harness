@@ -7,7 +7,7 @@ import type { PagesPort } from '@catyugu/mini-harness/ui-layout';
 import { settingsSection } from '@catyugu/mini-harness/settings/client';
 import type { ComposerModel } from '@catyugu/mini-harness/conversation-composer/client';
 import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
-import { browserPluginId } from '@catyugu/mini-harness/plugin-configuration/client';
+import { browserPluginId } from '@catyugu/mini-harness/config-editor/client';
 import { remoteCall } from '@catyugu/mini-harness/transport/client';
 import { statusEndpoint } from './shared.ts';
 import { en, zh } from './panel-locale.ts';

@@ -21,7 +21,7 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/module-resolution": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
-    "@mini-harness/plugin-config": "workspace:*",
+    "@mini-harness/config-schema": "workspace:*",
     "typebox": "1.3.27",
     "@mini-harness/browser-profile": "workspace:*",
     "@mini-harness/projection-notices": "workspace:*"

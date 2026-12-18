@@ -4,15 +4,15 @@ English | [中文](packages.zh.md)
 
 Use these links to find who owns a behavior. Source grouping is not a public import path. For exact declarations, open `modules` in [Documentation](../packages/documentation/README.md). For composition and runtime boundaries see [architecture](architecture.md).
 
-Browse by source directory: [agent](../packages/agent/README.md), [app](../packages/app/README.md), [attachments](../packages/attachments/README.md), [client](../packages/client/README.md), [conversation](../packages/conversation/README.md), [files](../packages/files/README.md), [model](../packages/model/README.md), [plugins](../packages/plugins/README.md), [session](../packages/session/README.md), [approval](../packages/approval/README.md), [background](../packages/background/README.md), [process](../packages/process/README.md), [skills](../packages/skills/README.md), [terminal](../packages/terminal/README.md), [tools](../packages/tools/README.md), [workspaces](../packages/workspaces/README.md), [tooling](../packages/tooling/README.md).
+Browse by source directory: [profile](../packages/profile/README.md), [context](../packages/context/README.md), [agent](../packages/agent/README.md), [app](../packages/app/README.md), [attachments](../packages/attachments/README.md), [client](../packages/client/README.md), [conversation](../packages/conversation/README.md), [files](../packages/files/README.md), [model](../packages/model/README.md), [plugins](../packages/plugins/README.md), [session](../packages/session/README.md), [approval](../packages/approval/README.md), [background](../packages/background/README.md), [process](../packages/process/README.md), [skills](../packages/skills/README.md), [terminal](../packages/terminal/README.md), [tools](../packages/tools/README.md), [workspaces](../packages/workspaces/README.md), [tooling](../packages/tooling/README.md).
 
 ## Profiles and platform
 
-- [profile](../packages/app/profile/README.md): Profile boot and resolution
+- [profile](../packages/profile/profile/README.md): Profile boot and resolution
 - [host](../packages/app/host/README.md): Instance identity, admission and process control
 - [headless](../packages/app/headless/README.md): One-prompt CLI
 - [web-app](../packages/app/web-app/README.md): Listener, browser bootstrap and publication
-- [plugins](../packages/plugins/plugins/README.md): Plugin catalog and controls
+- [plugin-manager](../packages/plugins/plugin-manager/README.md): Plugin catalog and controls
 - [scopes](../packages/plugins/scopes/README.md): Resource identities and bindings
 - [plugin-data](../packages/plugins/plugin-data/README.md): Entry-owned storage and credentials
 - [platform](../packages/platform/README.md): Paths, storage and host mechanisms
@@ -30,7 +30,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [background](../packages/background/background/README.md): Independent tool jobs
 - [subagents](../packages/subagents/README.md): Child sessions and delegation
 - [auto-continue](../packages/auto-continue/README.md): Recovery and bounded follow-ups
-- [context-management](../packages/context-management/README.md): Request budgets and compaction
+- [context-management](../packages/context/context-management/README.md): Request budgets and compaction
 - [questions](../packages/questions/README.md): Questions, waiting and late answers
 
 ## Model integration
@@ -49,7 +49,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [conversation](../packages/conversation/conversation/README.md): Inbox, Run strategy and browser session models
 - [input](../packages/conversation/input/README.md): Message preparation and presentation data
 - [sending-mode](../packages/conversation/sending-mode/README.md): Default delivery mode
-- [conversation-title](../packages/conversation/conversation-title/README.md): Initial and generated titles
+- [ai-session-title](../packages/session/ai-session-title/README.md): Initial and generated titles
 - [agent-reasoning](../packages/agent/agent-reasoning/README.md): Reasoning records and rendering
 - [tool-policy](../packages/tools/tool-policy/README.md): Tool access
 - [message-actions](../packages/conversation/message-actions/README.md): Copy, edit and fork actions

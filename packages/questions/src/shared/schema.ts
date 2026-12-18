@@ -1,6 +1,6 @@
 import { Type, type Static } from 'typebox';
 import { Check } from 'typebox/value';
-import { publicConfigSchema } from '@mini-harness/plugin-config';
+import { publicConfigSchema } from '@mini-harness/config-schema';
 
 export const toolName = 'ask_user_question';
 

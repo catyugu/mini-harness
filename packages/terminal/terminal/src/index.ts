@@ -1,6 +1,6 @@
 import { defineRemoteService, type OutputOf, type Remote } from '@mini-harness/transport/shared';
 import { Type } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/plugin-config';
+import { publicConfigSchema } from '@mini-harness/config-schema';
 import type { ApprovalRequest } from '@mini-harness/approval';
 
 export const shellIds = ['sh', 'bash', 'zsh', 'pwsh', 'powershell', 'cmd'] as const;

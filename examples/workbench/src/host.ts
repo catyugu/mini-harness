@@ -1,5 +1,5 @@
 import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
-import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+import { defineConfig } from '@catyugu/mini-harness/config-schema';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { RoutePort } from '@catyugu/mini-harness/transport';
 import { ConfigSchema, statusEndpoint } from './shared.ts';

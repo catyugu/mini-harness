@@ -8,7 +8,7 @@ import { writeJson } from '@mini-harness/file-io';
 import { getPaths } from '@mini-harness/environment';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import {
   type ScopeResolver,
   createScopeKey,

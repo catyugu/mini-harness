@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/plugin-manager": {
+      "title": "插件",
+      "description": "管理插件。"
+    }
+  }
+}

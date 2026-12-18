@@ -6,7 +6,7 @@ import {
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
-} from '@mini-harness/plugin-configuration/client';
+} from '@mini-harness/config-editor/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits, terminalRemote, type ShellInfo } from '@mini-harness/terminal';

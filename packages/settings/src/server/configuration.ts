@@ -1,11 +1,11 @@
 import { DomainError } from '@mini-harness/operation-error';
 import { filterKeys } from '@mini-harness/cosmokit';
 import { assertData } from '@mini-harness/cordis-include/profile';
-import { configurationFields } from '@mini-harness/plugin-config';
+import { configurationFields } from '@mini-harness/config-schema';
 import { entryAddress } from '@mini-harness/scopes';
 import { ValidationError, type Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
-import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/plugin-configuration/shared';
+import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/config-editor/shared';
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || isJsExpr(value))

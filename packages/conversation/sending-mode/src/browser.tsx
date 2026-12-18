@@ -1,8 +1,4 @@
-import {
-  clientConfig,
-  SettingsFormModel,
-  settingsTextField,
-} from '@mini-harness/plugin-configuration/client';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/config-editor/client';
 import { ConfigSchema } from './shared.ts';
 import { messageModes } from '@mini-harness/conversation-stream';
 import { ChoiceField } from '@mini-harness/ui-primitives';

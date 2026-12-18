@@ -23,3 +23,5 @@
 - [session-event](session-event/README.zh.md): 已发布会话事件的身份与解码。
 - [session-event-delivery](session-event-delivery/README.zh.md): 分支内的事件投递与确认。
 - [session-selection](session-selection/README.zh.md): 持有当前工作区、会话选择及其访问生命周期。
+
+[session-title](session-title/README.zh.md) 命名首条输入；可选的 [ai-session-title](ai-session-title/README.zh.md) 生成简短标题。手动标题由 Sessions 保护。

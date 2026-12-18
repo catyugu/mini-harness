@@ -14,7 +14,7 @@
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/session-projection": "workspace:*",
     "@mini-harness/model-context": "workspace:*",
-    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/model-journal": "workspace:*",
     "@mini-harness/string-delta": "workspace:*"
   }
 }

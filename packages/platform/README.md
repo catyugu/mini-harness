@@ -19,3 +19,6 @@ This directory is not an import address. Each independent contract has one owner
 Lease sidecars persist. `tryLease` never waits; `acquireLease` supports a deadline and cancellation; synchronous `withLease` retries for up to 40 ms. Do not replace a locked sidecar or hold a document lease across a network wait.
 
 - [string-delta](string-delta/README.md): Encode reversible changes between two strings.
+
+- [environment](environment/README.md): Home and working directory identity.
+- [module-resolution](module-resolution/README.md): Resolve ESM from a declaring module.

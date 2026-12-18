@@ -6,4 +6,4 @@
 
 - Host：`@catyugu/mini-harness/session-transcript` (`transcriptNamespace`, `isUserRecord`)。
 
-`firstUserInput(log)` 按日志顺序返回第一条有身份的用户提交，包括条目 ID 和展示信息。标题插件先核对条目 ID，再取提交的文本或标签。
+`firstUserInput(log)` 按日志顺序返回第一条有身份的用户提交，包括条目 ID 和展示文本（输入的文字或标签）。标题插件核对身份后才使用文本。

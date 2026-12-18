@@ -154,14 +154,14 @@ test(
       'server/entry.mjs': `
 import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 export const inject = ["harnessRoutes"];
-import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+import { defineConfig } from '@catyugu/mini-harness/config-schema';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
 import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { contributeFrontend(ctx, 'browser', '${name}/frontend/browser'); ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'server/standalone.mjs': `
 import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
-import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+import { defineConfig } from '@catyugu/mini-harness/config-schema';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standalone/frontend/browser'); }
 `,
@@ -348,7 +348,7 @@ test('browser entries receive and edit only their public configuration', async (
   writeClientFixture(folder, 'export default () => {}');
   writeFileSync(
     join(folder, 'plugin.js'),
-    "import { defineConfig } from '@catyugu/mini-harness/plugin-config';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nimport { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';\nexport function apply(ctx) { contributeFrontend(ctx, 'browser', 'config-visibility/frontend/browser'); }\n",
+    "import { defineConfig } from '@catyugu/mini-harness/config-schema';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nimport { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';\nexport function apply(ctx) { contributeFrontend(ctx, 'browser', 'config-visibility/frontend/browser'); }\n",
   );
   writeFileSync(
     join(folder, 'schema.json'),

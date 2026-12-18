@@ -4,7 +4,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { transcriptMessage } from '@mini-harness/session-transcript';
 import { originalToolExecution, deliveredToolResult } from '@mini-harness/tool-journal';
 import { type RunInfo } from '@mini-harness/conversation-stream';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import { DomainError } from '@mini-harness/operation-error';
 import type { PluginRecord } from '@mini-harness/session-log';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';

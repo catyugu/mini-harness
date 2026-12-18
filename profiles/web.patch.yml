@@ -73,7 +73,7 @@
     - id: provider-admin
       name: '@catyugu/mini-harness/pi-administration-ui'
     - id: plugins
-      name: '@catyugu/mini-harness/plugins'
+      name: '@catyugu/mini-harness/plugin-manager'
     - id: attachment-input
       name: '@catyugu/mini-harness/attachment-input'
     - id: file-preview

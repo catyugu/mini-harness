@@ -26,9 +26,9 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/localized-text": "workspace:*",
-    "@mini-harness/plugin-configuration": "workspace:*",
+    "@mini-harness/config-editor": "workspace:*",
     "typebox": "1.3.27",
     "@mini-harness/frontend-contribution": "workspace:*",
-    "@mini-harness/plugin-config": "workspace:*"
+    "@mini-harness/config-schema": "workspace:*"
   }
 }

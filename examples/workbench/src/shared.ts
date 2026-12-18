@@ -1,6 +1,6 @@
 import { endpoint } from '@catyugu/mini-harness/transport/shared';
 import { Type } from 'typebox';
-import { publicConfigSchema } from '@catyugu/mini-harness/plugin-config';
+import { publicConfigSchema } from '@catyugu/mini-harness/config-schema';
 export const ConfigSchema = publicConfigSchema(
   Type.Object({ replaceComposer: Type.Boolean({ default: false }) }, { additionalProperties: false }),
 );

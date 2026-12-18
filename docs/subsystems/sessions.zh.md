@@ -6,7 +6,7 @@
 
 ## 同一来源，不同视图
 
-[会话日志](../session-log.zh.md)只有一个追加序列和一条选中分支。[对话](../../packages/conversation/conversation/README.zh.md)分别投影时间轴、模型上下文和收件箱。消息 ID 在投递或取消后仍保留。[标题插件](../../packages/conversation/conversation-title/README.zh.md)提出名称，会话服务保护手动标题。
+[会话日志](../session-log.zh.md)只有一个追加序列和一条选中分支。[对话](../../packages/conversation/conversation/README.zh.md)分别投影时间轴、模型上下文和收件箱。消息 ID 在投递或取消后仍保留。[标题插件](../../packages/session/ai-session-title/README.zh.md)提出名称，会话服务保护手动标题。
 
 浏览器为每个仍被持有的会话共享一个模型，管理重放、历史、实时状态、错误和修改保护。多个视图可以观察不同 ID。最后一个视图和命令释放引用后，浏览器同步结束，服务端工作不会被取消。
 

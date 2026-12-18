@@ -5,7 +5,7 @@ import {
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
-} from '@mini-harness/plugin-configuration/client';
+} from '@mini-harness/config-editor/client';
 import { ConfigSchema, approvalTimeout } from '@mini-harness/approval';
 import { en, zh } from './locale.ts';
 import { approvalModeLabels } from '@mini-harness/approval/client';

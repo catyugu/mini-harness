@@ -24,7 +24,7 @@ import {
   modelOptions,
 } from '@mini-harness/llm';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
-import { observeModel, recordModelRequests } from '@mini-harness/model-request-history';
+import { observeModel, recordModelRequests } from '@mini-harness/model-journal';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/model-request';
 import {
   type InputContext,

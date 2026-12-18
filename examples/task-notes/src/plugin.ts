@@ -3,7 +3,7 @@ import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution'
 import { ConfigSchema, endpoints } from './shared.ts';
 import { Type, type Static } from 'typebox';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+import { defineConfig } from '@catyugu/mini-harness/config-schema';
 export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',

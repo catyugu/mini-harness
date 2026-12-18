@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-Host 每次启动 [Profile](../profile/README.zh.md) 都生成新的 ID。在规范化的 Home 目录中，`instances/<id>.json` 私下保存回环控制端点和独立随机密钥。活动进程持有 `instances/<id>.lease`。发现时核验活动端点，租约空闲才允许清理崩溃残留。ID 可以公开，不能用作凭据。PID 和 Profile 都不能指定控制目标。
+Host 每次启动 [Profile](../../profile/profile/README.zh.md) 都生成新的 ID。在规范化的 Home 目录中，`instances/<id>.json` 私下保存回环控制端点和独立随机密钥。活动进程持有 `instances/<id>.lease`。发现时核验活动端点，租约空闲才允许清理崩溃残留。ID 可以公开，不能用作凭据。PID 和 Profile 都不能指定控制目标。
 
 每个启动进程在 `.admission.lock` 内校验一次插件选项。服务进程完成初始化并发布启动中状态后，在激活插件前释放该锁。退出时直接释放本实例租约，不等待其他启动进程。包操作和模板替换在整个离线修改期间持锁，遇到活动实例或无法核验的所有者则拒绝。普通检查不要求独占 Home。共享状态由各资源所有者协调，不归 Host 管理。
 

@@ -1,6 +1,6 @@
 import type { Plugin } from '@mini-harness/cordis';
 import { Type, type Static } from 'typebox';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import { entryAddress } from '@mini-harness/scopes';
 import type { DeliveredInput } from '@mini-harness/input/shared';
 import { ModelChoiceSchema, type ModelChoice } from '@mini-harness/llm';

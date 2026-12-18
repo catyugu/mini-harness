@@ -18,7 +18,7 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
-    "@mini-harness/plugin-config": "workspace:*",
+    "@mini-harness/config-schema": "workspace:*",
     "@mini-harness/process": "workspace:*",
     "@mini-harness/terminal": "workspace:*",
     "@mini-harness/tool-policy": "workspace:*",
@@ -28,6 +28,6 @@
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/plugin-configuration": "workspace:*"
+    "@mini-harness/config-editor": "workspace:*"
   }
 }

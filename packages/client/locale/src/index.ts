@@ -1,7 +1,7 @@
 import type { Static } from 'typebox';
 import type { Context } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import { LocaleConfigSchema } from './shared.ts';
 
 /** Preferences are persisted by the Profile editor in Harness Home. */

@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/plugin-config';
+import { publicConfigSchema } from '@mini-harness/config-schema';
 
 export const turnLimit = { minimum: 1, maximum: 1024, default: 128 };
 

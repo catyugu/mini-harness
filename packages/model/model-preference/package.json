@@ -13,7 +13,7 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/plugin-config": "workspace:*",
+    "@mini-harness/config-schema": "workspace:*",
     "typebox": "1.3.27"
   }
 }

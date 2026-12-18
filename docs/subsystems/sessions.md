@@ -6,7 +6,7 @@ English | [中文](sessions.zh.md)
 
 ## One source, different views
 
-The [session log](../session-log.md) has one append sequence and a selected branch. [Conversation](../../packages/conversation/conversation/README.md) projects the timeline, model context and Inbox separately. Accepted Message IDs survive delivery and cancellation. The [title plugin](../../packages/conversation/conversation-title/README.md) proposes names; Sessions protects manual titles.
+The [session log](../session-log.md) has one append sequence and a selected branch. [Conversation](../../packages/conversation/conversation/README.md) projects the timeline, model context and Inbox separately. Accepted Message IDs survive delivery and cancellation. The [title plugin](../../packages/session/ai-session-title/README.md) proposes names; Sessions protects manual titles.
 
 The browser shares one model per retained session. It owns replay, history, live state, errors and mutation guards. Multiple views can observe different IDs. When the final view and command release their claims, browser synchronization ends without cancelling server work.
 

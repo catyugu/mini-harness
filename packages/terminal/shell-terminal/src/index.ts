@@ -1,7 +1,7 @@
 import { defineTool, type ToolResult } from '@mini-harness/tools';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import { Type, type Static } from 'typebox';
 import { createShellRunner } from './command.ts';
 import type { ApprovalService } from '@mini-harness/approval';

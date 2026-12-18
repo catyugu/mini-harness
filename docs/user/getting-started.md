@@ -36,7 +36,7 @@ Closing the terminal does not stop a detached instance. **Stop all instances wit
 
 Choose the sending mode under General. Steer shows the input now and delivers it after a complete model response and tool batch. Interrupt cancels the current Run and delivers after cleanup. Queue waits for the next Run. Switching conversations or closing the browser does not cancel server work.
 
-With an empty composer, **Stop** cancels the active task. With text or attachments, **Send** replaces it. Enter sends, never stops. Stopping an Agent Run cancels foreground work and pending Steer, and **pauses the Inbox**. Queued messages remain; a new user message can resume delivery. Independent child conversations continue. Stopping a manual `/compact` cancels only that compaction task and does **not** pause the Inbox. [Context management](../../packages/context-management/README.md) preserves the original history.
+With an empty composer, **Stop** cancels the active task. With text or attachments, **Send** replaces it. Enter sends, never stops. Stopping an Agent Run cancels foreground work and pending Steer, and **pauses the Inbox**. Queued messages remain; a new user message can resume delivery. Independent child conversations continue. Stopping a manual `/compact` cancels only that compaction task and does **not** pause the Inbox. [Context management](../../packages/context/context-management/README.md) preserves the original history.
 
 **Tasks** shows background work; **Subagents** opens child conversations. [Auto continue](../../packages/auto-continue/README.md) defaults to recovery only. Autonomous loop may incur model charges; by default it stops at a standalone `[DONE]` line or after 20 follow-ups. Check interrupted tool outcomes before retrying.
 

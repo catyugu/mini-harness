@@ -311,7 +311,7 @@ async function checkExamples(installation: InstalledPackage) {
     await writeFile(
       join(providerDirectory, target + '.js'),
       `
-      import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+      import { defineConfig } from '@catyugu/mini-harness/config-schema';
       import { Type } from 'typebox';
       export default {Config:defineConfig(Type.Object({label:Type.String({default:'initial','x-public':true,'x-editable':true})},{'x-config-target':'${target}'})),apply(){}};
     `,
@@ -930,9 +930,9 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
         contracts.push(
           [lang + '/cookbook/adding-a-model-provider', lang + '/modules/llm/ModelSource'],
           [lang + '/cookbook/adding-a-settings-page',
-            ...['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/plugin-config/defineConfig'].map(path => lang + '/' + path)],
+            ...['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/config-schema/defineConfig'].map(path => lang + '/' + path)],
         );
-        assert.match(await lookup(lang + '/modules/plugin-config/defineConfig'), /x-public.*x-editable/);
+        assert.match(await lookup(lang + '/modules/config-schema/defineConfig'), /x-public.*x-editable/);
       }
       for (const [path, ...links] of contracts) {
         const text = await lookup(path);

@@ -52,9 +52,9 @@
     - id: agent-reasoning
       name: '@catyugu/mini-harness/agent-reasoning'
     - id: default-conversation-title
-      name: '@catyugu/mini-harness/default-conversation-title'
+      name: '@catyugu/mini-harness/session-title'
     - id: conversation-title
-      name: '@catyugu/mini-harness/conversation-title'
+      name: '@catyugu/mini-harness/ai-session-title'
     - id: recent-model
       name: '@catyugu/mini-harness/model-preference'
     - id: file-access
