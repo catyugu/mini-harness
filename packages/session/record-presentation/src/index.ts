@@ -16,11 +16,7 @@ export type RecordDisplay = {
 export type RecordPresentation = RecordDisplay & { owner: RecordOwner };
 
 export type SessionDisplayRecord = Static<typeof DisplayRecordSchema>;
-type WireRecord = Static<typeof LiveRecordSchema>;
-export type LiveRecord = Omit<WireRecord, 'activity' | 'streams'> & {
-  activity?: LocalizedText;
-  streams?: Readonly<NonNullable<WireRecord['streams']>>;
-};
+export type LiveRecord = Omit<Static<typeof LiveRecordSchema>, 'activity'> & { activity?: LocalizedText };
 
 /** Producer-facing live publication; the session owns the stream state and wire protocol. */
 export interface RecordPublisher {

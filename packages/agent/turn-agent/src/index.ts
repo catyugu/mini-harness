@@ -71,10 +71,8 @@ class AgentLoop implements AgentPort {
   }
 }
 
-const Config = defineConfig(ConfigSchema);
-
 export default {
-  Config,
+  Config: defineConfig(ConfigSchema),
   provide: ['harnessAgent'],
   apply(ctx) {
     ctx.on('internal/update', () => {});
