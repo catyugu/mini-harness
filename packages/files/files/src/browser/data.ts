@@ -65,6 +65,13 @@ export function createDirectory(
   return {
     scope,
     path,
+    refresh: () =>
+      directories.invalidate(
+        (resource) =>
+          resource.workspaceId === scope.workspaceId &&
+          resource.sessionId === scope.sessionId &&
+          (path === '.' || resource.path === path || resource.path.startsWith(path + '/')),
+      ),
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
       const stop = subscribe(listener);

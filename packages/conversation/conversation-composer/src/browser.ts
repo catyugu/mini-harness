@@ -146,13 +146,6 @@ function createComposerModel(
     description: { en: 'Discard this draft', zh: '丢弃当前草稿' },
     run: discard,
   });
-  function clearAccepted(owner: Drafts, current: Draft, submitted: Readonly<DraftContent>) {
-    finish(current);
-    if (owner.edit === current) delete owner.edit;
-    else if (owner.input === current)
-      owner.input = blank(current.content === submitted ? {} : current.content);
-    if (entry() === owner) change();
-  }
   async function submit(input: DraftSubmission, source: ComposerDraft, visit: AbortSignal) {
     const { sessionId: id, workspaceId: workspace, revision } = source;
     if (id) return sessions.submit(id, input, revision);
@@ -185,6 +178,14 @@ function createComposerModel(
     }
   }
 
+  function contribute<T>(entries: Map<string, T>, key: string, value: T) {
+    entries.set(key, value);
+    ctx.emit('composer/completions-changed');
+    return () => {
+      entries.delete(key);
+      ctx.emit('composer/completions-changed');
+    };
+  }
   const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
   function exactCommand() {
     const name = /^\/([\w:-]+)$/.exec(draft().content.text.trim())?.[1];
@@ -257,7 +258,11 @@ function createComposerModel(
         source,
         visit,
       );
-      clearAccepted(owner, current, submitted);
+      finish(current);
+      if (owner.edit === current) delete owner.edit;
+      else if (owner.input === current)
+        owner.input = blank(current.content === submitted ? {} : current.content);
+      if (entry() === owner) change();
     });
   }
 
@@ -342,24 +347,14 @@ function createComposerModel(
         const { name } = command;
         if (!/^[a-z0-9][\w:-]*$/i.test(name) || commands.has(name))
           throw new Error('Invalid or duplicate slash command: ' + name);
-        commands.set(name, command);
-        ctx.emit('composer/completions-changed');
-        return () => {
-          commands.delete(name);
-          ctx.emit('composer/completions-changed');
-        };
+        return contribute(commands, name, command);
       });
     },
     completion(trigger, complete) {
       return Service.caller(this).effect(() => {
         if (!/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
           throw new Error('Invalid or duplicate completion trigger: ' + trigger);
-        completions.set(trigger, complete);
-        ctx.emit('composer/completions-changed');
-        return () => {
-          completions.delete(trigger);
-          ctx.emit('composer/completions-changed');
-        };
+        return contribute(completions, trigger, complete);
       });
     },
     send,

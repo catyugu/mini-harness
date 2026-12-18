@@ -44,9 +44,8 @@ class Selection implements SelectionPort {
   }
 
   scope() {
-    return this.state.workspaceId
-      ? { workspaceId: this.state.workspaceId, sessionId: this.state.sessionId }
-      : undefined;
+    const { workspaceId, sessionId } = this.state;
+    return workspaceId ? { workspaceId, sessionId } : undefined;
   }
 
   selectWorkspace(id: string) {

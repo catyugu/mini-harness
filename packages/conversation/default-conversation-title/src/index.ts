@@ -3,19 +3,23 @@ import type { DeliveredInput } from '@mini-harness/input/shared';
 import type { Plugin } from '@mini-harness/cordis';
 import { firstInputText } from '@mini-harness/session-transcript';
 
-const plugin: Plugin.Object = {
+function suggestedTitle(
+  sessions: Pick<Sessions, 'get' | 'inspectLog'>,
+  { sessionId, inputEntryId }: DeliveredInput,
+) {
+  const session = sessions.get(sessionId);
+  if (session?.titleSource !== 'auto' || session.title !== 'New conversation') return;
+  return sessions.inspectLog(sessionId, (log) => firstInputText(log, inputEntryId));
+}
+
+export default {
   inject: ['harnessSessions'],
   apply(ctx) {
-    const sessions: Sessions = ctx.harnessSessions;
-    ctx.on('conversation/input-delivered', (event: DeliveredInput) => {
+    const sessions = ctx.harnessSessions;
+    ctx.on('conversation/input-delivered', (event) => {
       if (event.source !== 'user') return;
-      const { sessionId, inputEntryId } = event;
-      const session = sessions.get(sessionId);
-      if (session?.titleSource !== 'auto' || session.title !== 'New conversation') return;
-      const title = sessions.inspectLog(sessionId, (log) => firstInputText(log, inputEntryId));
-      if (title) sessions.rename(sessionId, title, 'auto');
+      const title = suggestedTitle(sessions, event);
+      if (title) sessions.rename(event.sessionId, title, 'auto');
     });
   },
-};
-
-export default plugin;
+} satisfies Plugin.Object;

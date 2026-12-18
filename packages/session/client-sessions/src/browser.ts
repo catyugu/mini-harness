@@ -27,7 +27,7 @@ async function setupSessionData(ctx: Context) {
     {
       controller: AbortController;
       model: ReturnType<typeof createSession>;
-      consumers: Map<AbortSignal, () => void>;
+      consumers: Set<AbortSignal>;
     }
   >();
   function release(id: string) {
@@ -35,7 +35,6 @@ async function setupSessionData(ctx: Context) {
     if (!entry) return;
     models.delete(id);
     entry.controller.abort();
-    for (const [signal, dispose] of entry.consumers) signal.removeEventListener('abort', dispose);
   }
   ctx.effect(() => () => {
     for (const id of models.keys()) release(id);
@@ -50,7 +49,7 @@ async function setupSessionData(ctx: Context) {
     if (!entry) {
       const controller = new AbortController();
       const signal = AbortSignal.any([ctx.fiber.signal, controller.signal]);
-      entry = { controller, model: createSession(ctx, id, signal), consumers: new Map() };
+      entry = { controller, model: createSession(ctx, id, signal), consumers: new Set() };
       models.set(id, entry);
     }
     return entry;
@@ -75,8 +74,8 @@ async function setupSessionData(ctx: Context) {
           consumers.delete(consumer);
           if (!consumers.size) release(id);
         };
-        consumers.set(consumer, dispose);
-        consumer.addEventListener('abort', dispose, { once: true });
+        consumers.add(consumer);
+        consumer.addEventListener('abort', dispose, { once: true, signal: entry.controller.signal });
       }
       return entry.model;
     },

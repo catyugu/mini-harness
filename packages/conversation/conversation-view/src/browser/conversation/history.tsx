@@ -1,4 +1,3 @@
-import type { FilePreviewPort } from '@mini-harness/file-preview/client';
 import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
@@ -18,7 +17,7 @@ import {
 import type { SessionState } from '@mini-harness/client-sessions/client';
 import type { MessageFooterTarget } from '../../client.ts';
 import type { RenderSlot, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots';
-import { references } from './file-references.ts';
+import { references, workspaceReference } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { type RunTermination, type InboxEntry, terminalResult } from '@mini-harness/conversation-stream';
 import { createTimeline, recordIdentity, type ExecutionPart, type TurnPart } from './timeline.ts';
@@ -300,9 +299,9 @@ export function registerHistory(ctx: Context) {
             },
             openPath(path: string) {
               if (path.startsWith('/')) return report(t('relativeLink'));
-              const workspaceId = sessions.find(sessionId)?.workspaceId;
-              const preview: Pick<FilePreviewPort, 'open'> | undefined = ctx.get('miniFilePreview');
-              if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, sessionId, path });
+              const target = workspaceReference(sessions.find(sessionId)?.workspaceId, sessionId, path);
+              const preview = ctx.get('miniFilePreview');
+              if (target && preview) preview.open(target);
               else report(t('previewUnavailable'));
             },
             report,

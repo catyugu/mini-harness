@@ -12,6 +12,7 @@
     "typebox": "1.3.27",
     "@mini-harness/conversation-stream": "workspace:*",
     "@mini-harness/input": "workspace:*",
-    "@mini-harness/llm": "workspace:*"
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

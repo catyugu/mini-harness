@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { withLease, tryLease } from '@mini-harness/file-lease';
 import { readJson, writeJson } from '@mini-harness/file-io';
-import { type getPaths } from '@mini-harness/environment';
+import type { Paths } from '@mini-harness/environment';
 
 import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import { canonicalWorkspacePath, workspaceId } from './identity.ts';
@@ -21,43 +21,31 @@ interface CatalogState {
 }
 
 // Resource identity lasts for the Profile, not for an activation of its service.
-const profileScopes = new WeakMap<ReturnType<typeof getPaths>, Map<string, ScopeKey>>();
-
-interface CatalogLifecycle {
-  change(): void;
-  membership(id: string): void;
-  deleteSessions(id: string): Promise<string[]>;
-  forgetScope(id: string): Promise<void>;
-  assertRemovable(): void;
-}
+const profileScopes = new WeakMap<Paths, Map<string, ScopeKey>>();
 
 export class WorkspaceCatalog {
   private readonly file: string;
-  private readonly stateRoot: string;
   private readonly runtimeScopes: Map<string, ScopeKey>;
   private readonly removing = new Map<string, Promise<{ removed: string; deleted: string[] }>>();
   private closing = false;
 
-  constructor(
-    private readonly ctx: Context,
-    private readonly lifecycle: CatalogLifecycle,
-  ) {
+  constructor(private readonly ctx: Context) {
     const paths = ctx.harnessState.paths;
     this.runtimeScopes = profileScopes.get(paths) ?? new Map();
     profileScopes.set(paths, this.runtimeScopes);
     this.file = join(paths.home, 'storages', 'workspace.json');
     mkdirSync(paths.home, { recursive: true, mode: 0o700 });
-    this.stateRoot = canonicalWorkspacePath(paths.home);
+    const stateRoot = canonicalWorkspacePath(paths.home);
     withLease(this.file + '.lock', () => {
-      if (this.records.length === 0) {
-        const root = join(this.stateRoot, defaultWorkspaceName);
+      if (this.list().length === 0) {
+        const root = join(stateRoot, defaultWorkspaceName);
         mkdirSync(root, { recursive: true, mode: 0o700 });
         this.persist([{ id: workspaceId(root), path: root, name: defaultWorkspaceName }]);
       }
     });
   }
 
-  private get records(): WorkspaceRecord[] {
+  list(): WorkspaceRecord[] {
     const saved = readJson<CatalogState | null>(this.file, null);
     if (saved === null) return [];
     const ids = saved.global?.workspaceIds;
@@ -100,15 +88,11 @@ export class WorkspaceCatalog {
   }
 
   get defaultId() {
-    return this.records[0]?.id;
-  }
-
-  list() {
-    return this.records;
+    return this.list()[0]?.id;
   }
 
   scope(id: string) {
-    if (!this.records.some((record) => record.id === id)) return;
+    if (!this.list().some((record) => record.id === id)) return;
     let key = this.runtimeScopes.get(id);
     if (!key) this.runtimeScopes.set(id, (key = createScopeKey()));
     return key;
@@ -121,7 +105,7 @@ export class WorkspaceCatalog {
   }
 
   get(id: string) {
-    return this.find(this.records, id);
+    return this.find(this.list(), id);
   }
 
   resolveRoot(root: string, id: string) {
@@ -153,7 +137,7 @@ export class WorkspaceCatalog {
     const id = workspaceId(target);
     let added = false;
     const workspace = withLease(this.file + '.lock', () => {
-      const records = this.records;
+      const records = this.list();
       const existing = records.find((item) => item.id === id);
       if (existing) return existing;
       const record = {
@@ -165,11 +149,15 @@ export class WorkspaceCatalog {
       added = true;
       return record;
     });
-    if (added) {
-      this.lifecycle.change();
-      this.lifecycle.membership(id);
-    }
+    if (added) this.changed(id);
     return workspace;
+  }
+
+  private changed(membership?: string) {
+    const report = (error: unknown) => this.ctx.logger.error(error);
+    void this.ctx.parallel('workspaces/changed').catch(report);
+    if (membership !== undefined)
+      void this.ctx.harnessProfileScopes.changed(`workspace:${membership}`).catch(report);
   }
 
   private name(name: string) {
@@ -180,19 +168,19 @@ export class WorkspaceCatalog {
 
   rename(id: string, name: string) {
     const updated = withLease(this.file + '.lock', () => {
-      const records = this.records;
+      const records = this.list();
       const record = this.find(records, id);
       record.name = this.name(name);
       this.persist(records);
       return record;
     });
-    this.lifecycle.change();
+    this.changed();
     return updated;
   }
 
   reorder(ids: string[]) {
     const ordered = withLease(this.file + '.lock', () => {
-      const records = new Map(this.records.map((item) => [item.id, item]));
+      const records = new Map(this.list().map((item) => [item.id, item]));
       if (
         !Array.isArray(ids) ||
         ids.length !== records.size ||
@@ -204,7 +192,7 @@ export class WorkspaceCatalog {
       this.persist(result);
       return result;
     });
-    this.lifecycle.change();
+    this.changed();
     return ordered;
   }
 
@@ -227,17 +215,18 @@ export class WorkspaceCatalog {
   }
 
   remove(id: string) {
-    this.lifecycle.assertRemovable();
+    this.ctx.harnessProfile.assertWritable();
     if (this.closing) throw new DomainError('unavailable', 'Workspaces are closing');
     const lease = this.reserve(id, 'exclusive');
     const work = Promise.resolve()
       .then(async () => {
         this.get(id);
-        const deleted = await this.lifecycle.deleteSessions(id);
-        await this.lifecycle.forgetScope(id);
-        withLease(this.file + '.lock', () => this.persist(this.records.filter((record) => record.id !== id)));
-        this.lifecycle.change();
-        this.lifecycle.membership(id);
+        const remove = this.ctx.get('harnessWorkspaceSessionRemoval');
+        if (!remove) throw new DomainError('unavailable', 'Session removal authority is unavailable');
+        const deleted = await remove(id);
+        await this.ctx.harnessProfileScopes.forget([`workspace:${id}`], this.ctx.fiber.signal);
+        withLease(this.file + '.lock', () => this.persist(this.list().filter((record) => record.id !== id)));
+        this.changed(id);
         this.runtimeScopes.delete(id);
         return { removed: id, deleted };
       })
@@ -255,7 +244,7 @@ export class WorkspaceCatalog {
   }
 
   browse(path: string) {
-    const target = this.directory(path || this.records[0]?.path || homedir());
+    const target = this.directory(path || this.list()[0]?.path || homedir());
     const parent = dirname(target);
     const directories = readdirSync(target, { withFileTypes: true })
       .flatMap((entry) => {

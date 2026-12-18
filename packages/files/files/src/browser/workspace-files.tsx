@@ -1,4 +1,4 @@
-import type { DirectorySnapshot, FileTreePort } from '../client.ts';
+import type { DirectorySnapshot } from '../client.ts';
 import type { WorkspaceFileScope, WorkspaceFilePath } from '@mini-harness/workspaces';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import type { WorkspacesData } from '@mini-harness/workspaces/client';
@@ -70,14 +70,6 @@ export function setup(ctx: Context) {
         inject: () => ({
           hooks: { workspaces, canPreview: { getSnapshot: () => Boolean(preview), subscribe } },
           keyedHooks: { directory: (directory: Directory | undefined) => directory ?? absentDirectory },
-          refresh: (directory: Directory) =>
-            directories.invalidate(
-              ({ workspaceId, sessionId, path }) =>
-                workspaceId === directory.scope.workspaceId &&
-                sessionId === directory.scope.sessionId &&
-                (directory.path === '.' || path === directory.path || path.startsWith(directory.path + '/')),
-            ),
-          toggle: (directory: Directory, path: string, open: boolean) => directory.toggle(path, open),
           open,
           preview(path: string, scope: WorkspaceFileScope, signal: AbortSignal) {
             if (!signal.aborted) preview?.open({ kind: 'workspace', ...scope, path });
@@ -94,8 +86,6 @@ export function setup(ctx: Context) {
         useWorkspaces,
         useCanPreview,
         renderFactorySlot,
-        refresh,
-        toggle,
         open,
         preview,
         t,
@@ -109,7 +99,7 @@ export function setup(ctx: Context) {
           <FileTree
             path={path}
             name={name}
-            refresh={() => refresh(directory)}
+            refresh={directory.refresh}
             open={(path) => open(path, directory.scope)}
             t={t}
           >
@@ -118,7 +108,7 @@ export function setup(ctx: Context) {
               ...snapshot,
               canPreview: useCanPreview(Boolean),
               toggle: (path, open) => {
-                if (!signal.aborted) toggle(directory, path, open);
+                if (!signal.aborted) directory.toggle(path, open);
               },
               preview: (path) => preview(path, directory.scope, signal),
             })}
@@ -136,7 +126,7 @@ export function setup(ctx: Context) {
       data: createDirectory(ctx, scope, path, directories),
     });
   }
-  ctx.provide('miniFileTree', { open } satisfies FileTreePort);
+  ctx.provide('miniFileTree', { open });
   tabs.contribute('files', {
     title: { en: en.workspaceFiles, zh: zh.workspaceFiles },
     iconUrl: new URL('../../icon.svg', import.meta.url).href,

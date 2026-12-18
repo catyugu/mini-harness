@@ -8,11 +8,9 @@ export function fileCompletion(ctx: Context) {
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('files');
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {
-    const selected = selection.scope();
-    if (!selected) return;
-    const { workspaceId, sessionId } = selected;
-    const scope = { workspaceId, ...(sessionId === undefined ? {} : { sessionId }) };
-    if (query.startsWith('"')) return;
+    const scope = selection.scope();
+    if (!scope || query.startsWith('"')) return;
+    const { workspaceId, sessionId } = scope;
     const reference = (path: string) => replace('@' + JSON.stringify(path));
     if (query) {
       await wait(120, signal);

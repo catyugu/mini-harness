@@ -1,5 +1,4 @@
 import type {
-  InputTarget,
   RunSubmission,
   UserRetry,
   RevisionInput,
@@ -8,7 +7,6 @@ import type {
 import type { SessionEvent } from '@mini-harness/session-event';
 import type { SessionCreation } from '@mini-harness/sessions';
 import type { LogRecord } from '@mini-harness/session-log';
-import type { InputPart } from '@mini-harness/input/shared';
 import type { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
@@ -77,8 +75,6 @@ declare module '@mini-harness/cordis' {
   interface Events {
     /** Select the default mode of a user submission without an explicit mode. */
     'runs/default-message-mode'(this: Context): MessageMode | undefined;
-    /** Resolve a named, bounded reference in the authenticated submission, not on replay. */
-    'conversation/compose'(key: string, reference: string, target: InputTarget): InputPart | undefined;
     'conversation/execution-changed'(id: string): void;
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;

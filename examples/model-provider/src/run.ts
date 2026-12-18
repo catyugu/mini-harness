@@ -6,10 +6,11 @@ import type { RunExecution } from '@catyugu/mini-harness/run-execution';
 export const inject = ['harnessSessions', 'harnessConversation'];
 export const provide = ['harnessRunExecution'];
 
-export function apply(ctx: Context) {
-  const sessions: Sessions = ctx.harnessSessions;
-  const conversation: ConversationPort = ctx.harnessConversation;
-  ctx.provide('harnessRunExecution', {
+function echoRun(
+  sessions: Pick<Sessions, 'records'>,
+  conversation: Pick<ConversationPort, 'records'>,
+): RunExecution {
+  return {
     async execute(_scope, sessionId, input) {
       let text = '';
       const received = await input.advance({
@@ -38,5 +39,9 @@ export function apply(ctx: Context) {
         timestamp: Date.now(),
       });
     },
-  } satisfies RunExecution);
+  };
+}
+
+export function apply(ctx: Context) {
+  ctx.provide('harnessRunExecution', echoRun(ctx.harnessSessions, ctx.harnessConversation));
 }

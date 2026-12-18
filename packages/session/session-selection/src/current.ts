@@ -7,7 +7,6 @@ import { createNotifier } from '@mini-harness/ui-runtime';
 export function selectedSession(ctx: Context, selection: SelectionPort) {
   let session: ClientSession | undefined;
   let lifetime = new AbortController();
-  let unsubscribe: (() => void) | undefined;
   const changes = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const identities = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const current: CurrentSession = {
@@ -23,21 +22,17 @@ export function selectedSession(ctx: Context, selection: SelectionPort) {
     subscribe: changes.subscribe,
   };
   function select() {
-    unsubscribe?.();
     lifetime.abort();
     lifetime = new AbortController();
     const id = selection.activeConversation;
     session = id
       ? ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, lifetime.signal]))
       : undefined;
-    unsubscribe = session?.subscribe(changes.notify);
+    if (session) lifetime.signal.addEventListener('abort', session.subscribe(changes.notify), { once: true });
     identities.notify();
     changes.notify();
   }
-  ctx.effect(() => () => {
-    unsubscribe?.();
-    lifetime.abort();
-  });
+  ctx.effect(() => () => lifetime.abort());
   ctx.on('selection/changed', select);
   select();
   return current;

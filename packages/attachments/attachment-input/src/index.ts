@@ -77,21 +77,16 @@ function requireOriginal(storage: Pick<Attachments, 'stat'>, file: StoredFile) {
 }
 function checkTarget(
   { sessionId, workspaceId, sourceEntryId }: AttachmentTarget,
-  {
-    harnessSessions,
-    harnessWorkspaces,
-  }: {
-    harnessSessions: Pick<Sessions, 'assertAvailable'>;
-    harnessWorkspaces: Pick<WorkspacePort, 'retain'>;
-  },
+  sessions: Pick<Sessions, 'assertAvailable'>,
+  workspaces: Pick<WorkspacePort, 'retain'>,
 ) {
   if (sessionId) {
-    if (harnessSessions.assertAvailable(sessionId).workspaceId !== workspaceId)
+    if (sessions.assertAvailable(sessionId).workspaceId !== workspaceId)
       throw new HttpError('forbidden', 'Wrong conversation workspace');
   } else if (!workspaceId || sourceEntryId) {
     throw new HttpError('invalid_input', 'A workspace is required');
   }
-  using _workspace = workspaceId === null ? undefined : harnessWorkspaces.retain(workspaceId);
+  using _workspace = workspaceId === null ? undefined : workspaces.retain(workspaceId);
 }
 
 function mountDrafts(ctx: Context) {
@@ -170,7 +165,7 @@ function mountDrafts(ctx: Context) {
   routes.raw('POST', endpoint, async (request) => {
     const target = await request.body();
     if (!Check(targetSchema, target)) throw new HttpError('invalid_input', 'Invalid draft target');
-    checkTarget(target, ctx);
+    checkTarget(target, ctx.harnessSessions, ctx.harnessWorkspaces);
     const { draft: id } = request.params;
     const owner = requestClient(request.request.headers);
     const previous = owned(owner, id);
@@ -204,7 +199,7 @@ function mountDrafts(ctx: Context) {
       try {
         const file = await storage.save(addAbortSignal(signal, request.request), meta.size, signal);
         signal.throwIfAborted();
-        checkTarget(draft.target, ctx);
+        checkTarget(draft.target, ctx.harnessSessions, ctx.harnessWorkspaces);
         const image = file.imageType;
         if (!image && imageMimeType.test(meta.mimeType))
           throw new HttpError('invalid_input', 'Invalid image content: ' + meta.name);
@@ -269,7 +264,7 @@ function mountDrafts(ctx: Context) {
     requireOpen(draft);
     if (draft.messageId !== undefined && draft.messageId !== messageId)
       throw new HttpError('conflict', 'Draft belongs to another submission');
-    checkTarget(target, ctx);
+    checkTarget(target, ctx.harnessSessions, ctx.harnessWorkspaces);
     const { items, reference: current } = manifest(draft);
     if (current !== digest || reference !== draftId + ':' + digest)
       throw new HttpError('conflict', 'Draft contents changed');

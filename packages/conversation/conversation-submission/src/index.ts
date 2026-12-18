@@ -47,3 +47,10 @@ export interface BranchSelectionInput {
 export type DraftSubmission = Omit<RunSubmission, 'target' | 'compose' | 'fingerprint'> & {
   references?: Record<string, string>;
 };
+
+declare module '@mini-harness/cordis' {
+  interface Events {
+    /** Resolve a named, bounded reference in the authenticated submission, not on replay. */
+    'conversation/compose'(key: string, reference: string, target: InputTarget): InputPart | undefined;
+  }
+}

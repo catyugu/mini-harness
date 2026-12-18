@@ -3,7 +3,7 @@ import css from './style.module.css';
 import { useState, useEffect, useSyncExternalStore } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import { api } from '@mini-harness/transport/client';
-import type { FilePreviewPort, PreviewResource } from '@mini-harness/file-preview/client';
+import type { PreviewResource } from '@mini-harness/file-preview/client';
 import type { Translate } from '@mini-harness/ui-slots';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
@@ -74,7 +74,7 @@ export function useAttachmentCards(
   t: Translate<keyof typeof cardLabels.en>,
   workspace: string | undefined,
 ) {
-  const preview: FilePreviewPort | undefined = useSyncExternalStore(
+  const preview = useSyncExternalStore(
     (notify) =>
       ctx.on('internal/service', (name) => {
         if (name === 'miniFilePreview') notify();
