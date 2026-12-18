@@ -1,5 +1,5 @@
 import { defineProperty, hyphenate } from '@mini-harness/cosmokit'
-import { Context } from './context.ts'
+import type { Context } from './index.ts'
 import { Fiber } from './fiber.ts'
 import { Service } from './service.ts'
 import { createCallable, joinPrototype, symbols, type Tracker } from './utils.ts'

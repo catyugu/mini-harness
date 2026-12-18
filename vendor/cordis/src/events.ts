@@ -1,6 +1,6 @@
-import { defineProperty, type Awaitable, type Promisify } from '@mini-harness/cosmokit'
-import { Context } from './context.ts'
-import { Fiber, FiberState, resolveConfig } from './fiber.ts'
+import { defineProperty, type Promisify } from '@mini-harness/cosmokit'
+import { Context, type Events } from './index.ts'
+import { Fiber, resolveConfig } from './fiber.ts'
 import { DisposableList, symbols } from './utils.ts'
 
 /**
@@ -30,7 +30,7 @@ export type ThisType<F> = F extends (this: infer T, ...args: any) => any ? T : n
  */
 export type DispatchMode = 'emit' | 'parallel' | 'serial' | 'bail' | 'waterfall'
 
-declare module './context.ts' {
+declare module './index.ts' {
   export interface Context {
     /* eslint-disable max-len */
     /**
@@ -360,51 +360,4 @@ export class EventsService {
     }, options)
     return dispose
   }
-}
-
-/**
- * Built-in framework events used by core services and extension points.
- *
- * Plugin and status events track fiber lifecycle, service events observe
- * dependency registration, update/get/set/listener events allow core services
- * to intercept runtime operations, and `internal/dispatch` exposes event-bus
- * diagnostics before public events are delivered.
- */
-export interface Events {
-  [key: symbol]: (...args: any[]) => any
-  /** A plugin fiber was created or its uid was cleared on disposal. */
-  'internal/plugin'(fiber: Fiber): void
-  /** A fiber changed lifecycle state; receives the fiber and its previous state. */
-  'internal/status'(fiber: Fiber, oldValue: FiberState): void
-  /** A service binding was refreshed in the matching isolation scope. */
-  'internal/service'(this: Context, name: string, value: any): void
-  /**
-   * Apply resolved config; omitting `next()` keeps the current instance.
-   * @param resolvedConfig - the evaluated and validated candidate.
-   * @param next - restarts the fiber and waits for its lifecycle work.
-   * @mode waterfall
-   */
-  'internal/update'(this: Fiber, resolvedConfig: any, next: () => Awaitable<void>): Awaitable<void>
-  /**
-   * Persist original config from a programmatic update, before its lifecycle transition.
-   * @param fiber - the updated fiber.
-   * @param originalConfig - the raw candidate; omitted when update uses noSave.
-   * @mode emit
-   */
-  'internal/commit'(fiber: Fiber, originalConfig: any): void
-  /**
-   * Resolve plugin config after injections are active; candidate resolution does not publish it.
-   * @param fiber - the fiber whose candidate is being resolved.
-   * @param next - obtains the raw candidate from inner listeners.
-   * @mode waterfall
-   */
-  'internal/config'(fiber: Fiber, next: () => any): any
-  /** Waterfall: a service is being read through the context proxy. */
-  'internal/get'(ctx: Context, name: string, error: Error, next: () => any): any
-  /** Waterfall: a service is being written through the context proxy. */
-  'internal/set'(ctx: Context, name: string, value: any, error: Error, next: () => boolean): boolean
-  /** Bail: a listener is being registered; a non-null result replaces registration. */
-  'internal/listener'(this: Context, name: string, listener: any, prepend: boolean): void
-  /** An event is being dispatched to listeners (fired for non-internal events only). */
-  'internal/dispatch'(mode: DispatchMode, name: string | symbol, args: any[], thisArg: any): void
 }
