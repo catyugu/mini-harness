@@ -2,7 +2,7 @@
 
 English | [中文](sessions.zh.md)
 
-[Workspaces](../../packages/workspaces/README.md) owns project roots. [Sessions](../../packages/session/sessions/README.md) owns conversation identity and history. A workspace is optional; a bound conversation cannot silently fall back to another root.
+[Workspaces](../../packages/workspaces/workspaces/README.md) owns project roots. [Sessions](../../packages/session/sessions/README.md) owns conversation identity and history. A workspace is optional; a bound conversation cannot silently fall back to another root.
 
 ## One source, different views
 
@@ -12,4 +12,4 @@ The browser shares one model per retained session. It owns replay, history, live
 
 ## Editing and removal
 
-[Session Helper](../../packages/client/session-helper/README.md) submits edits against an expected leaf. Independent forks copy the selected history and latest keyed state, not execution records. A fork copies [attachment](../../packages/attachments/attachments/README.md) references without opening the store. Deleting the source does not invalidate the fork. Deleting an owner drains its descendants. The storage provider hides the entire tree in one commit before reclaiming its resources.
+[Session Helper](../../packages/conversation/message-actions/README.md) submits edits against an expected leaf. Independent forks copy the selected history and latest keyed state, not execution records. A fork copies [attachment](../../packages/attachments/attachments/README.md) references without opening the store. Deleting the source does not invalidate the fork. Deleting an owner drains its descendants. The storage provider hides the entire tree in one commit before reclaiming its resources.

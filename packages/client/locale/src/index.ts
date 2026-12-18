@@ -1,6 +1,7 @@
-import type { LocaleDictOf, LocaleFace, LocaleNamespace, TranslateNS } from '@mini-harness/ui-slots';
+import type { LocaleFace, LocaleNamespace, LocaleNamespaceMap, TranslateNS } from '@mini-harness/ui-slots';
 import type { LocalizedText } from '@mini-harness/localized-text';
 
+export type LocaleDictOf<N extends LocaleNamespace> = Record<LocaleNamespaceMap[N] & string, string>;
 export type LocaleId = 'en' | 'zh';
 export interface LocaleSnapshot {
   readonly active: LocaleId;

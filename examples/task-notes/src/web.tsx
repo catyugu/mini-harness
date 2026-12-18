@@ -1,6 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { LocaleService } from '@catyugu/mini-harness/client-locale';
-import type {} from '@catyugu/mini-harness/settings/client';
+import { settingsSection } from '@catyugu/mini-harness/settings/client';
 import { ToolCard, toolView } from '@catyugu/mini-harness/tool-presentation/frontend/browser';
 import {
   browserPluginId,
@@ -12,16 +11,10 @@ import { ConfigField, SettingsForm } from '@catyugu/mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 import { ConfigSchema } from './shared.ts';
 
-declare module '@catyugu/mini-harness/ui-slots' {
-  interface LocaleNamespaceMap {
-    'example-notes': keyof typeof en;
-  }
-}
 export const inject = ['miniSlots', 'miniConfig', 'locale'];
 export function apply(ctx: Context) {
   const id = browserPluginId(ctx);
-  const locale: LocaleService = ctx.locale;
-  locale.register('example-notes', { en, zh });
+  ctx.locale.register('example-notes', { en, zh });
   ctx.miniSlots.inject('conversation.record', () =>
     ctx.miniSlots.register(
       {
@@ -56,10 +49,10 @@ export function apply(ctx: Context) {
   );
   const configuration = clientConfig(ctx, ConfigSchema);
   const form = new SettingsFormModel(configuration, [settingsTextField('label')], ctx.fiber.signal);
-  ctx.miniSlots.inject('settings.section', () =>
+  ctx.miniSlots.inject(settingsSection, () =>
     ctx.miniSlots.register(
       {
-        name: 'settings.section',
+        name: settingsSection,
         id,
         label: { en: 'Task notes', zh: '任务笔记' },
         store: form,

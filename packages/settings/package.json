@@ -7,7 +7,8 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./client": {
-      "types": "./src/client.ts"
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
     },
     "./shared": {
       "browser": "./src/shared.ts",

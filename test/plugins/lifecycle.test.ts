@@ -6,14 +6,14 @@ import { request as httpRequest } from 'node:http';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 
-test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
+async function runtimeFixture(t: TestContext) {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
   const runtime = new MiniHarnessRuntime(paths);
@@ -22,6 +22,11 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
+  return { paths, runtime };
+}
+
+test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
+  const { paths, runtime } = await runtimeFixture(t);
   const folder = join(paths.plugins, 'schema');
   mkdirSync(folder);
   writeFileSync(
@@ -115,14 +120,7 @@ export const apply = (ctx) => {
 });
 
 test('dependent plugins restart in order and partial setup or persistence failures restore their resources', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
+  const { paths, runtime } = await runtimeFixture(t);
   const log = join(paths.plugins, 'lifecycle.log');
   for (const id of ['base', 'dependent']) {
     const folder = join(paths.plugins, id);
@@ -182,14 +180,7 @@ export const apply = (ctx, config) => {
 });
 
 test('cyclic services stay waiting without activating either plugin', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
+  const { paths, runtime } = await runtimeFixture(t);
   for (const [id, dependency] of [
     ['first', 'second'],
     ['second', 'first'],
@@ -213,13 +204,7 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
 });
 
 test('disabled malformed plugins remain valid while actual activation failures reject startup and edits', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  t.after(async () => {
-    await restored.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
+  const { paths, runtime: restored } = await runtimeFixture(t);
   const folder = join(paths.plugins, 'fails-to-start');
   mkdirSync(folder);
   writeFileSync(join(folder, 'plugin.js'), "export default () => { throw new Error('Startup failed'); };");
@@ -237,7 +222,6 @@ test('disabled malformed plugins remain valid while actual activation failures r
       ],
     },
   ]);
-  const restored = new MiniHarnessRuntime(paths);
   await assert.rejects(restored.start(), /fails-to-start.*Startup failed/);
   const file = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   writeJson(file, [...parse(readFileSync(file, 'utf8')), { id: 'fails-to-start', disabled: true }]);

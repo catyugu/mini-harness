@@ -1,3 +1,4 @@
+import { firstPartyReferences } from '../test/support/module-bindings.ts';
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -15,7 +16,6 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { buffer as consume } from 'node:stream/consumers';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -29,11 +29,32 @@ import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation-stream';
 import {
   createFixturePaths,
+  fixtureProfileFile,
   createMockProvider,
   readProviderConfiguration,
 } from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
+async function compileFixture(cwd: string, entries: string[], flags: string[] = []) {
+  for (const path of entries)
+    firstPartyReferences(
+      ts.createSourceFile(path, await readFile(join(cwd, path), 'utf8'), ts.ScriptTarget.Latest, true),
+    );
+  return execFile(
+    process.execPath,
+    [
+      resolve('node_modules/typescript/bin/tsc'),
+      '--strict',
+      '--target',
+      'ES2022',
+      '--module',
+      'NodeNext',
+      ...flags,
+      ...entries,
+    ],
+    { cwd },
+  );
+}
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
   resolve(
@@ -54,15 +75,6 @@ const installDependencies = (cwd: string, ...args: string[]) =>
     cwd,
     timeout: 240000,
   });
-
-async function availablePort() {
-  const listener = createServer();
-  await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));
-  const address = listener.address();
-  await new Promise<void>((done) => listener.close(() => done()));
-  if (!address || typeof address === 'string') throw new Error('Missing local port');
-  return address.port;
-}
 
 interface InstalledPackage {
   work: string;
@@ -94,9 +106,8 @@ interface InstalledWeb {
 }
 
 async function checkWeb({ cli, paths }: InstalledPackage, verify?: (web: InstalledWeb) => Promise<void>) {
-  const port = await availablePort();
   try {
-    const launch = await cli('web', '--cwd', paths.cwd, '--detached', '--port', String(port));
+    const launch = await cli('web', '--cwd', paths.cwd, '--detached', '--port', '0');
     assert.match(launch.stdout, /started independently/);
     const runningStatus = (await cli('status')).stdout;
     assert.match((await cli('web', '--help')).stdout, /--detached/);
@@ -104,9 +115,9 @@ async function checkWeb({ cli, paths }: InstalledPackage, verify?: (web: Install
     assert.match((await cli('web', '--dump-config')).stdout, /core:web-server/);
     assert.equal((await cli('status')).stdout, runningStatus);
     await assert.rejects(cli('web', 'plugin', 'list'), /Offline maintenance/);
-    const origin = 'http://127.0.0.1:' + port;
-    const token = /#token=([a-f0-9]{64})/.exec(launch.stdout)?.[1];
-    assert.ok(token);
+    const announced = /(http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(launch.stdout);
+    assert.ok(announced?.[1] && announced[2], 'Detached Host must announce its bound port and token');
+    const [, origin, token] = announced;
     const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
     const request = (path: string, init?: RequestInit) => fetch(origin + path, { ...init, headers });
 
@@ -152,7 +163,6 @@ async function bundleClient(directory: string, entries: Record<string, string>) 
 }
 
 async function checkExamples(installation: InstalledPackage) {
-  const tsc = resolve('node_modules/typescript/bin/tsc');
   const { work, installed, name, published, version, paths, cli } = installation;
   const examples = join(installed, 'plugin-examples');
   const buildExample = async (id: string) => {
@@ -164,6 +174,7 @@ async function checkExamples(installation: InstalledPackage) {
   const notesPack = await buildExample('task-notes');
   const greetingPack = await buildExample('greeting-service');
   const modelPack = await buildExample('model-provider');
+  await compileFixture(join(examples, 'model-provider'), ['src/run.ts'], ['--noEmit']);
   const workbenchPack = await buildExample('workbench');
 
   // Independently published shared ESM library and consumer. Neither is a workspace package.
@@ -173,8 +184,63 @@ async function checkExamples(installation: InstalledPackage) {
   const consumerDirectory = join(examples, 'shared-consumer');
   const sharedSpecifier = providerName + '/library';
   const targets = ['home', 'profile'] as const;
-  const typedModules = ['files', 'projection', 'memory-sessions', 'memory-attachments'];
-  const hostModules = [...typedModules, ...targets];
+  const providers = {
+    files: `
+    import type { RoutePort } from '@catyugu/mini-harness/transport';
+    import type { WorkspacePort } from '@catyugu/mini-harness/workspaces';
+    import { filesRemote, type FilesPort } from '@catyugu/mini-harness/files';
+    export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
+    export function apply({harnessRoutes:routes,harnessWorkspaces:workspaces,harnessFiles:files}:{
+      harnessRoutes:Pick<RoutePort,'expose'>;harnessWorkspaces:Pick<WorkspacePort,'files'>;harnessFiles:FilesPort;
+    }) {
+      routes.expose(filesRemote, {
+        tree: async ({ id, sessionId, path = '.' }, { signal }) =>
+          files.tree(await workspaces.files(id, sessionId ?? null, signal), path),
+        search: async ({ id, sessionId, q = '' }, { signal }) =>
+          files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal),
+      });
+    }
+    `,
+    projection: `
+    import type { Plugin } from '@catyugu/mini-harness/cordis';
+    import type { ProjectedMessage } from '@catyugu/mini-harness/run-hooks';
+    const note: ProjectedMessage = {message:{role:'user',timestamp:0,content:[{type:'text',text:'Synthetic context'}]}};
+    export default {apply(ctx) {
+      ctx.on('runs/project-messages', entries => [...entries,note]);
+    }} satisfies Plugin.Object;
+    `,
+    skills: `
+    import type { Plugin } from '@catyugu/mini-harness/cordis';
+    import type { Skills } from '@catyugu/mini-harness/skills';
+    const skills: Skills = { async list() { return [{name:'external-skill',description:'Installed Skills provider'}]; } };
+    export default {provide:['harnessSkills'],apply(ctx){ctx.provide('harnessSkills',skills)}} satisfies Plugin.Object;
+  `,
+    'memory-attachments': `
+    import { createHash } from 'node:crypto';
+    import { Readable } from 'node:stream';
+    import { buffer } from 'node:stream/consumers';
+    import type { Plugin } from '@catyugu/mini-harness/cordis';
+    import type { Attachments } from '@catyugu/mini-harness/attachments';
+    export default { provide: ['harnessAttachments'], apply(ctx) {
+      const objects = new Map<string, Buffer>();
+      const store: Attachments = {
+        async save(input,size,signal) {
+          const bytes=await buffer(Readable.from(input,{signal})); if(bytes.length!==size)throw Error('Incorrect length');
+          const id=createHash('sha256').update(bytes).digest('hex'); objects.set(id,bytes);
+          return {id,size,imageType:undefined};
+        },
+        stat(id){const bytes=objects.get(id);return bytes && {size:bytes.length};},
+        open(id){const bytes=objects.get(id);return bytes && {size:bytes.length,body:Readable.from([bytes])};},
+      };
+      ctx.provide('harnessAttachments',store);
+    }} satisfies Plugin.Object;
+  `,
+    'memory-sessions': (await readFile('test/support/session-persistence.ts', 'utf8')).replaceAll(
+      '@mini-harness/',
+      name + '/',
+    ),
+  };
+  const hostModules = [...Object.keys(providers), ...targets];
   await mkdir(providerDirectory);
   await mkdir(consumerDirectory);
   const sharedPackage = {
@@ -192,8 +258,9 @@ async function checkExamples(installation: InstalledPackage) {
   await writeFile(
     join(providerDirectory, 'library.ts'),
     `
-    import type {} from '@catyugu/mini-harness/cordis';
+    import type { Context } from '@catyugu/mini-harness/cordis';
     import './shared.css';
+    export function provideShared(ctx: Context) { ctx.provide('sharedFixture', shared); }
     export const shared = { value: 0 };
     declare module '@catyugu/mini-harness/cordis' {
       interface Context { sharedFixture: typeof shared }
@@ -204,23 +271,21 @@ async function checkExamples(installation: InstalledPackage) {
   await writeFile(
     join(providerDirectory, 'web.ts'),
     `
-    import type { Context } from '@catyugu/mini-harness/cordis';
-    import { shared } from './library.ts';
+    export {provideShared as apply} from './library.ts';
     export const provide = ['sharedFixture'];
-    export function apply(ctx: Context) { ctx.provide('sharedFixture', shared); }
   `,
   );
-  const strict = ['--strict', '--target', 'ES2022', '--module', 'NodeNext', '--allowImportingTsExtensions'];
-  await execFile(
-    process.execPath,
-    [tsc, ...strict, '--declaration', '--emitDeclarationOnly', '--outDir', 'types', 'library.ts', 'web.ts'],
-    { cwd: providerDirectory },
+  await compileFixture(
+    providerDirectory,
+    ['library.ts', 'web.ts'],
+    ['--allowImportingTsExtensions', '--declaration', '--emitDeclarationOnly', '--outDir', 'types'],
   );
   await bundleClient(providerDirectory, { library: './library.ts', browser: './web.ts' });
-  const firstBuild = await readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8');
+  const browserManifest = () => readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8');
+  const firstBuild = await browserManifest();
   await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
   await bundleClient(providerDirectory, { library: './library.ts', browser: './web.ts' });
-  assert.notEqual(await readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8'), firstBuild);
+  assert.notEqual(await browserManifest(), firstBuild);
   await rename(join(providerDirectory, 'dist/browser'), join(providerDirectory, 'published-assets'));
   await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
   await writeFile(
@@ -242,38 +307,6 @@ async function checkExamples(installation: InstalledPackage) {
       files: ['declarations/', 'published-assets/', ...hostModules.map((key) => key + '.js')],
     }),
   );
-  await writeFile(
-    join(providerDirectory, 'files.ts'),
-    `
-    import type { Context } from '@catyugu/mini-harness/cordis';
-    import type { RoutePort } from '@catyugu/mini-harness/transport';
-    import type { WorkspacePort } from '@catyugu/mini-harness/workspaces';
-    import { filesRemote, type FilesPort } from '@catyugu/mini-harness/files';
-    export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
-    export function apply(ctx: Context) {
-      const routes: RoutePort = ctx.harnessRoutes;
-      const workspaces: WorkspacePort = ctx.harnessWorkspaces;
-      const files: FilesPort = ctx.harnessFiles;
-      routes.expose(filesRemote, {
-        tree: async ({ id, sessionId, path = '.' }, { signal }) =>
-          files.tree(await workspaces.files(id, sessionId ?? null, signal), path),
-        search: async ({ id, sessionId, q = '' }, { signal }) =>
-          files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal),
-      });
-    }
-    `,
-  );
-  await writeFile(
-    join(providerDirectory, 'projection.ts'),
-    `
-    import type { Plugin } from '@catyugu/mini-harness/cordis';
-    import type { ProjectedMessage } from '@catyugu/mini-harness/run-hooks';
-    const note: ProjectedMessage = {message:{role:'user',timestamp:0,content:[{type:'text',text:'Synthetic context'}]}};
-    export default {apply(ctx) {
-      ctx.on('runs/project-messages', entries => [...entries,note]);
-    }} satisfies Plugin.Object;
-    `,
-  );
   for (const target of targets)
     await writeFile(
       join(providerDirectory, target + '.js'),
@@ -283,37 +316,23 @@ async function checkExamples(installation: InstalledPackage) {
       export default {Config:defineConfig(Type.Object({label:Type.String({default:'initial','x-public':true,'x-editable':true})},{'x-config-target':'${target}'})),apply(){}};
     `,
     );
-  // Compile the existing replacement fixture in the installed project, against public declarations only.
+  for (const [id, source] of Object.entries(providers)) {
+    const entry = id + '.ts';
+    await writeFile(join(providerDirectory, entry), source);
+    await compileFixture(providerDirectory, [entry]);
+  }
   await writeFile(
-    join(providerDirectory, 'memory-sessions.ts'),
-    (await readFile('test/support/session-persistence.ts', 'utf8')).replaceAll('@mini-harness/', name + '/'),
-  );
-  await writeFile(
-    join(providerDirectory, 'memory-attachments.ts'),
+    join(providerDirectory, 'unowned.ts'),
     `
-    import { createHash } from 'node:crypto';
-    import { Readable } from 'node:stream';
-    import { buffer } from 'node:stream/consumers';
-    import type { Plugin } from '@catyugu/mini-harness/cordis';
-    import type { Attachments } from '@catyugu/mini-harness/attachments';
-    export default { provide: ['harnessAttachments'], apply(ctx) {
-      const objects = new Map<string, Buffer>();
-      const store: Attachments = {
-        async save(input,size,signal) {
-          const bytes=await buffer(Readable.from(input,{signal})); if(bytes.length!==size)throw Error('Incorrect length');
-          const id=createHash('sha256').update(bytes).digest('hex'); objects.set(id,bytes);
-          return {id,size,imageType:undefined};
-        },
-        stat(id){const bytes=objects.get(id);return bytes && {size:bytes.length};},
-        open(id){const bytes=objects.get(id);return bytes && {size:bytes.length,body:Readable.from([bytes])};},
-      };
-      ctx.provide('harnessAttachments',store);
-    }} satisfies Plugin.Object;
+    import type { Context } from '@catyugu/mini-harness/cordis';
+    declare const ctx: Context;
+    ctx.harnessSkills.list('.');
   `,
   );
-  await execFile(process.execPath, [tsc, ...strict.slice(0, -1), ...typedModules.map((key) => key + '.ts')], {
-    cwd: providerDirectory,
-  });
+  await assert.rejects(
+    compileFixture(providerDirectory, ['unowned.ts'], ['--noEmit']),
+    (error: { stdout?: string }) => !!error.stdout?.includes("Property 'harnessSkills' does not exist"),
+  );
   const providerPack = await packInto(providerDirectory, work);
   await installDependencies(
     installed,
@@ -338,7 +357,7 @@ async function checkExamples(installation: InstalledPackage) {
     join(consumerDirectory, 'web.tsx'),
     `
     import type { Context } from '@catyugu/mini-harness/cordis';
-    import type {} from '@catyugu/mini-harness/ui-layout';
+    import { SIDEBAR_FOOTER } from '@catyugu/mini-harness/ui-layout';
     import { useState } from 'react';
     import { shared } from '${sharedSpecifier}';
     import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
@@ -375,8 +394,8 @@ async function checkExamples(installation: InstalledPackage) {
           const Accessory=useFactorySlot('accessory',({label})=><small>Default {label}</small>);
           return <Accessory label={label}/>;
         });
-      slots.inject('sidebar.footer', () => slots.register(
-        { name: 'sidebar.footer', id: 'shared-fixture' },
+      slots.inject(SIDEBAR_FOOTER, () => slots.register(
+        { name: SIDEBAR_FOOTER, id: 'shared-fixture' },
         function SharedFixture({renderFactorySlot}) {
           const [value, setValue] = useState(shared.value);
           return <>{renderFactorySlot('example.readout',{label:'one'})}{renderFactorySlot('example.readout',{label:'two'},{slots:{accessory:({label})=><small>Local {label}</small>}})}<button className="shared-fixture" onClick={() => setValue(++shared.value)}>Shared fixture {value}</button></>;
@@ -385,15 +404,16 @@ async function checkExamples(installation: InstalledPackage) {
     }
   `,
   );
-  await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
-    cwd: consumerDirectory,
-  });
+  await compileFixture(
+    consumerDirectory,
+    ['web.tsx'],
+    ['--noEmit', '--jsx', 'react-jsx', '--customConditions', 'browser'],
+  );
   await bundleClient(consumerDirectory, { browser: './web.tsx' });
   const consumerPack = await packInto(consumerDirectory, work);
   const plugins = [notesPack, greetingPack, modelPack, workbenchPack, providerPack, consumerPack];
-  const fixturePatches = parse(
-    await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
-  );
+  const profileFile = fixtureProfileFile(paths.home);
+  const fixturePatches = parse(await readFile(profileFile, 'utf8'));
   const webManifest = join(paths.home, 'profiles', 'web', 'package.json');
   const web = await readJsonFile(webManifest);
   web.miniHarness.inspect = { profiles: ['headless'] };
@@ -463,6 +483,7 @@ async function checkExamples(installation: InstalledPackage) {
   const { runTool }: typeof import('@mini-harness/tool-invocation') = await import(
     pathToFileURL(require.resolve(name + '/tool-invocation')).href
   );
+  await cli('headless', 'plugin', 'add', join(work, providerPack.filename), '--no-audit', '--no-fund');
   const headless = join(ensureProfile('headless', paths), 'package.json');
   const config = await readJsonFile(headless);
   config.miniHarness.inspect = { profiles: ['web'] };
@@ -473,6 +494,18 @@ async function checkExamples(installation: InstalledPackage) {
     const app = await bootProfile(profile, paths, { interactive: false, shutdown() {} });
     try {
       const { ctx } = app;
+      if (profile === 'headless') {
+        assert.equal(ctx.get('harnessRoutes'), undefined);
+        const baseline = await ctx.harnessSkills.list(paths.cwd);
+        await ctx.harnessProfile.update([
+          { id: 'skills', disabled: true },
+          { insert: [{ id: 'external-skills', name: providerName + '/skills' }] },
+        ]);
+        assert.equal((await ctx.harnessSkills.list(paths.cwd))[0]?.name, 'external-skill');
+        await ctx.harnessProfile.remove(['external-skills']);
+        await ctx.harnessProfile.update([{ id: 'skills', disabled: false }]);
+        assert.deepEqual(await ctx.harnessSkills.list(paths.cwd), baseline);
+      }
       const { id } = await ctx.harnessSessions.create();
       const caller = await ctx.harnessProfileScopes.resolve(`session:${id}`);
       const tool = caller
@@ -534,7 +567,6 @@ async function checkExamples(installation: InstalledPackage) {
     }
   }
   assert.equal(await inspect('headless'), await inspect('web'));
-  const profileFile = join(profileDirectory, 'cordis.patch.yml');
   await writeFile(
     profileFile,
     stringify([
@@ -560,6 +592,7 @@ async function checkExamples(installation: InstalledPackage) {
           ...targets.map((key) => ({ id: 'scope-' + key, name: providerName + '/' + key })),
           { id: 'context-fixture', name: providerName + '/projection', disabled: true },
           { id: 'alternate-files', name: providerName + '/files', disabled: true },
+          { id: 'external-skills', name: providerName + '/skills', disabled: true },
           { id: 'shared-provider', name: providerName + '/frontend/browser', runtime: 'browser' },
           { id: 'shared-consumer', name: consumerName + '/frontend/browser', runtime: 'browser' },
         ],
@@ -583,34 +616,20 @@ async function checkExamples(installation: InstalledPackage) {
     for (const target of targets) {
       const path = '/api/settings/plugins/scope-' + target;
       const { version } = await (await get(path + '?target=' + target)).json();
-      const other = target === 'home' ? 'profile' : 'home';
-      assert.equal(
-        (await write(path, 'PUT', { target: other, version, config: { label: 'rejected' } })).status,
-        400,
-      );
-      assert.equal(
-        (await write(path, 'PUT', { target, version, config: { label: 'accepted' } })).status,
-        200,
-      );
+      const save = (target: string, label: string) =>
+        write(path, 'PUT', { target, version, config: { label } });
+      assert.equal((await save(target === 'home' ? 'profile' : 'home', 'rejected')).status, 400);
+      assert.equal((await save(target, 'accepted')).status, 200);
       assert.equal((await (await get(path + '?target=' + target)).json()).config.label, 'accepted');
     }
     const current = await (await get('/api/settings/plugins/journal?target=profile')).json();
     assert.deepEqual(current.config, { label: 'Task progress', author: 'Alice' });
     assert.deepEqual(current.override, {});
-    for (const field of ['author', 'credentialKey']) {
-      const denied = await write('/api/settings/plugins/journal', 'PUT', {
-        target: 'profile',
-        version: current.version,
-        config: { [field]: 'unexpected' },
-      });
-      assert.equal(denied.status, 400);
-    }
-    const label = await write('/api/settings/plugins/journal', 'PUT', {
-      target: 'profile',
-      version: current.version,
-      config: { label: 'Progress update' },
-    });
-    assert.equal(label.status, 200);
+    const updateJournal = (config: Record<string, string>) =>
+      write('/api/settings/plugins/journal', 'PUT', { target: 'profile', version: current.version, config });
+    for (const field of ['author', 'credentialKey'])
+      assert.equal((await updateJournal({ [field]: 'unexpected' })).status, 400);
+    assert.equal((await updateJournal({ label: 'Progress update' })).status, 200);
     const secret = 'installed-fixture-token';
     const credential = await write('/api/extensions/task-notes/credential', 'PUT', { token: secret });
     assert.equal(credential.status, 200);
@@ -620,9 +639,7 @@ async function checkExamples(installation: InstalledPackage) {
       ready: true,
       credential: true,
     });
-    const bootstrap: import('@mini-harness/browser-profile/shared').BrowserBootstrap = await (
-      await get('/api/bootstrap')
-    ).json();
+    const bootstrap: BrowserBootstrap = await (await get('/api/bootstrap')).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
     assert.equal(bootstrap.errors, undefined);
     const notes = bootstrap.ui.find(({ id }) => id === 'journal');
@@ -727,27 +744,20 @@ async function checkExamples(installation: InstalledPackage) {
       await expect(sharedButton).toHaveCSS('color', 'rgb(1, 2, 3)');
       await sharedButton.click();
       await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
-      const sharedStyles = await page
-        .locator('link[data-shell-style]')
-        .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
-      await configure([{ id: 'shared-provider', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'shared-provider', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
-      assert.deepEqual(
-        await page
+      const styles = () =>
+        page
           .locator('link[data-shell-style]')
-          .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href)),
-        sharedStyles,
-      );
-      await configure([{ id: 'greeting-route', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'greeting-route', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
-      await configure([{ id: 'shared-consumer', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'shared-consumer', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
+          .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+      const sharedStyles = await styles();
+      const sharedOne = page.getByRole('button', { name: 'Shared fixture 1' });
+      const toggle = (id: string, disabled: boolean) => configure([{ id, disabled }]);
+      for (const id of ['shared-provider', 'greeting-route', 'shared-consumer']) {
+        await toggle(id, true);
+        await expect(sharedOne).toHaveCount(0);
+        await toggle(id, false);
+        await expect(sharedOne).toBeVisible({ timeout: 15000 });
+        if (id === 'shared-provider') assert.deepEqual(await styles(), sharedStyles);
+      }
       const replacement = page.getByRole('textbox', { name: 'Replacement message' });
       await expect(replacement).toBeVisible({ timeout: 15000 });
       const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
@@ -789,21 +799,41 @@ async function checkExamples(installation: InstalledPackage) {
       await expect(nativeComposer).toHaveText('Keep this draft on unmount');
       await expect(attachment).toBeVisible();
       await attachment.click();
+      await configure([
+        { id: 'skills', disabled: true },
+        { id: 'external-skills', disabled: false },
+      ]);
+      const [workspace] = await (await get('/api/workspaces')).json();
+      const listSkills = async () =>
+        (await (await get('/api/workspaces/' + workspace.id + '/skills')).json()).map(
+          (s: { name: string }) => s.name,
+        );
+      assert.deepEqual(await listSkills(), ['external-skill']);
+      await nativeComposer.fill('/');
+      await page.getByRole('button', { name: 'Choose skill', exact: true }).click();
+      await expect(page.getByRole('option', { name: /Installed Skills provider/ })).toBeVisible();
       await nativeComposer.fill('');
+      await configure([
+        { id: 'external-skills', disabled: true },
+        { id: 'skills', disabled: false },
+      ]);
+      assert.ok(!(await listSkills()).includes('external-skill'));
       await expect(panelStyle).toHaveCount(0);
       assert.equal((await get(panel.browser)).status, 404);
       await configure([{ id: 'browser-panel', disabled: false }]);
       await expect(replacement).toBeVisible({ timeout: 15000 });
       await expect(panelStyle).toHaveCount(1);
       assert.equal((await get(panel.browser)).status, 200);
-      await configure([{ id: 'files-web', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'alternate-files', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
-      await configure([{ id: 'alternate-files', disabled: true }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
-      await configure([{ id: 'files-web', disabled: false }]);
-      await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
+      for (const [id, disabled] of [
+        ['files-web', true],
+        ['alternate-files', false],
+        ['alternate-files', true],
+        ['files-web', false],
+      ] as const) {
+        await toggle(id, disabled);
+        if (disabled) await expect(sharedOne).toHaveCount(0);
+        else await expect(sharedOne).toBeVisible();
+      }
       // Acquire the replacement root before unloading the current layout: module activation is async.
       await configure([{ id: 'workbench', disabled: false }]);
       await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
@@ -870,37 +900,45 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
       }
       const root = await lookup('');
       assert.ok(root.includes('@catyugu/mini-harness@' + process.argv[2]));
-      assert.ok((await lookup('zh/README')).includes('zh/guides'));
-      assert.ok((await lookup('en/SECURITY')).includes('en/packages/skills'));
-      assert.ok((await lookup('zh/cookbook/adding-a-tool')).includes('zh/examples/greeting-service'));
-      assert.ok((await lookup('en/examples/greeting-service')).includes('src/tool.ts'));
+      const cookbook = [
+        'creating-a-plugin', 'adding-a-tool', 'adding-a-settings-page',
+        'adding-a-ui-component', 'adding-a-model-provider', 'replacing-a-provider',
+      ];
+      const contracts = [
+        ['zh/README', 'zh/guides'],
+        ['en/SECURITY', 'en/packages/skills'],
+        ['zh/cookbook/adding-a-tool', 'zh/examples/greeting-service'],
+        ['en/examples/greeting-service', 'src/tool.ts'],
+        ['en/examples/greeting-service/src/tool.ts', 'scoped_greeting'],
+        ['zh/services/harnessTools', 'zh/modules/tools/ToolPort'],
+        ['zh/modules/tools', '@catyugu/mini-harness/tools'],
+        ['zh/modules/tools/ToolPort', 'register(tool:', 'requests cancellation'],
+        ['en/events', 'en/events/harness/ready'],
+        ['en/events/harness/ready', 'types → default'],
+        ['en/slots', 'en/slots/sidebar.actions'],
+        ['en/slots/sidebar.actions', 'types → browser'],
+        ['en/slots/app.root', 'app.root'],
+        ['en/factories/files.tree', 'occurrence', 'accessory', 'DirectoryProps'],
+        ['en/modules/settings/client', 'en/slots/settings.plugin'],
+        ['en/slots/settings.plugin', 'Browser slot'],
+        ['en/modules/ui-layout', 'types → browser'],
+        ['en/modules/profile/bootProfile', 'function bootProfile('],
+        ['en/modules/documentation', 'Plugin activation entry'],
+      ];
       for (const lang of ['en', 'zh']) {
-        for (const key of ['creating-a-plugin','adding-a-tool','adding-a-settings-page','adding-a-ui-component','adding-a-model-provider','replacing-a-provider'])
-          assert.ok(root.includes(lang + '/cookbook/' + key), key);
-        assert.ok((await lookup(lang + '/cookbook/adding-a-model-provider')).includes(lang + '/modules/llm/ModelSource'));
-        const guide = await lookup(lang + '/cookbook/adding-a-settings-page');
-        for (const path of ['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/plugin-config/defineConfig'])
-          assert.ok(guide.includes(lang + '/' + path), path);
+        for (const key of cookbook) assert.ok(root.includes(lang + '/cookbook/' + key), key);
+        contracts.push(
+          [lang + '/cookbook/adding-a-model-provider', lang + '/modules/llm/ModelSource'],
+          [lang + '/cookbook/adding-a-settings-page',
+            ...['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/plugin-config/defineConfig'].map(path => lang + '/' + path)],
+        );
         assert.match(await lookup(lang + '/modules/plugin-config/defineConfig'), /x-public.*x-editable/);
       }
-      assert.ok((await lookup('en/examples/greeting-service/src/tool.ts')).includes('scoped_greeting'));
-      assert.ok((await lookup('zh/services/harnessTools')).includes('zh/modules/tools/ToolPort'));
-      assert.ok((await lookup('zh/modules/tools')).includes('@catyugu/mini-harness/tools'));
-      const port = await lookup('zh/modules/tools/ToolPort');
-      assert.ok(port.includes('register(tool:') && port.includes('requests cancellation'));
-      assert.ok((await lookup('en/events')).includes('en/events/harness/ready'));
-      assert.ok((await lookup('en/events/harness/ready')).includes('types → default'));
-      assert.ok((await lookup('en/slots')).includes('en/slots/sidebar.actions'));
-      assert.ok((await lookup('en/slots/sidebar.actions')).includes('types → browser'));
-      assert.ok((await lookup('en/slots/app.root')).includes('app.root'));
-      const factory = await lookup('en/factories/files.tree');
-      assert.ok(factory.includes('occurrence') && factory.includes('accessory') && factory.includes('DirectoryProps'));
-      assert.ok(!(await lookup('en/slots')).includes('slots/accessory'));
-      assert.ok((await lookup('en/modules/settings/client')).includes('en/slots/settings.plugin'));
-      assert.ok((await lookup('en/slots/settings.plugin')).includes('Browser slot'));
-      assert.ok((await lookup('en/modules/ui-layout')).includes('types → browser'));
-      assert.ok((await lookup('en/modules/profile/bootProfile')).includes('function bootProfile('));
-      assert.ok((await lookup('en/modules/documentation')).includes('Plugin activation entry'));
+      for (const [path, ...links] of contracts) {
+        const text = await lookup(path);
+        for (const link of links) assert.ok(text.includes(link), path + ' lacks ' + link);
+        if (path === 'en/slots') assert.ok(!text.includes('slots/accessory'));
+      }
       process.stdout.write(JSON.stringify(responses));
     } finally {
       await loader.close();
@@ -930,6 +968,8 @@ async function checkPackage() {
   let fixtureRoot: string | undefined;
   try {
     const { name, filename, files: normalFiles } = await packInto(resolve('dist'), work);
+    const manifestEntries = (await readJsonFile(resolve('dist/package.json'))).exports;
+    const inventory = new Set(normalFiles.map(({ path }) => path));
     for (const path of [
       'README.md',
       'SECURITY.md',
@@ -944,30 +984,19 @@ async function checkPackage() {
       'browser/manifest.json',
       'packages/app/web-app/public/index.html',
       'packages/app/web-app/public/manifest.webmanifest',
-      'browser-licenses/react.LICENSE',
-      'browser-licenses/react-dom.LICENSE',
-      'browser-licenses/scheduler.LICENSE',
-      'packages/system/native-process/src/windows-runner.js',
-      'packages/system/native-process/THIRD_PARTY_NOTICES.md',
-      'vendor/cordis/LICENSE',
-      'vendor/cordis-loader/LICENSE',
-      'vendor/cordis-include/LICENSE',
-      'vendor/cosmokit/LICENSE',
-      'vendor/cordis/src/index.js',
-      'vendor/cordis-loader/src/index.js',
-      'vendor/cordis-include/src/index.js',
-      'vendor/cosmokit/src/index.js',
+      ...['react', 'react-dom', 'scheduler', 'katex', 'marked'].map(
+        (pkg) => 'browser-licenses/' + pkg + '.LICENSE',
+      ),
+      'browser-licenses/KaTeX-fonts.OFL',
+      'packages/process/native-process/src/windows-runner.js',
+      'packages/process/native-process/THIRD_PARTY_NOTICES.md',
+      ...['cordis', 'cordis-loader', 'cordis-include', 'cosmokit'].flatMap((pkg) => {
+        const entry: string = manifestEntries['./' + pkg].default;
+        assert.ok(entry.startsWith(`./vendor/${pkg}/src/`), entry);
+        return [`vendor/${pkg}/LICENSE`, entry.slice(2)];
+      }),
     ])
-      assert.ok(
-        normalFiles.some((file) => file.path === path),
-        'Missing vendored framework file: ' + path,
-      );
-    for (const asset of ['katex.LICENSE', 'marked.LICENSE', 'KaTeX-fonts.OFL']) {
-      assert.ok(
-        normalFiles.some((file) => file.path === 'browser-licenses/' + asset),
-        asset,
-      );
-    }
+      assert.ok(inventory.has(path), 'Missing packaged file: ' + path);
     assert.ok(
       normalFiles.every(({ path }) => !/\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
       'KaTeX ships the supported WOFF2 fonts',
@@ -987,7 +1016,6 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const manifestEntries = (await readJsonFile(resolve('dist/package.json'))).exports;
     const entryCounts: Record<string, number> = {};
     for (const [key, entry] of Object.entries<string | Record<string, string>>(manifestEntries)) {
       const kind = key.includes('*')
@@ -996,9 +1024,10 @@ async function checkPackage() {
           ? 'resource'
           : Object.keys(entry).join('/');
       entryCounts[kind] = (entryCounts[kind] ?? 0) + 1;
+      if (typeof entry !== 'string')
+        for (const file of Object.values(entry)) assert.ok(inventory.has(file.slice(2)), key);
     }
     console.log('Published exports:', JSON.stringify(entryCounts));
-    const inventory = new Set(normalFiles.map(({ path }) => path));
     assert.ok(inventory.has('docs/reference/index.json'));
     assert.ok(normalFiles.every(({ path }) => !path.endsWith('.i18n.yaml')));
     const { modules, documents } = await readJsonFile('dist/docs/reference/index.json');
@@ -1006,9 +1035,6 @@ async function checkPackage() {
       Object.keys(modules),
       Object.keys(manifestEntries).map((entry) => entry.slice(2)),
     );
-    for (const [key, entry] of Object.entries<string | { types: string }>(manifestEntries)) {
-      if (typeof entry !== 'string') assert.ok(inventory.has(entry.types.slice(2)), key);
-    }
     for (const path of Object.keys(documents)) assert.ok(inventory.has(path), 'Unpublished: ' + path);
     for (const path of inventory) {
       if (!path.endsWith('.md') || path.startsWith('vendor/') || path.endsWith('THIRD_PARTY_NOTICES.md'))
@@ -1053,14 +1079,12 @@ async function checkPackage() {
       types: 'declarations',
       browser: 'web-resources',
     };
-    function relocate(path: string) {
-      for (const [from, to] of Object.entries(roots)) {
-        const prefix = path.startsWith('./') ? './' : path.startsWith('!') ? '!' : '';
-        if (path.slice(prefix.length).startsWith(from + '/'))
-          return prefix + to + path.slice(prefix.length + from.length);
-      }
-      return path;
-    }
+    const relocate = (path: string) =>
+      path.replace(
+        /^(\.\/|!)?(packages|vendor|types|browser)(?=\/)/,
+        (_, prefix: string | undefined, root: keyof typeof roots) => (prefix ?? '') + roots[root],
+      );
+
     for (const [from, to] of Object.entries(roots)) await rename(join(relocated, from), join(relocated, to));
     const relocatedManifestPath = join(relocated, 'package.json');
     const relocatedManifest = await readJsonFile(relocatedManifestPath);
@@ -1156,19 +1180,22 @@ async function checkPackage() {
     for (const { path } of files.filter(({ path }) => /\.(?:js|d\.ts)$/.test(path))) {
       const emitted = await readFile(join(published, path), 'utf8');
       const source = ts.createSourceFile(path, emitted, ts.ScriptTarget.Latest, true);
-      for (const literal of moduleReferences(source))
+      const references = path.startsWith(roots.types + '/packages/')
+        ? firstPartyReferences(source)
+        : moduleReferences(source);
+      for (const literal of references)
         assert.ok(
           !literal.text.startsWith('@mini-harness/'),
           path + ' depends on a private workspace: ' + literal.text,
         );
     }
-    await writeFile(
-      join(installed, 'plugin-types.mts'),
-      `
+    for (const [file, source] of Object.entries({
+      'settings-slot.mts': `import { settingsSection } from '${name}/settings/client'; export default { name: settingsSection, id: 'example' };`,
+      'plugin-types.mts': `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
-      import type {} from '@catyugu/mini-harness/ui-layout';
+      import { DEFAULT_PAGE_KEY } from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {
         interface Context { example: { greet(name: string): string } }
@@ -1189,8 +1216,7 @@ async function checkPackage() {
       ctx.undeclared;
 
       ctx.miniSlots.inject('main', () => ctx.miniSlots.register({
-        name: 'main',
-        key: 'example',
+        name: 'main', key: DEFAULT_PAGE_KEY,
         children: { 'example.panel': { kind: 'single', scope: 'root' } },
       }, function ExamplePage({ renderSlot }) {
         return renderSlot('example.panel', {});
@@ -1200,13 +1226,10 @@ async function checkPackage() {
       // @ts-expect-error The contribution must be a React component.
       ctx.miniSlots.register({ name: 'sidebar.primary', id: 'example' }, 'example');
     `,
-    );
-    const tsc = resolve('node_modules/typescript/bin/tsc');
-    await execFile(
-      process.execPath,
-      [tsc, '--strict', '--noEmitOnError', '--target', 'ES2022', '--module', 'NodeNext', 'plugin-types.mts'],
-      { cwd: installed },
-    );
+    })) {
+      await writeFile(join(installed, file), source);
+      await compileFixture(installed, [file], ['--noEmit', '--customConditions', 'browser']);
+    }
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     const freshHome = join(work, 'uninitialized-home');

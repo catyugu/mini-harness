@@ -1,6 +1,6 @@
-import type {} from '@mini-harness/workspaces/client';
-import type {} from '@mini-harness/client-sessions/client';
-import type {} from '@mini-harness/session-selection/client';
+import type { WorkspacesData } from '@mini-harness/workspaces/client';
+import type { ClientSessions } from '@mini-harness/client-sessions/client';
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { hasPluginTask } from '@mini-harness/conversation-stream';
 import { Service, type Context } from '@mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm';
@@ -53,9 +53,15 @@ function inputError(key: keyof typeof errors) {
   return Object.assign(new Error(errors[key].en), errors[key]);
 }
 
-function createComposerModel(ctx: Context): ComposerModel {
+function createComposerModel(
+  ctx: Pick<Context, 'fiber' | 'bail' | 'parallel' | 'logger' | 'emit' | 'on' | 'effect'> & {
+    miniSelection: SelectionPort;
+    miniSessions: ClientSessions;
+    miniWorkspaces: Pick<WorkspacesData, 'find' | 'subscribe'>;
+  },
+): ComposerModel {
+  const { miniSelection: selection, miniSessions: sessions, miniWorkspaces: workspaces } = ctx;
   const signal = ctx.fiber.signal;
-  const { miniSelection: selection, miniSessions: sessions } = ctx;
   const selected = selection.current;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
@@ -111,13 +117,13 @@ function createComposerModel(ctx: Context): ComposerModel {
     delete current.submissionError;
     if (current === draft()) change(focus);
   }
-  ctx.on('selection/changed', () => change());
+  ctx.effect(() => selection.subscribe(() => change()));
   function finish(current: Draft) {
     ctx.emit('composer/closed', current.draftId);
   }
   function prune() {
     for (const [id, owner] of drafts) {
-      if (id.startsWith('workspace:') ? ctx.miniWorkspaces.find(id.slice(10)) : sessions.find(id)) continue;
+      if (id.startsWith('workspace:') ? workspaces.find(id.slice(10)) : sessions.find(id)) continue;
       if (owner.submitting) continue;
       finish(owner.input);
       if (owner.edit) finish(owner.edit);
@@ -125,7 +131,7 @@ function createComposerModel(ctx: Context): ComposerModel {
     }
   }
   ctx.effect(() => sessions.subscribe(prune));
-  ctx.effect(() => ctx.miniWorkspaces.subscribe(prune));
+  ctx.effect(() => workspaces.subscribe(prune));
   function discard() {
     if (entry().submitting) return;
     pendingEdit?.abort();
@@ -140,13 +146,6 @@ function createComposerModel(ctx: Context): ComposerModel {
     description: { en: 'Discard this draft', zh: '丢弃当前草稿' },
     run: discard,
   });
-  function clearAccepted(owner: Drafts, current: Draft, submitted: Readonly<DraftContent>) {
-    finish(current);
-    if (owner.edit === current) delete owner.edit;
-    else if (owner.input === current)
-      owner.input = blank(current.content === submitted ? {} : current.content);
-    if (entry() === owner) change();
-  }
   async function submit(input: DraftSubmission, source: ComposerDraft, visit: AbortSignal) {
     const { sessionId: id, workspaceId: workspace, revision } = source;
     if (id) return sessions.submit(id, input, revision);
@@ -160,25 +159,14 @@ function createComposerModel(ctx: Context): ComposerModel {
     else if (key() === origin) change();
   }
 
-  async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
-    const submitted = current.content;
-    delete current.submissionError;
-    owner.submitting = true;
-    change();
-    try {
-      await work();
-    } catch (error) {
-      if (submitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
-        current.submissionError =
-          error instanceof RemoteError && error.code === 'submission_changed'
-            ? inputError('submissionChanged')
-            : error;
-    } finally {
-      delete owner.submitting;
-      if (entry() === owner) change();
-    }
+  function contribute<T>(entries: Map<string, T>, key: string, value: T) {
+    entries.set(key, value);
+    ctx.emit('composer/completions-changed');
+    return () => {
+      entries.delete(key);
+      ctx.emit('composer/completions-changed');
+    };
   }
-
   const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
   function exactCommand() {
     const name = /^\/([\w:-]+)$/.exec(draft().content.text.trim())?.[1];
@@ -237,7 +225,11 @@ function createComposerModel(ctx: Context): ComposerModel {
     pendingEdit?.abort();
     const visit = selection.current.signal;
     const { draftId, text } = source;
-    await withSubmission(owner, current, async () => {
+    const admitted = current.content;
+    delete current.submissionError;
+    owner.submitting = true;
+    change();
+    try {
       const references = new Map<string, string>();
       await ctx.parallel('composer/submit', draftId, references);
       if (current.required?.some((key) => !references.has(key))) throw inputError('unavailablePart');
@@ -251,8 +243,21 @@ function createComposerModel(ctx: Context): ComposerModel {
         source,
         visit,
       );
-      clearAccepted(owner, current, submitted);
-    });
+      finish(current);
+      if (owner.edit === current) delete owner.edit;
+      else if (owner.input === current)
+        owner.input = blank(current.content === submitted ? {} : current.content);
+      if (entry() === owner) change();
+    } catch (error) {
+      if (admitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
+        current.submissionError =
+          error instanceof RemoteError && error.code === 'submission_changed'
+            ? inputError('submissionChanged')
+            : error;
+    } finally {
+      delete owner.submitting;
+      if (entry() === owner) change();
+    }
   }
 
   return {
@@ -297,7 +302,7 @@ function createComposerModel(ctx: Context): ComposerModel {
       pendingEdit?.abort();
       const controller = new AbortController();
       pendingEdit = controller;
-      const request = AbortSignal.any([signal, caller, ctx.miniSelection.current.signal, controller.signal]);
+      const request = AbortSignal.any([signal, caller, selected.signal, controller.signal]);
       const next = blank({
         text: message.text,
         revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId }),
@@ -336,24 +341,14 @@ function createComposerModel(ctx: Context): ComposerModel {
         const { name } = command;
         if (!/^[a-z0-9][\w:-]*$/i.test(name) || commands.has(name))
           throw new Error('Invalid or duplicate slash command: ' + name);
-        commands.set(name, command);
-        ctx.emit('composer/completions-changed');
-        return () => {
-          commands.delete(name);
-          ctx.emit('composer/completions-changed');
-        };
+        return contribute(commands, name, command);
       });
     },
     completion(trigger, complete) {
       return Service.caller(this).effect(() => {
         if (!/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
           throw new Error('Invalid or duplicate completion trigger: ' + trigger);
-        completions.set(trigger, complete);
-        ctx.emit('composer/completions-changed');
-        return () => {
-          completions.delete(trigger);
-          ctx.emit('composer/completions-changed');
-        };
+        return contribute(completions, trigger, complete);
       });
     },
     send,

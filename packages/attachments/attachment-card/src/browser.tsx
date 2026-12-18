@@ -1,10 +1,10 @@
 import { imageMimeType } from '@mini-harness/image-format';
 import css from './style.module.css';
-import { useState, useEffect } from 'react';
-import { api } from '@mini-harness/transport/client';
-import type { FilePreviewPort, PreviewResource } from '@mini-harness/file-preview/client';
-import type { Translate } from '@mini-harness/ui-slots';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import type { Context } from '@mini-harness/cordis';
+import { api } from '@mini-harness/transport/client';
+import type { PreviewResource } from '@mini-harness/file-preview/client';
+import type { Translate } from '@mini-harness/ui-slots';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
@@ -69,11 +69,18 @@ function Thumbnail({
   );
 }
 
-export function bindAttachmentCard(
+export function useAttachmentCards(
+  ctx: Pick<Context, 'get' | 'on'>,
   t: Translate<keyof typeof cardLabels.en>,
-  preview: FilePreviewPort | undefined,
   workspace: string | undefined,
 ) {
+  const preview = useSyncExternalStore(
+    (notify) =>
+      ctx.on('internal/service', (name) => {
+        if (name === 'miniFilePreview') notify();
+      }),
+    () => ctx.get('miniFilePreview'),
+  );
   return (file: AttachmentCardFile, signal: AbortSignal, key?: string) => {
     const image = imageMimeType.test(file.mimeType);
     const className = image ? css['message-image-card']! : css['file-card']!;
@@ -100,16 +107,6 @@ export function bindAttachmentCard(
         )}
       </Element>
     );
-  };
-}
-
-export function previewSource(ctx: Context) {
-  return {
-    getSnapshot: () => ctx.get('miniFilePreview'),
-    subscribe: (listener: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFilePreview') listener();
-      }),
   };
 }
 

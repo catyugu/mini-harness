@@ -6,7 +6,7 @@
 
 ## 投影失效通知
 
-通过 `miniProjections` 注册投影。失效通知刷新对应域，重连刷新所有已注册的域。用 `createNotifier(ownerSignal, report?)` 建立独立订阅，所有者更新快照后再调用 `notify()`。
+通过 `miniProjections` 注册投影。失效通知刷新对应域，重连刷新所有已注册的域。用 `createNotifier(ownerSignal, report?)` 建立独立订阅，所有者更新快照后再调用 `notify()`。`createBinding(ownerSignal)` 向订阅方提供一个可选值，提供方的激活结束时即撤回。
 
 ## 共享资源读取
 

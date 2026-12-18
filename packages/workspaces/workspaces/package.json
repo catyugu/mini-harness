@@ -1,0 +1,32 @@
+{
+  "name": "@mini-harness/workspaces",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./frontend/browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts"
+    },
+    "./client": {
+      "types": "./src/client.ts"
+    },
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
+    }
+  },
+  "dependencies": {
+    "@mini-harness/file-access": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "typebox": "1.3.27"
+  }
+}

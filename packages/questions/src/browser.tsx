@@ -4,7 +4,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
 import { toolRecordId } from '@mini-harness/tool-presentation/shared';
-import type {} from '@mini-harness/settings/client';
+import { pluginSettings } from '@mini-harness/settings/client';
 import {
   questionRemote,
   ConfigSchema,
@@ -25,10 +25,10 @@ import { QuestionPane, type Draft } from './browser/pane.tsx';
 function registerSettings(ctx: Context) {
   const configuration = clientConfig(ctx, ConfigSchema);
   const form = new SettingsFormModel(configuration, [settingsNumberField('waitSeconds')], ctx.fiber.signal);
-  ctx.miniSlots.inject('settings.plugin', () =>
+  ctx.miniSlots.inject(pluginSettings, () =>
     ctx.miniSlots.register(
       {
-        name: 'settings.plugin',
+        name: pluginSettings,
         key: configuration.id,
         locale: 'questions',
         store: form,

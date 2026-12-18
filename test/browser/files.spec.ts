@@ -1,3 +1,4 @@
+import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect, type Locator } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,8 +30,26 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const { host, paths } = await launch({
     prepare(paths) {
       const cwd = join(paths.home, 'default-workspace');
-      mkdirSync(cwd, { recursive: true });
-      addWebProfileEntries(paths, [{ id: 'conversation', disabled: true }]);
+      const previews = {
+        'alternate-tree': ['miniFileTree', 'open({path}) { document.body.dataset.opened = path; }'],
+        'alternate-preview': [
+          'miniFilePreview',
+          'open({path}) { document.body.dataset.opened = path; }, target({workspaceId}) { return {kind: "tab", owner: workspaceId}; }',
+        ],
+      };
+      addWebProfileEntries(paths, [
+        { id: 'conversation', disabled: true },
+        {
+          insert: Object.entries(previews).map(([id, [service, opener]]) => {
+            writeClientFixture(
+              join(paths.plugins, id),
+              `export const provide = ['${service}']; export function apply(ctx) { ctx.provide('${service}', { ${opener} }); }`,
+            );
+            installClientFixture(paths, id);
+            return { id, name: id + '/frontend/browser', runtime: 'browser', disabled: true };
+          }),
+        },
+      ]);
       mkdirSync(join(cwd, 'docs', 'nested'), { recursive: true });
       writeFileSync(join(cwd, 'docs', 'nested', 'child.txt'), 'Nested content');
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
@@ -44,11 +63,12 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
   const filesEntry = panel.getByRole('button', { name: /Workspace files/ });
   const changesEntry = panel.getByRole('button', { name: /Git changes/ });
-  for (const entry of [filesEntry, changesEntry]) {
-    const icon = entry.locator('img');
-    await expect(icon).toHaveAttribute('src', /\/assets\/icon-[\w-]+\.svg$/);
+  async function expectIcon(icon: Locator, source: RegExp) {
+    await expect(icon).toHaveAttribute('src', source);
     await expect.poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   }
+  for (const entry of [filesEntry, changesEntry])
+    await expectIcon(entry.locator('img'), /\/assets\/icon-[\w-]+\.svg$/);
   await page.screenshot({ path: 'test-results/workspace-panel-start-after.png' });
   await filesEntry.click();
   const folder = panel.getByRole('button', { name: 'docs', exact: true });
@@ -69,15 +89,11 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await folder.press('Enter');
   await expect(nested).toHaveAttribute('aria-expanded', 'true');
   await expect(child).toBeVisible();
-  const artwork = guideEntry.locator('img[data-file-type-icon]');
-  await expect(artwork).toHaveAttribute('src', /\/assets\/markdown-[\w-]+\.svg$/);
-  await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const markdownIcon = /\/assets\/markdown-[\w-]+\.svg$/;
+  await expectIcon(guideEntry.locator('img[data-file-type-icon]'), markdownIcon);
   await guideEntry.click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
-  await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute(
-    'src',
-    /\/assets\/markdown-[\w-]+\.svg$/,
-  );
+  await expectIcon(guide.locator('img[data-file-type-icon]'), markdownIcon);
   await expect
     .poll(() =>
       guide.evaluate((tab) => {
@@ -114,17 +130,12 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(preview.locator('[data-file-source]')).toContainText('[Sibling](./detail%20file.txt)');
   await preview.getByRole('button', { name: 'View rendered', exact: true }).click();
   const sibling = preview.getByRole('link', { name: 'Sibling' });
-  const linkIcon = sibling.locator('img[data-file-type-icon]');
-  await expect(linkIcon).toHaveAttribute('src', /\/assets\/text-[\w-]+\.svg$/);
-  await expect.poll(() => linkIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expectIcon(sibling.locator('img[data-file-type-icon]'), /\/assets\/text-[\w-]+\.svg$/);
   await sibling.click();
   const detail = panel.getByRole('tabpanel', { name: 'detail file.txt' });
   await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();
   await expect(detail.getByRole('button', { name: 'View source' })).toBeHidden();
-  let releaseCopy!: () => void;
-  const copyGate = new Promise<void>((resolve) => {
-    releaseCopy = resolve;
-  });
+  const { promise: copyGate, resolve: releaseCopy } = Promise.withResolvers<void>();
   await page.route(
     '**/files/download?*',
     async (route) => {
@@ -159,6 +170,33 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await page.reload();
   await expect(parent).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByText('Parent content', { exact: true })).toBeVisible();
+
+  const enable = (id: string, on: boolean) => addWebProfileEntries(paths, [{ id, disabled: !on }]);
+  enable('ui-files', false);
+  await expect(panel.getByRole('tab', { name: 'Files', exact: true })).toHaveCount(0);
+  await guide.click();
+  await panel.getByRole('link', { name: 'Directory', exact: true }).click();
+  await expect(panel.getByText('Workspace file browsing is unavailable.')).toBeVisible();
+  enable('alternate-tree', true);
+  await panel.getByRole('button', { name: 'Browse directory' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-opened', 'docs');
+  enable('alternate-tree', false);
+  await expect(panel.getByText('Workspace file browsing is unavailable.')).toBeVisible();
+  enable('ui-files', true);
+  await panel.getByRole('button', { name: 'Browse directory' }).click();
+  const detailFile = panel.getByRole('button', { name: 'detail file.txt', exact: true });
+  await expect(detailFile).toBeEnabled();
+
+  enable('file-preview', false);
+  await expect(detailFile).toBeDisabled();
+  enable('alternate-preview', true);
+  await detailFile.click();
+  await expect(page.locator('body')).toHaveAttribute('data-opened', 'docs/detail file.txt');
+  enable('alternate-preview', false);
+  await expect(detailFile).toBeDisabled();
+  enable('file-preview', true);
+  await detailFile.click();
+  await expect(panel.getByText('Preview shows the first 512 KiB.')).toBeVisible();
 });
 
 test('file tool cards replay mutations and refresh workspace views', async ({ page, launch }) => {
@@ -217,7 +255,9 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
     await panel.getByRole('button', { name: file, exact: true }).click();
     await activeTab(file);
   }
-  await expect.poll(() => tabs.evaluate((strip) => strip.scrollWidth - strip.clientWidth)).toBeGreaterThan(0);
+  const overflow = (item: Locator) =>
+    expect.poll(() => item.evaluate((node) => node.scrollWidth - node.clientWidth));
+  await overflow(tabs).toBeGreaterThan(0);
   await home.click();
   await panel.getByRole('button', { name: /Git changes/ }).click();
   const changes = panel.getByRole('tabpanel', { name: 'Git changes', exact: true });
@@ -275,39 +315,33 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await send('Fail to edit');
   await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
   const groups = page.locator('[data-execution]');
+  const disclosure = (item: Locator) => item.locator('[data-disclosure-row]');
   await expect(groups).toHaveCount(3);
   await expect(groups.last()).toHaveAttribute('data-open', 'false');
-  await groups.last().locator('[data-disclosure-row]').first().click();
+  await disclosure(groups.last()).first().click();
   const failed = card('edit', 'Failed');
   const pathPreview = failed.locator('[data-disclosure-preview]');
   await expect(pathPreview).toHaveText(longPath);
   await expect(pathPreview).toHaveCSS('text-overflow', 'ellipsis');
-  await expect
-    .poll(() => pathPreview.evaluate((node) => node.scrollWidth - node.clientWidth))
-    .toBeGreaterThan(0);
-  const openTool = async (item: Locator) => {
-    await item.locator('[data-disclosure-row]').click();
-  };
-  await openTool(failed);
+  await overflow(pathPreview).toBeGreaterThan(0);
+  await disclosure(failed).click();
   await expect(failed.getByText(/Text to replace was not found/)).toBeVisible();
   await expect(failed.getByText(/"newText": "Never applied"/)).toBeVisible();
   const argumentsBlock = failed.locator('pre').filter({ hasText: longPath }).first();
   await expect(argumentsBlock).toBeVisible();
-  await expect
-    .poll(() => argumentsBlock.evaluate((node) => node.scrollWidth - node.clientWidth))
-    .toBeLessThanOrEqual(1);
+  await overflow(argumentsBlock).toBeLessThanOrEqual(1);
   await expect(failed.locator('pre[data-code-block]')).toHaveCount(0);
 
   await page.reload();
   await activeTab('update.js');
   await expect(groups).toHaveCount(3);
-  await groups.nth(0).locator('[data-disclosure-row]').first().click();
-  await groups.nth(1).locator('[data-disclosure-row]').first().click();
+  await disclosure(groups.nth(0)).first().click();
+  await disclosure(groups.nth(1)).first().click();
   const write = card('write');
-  await openTool(write);
+  await disclosure(write).click();
   await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
   const edit = card('edit');
-  await openTool(edit);
+  await disclosure(edit).click();
   const preview = edit.locator('pre[data-code-block]');
   await expect(preview.locator('[data-tone=added]').first()).toContainText('␍␊');
   await expect(preview.getByText('… Edit preview truncated.')).toBeVisible();

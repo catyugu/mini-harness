@@ -1,6 +1,6 @@
 import css from './browser/style.module.css';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/shared';
 import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { gitRemote } from './shared.ts';

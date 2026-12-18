@@ -1,29 +1,24 @@
+import { composerSlot } from '../../client.ts';
 import css from '../style.module.css';
 import type { Context } from '@mini-harness/cordis';
 import { DEFAULT_PAGE_KEY } from '@mini-harness/ui-layout';
-import { Composer, type registerComposer } from './composer-view.tsx';
+import { Composer, registerComposer } from './composer-view.tsx';
 import { hasContent } from './timeline.ts';
 import { SessionStatus } from './session-status.tsx';
 import { QueueView } from './queue-view.tsx';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
-export function mountConversationLayout(ctx: Context, composerFace: ReturnType<typeof registerComposer>) {
-  const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
-  const current = ctx.miniSelection.current;
-  const titleChanges = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  const titleSource = {
-    getSnapshot: () => sessions.find(selection.activeConversation)?.title,
-    subscribe: titleChanges.subscribe,
-  };
-  ctx.on('selection/changed', () => titleChanges.notify());
-  ctx.effect(() => sessions.subscribe(() => titleChanges.notify()));
-
+export function mountConversationLayout(ctx: Context) {
+  const composerFace = registerComposer(ctx);
+  const { miniSelection: selection, miniSessions: sessions } = ctx;
+  const current = selection.current;
   const slots = ctx.miniSlots;
   slots.inject('header.title', () =>
     slots.register(
-      { name: 'header.title', inject: () => ({ hooks: { title: titleSource } }), locale: 'conversation' },
-      function Title({ useTitle, t }) {
-        const title = useTitle((value) => value);
+      { name: 'header.title', inject: () => ({ hooks: { selection, sessions } }), locale: 'conversation' },
+      function Title({ useSelection, useSessions, t }) {
+        const id = useSelection((state) => state.sessionId);
+        const title = useSessions((records) => records.find((record) => record.id === id)?.title);
         return <strong id="viewTitle">{title ?? t('newConversation')}</strong>;
       },
     ),
@@ -59,12 +54,12 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
           'conversation.composer-primary': { kind: 'single', scope: 'optional-resource' },
           'conversation.composer-submit': { kind: 'single', scope: 'optional-resource' },
           'conversation.composer-body': { kind: 'list', scope: 'optional-resource' },
-          'conversation.composer': { kind: 'list', scope: 'optional-resource' },
+          [composerSlot.name]: composerSlot.declaration,
           'conversation.composer-footer': { kind: 'list', scope: 'optional-resource' },
         },
         inject: () => ({
           ...composerFace,
-          hooks: { ...composerFace.hooks, session: current, composer, feedback: feedbackSource },
+          hooks: { ...composerFace.hooks, feedback: feedbackSource },
           summarize: (parts: Readonly<Record<string, unknown>>) => ctx.bail('conversation/summary', parts),
           cancelQueue(signal: AbortSignal, id?: string) {
             const visit = current.signal;
@@ -84,7 +79,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
           ScopeProvider,
           useSession,
           useSelection,
-          useComposer,
+          useDraft,
           useFeedback,
           renderSlot,
           cancelQueue,
@@ -95,7 +90,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
         } = props;
         const sessionId = useSelection((value) => value.sessionId);
         const state = useSession((value) => value);
-        const draft = useComposer((value) => value);
+        const draft = useDraft((value) => value);
         const session = state?.data?.summary;
         const message = useFeedback((value) => value);
         const runError = state?.error;

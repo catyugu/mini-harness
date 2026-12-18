@@ -6,6 +6,6 @@
 
 ## 添加文案
 
-在功能包内注册两份词典，扩充 `LocaleNamespaceMap`。用 `LocaleDictOf`、`Translate`、`TranslateNS` 或 `PropsLocale` 约束键。渲染器注入的 `t` 处理命名空间消息，`text` 负责按需解析 `LocalizedText` 元数据。只共享确实通用的文案。两种语言的插值参数名必须一致。
+在功能包内注册两份词典，扩充 `LocaleNamespaceMap`。翻译词典用 `@catyugu/mini-harness/client-locale` 的 `LocaleDictOf` 检查；插槽消费者使用 `ui-slots` 的 `Translate`、`TranslateNS` 或 `PropsLocale`。渲染器注入的 `t` 处理命名空间消息，`text` 负责按需解析 `LocalizedText` 元数据。只共享确实通用的文案。两种语言的插值参数名必须一致。
 
 不要把已翻译的标签缓存在共享状态中。切换语言会更新已挂载的对话框、菜单和设置，同时保留草稿。运行时回退到公共词典或键名不等于完成翻译。在仓库执行 `pnpm run check:i18n` 检查。双语插件示例见[任务笔记](../../../examples/task-notes/README.zh.md)。

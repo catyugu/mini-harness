@@ -1,18 +1,21 @@
+import type { SelectionPort } from '@mini-harness/session-selection/client';
 import { wait } from '@mini-harness/transport/client';
 import type { Suggestion } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
 import { readDirectory } from './data.ts';
 
-export function fileCompletion(ctx: Context) {
+export function fileCompletion(
+  ctx: Pick<Context, 'emit' | 'locale' | 'remote.files' | 'miniComposer'> & {
+    miniSelection: Pick<SelectionPort, 'scope'>;
+  },
+) {
   const files = ctx['remote.files'];
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('files');
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {
-    const selected = selection.scope();
-    if (!selected) return;
-    const { workspaceId, sessionId } = selected;
-    const scope = { workspaceId, ...(sessionId === undefined ? {} : { sessionId }) };
-    if (query.startsWith('"')) return;
+    const scope = selection.scope();
+    if (!scope || query.startsWith('"')) return;
+    const { workspaceId, sessionId } = scope;
     const reference = (path: string) => replace('@' + JSON.stringify(path));
     if (query) {
       await wait(120, signal);
@@ -72,7 +75,7 @@ export function fileCompletion(ctx: Context) {
     const expand = async (path: string) => {
       loading.add(path);
       try {
-        if (!listing.has(path)) listing.set(path, await readDirectory(files, scope, path, signal));
+        if (!listing.has(path)) listing.set(path, await readDirectory(files, { ...scope, path }, signal));
         open.add(path);
         draw();
       } finally {

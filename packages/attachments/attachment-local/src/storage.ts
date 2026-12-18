@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { sha256Pattern } from '@mini-harness/content-digest';
-import { syncDirectory } from '@mini-harness/atomic-file';
+import { syncDirectory } from '@mini-harness/file-io';
 import { requirePrivateDirectory } from '@mini-harness/local-secret';
 import { detectImageMimeType } from '@mini-harness/image-format';
 import { receive } from '@mini-harness/file-upload';

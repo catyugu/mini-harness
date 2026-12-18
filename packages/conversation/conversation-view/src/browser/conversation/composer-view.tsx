@@ -1,3 +1,4 @@
+import { composerSlot } from '../../client.ts';
 import css from '../style.module.css';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
@@ -145,7 +146,7 @@ type ComposerProps = SlotViewProps &
     | 'conversation.editor'
     | 'conversation.composer-body'
     | 'conversation.composer-policy'
-    | 'conversation.composer'
+    | typeof composerSlot.name
     | 'conversation.composer-primary'
     | 'conversation.composer-submit'
   >;
@@ -260,7 +261,7 @@ export function Composer({
             {renderSlot('conversation.composer-policy', {})}
           </div>
           <div id="composerTools" className={css['composer-actions']!}>
-            {renderSlot('conversation.composer', {})}
+            {renderSlot(composerSlot.name, {})}
           </div>
         </div>
         <div className={css['composer-secondary']!}>

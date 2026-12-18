@@ -17,7 +17,7 @@ declare module '@mini-harness/cordis' {
   }
 }
 
-export { createNotifier } from './browser/observable.ts';
+export { createBinding, createNotifier } from './browser/observable.ts';
 export type { Observable } from './browser/observable.ts';
 export { createResourceProvider } from './browser/resource.ts';
 export type { Resource, ResourceProvider, ResourceSnapshot } from './browser/resource.ts';

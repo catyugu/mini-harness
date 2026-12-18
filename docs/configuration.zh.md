@@ -4,15 +4,15 @@
 
 Harness Home 默认为 `~/.mini-harness`。启动命令行前设置 `MINI_HARNESS_HOME` 可以隔离配置、凭据、工作区注册和历史。不要把其中所有文件都当作 Profile 补丁。
 
-| 事项         | 所有者与存储                                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 启动和组合   | [Profile](profiles.zh.md)：清单策略、组合包和 `cordis.patch.yml` 各层                                                                        |
-| 可编辑字段   | [设置](../packages/settings/README.zh.md)：带版本的 Profile 或 Home 事务                                                                     |
-| 语言         | [语言设置](../packages/client/locale/README.zh.md)：Home 补丁中的 `preference: en` 或 `preference: zh`，未设置时跟随浏览器                   |
-| 模型连接     | [Pi](../packages/model/provider-pi/README.zh.md)：提供方设置在补丁层，密钥在 `.credentials.yaml`                                             |
-| 工作区目录表 | [工作区](../packages/workspaces/README.zh.md)：`storages/workspace.json`                                                                     |
-| 对话数据     | [会话](session-log.zh.md)：目录表和日志；[附件服务](../packages/attachments/attachments/README.zh.md)：上传原件                              |
-| 工具权限     | [工具策略](../packages/conversation/tool-policy/README.zh.md)与[审批](../packages/system/terminal/approval/README.zh.md)：相互独立的对话状态 |
+| 事项         | 所有者与存储                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 启动和组合   | [Profile](profiles.zh.md)：清单策略、组合包和 `cordis.patch.yml` 各层                                                          |
+| 可编辑字段   | [设置](../packages/settings/README.zh.md)：带版本的 Profile 或 Home 事务                                                       |
+| 语言         | [语言设置](../packages/client/locale/README.zh.md)：Home 补丁中的 `preference: en` 或 `preference: zh`，未设置时跟随浏览器     |
+| 模型连接     | [Pi](../packages/model/provider-pi/README.zh.md)：提供方设置在补丁层，密钥在 `.credentials.yaml`                               |
+| 工作区目录表 | [工作区](../packages/workspaces/workspaces/README.zh.md)：`storages/workspace.json`                                            |
+| 对话数据     | [会话](session-log.zh.md)：目录表和日志；[附件服务](../packages/attachments/attachments/README.zh.md)：上传原件                |
+| 工具权限     | [工具策略](../packages/tools/tool-policy/README.zh.md)与[审批](../packages/approval/approval/README.zh.md)：相互独立的对话状态 |
 
 ## 保存时发生什么？
 

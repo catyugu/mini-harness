@@ -2,17 +2,14 @@ import { expect, request as playwrightRequest, test, type Page } from '@playwrig
 import { parse } from 'yaml';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { writeJson } from '@mini-harness/json-file';
+import { resolve } from 'node:path';
+import { writeJson } from '@mini-harness/file-io';
+import { waitFor } from '@mini-harness/abort-wait';
 import type { PatchOptions } from '@mini-harness/cordis-include';
-import { createFixturePaths, createMockProvider } from './mock-provider.ts';
-
-function webProfileFile(paths: { home: string }) {
-  return join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
-}
+import { createFixturePaths, createMockProvider, fixtureProfileFile } from './mock-provider.ts';
 
 function readProfile(paths: { home: string }) {
-  return parse(readFileSync(webProfileFile(paths), 'utf8')) as PatchOptions[];
+  return parse(readFileSync(fixtureProfileFile(paths.home), 'utf8')) as PatchOptions[];
 }
 
 export function readWebProfile(paths: { home: string }) {
@@ -21,7 +18,7 @@ export function readWebProfile(paths: { home: string }) {
 }
 
 export function addWebProfileEntries(paths: { home: string }, patches: PatchOptions[]) {
-  writeJson(webProfileFile(paths), [...readProfile(paths), ...patches]);
+  writeJson(fixtureProfileFile(paths.home), [...readProfile(paths), ...patches]);
 }
 
 export async function startIsolatedHost(paths: ReturnType<typeof createFixturePaths>['paths'], port = 0) {
@@ -38,12 +35,10 @@ export async function startIsolatedHost(paths: ReturnType<typeof createFixturePa
     child.once('close', () => resolve());
   });
   let output = '';
-  child.stdout?.on('data', (data) => {
-    output += data.toString();
-  });
-  child.stderr?.on('data', (data) => {
-    output += data.toString();
-  });
+  for (const stream of [child.stdout, child.stderr])
+    stream?.on('data', (data) => {
+      output += data.toString();
+    });
   for (let attempt = 0; attempt < 200; attempt++) {
     const listening = /mini-harness listening at (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(
       output,
@@ -56,36 +51,21 @@ export async function startIsolatedHost(paths: ReturnType<typeof createFixturePa
         token,
         async stop() {
           if (child.exitCode !== null || child.signalCode !== null) return closed;
-          const controller = new AbortController();
-          const timer = setTimeout(
-            () => controller.abort(new Error('mini-harness shutdown timed out')),
-            5000,
-          );
+          const signal = AbortSignal.timeout(5000);
           try {
             const response = await fetch(url + '/api/shutdown', {
               method: 'POST',
               headers: { Authorization: 'Bearer ' + token },
-              signal: controller.signal,
+              signal,
             });
             await response.arrayBuffer();
             if (!response.ok) throw new Error('mini-harness shutdown returned ' + response.status);
-            await Promise.race([
-              closed,
-              new Promise<never>((_, reject) => {
-                if (controller.signal.aborted) reject(controller.signal.reason);
-                else
-                  controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
-                    once: true,
-                  });
-              }),
-            ]);
+            await waitFor(closed, signal);
           } catch (error) {
             if (child.exitCode !== null || child.signalCode !== null) return closed;
             child.kill('SIGTERM');
             await closed;
             throw error;
-          } finally {
-            clearTimeout(timer);
           }
         },
       };

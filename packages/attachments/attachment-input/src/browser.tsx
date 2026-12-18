@@ -2,7 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 import { createAttachmentDrafts } from './drafts.ts';
-import { bindAttachmentCard, previewSource } from '@mini-harness/attachment-card/frontend/browser';
+import { useAttachmentCards } from '@mini-harness/attachment-card/frontend/browser';
 import css from './style.module.css';
 import { en, zh } from './locale.ts';
 import { contentKey, storedFiles } from '@mini-harness/attachment-references/shared';
@@ -56,7 +56,6 @@ function setup(ctx: Context) {
     description: { en: en.attachFiles, zh: zh.attachFiles },
     run: choose,
   });
-  const preview = previewSource(ctx);
   slots.inject('conversation.composer', () =>
     slots.register(
       {
@@ -80,13 +79,12 @@ function setup(ctx: Context) {
         name: 'conversation.composer-body',
         id: 'attachment-input',
         locale: 'attachment-input',
-        inject: () => ({ hooks: { draft: composer, preview } }),
+        inject: () => ({ hooks: { draft: composer } }),
       },
-      function AttachmentInput({ t, useDraft, usePreview, signal }) {
+      function AttachmentInput({ t, useDraft, signal }) {
         const { draftId, workspaceId, awaitingAcceptance } = useDraft((draft) => draft);
         const items = useSyncExternalStore(drafts.subscribe, () => drafts.items(draftId));
-        const provider = usePreview((value) => value);
-        const card = bindAttachmentCard(t, provider, workspaceId ?? undefined);
+        const card = useAttachmentCards(ctx, t, workspaceId ?? undefined);
         const [dragging, setDragging] = useState(false);
 
         const bindPicker = useCallback(

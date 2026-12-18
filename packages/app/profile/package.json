@@ -10,9 +10,8 @@
     "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*",
-    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/file-io": "workspace:*",
     "@mini-harness/environment": "workspace:*",
-    "@mini-harness/json-file": "workspace:*",
     "@mini-harness/path-containment": "workspace:*"
   }
 }

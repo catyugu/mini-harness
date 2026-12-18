@@ -1,17 +1,9 @@
-import { readdirSync, realpathSync } from 'node:fs';
+import { globSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 /** Discover Node suites across test/ and feature-owned tests on every OS; never ship them. */
-function discover(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return discover(path);
-    return entry.isFile() && entry.name.endsWith('.test.js') ? [path] : [];
-  });
-}
-const tests = [...discover('dist/test'), ...discover('dist/packages')].sort();
+const tests = globSync('dist/{test,packages}/**/*.test.js').sort();
 if (!tests.length) throw new Error('No Node tests found');
 // Every suite owns an isolated application home and port, so the runner process is the only
 // shared resource. Four files is the reviewed ceiling: higher values looked faster locally but

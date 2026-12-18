@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/skills-http",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/operation-error": "workspace:*",
+    "@mini-harness/skills": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
+  }
+}

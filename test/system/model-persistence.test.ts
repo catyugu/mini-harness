@@ -4,7 +4,7 @@ import test from 'node:test';
 import { runTool } from '@mini-harness/tool-invocation';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { writeAtomic } from '@mini-harness/atomic-file';
+import { writeAtomic } from '@mini-harness/file-io';
 import { MiniHarnessRuntime } from '../support/profile.ts';
 import {
   createFixturePaths,

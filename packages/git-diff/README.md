@@ -13,4 +13,4 @@ The public contracts are in `@catyugu/mini-harness/git-diff/shared`. No operatio
 | `GET /api/workspaces/:id/files/changes`     | Availability, paths, two-column status and truncation |
 | `GET /api/workspaces/:id/files/diff?path=…` | Staged and working-tree diffs, or untracked text      |
 
-Requests use scoped [File Access](../files/file-access/README.md) and [Process](../system/process/README.md), literal paths and bounded Git output, without external diff or text conversion. Tabs share reads by workspace and canonical path. A newer refresh or the last tab closing cancels pending work. Changes refresh on invalidation, focus, activation or manual request; there is no continuous Git watcher.
+Requests use scoped [File Access](../files/file-access/README.md) and [Process](../process/process/README.md), literal paths and bounded Git output, without external diff or text conversion. Tabs share reads by workspace and canonical path. A newer refresh or the last tab closing cancels pending work. Changes refresh on invalidation, focus, activation or manual request; there is no continuous Git watcher.

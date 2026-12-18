@@ -1,3 +1,5 @@
+import type { LocaleDictOf } from '@mini-harness/client-locale';
+
 export const en = {
   invalidLink: 'Invalid file link.',
   anchorsUnsupported: 'File link anchors are not supported.',
@@ -74,7 +76,7 @@ export const en = {
     'Permanently delete workspace "{name}" and its {count} conversations (including child conversations)? Workspace files will be kept.',
   openToExport: 'Open a conversation to export it.',
 } as const;
-export const zh: Record<keyof typeof en, string> = {
+export const zh = {
   invalidLink: '文件链接无效。',
   anchorsUnsupported: '暂不支持文件链接中的锚点。',
   message: '消息',
@@ -148,7 +150,7 @@ export const zh: Record<keyof typeof en, string> = {
   workspaceName: '工作区名称',
   deleteWorkspaceConfirm: '永久删除工作区“{name}”及其中 {count} 个对话（包括子对话）？工作区文件会保留。',
   openToExport: '请先打开要导出的对话。',
-};
+} satisfies LocaleDictOf<'conversation'>;
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     conversation: keyof typeof en;

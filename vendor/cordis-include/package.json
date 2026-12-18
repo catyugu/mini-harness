@@ -11,7 +11,7 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/abort-wait": "workspace:*",
-    "@mini-harness/atomic-file": "workspace:*",
+    "@mini-harness/file-io": "workspace:*",
     "@mini-harness/environment": "workspace:*",
     "@mini-harness/file-lease": "workspace:*",
     "@mini-harness/immutable-json": "workspace:*",

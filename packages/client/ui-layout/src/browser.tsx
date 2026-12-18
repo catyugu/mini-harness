@@ -4,7 +4,7 @@ import { Button } from '@mini-harness/ui-primitives';
 import { en, zh } from './browser/locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { DEFAULT_PAGE_KEY } from './index.ts';
+import { DEFAULT_PAGE_KEY, SIDEBAR_FOOTER } from './index.ts';
 import { createLayout } from './browser/layout.ts';
 import { registerConfirmations } from './browser/confirmation.tsx';
 import { createRightTabs } from './browser/right-tabs.ts';
@@ -56,7 +56,7 @@ function setup(ctx: Context) {
           'sidebar.primary': { kind: 'list', scope: 'root' },
           'sidebar.actions': { kind: 'list', scope: 'root' },
           'sidebar.navigation': { kind: 'list', scope: 'root' },
-          'sidebar.footer': { kind: 'list', scope: 'root' },
+          [SIDEBAR_FOOTER]: { kind: 'list', scope: 'root' },
           'header.title': { kind: 'single', scope: 'root' },
           'header.actions': { kind: 'list', scope: 'root' },
           'header.context': { kind: 'list', scope: 'root' },
@@ -183,7 +183,7 @@ function setup(ctx: Context) {
                 {renderSlot('sidebar.navigation', {})}
               </div>
               <div className={css['sidebar-bottom']!} id="sidebarFooter">
-                {renderSlot('sidebar.footer', {})}
+                {renderSlot(SIDEBAR_FOOTER, {})}
               </div>
             </aside>
             <button

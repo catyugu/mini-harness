@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { firstPartyReferences } from '../support/module-bindings.ts';
+import { marked } from 'marked';
 import {
   entryTarget,
   moduleReferences,
@@ -18,14 +20,11 @@ const vendor = join(root, 'vendor') + sep;
 const prefix = '@mini-harness/';
 const workspace = workspacePackages(root);
 const features = [...workspace.values()].filter(({ directory }) => directory.startsWith('packages/'));
-function sources(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const { name } = entry;
-    const path = join(directory, name);
-    if (entry.isDirectory()) return name === 'node_modules' ? [] : sources(path);
-    return /\.tsx?$/.test(name) ? [path] : [];
-  });
-}
+const sources = (directory: string) =>
+  globSync('**/*.{ts,tsx}', {
+    cwd: directory,
+    exclude: ['**/node_modules', '**/node_modules/**'],
+  }).map((file) => join(directory, file));
 
 function checkCycles(graph: Map<string, Set<string>>) {
   const visiting = new Set<string>();
@@ -41,11 +40,32 @@ function checkCycles(graph: Map<string, Set<string>>) {
   for (const name of graph.keys()) visit(name);
 }
 
-function references(file: string) {
-  return moduleReferences(
-    ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true),
+const source = (file: string) =>
+  ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+const references = (file: string) => firstPartyReferences(source(file));
+
+test('module bindings express an actual contract, including examples and code fences', () => {
+  const check = (file: string, code: string) =>
+    firstPartyReferences(ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true));
+  for (const form of ['import', 'export', 'import type', 'export type'])
+    assert.throws(
+      () => check('negative.ts', form + ' { /* comment */\n } from "plugin";'),
+      /empty module binding/,
+    );
+  check(
+    'valid.ts',
+    'export {}; import "./style.css"; import Owner, {} from "plugin"; export type { Service } from "owner";',
   );
-}
+  const external = ts.createSourceFile('fixture.ts', 'import {} from "fixture";', ts.ScriptTarget.Latest);
+  assert.equal(moduleReferences(external)[0]?.text, 'fixture');
+  const audited = { cwd: root, exclude: ['**/node_modules/**', '**/dist/**'] };
+  for (const file of globSync('examples/**/src/**/*.{ts,tsx}', audited)) references(join(root, file));
+  for (const file of globSync(['*.md', '{docs,examples,packages}/**/*.md'], audited))
+    marked.walkTokens(marked.lexer(readFileSync(join(root, file), 'utf8')), (part) => {
+      if (part.type === 'code' && /^(tsx?|jsx?|typescript|javascript)$/.test(part.lang ?? ''))
+        check(file + (/x$/.test(part.lang!) ? '.tsx' : '.ts'), part.text);
+    });
+});
 
 test('workspace packages use declared public dependencies without cycles', () => {
   const graph = new Map<string, Set<string>>();
@@ -136,12 +156,7 @@ test('workspace entry points belong to their owning package', () => {
       if (key === './frontend/browser')
         assert.ok(typeof entry !== 'string' && entry.browser && !entryTarget(entry, 'node'), reason);
       const file = join(root, directory, target);
-      for (const statement of ts.createSourceFile(
-        file,
-        readFileSync(file, 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-      ).statements)
+      for (const statement of source(file).statements)
         if (ts.isExportDeclaration(statement))
           assert.ok(statement.exportClause && ts.isNamedExports(statement.exportClause), reason);
     }
@@ -152,8 +167,7 @@ test('a Cordis capability contract has one owner', () => {
   const owners = new Map<string, string>();
   for (const { directory } of features) {
     for (const file of sources(join(root, directory, 'src'))) {
-      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-      for (const statement of source.statements) {
+      for (const statement of source(file).statements) {
         if (
           !ts.isModuleDeclaration(statement) ||
           !ts.isStringLiteral(statement.name) ||

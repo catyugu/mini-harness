@@ -1,3 +1,4 @@
+import type { WorkspaceFile } from '@mini-harness/workspaces/shared';
 interface FileLabel {
   name: string;
   mimeType: string;
@@ -5,7 +6,7 @@ interface FileLabel {
 }
 
 export type PreviewResource =
-  | { kind: 'workspace'; workspaceId: string; path: string }
+  | ({ kind: 'workspace' } & WorkspaceFile)
   | ({ kind: 'remote'; path: string } & FileLabel)
   | ({
       kind: 'memory';

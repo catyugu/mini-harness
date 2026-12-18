@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./client": {
-      "types": "./src/client.ts"
+      "types": "./src/client.ts",
+      "browser": "./src/client.ts"
     },
     "./frontend/browser": {
       "types": "./src/browser.tsx",
@@ -29,6 +30,9 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/workspace-links": "workspace:*"
+    "@mini-harness/workspace-links": "workspace:*",
+    "@mini-harness/file-preview": "workspace:*",
+    "@mini-harness/client-locale": "workspace:*",
+    "@mini-harness/session-selection": "workspace:*"
   }
 }

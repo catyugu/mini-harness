@@ -1,18 +1,27 @@
+import type { ProfileScopes } from '@mini-harness/scopes';
+import type { Sessions } from '@mini-harness/sessions';
 import type { DeliveredInput } from '@mini-harness/input/shared';
-import type { Plugin } from '@mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm';
-import { firstInputText } from '@mini-harness/conversation-title-source';
+import { firstUserInput } from '@mini-harness/session-transcript';
 
 export default {
   inject: ['harnessSessions', 'harnessProfileScopes'],
-  apply(ctx) {
-    const sessions = ctx.harnessSessions;
-    const scopes = ctx.harnessProfileScopes;
+  apply(
+    ctx: Pick<Context, 'on' | 'fiber'> & {
+      harnessSessions: Pick<Sessions, 'get' | 'inspectLog' | 'rename'>;
+      harnessProfileScopes: Pick<ProfileScopes, 'context'>;
+    },
+  ) {
+    const { harnessSessions: sessions, harnessProfileScopes: scopes } = ctx;
     ctx.on('conversation/input-delivered', (event: DeliveredInput) =>
       ctx.fiber.run(async (signal) => {
         if (event.source !== 'user' || !event.model) return;
         const { sessionId, inputEntryId, model } = event;
-        const text = firstInputText(sessions, sessionId, inputEntryId);
+        if (sessions.get(sessionId)?.titleSource !== 'auto') return;
+        const first = sessions.inspectLog(sessionId, firstUserInput);
+        if (!first || first.id !== inputEntryId) return;
+        const text = first.presentation.userText || first.presentation.label;
         if (!text) return;
 
         const scope = scopes.context(`session:${sessionId}`);

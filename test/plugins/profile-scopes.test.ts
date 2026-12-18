@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { initializeProfile } from '@mini-harness/profile';
-import { writeJson } from '@mini-harness/json-file';
+import { writeJson } from '@mini-harness/file-io';
 import { getPaths } from '@mini-harness/environment';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';

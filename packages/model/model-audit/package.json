@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/model-audit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/session-log": "workspace:*",
+    "@mini-harness/session-projection": "workspace:*",
+    "@mini-harness/model-context": "workspace:*",
+    "@mini-harness/model-request-history": "workspace:*",
+    "@mini-harness/string-delta": "workspace:*"
+  }
+}

@@ -8,11 +8,11 @@ English | [中文](SECURITY.zh.md)
 
 - A workspace is a working directory, not a permission boundary. [File Access](packages/files/file-access/README.md) can resolve absolute paths, links and junctions outside it. Shell commands inherit the Host environment, user permissions and network access. Child-process cleanup is not isolation.
 - Read-only excludes tools marked `access: 'normal'` and restricts descendants. Trusted in-process JavaScript is not confined by this policy. Review plugins and replacement services before installing or enabling them. Browser plugins can use the authenticated API.
-- [Skills](packages/skills/README.md) can follow links outside discovery roots. Treat instructions and linked resources from a repository as untrusted until reviewed.
+- [Skills](packages/skills/skills/README.md) can follow links outside discovery roots. Treat instructions and linked resources from a repository as untrusted until reviewed.
 
 ## Approval
 
-With both Terminal Approval Policy and [Approval](packages/system/terminal/approval/README.md) enabled, Ask when needed prompts for recognized dangerous commands and interactive terminal openings. Detection is heuristic. A remembered command grant covers the exact interpreter, working directory and command. Opening a terminal grants subsequent interactive input. Fresh child conversations need their own grants; forks copy durable grants and then change independently.
+With both Terminal Approval Policy and [Approval](packages/approval/approval/README.md) enabled, Ask when needed prompts for recognized dangerous commands and interactive terminal openings. Detection is heuristic. A remembered command grant covers the exact interpreter, working directory and command. Opening a terminal grants subsequent interactive input. Fresh child conversations need their own grants; forks copy durable grants and then change independently.
 
 Full trust or disabling either plugin removes prompts, not the independent Tool Access check. When an interrupted command has no committed result, verify its effects before retrying. Restart does not automatically rerun the tool.
 

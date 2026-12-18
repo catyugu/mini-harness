@@ -12,6 +12,8 @@
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/conversation-title-source": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/sessions": "workspace:*"
   }
 }

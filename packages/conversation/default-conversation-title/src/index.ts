@@ -1,19 +1,20 @@
+import type { Context, Plugin } from '@mini-harness/cordis';
 import type { DeliveredInput } from '@mini-harness/input/shared';
-import type { Plugin } from '@mini-harness/cordis';
-import { firstInputText } from '@mini-harness/conversation-title-source';
+import type { Sessions } from '@mini-harness/sessions';
+import { firstUserInput } from '@mini-harness/session-transcript';
 
-const plugin: Plugin.Object = {
+export default {
   inject: ['harnessSessions'],
-  apply(ctx) {
-    const sessions = ctx.harnessSessions;
+  apply(ctx: Pick<Context, 'on'> & { harnessSessions: Pick<Sessions, 'get' | 'inspectLog' | 'rename'> }) {
+    const { harnessSessions: sessions } = ctx;
     ctx.on('conversation/input-delivered', (event: DeliveredInput) => {
       if (event.source !== 'user') return;
-      const { sessionId, inputEntryId } = event;
-      if (sessions.get(sessionId)?.title !== 'New conversation') return;
-      const title = firstInputText(sessions, sessionId, inputEntryId);
-      if (title) sessions.rename(sessionId, title, 'auto');
+      const session = sessions.get(event.sessionId);
+      if (session?.titleSource !== 'auto' || session.title !== 'New conversation') return;
+      const first = sessions.inspectLog(event.sessionId, firstUserInput);
+      if (!first || first.id !== event.inputEntryId) return;
+      const title = first.presentation.userText || first.presentation.label;
+      if (title) sessions.rename(event.sessionId, title, 'auto');
     });
   },
-};
-
-export default plugin;
+} satisfies Plugin.Object;

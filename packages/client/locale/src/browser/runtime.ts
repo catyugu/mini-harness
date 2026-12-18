@@ -1,7 +1,7 @@
 import { Service, type Context } from '@mini-harness/cordis';
 import type { LocalizedText } from '@mini-harness/localized-text';
-import type { LocaleDictOf, LocaleNamespace, Translate, TranslateNS } from '@mini-harness/ui-slots';
-import type { LocaleId, LocaleService, LocaleSnapshot } from '../index.ts';
+import type { LocaleNamespace, Translate, TranslateNS } from '@mini-harness/ui-slots';
+import type { LocaleDictOf, LocaleId, LocaleService, LocaleSnapshot } from '../index.ts';
 import { errorKeys } from '@mini-harness/ui-slots';
 import { createNotifier } from '@mini-harness/ui-runtime';
 

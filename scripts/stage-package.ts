@@ -59,7 +59,6 @@ const exports: Record<string, string | { types: string; browser?: string; node?:
   };
 for (const { specifier, address, directory, entry, target, frontend } of entries) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
-  const browserFile = () => browser.files.get(address)!;
   function staged(source: string) {
     const output = './' + directory + '/' + source.slice(2).replace(/\.tsx?$/, '.js');
     if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
@@ -69,24 +68,14 @@ for (const { specifier, address, directory, entry, target, frontend } of entries
     exports[specifier] = staged(target);
     continue;
   }
-  const declaration = typeof entry === 'string' ? target : (entry.types ?? target);
-  const types = './types/' + directory + '/' + declaration.slice(2).replace(/\.tsx?$/, '.d.ts');
-  if (frontend) {
-    exports[specifier] = { types, browser: './' + browserFile() };
-    continue;
-  }
-  if (typeof entry === 'string') {
-    exports[specifier] = { types, default: staged(entry) };
-    continue;
-  }
-  const published = { types } as { types: string; browser?: string; node?: string; default?: string };
-  for (const [condition, source] of Object.entries(entry)) {
-    if (condition === 'types') continue;
-    if (condition === 'browser') {
-      published.browser = './' + browserFile();
-    } else if (condition === 'node' || condition === 'default') {
+  const declared = typeof entry === 'string' ? { default: entry } : entry;
+  const published: Exclude<(typeof exports)[string], string> = {
+    types: './types/' + directory + '/' + (declared.types ?? target).slice(2).replace(/\.tsx?$/, '.d.ts'),
+  };
+  for (const [condition, source] of Object.entries(declared)) {
+    if (condition === 'browser') published.browser = './' + browser.files.get(address)!;
+    else if (!frontend && (condition === 'node' || condition === 'default'))
       published[condition] = staged(source);
-    }
   }
   exports[specifier] = published;
 }

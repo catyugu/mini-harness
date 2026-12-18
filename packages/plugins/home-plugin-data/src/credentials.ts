@@ -8,7 +8,7 @@ import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import { DomainError } from '@mini-harness/operation-error';
 import { tryLease, acquireLease } from '@mini-harness/file-lease';
 import { sha256 } from '@mini-harness/content-digest';
-import { writeAtomic } from '@mini-harness/atomic-file';
+import { writeAtomic } from '@mini-harness/file-io';
 import { writableNode } from '@mini-harness/yaml-edit';
 
 import type { CredentialPort, CredentialRecord } from '@mini-harness/plugin-data';

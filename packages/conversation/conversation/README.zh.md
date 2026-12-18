@@ -32,4 +32,4 @@
 
 ## 浏览器镜像
 
-用 `SessionSnapshot` 和 `applySessionEvent` 处理 `/api/sessions/:id/events` 的有序事件流。投递同时更新分支条目和 `inputs`。序号中断、时期失效或分支替换时需要快照。独立查阅历史使用 `/api/sessions/:id/branch-history`。通过 `@catyugu/mini-harness/conversation-view/client` 添加消息或草稿操作，参见[会话助手](../../client/session-helper/README.zh.md)。
+用 `SessionSnapshot` 和 `applySessionEvent` 处理 `/api/sessions/:id/events` 的有序事件流。投递同时更新分支条目和 `inputs`。序号中断、时期失效或分支替换时需要快照。独立查阅历史使用 `/api/sessions/:id/branch-history`。通过 `@catyugu/mini-harness/conversation-view/client` 添加消息或草稿操作，参见[会话助手](../message-actions/README.zh.md)。

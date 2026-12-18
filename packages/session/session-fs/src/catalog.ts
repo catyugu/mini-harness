@@ -2,8 +2,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DomainError } from '@mini-harness/operation-error';
 import { freezeJson } from '@mini-harness/immutable-json';
-import { syncDirectory } from '@mini-harness/atomic-file';
-import { writeJson } from '@mini-harness/json-file';
+import { syncDirectory, writeJson } from '@mini-harness/file-io';
 import { acquireLease, tryLease, withLease } from '@mini-harness/file-lease';
 import {
   SessionCommitError,

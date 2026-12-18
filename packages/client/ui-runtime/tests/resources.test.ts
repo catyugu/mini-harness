@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import { createResourceProvider } from '../src/browser/resource.ts';
-import { createNotifier } from '../src/browser/observable.ts';
+import { createBinding, createNotifier } from '../src/browser/observable.ts';
 
 test('observable callbacks dispose independently, isolate errors and stop with their owner', () => {
   const owner = new AbortController(),
@@ -26,6 +26,14 @@ test('observable callbacks dispose independently, isolate errors and stop with t
   notifications.notify();
   assert.equal(calls, 3);
   assert.deepEqual(errors, [failure, failure, failure]);
+  const binding = createBinding<object>(owner.signal);
+  const sameProvider = {};
+  const first = binding.bind(sameProvider);
+  const second = binding.bind(sameProvider);
+  first();
+  assert.equal(binding.getSnapshot(), sameProvider);
+  second();
+  assert.equal(binding.getSnapshot(), undefined);
   owner.abort();
   notifications.subscribe(callback);
   notifications.notify();

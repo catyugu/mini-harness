@@ -48,22 +48,12 @@ test(
   async (t) => {
     const entered = gate(),
       held = gate();
-    const mock = await createMockProvider(async () => {
+    t.after(held.release);
+    const { app, paths, base, headers } = await fixture(t, async () => {
       entered.release();
       await held.promise;
       return 'Reconnected response';
     });
-    const { root, paths } = createFixturePaths(mock.url);
-    const app = await createMiniHarnessServer(paths);
-    t.after(async () => {
-      held.release();
-      await app.close();
-      await mock.close();
-      rmSync(root, { recursive: true, force: true });
-    });
-    const port = await app.listen(0);
-    const base = 'http://127.0.0.1:' + port;
-    const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
     const item = await app.runtime.ctx.harnessSessions.create();
     const controller = new AbortController();
     const start = await fetch(base + '/api/sessions/' + item.id + '/runs', {
@@ -535,16 +525,7 @@ test('a Session subscription spans runs and Profile refreshes, then resets after
 });
 
 test('append, torn write and fsync failures evict the writer without acknowledging a queued run', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await app.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const base = 'http://127.0.0.1:' + (await app.listen(0));
-  const headers = { Authorization: 'Bearer ' + app.token };
+  const { paths, app, base, headers } = await fixture(t);
   const rejected = await app.runtime.ctx.harnessSessions.create();
   for (const invalid of [
     null,
@@ -955,16 +936,9 @@ test('Stop cancels its Task even when durable Inbox updates fail', async (t) => 
 });
 
 test('retry continues an accepted failure without duplicating its user input', async (t) => {
-  const mock = await createMockProvider(({ messages }) => {
+  const { app } = await fixture(t, ({ messages }) => {
     if (messages.at(-1)?.content.includes('fail this')) throw new Error('Provider rejected this request');
     return 'Earlier response';
-  });
-  const { root, paths } = createFixturePaths(mock.url);
-  const app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await app.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
   });
   const { harnessSessions: registry, harnessConversation: execution } = app.runtime.ctx;
   const session = await registry.create();

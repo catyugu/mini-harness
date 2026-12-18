@@ -1,5 +1,15 @@
+import type { PreviewResource } from '@mini-harness/file-preview/client';
 import css from '../style.module.css';
 import { fileTypeIcon } from '@mini-harness/ui-primitives';
+
+// Unbound messages have no workspace authority: never turn them into an unscoped file request.
+export function workspaceReference(
+  workspaceId: string | null | undefined,
+  sessionId: string | undefined,
+  path: string,
+): PreviewResource | undefined {
+  return workspaceId ? { kind: 'workspace', workspaceId, sessionId, path } : undefined;
+}
 
 // A normalized reference is a standalone @ followed by a JSON string.
 export function references(text: string) {

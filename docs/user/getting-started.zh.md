@@ -50,4 +50,4 @@ mini-harness web --detached
 
 编辑已保存的用户消息会先停止当前 Run，再创建新分支。分叉会把历史复制到独立对话。重试已投递的失败消息时不会重复提交用户消息。导出前先停止活动任务。导出和永久删除都包含受管子孙对话。参见[会话](../../packages/session/sessions/README.zh.md)。
 
-**设置 → 内置插件**列出内置项，并显示 Profile 选定的开关。**插件**管理可配置的内置项和外部条目。使用 `/skill:name` 调用审查过的[技能](../../packages/skills/README.zh.md)。要了解已安装版本的插件 API，可让模型用 `documentation` 读取 `en/cookbook/adding-a-tool` 或 `zh/cookbook/adding-a-tool`。参见[配置](../configuration.zh.md)和 [Profile](../profiles.zh.md)。
+**设置 → 内置插件**列出内置项，并显示 Profile 选定的开关。**插件**管理可配置的内置项和外部条目。使用 `/skill:name` 调用审查过的[技能](../../packages/skills/skills/README.zh.md)。要了解已安装版本的插件 API，可让模型用 `documentation` 读取 `en/cookbook/adding-a-tool` 或 `zh/cookbook/adding-a-tool`。参见[配置](../configuration.zh.md)和 [Profile](../profiles.zh.md)。

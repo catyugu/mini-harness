@@ -9,20 +9,26 @@
 注入 `harnessAgent`、`harnessModels` 和 `harnessToolScheduler`。下面的示例不提供工具：
 
 ```ts
-import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ModelRequestSnapshot } from '@catyugu/mini-harness/llm';
-import type {} from '@catyugu/mini-harness/agent';
+import type { AgentPort } from '@catyugu/mini-harness/agent';
+import type { ModelCatalogPort, ModelRequestSnapshot } from '@catyugu/mini-harness/llm';
+import type { ToolScheduler } from '@catyugu/mini-harness/tool-execution';
 
-export function respond(ctx: Context, request: ModelRequestSnapshot, signal: AbortSignal) {
-  return ctx.harnessAgent.run({
+export function respond(
+  agent: AgentPort,
+  models: ModelCatalogPort,
+  scheduleTools: ToolScheduler,
+  request: ModelRequestSnapshot,
+  signal: AbortSignal,
+) {
+  return agent.run({
     signal,
     prepare() {
-      const binding = ctx.harnessModels.resolve(request.model);
+      const binding = models.resolve(request.model);
       if (!binding) throw new Error('Model unavailable');
       return {
         binding,
         request,
-        scheduleTools: ctx.harnessToolScheduler,
+        scheduleTools,
         tools: new Map(),
         execution: { bind: () => async () => {} },
       };
@@ -33,7 +39,7 @@ export function respond(ctx: Context, request: ModelRequestSnapshot, signal: Abo
 
 `prepare(turn)` 提供绑定、请求、调度器和工具映射。若要继续下一轮，保存 `onEvent` 送来的助手消息及 `execution.bind` 返回的交付函数收到的工具结果，再用这段历史构造后续请求。`afterTurn` 可在接收新输入后要求再执行一轮。
 
-调用方提供工具 Schema。智能体拒绝重复的调用 ID，[工具](../../tools/README.zh.md)会在下一轮模型请求前拒绝重复调用或遗漏的结算。替代执行器必须为每条完整消息发送 `assistant` 事件，包括最后一条；对话插件根据这些事件持久化。
+调用方提供工具 Schema。智能体拒绝重复的调用 ID，[工具](../../tools/tools/README.zh.md)会在下一轮模型请求前拒绝重复调用或遗漏的结算。替代执行器必须为每条完整消息发送 `assistant` 事件，包括最后一条；对话插件根据这些事件持久化。
 
 ## 取消与恢复
 
