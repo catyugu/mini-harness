@@ -70,8 +70,26 @@ test(
 const start = performance.now();
 const trace = (label) => process.stderr.write('[child ' + (performance.now() - start).toFixed() + 'ms] ' + label + '\\n');
 trace('initial node preload');
+const fs = require('node:fs');
+const native = require('node:module');
+const admissionPath = require('node:path').join(process.env.MINI_HARNESS_HOME, '.admission.lock');
+let admission;
+const { openSync, closeSync } = fs;
+fs.openSync = (path, ...args) => {
+  const fd = openSync(path, ...args);
+  if (path === admissionPath) {
+    admission = fd;
+    trace('acquired admission fd ' + fd);
+  }
+  return fd;
+};
+fs.closeSync = (fd) => {
+  if (fd === admission) admission = undefined;
+  return closeSync(fd);
+};
+native.syncBuiltinESMExports();
 let modules = 0;
-require('node:module').registerHooks({
+native.registerHooks({
   load(url, context, next) {
     if (url.startsWith('file:')) modules++;
     if (url.endsWith('/npm/bin/npm-cli.js')) trace('enter npm cli; modules=' + modules);
@@ -79,7 +97,18 @@ require('node:module').registerHooks({
   },
 });
 process.once('beforeExit', (code) => trace('beforeExit ' + code + '; modules=' + modules));
-process.once('exit', (code) => require('node:fs').writeSync(2, '[child ' + (performance.now() - start).toFixed() + 'ms] exit event ' + code + '\\n'));
+process.once('exit', (code) => {
+  fs.writeSync(2, '[child ' + (performance.now() - start).toFixed() + 'ms] exit event ' + code + ', admission fd=' + admission + '\\n');
+  if (admission !== undefined) {
+    closeSync(admission);
+    fs.writeSync(2, '[child ' + (performance.now() - start).toFixed() + 'ms] admission fd closed at exit\\n');
+  }
+});
+const exit = process.exit;
+process.exit = (code) => {
+  process.once('exit', () => fs.writeSync(2, '[child ' + (performance.now() - start).toFixed() + 'ms] all installed exit listeners returned\\n'));
+  return exit.call(process, code);
+};
 setTimeout(() => trace('resources after 8s: ' + process.getActiveResourcesInfo().join(',')), 8000).unref();
 `,
     );
