@@ -12,6 +12,6 @@
 
 ## 浏览器中的选择
 
-`miniModels` 投影目录，请求是否准入由 Host 决定。未显式指定模型时，新草稿跟随当前可见且已配置的[最近选择](../model-preference/README.zh.md)。没有可用选择时显示“选择模型”。已有对话保留分支选择。[模型选择](../model-selection/README.zh.md)负责解析。
+`miniModels` 投影目录，请求是否准入由 Host 决定。未显式选择时，选择器优先显示目录中仍已配置的分支模型，其次是当前可见的[最近选择](../model-preference/README.zh.md)。两者均不可用时显示“选择模型”。预览不会改写草稿。Host 可以根据当前作用域的[选择策略](../model-selection/README.zh.md)使用不同的模型。
 
 搜索不区分大小写，每个关键词都须在提供方或模型的名称、ID 中匹配。清空搜索会恢复提供方分组。模型与思考等级使用独立面板。扩展可向 `conversation.model.label`、`conversation.model.options` 和 `conversation.model.pane` 提供内容。

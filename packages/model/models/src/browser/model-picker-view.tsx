@@ -1,12 +1,19 @@
 import css from './style.module.css';
 import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
-import type { ModelChoice, ModelSelection, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
+import type {
+  ModelChoice,
+  ModelOptions,
+  ModelSelection,
+  ModelSummary,
+  ResolvedModelOptions,
+  ThinkingLevel,
+} from '@mini-harness/llm';
 import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
-import type { ModelDirectory } from '../shared.ts';
+import { defaultModel, resolveThinking } from '@mini-harness/model-selection/shared';
 import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots';
 import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
 
-type Pane = 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
+type Pane = 'closed' | 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
 type ModelSlots = 'conversation.model.label' | 'conversation.model.options' | 'conversation.model.pane';
 const key = ({ provider, id }: ModelSelection) => JSON.stringify([provider, id]);
 const thinkingLabels: Record<ThinkingLevel, string> = {
@@ -22,10 +29,10 @@ const thinkingLabel = (level: ThinkingLevel | null) => (level ? thinkingLabels[l
 
 /** The composer owns its root/model/effort/detail panes; extensions contribute ordinary slots. */
 export function ModelPicker({
-  directory: { models },
-  choice,
-  thinking,
-  levels,
+  models,
+  options,
+  previous,
+  recent,
   select,
   think,
   locked,
@@ -35,58 +42,73 @@ export function ModelPicker({
   t,
   formatError,
 }: PropsLocale<'models'> & { renderSlot: RenderSlot<ModelSlots> } & {
-  directory: ModelDirectory;
-  choice: ModelSelection | null;
-  thinking: ThinkingLevel | null;
-  levels: readonly ThinkingLevel[];
-  select(model: ModelChoice): void;
+  models: readonly ModelSummary[];
+  options: Readonly<ModelOptions>;
+  previous: ResolvedModelOptions | undefined;
+  recent: ModelChoice | undefined;
+  select(model: ModelSummary): void;
   think(level: ThinkingLevel | null): void;
   locked: boolean;
   signal: AbortSignal;
   ref?: Ref<ModelPickerHandle>;
 }) {
-  const [open, setOpen] = useState(false);
-  const [active, setPane] = useState<Pane>('root');
-  const pane = active === 'thinking' && !levels.length ? 'root' : active;
+  const [active, setPane] = useState<Pane>('closed');
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState<string>();
   const [notice, setNotice] = useState('');
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const names = useMemo(
-    () => new Map(models.map(({ provider, providerName }) => [provider, providerName ?? provider])),
-    [models],
+  const { provider, configured } = useMemo(() => {
+    const names = new Map(models.map(({ provider, providerName }) => [provider, providerName ?? provider]));
+    const provider = (id: string) => names.get(id) ?? id;
+    const sorted = models
+      .filter((model) => model.configured)
+      .sort(
+        (a, b) =>
+          provider(a.provider).localeCompare(provider(b.provider)) ||
+          a.provider.localeCompare(b.provider) ||
+          a.name.localeCompare(b.name),
+      );
+    return { provider, configured: new Map(sorted.map((model) => [key(model), model])) };
+  }, [models]);
+  const selected = defaultModel(options.model, previous?.model, recent, (choice) =>
+    configured.get(key(choice)),
   );
-  const provider = (id: string) => names.get(id) ?? id;
-  const configured = useMemo(
-    () =>
-      models
-        .filter(({ configured }) => configured)
-        .sort(
-          (a, b) =>
-            provider(a.provider).localeCompare(provider(b.provider)) ||
-            a.provider.localeCompare(b.provider) ||
-            a.name.localeCompare(b.name),
-        ),
-    [models, names],
-  );
-  const selected = choice ? configured.find((model) => key(model) === key(choice)) : undefined;
-  const terms = query.trim().toLowerCase().split(/\s+/);
-  const filtered = configured.filter((model) =>
-    terms.every((term) =>
-      [model.name, model.id, provider(model.provider), model.provider].some((label) =>
-        label.toLowerCase().includes(term),
-      ),
-    ),
-  );
-  const keys = filtered.map(key);
-  const chosen = choice ? key(choice) : '';
+  const choice = selected ?? options.model;
+  const levels = selected?.thinkingLevels ?? [];
+  const effort = selected && resolveThinking(selected, options.thinkingLevel, previous?.thinkingLevel);
+  const thinking = typeof effort === 'object' ? (effort.thinkingLevel ?? null) : null;
+  const pane = active === 'thinking' && !levels.length ? 'root' : active;
+  const open = pane !== 'closed';
+  const { keys, groups } = useMemo(() => {
+    const keys: string[] = [];
+    const groups = new Map<string, [string, ModelSummary][]>();
+    if (pane === 'models') {
+      const terms = query.trim().toLowerCase().split(/\s+/);
+      for (const entry of configured) {
+        const [id, model] = entry;
+        if (
+          query &&
+          !terms.every((term) =>
+            [model.name, model.id, provider(model.provider), model.provider].some((label) =>
+              label.toLowerCase().includes(term),
+            ),
+          )
+        )
+          continue;
+        keys.push(id);
+        const group = groups.get(model.provider);
+        if (group) group.push(entry);
+        else groups.set(model.provider, [entry]);
+      }
+    }
+    return { keys, groups };
+  }, [pane, query, configured, provider]);
+  const chosen = selected && key(selected);
   let highlighted = keys[0];
   if (cursor && keys.includes(cursor)) highlighted = cursor;
-  else if (keys.includes(chosen)) highlighted = chosen;
-  const groups = new Map<string, ModelSummary[]>();
-  for (const model of filtered) groups.set(model.provider, [...(groups.get(model.provider) ?? []), model]);
+  else if (chosen && keys.includes(chosen)) highlighted = chosen;
   const label = (model: ModelSummary, placement: 'trigger' | 'menu' | 'option') =>
     renderSlot(
       'conversation.model.label',
@@ -94,19 +116,18 @@ export function ModelPicker({
         provider: { id: model.provider, name: provider(model.provider) },
         model,
         placement,
-        selected: key(model) === chosen,
+        selected: model === selected,
       },
       { fallback: model.name },
     );
   const name = selected?.name ?? choice?.id ?? (choice ? provider(choice.provider) : t('chooseModel'));
   const caption = selected ? label(selected, 'trigger') : name;
-  const dismiss = () => setOpen(false);
+  const dismiss = () => setPane('closed');
   function show(next: Pane = 'root') {
     if (locked || signal.aborted) return;
     setPane(next);
     setQuery('');
     setCursor(undefined);
-    setOpen(true);
   }
   useImperativeHandle(ref, () => ({ open: () => show('models') }));
   useLayoutEffect(() => {
@@ -119,23 +140,19 @@ export function ModelPicker({
         body.current
       )?.focus();
   }, [pane, open]);
-  function choose(model: ModelChoice) {
+  function choose(model: ModelSummary) {
     if (locked || signal.aborted) return;
     dismiss();
     try {
-      select({ provider: model.provider, id: model.id });
+      select(model);
     } catch (error) {
       setNotice(formatError(error));
     }
   }
-  function back() {
-    setPane('root');
-    setQuery('');
-    setCursor(undefined);
-  }
+  const back = () => setPane('root');
   const controls = { locked, dismiss, reportFailure: setNotice };
   let title: string;
-  if (pane === 'root') title = t('chooseModel');
+  if (pane === 'closed' || pane === 'root') title = t('chooseModel');
   else if (pane === 'models') title = t('configuredModels');
   else if (pane === 'thinking') title = t('thinking');
   else title = pane.title;
@@ -143,7 +160,7 @@ export function ModelPicker({
     <div className={css['model-picker-control']}>
       <Menu
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={dismiss}
         side="top"
         align="end"
         label={title}
@@ -224,7 +241,7 @@ export function ModelPicker({
                   if (event.nativeEvent.isComposing || !keys.length) return;
                   if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
                     event.preventDefault();
-                    const model = filtered.find((model) => key(model) === highlighted);
+                    const model = highlighted && configured.get(highlighted);
                     if (model) choose(model);
                   } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                     event.preventDefault();
@@ -240,18 +257,18 @@ export function ModelPicker({
                 }}
               />
               <div id={listId} className={css['model-results']}>
-                {[...groups].map(([id, entries]) => (
-                  <MenuGroup key={id} label={provider(id)}>
-                    {entries.map((model) => (
+                {[...groups].map(([providerId, entries]) => (
+                  <MenuGroup key={providerId} label={provider(providerId)}>
+                    {entries.map(([id, model]) => (
                       <MenuItemButton
-                        key={key(model)}
-                        id={listId + '-' + encodeURIComponent(key(model))}
+                        key={id}
+                        id={listId + '-' + encodeURIComponent(id)}
                         className={css['model-option']}
                         role="menuitemradio"
-                        aria-checked={key(model) === chosen}
-                        data-highlighted={key(model) === highlighted || undefined}
+                        aria-checked={model === selected}
+                        data-highlighted={id === highlighted || undefined}
                         disabled={locked}
-                        onPointerMove={() => setCursor(key(model))}
+                        onPointerMove={() => setCursor(id)}
                         onClick={() => choose(model)}
                       >
                         <span>
@@ -264,9 +281,7 @@ export function ModelPicker({
                   </MenuGroup>
                 ))}
               </div>
-              {!keys.length && (
-                <p role="status">{t(configured.length ? 'noMatches' : 'configureProvider')}</p>
-              )}
+              {!keys.length && <p role="status">{t(configured.size ? 'noMatches' : 'configureProvider')}</p>}
             </>
           )}
           {pane === 'thinking' && (

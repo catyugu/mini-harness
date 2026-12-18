@@ -1,11 +1,10 @@
 import type { Context } from '@mini-harness/cordis';
+import { defaultModel, resolveThinking } from './shared.ts';
 import {
   type ModelBinding,
   type ModelCatalogPort,
   type ModelChoice,
   type ModelOptions,
-  type ModelSelection,
-  type ProviderModel,
   type ResolvedModelOptions,
   type ThinkingLevel,
 } from '@mini-harness/llm';
@@ -17,46 +16,15 @@ export type ModelSelectionPolicy = (
   previous: ResolvedModelOptions | undefined,
 ) => { binding: ModelBinding; thinkingLevel?: ThinkingLevel } | string;
 
-export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {
-  return explicit === undefined ? inherited : (explicit ?? undefined);
-}
-
-export function resolveThinking(
-  capabilities: ProviderModel,
-  explicit?: ThinkingLevel | null,
-  inherited?: ThinkingLevel,
-): Pick<ResolvedModelOptions, 'thinkingLevel'> | string {
-  const level = thinkingPreference(explicit, inherited);
-  if (level === undefined) return {};
-  if (capabilities.thinkingLevels.includes(level)) return { thinkingLevel: level };
-  if (explicit !== undefined) return 'The selected model does not support thinking level: ' + explicit;
-  return {};
-}
-
 declare module '@mini-harness/cordis' {
   interface Context {
     harnessModelSelection: ModelSelectionPolicy;
   }
 }
 
-function modelCandidates(
-  requested: ModelSelection | undefined,
-  inherited: ModelChoice | undefined,
-  recent: ModelChoice | undefined,
-): readonly ModelSelection[] {
-  if (requested) return [requested];
-  const choices: ModelSelection[] = [];
-  if (inherited) choices.push(inherited);
-  if (recent && (recent.provider !== inherited?.provider || recent.id !== inherited?.id))
-    choices.push(recent);
-  return choices;
-}
-
 const defaultSelection: ModelSelectionPolicy = ({ models, recent }, item, previous) => {
-  const choices = modelCandidates(item.model, previous?.model, recent);
-  for (const choice of choices) {
-    const binding = models.resolve(choice);
-    if (!binding) continue;
+  const binding = defaultModel(item.model, previous?.model, recent, (choice) => models.resolve(choice));
+  if (binding) {
     const thinking = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
     return typeof thinking === 'string' ? thinking : { binding, ...thinking };
   }

@@ -428,7 +428,7 @@ test('the model picker filters providers and restores an accepted choice after r
   launch,
 }) => {
   const secondaryName = 'Secondary Model with extended context and reasoning preview';
-  const { host, mock } = await launch({
+  const { host, mock, paths } = await launch({
     prepare(paths) {
       const models = readProviderConfiguration(paths.home);
       const first = models.models[0]!;
@@ -554,6 +554,24 @@ test('the model picker filters providers and restores an accepted choice after r
   const translatedLevels = page.getByRole('menu', { name: '思考强度', exact: true });
   await expect(translatedLevels.getByRole('menuitemradio', { name: 'Default', exact: true })).toBeVisible();
   await expect(translatedLevels.getByRole('menuitemradio', { name: 'High', exact: true })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  const {
+    id,
+    models: [first],
+    ...provider
+  } = readProviderConfiguration(paths.home);
+  await setRecent('mock-model');
+  await patchSettings(host, [
+    { id: 'pi', config: { providers: { [id]: { ...provider, models: [first] } } } },
+  ]);
+  await expect(page.getByRole('button', { name: '模型：Mock Model', exact: true })).toBeVisible();
+  const followUp = page.getByRole('textbox', { name: '消息', exact: true });
+  await followUp.fill('Continue after the branch model was removed');
+  await followUp.press('Enter');
+  await expect(page.locator('[data-message-role=assistant]')).toHaveCount(2);
+  expect(mock.requests.at(-1)?.model).toBe('mock-model');
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {

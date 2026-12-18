@@ -1,9 +1,8 @@
 import css from './style.module.css';
 import type { ComposerModel } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
+import type { ModelSummary, ThinkingLevel } from '@mini-harness/llm';
 import { ModelPicker } from './model-picker-view.tsx';
-import { thinkingPreference } from '@mini-harness/model-selection';
 import type { ModelPickerHandle } from '../client.ts';
 
 export function registerModelControls(ctx: Context) {
@@ -33,15 +32,11 @@ export function registerModelControls(ctx: Context) {
         inject: (sessionId) => ({
           hooks: { composer: model, catalog, session: ctx.miniSessions.source(sessionId) },
           picker,
-          select: (next: ModelChoice) => {
+          select: ({ provider, id, thinkingLevels }: ModelSummary) => {
+            const next = { provider, id };
             const options = model.getSnapshot().options;
             const { thinkingLevel } = options;
-            const levels = catalog
-              .getSnapshot()
-              .models.find(
-                ({ provider, id }) => provider === next.provider && id === next.id,
-              )?.thinkingLevels;
-            if (thinkingLevel != null && levels && !levels.includes(thinkingLevel))
+            if (thinkingLevel != null && !thinkingLevels.includes(thinkingLevel))
               model.setOptions({ ...options, model: next, thinkingLevel: null });
             else if (options.model?.provider !== next.provider || options.model.id !== next.id)
               model.setOptions({ ...options, model: next });
@@ -53,48 +48,22 @@ export function registerModelControls(ctx: Context) {
         }),
         locale: 'models',
       },
-      function ModelControls({
-        signal,
-        useComposer,
-        scopeId: sessionId,
-        useCatalog,
-        useSession,
-        renderSlot,
-        picker,
-        select,
-        think,
-        t,
-        text,
-        formatError,
-      }) {
-        const draft = useComposer((value) => value);
-        const options = draft.options;
+      function ModelControls({ useComposer, scopeId, useCatalog, useSession, picker, ...controls }) {
+        const options = useComposer((draft) => draft.options);
+        const awaiting = useComposer((draft) => draft.awaitingAcceptance);
         const directory = useCatalog((value) => value);
-        const state = useSession((value) => value);
-        const previous = state?.data?.selection?.model;
-        const choice =
-          options.model ?? previous ?? (sessionId && !state?.data ? undefined : directory.recent);
-        const summary = directory.models.find(
-          (entry) => entry.provider === choice?.provider && entry.id === choice.id,
-        );
-        const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
-        const levels = summary?.thinkingLevels ?? [];
+        const previous = useSession((state) => state?.data?.selection);
+        const loading = useSession((state) => Boolean(scopeId && !state?.data));
         return (
           <div className={css['model-controls']!}>
             <ModelPicker
-              directory={directory}
-              choice={choice ?? null}
-              select={select}
-              think={think}
-              thinking={thinking !== undefined && levels.includes(thinking) ? thinking : null}
-              levels={levels}
-              locked={Boolean(sessionId && !state?.data) || draft.awaitingAcceptance}
-              signal={signal}
+              models={directory.models}
+              recent={loading ? undefined : (directory.recent ?? undefined)}
+              options={options}
+              previous={previous}
+              locked={loading || awaiting}
               ref={picker}
-              renderSlot={renderSlot}
-              t={t}
-              text={text}
-              formatError={formatError}
+              {...controls}
             />
           </div>
         );

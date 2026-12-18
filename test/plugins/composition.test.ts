@@ -564,7 +564,7 @@ test('scoped models support inheritance without expanding global subagent author
     paths.plugins,
     'scoped-models',
     `
-import { resolveThinking } from '@catyugu/mini-harness/model-selection';
+import { resolveThinking } from '@catyugu/mini-harness/model-selection/shared';
 export const inject = ["harnessModels"];
 export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {
