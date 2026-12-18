@@ -6,18 +6,18 @@ import {
   type SessionEventIdentity,
 } from '@mini-harness/session-event';
 import type { ToolAcknowledgementSource } from '@mini-harness/tool-journal';
-import { defineProjection } from '@mini-harness/session-projection';
-import type { Sessions } from '@mini-harness/sessions';
-import { toolEventAcknowledgements } from '@mini-harness/tool-journal';
-import type { Context } from '@mini-harness/cordis';
-import { scopeTarget } from '@mini-harness/scopes';
-import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import {
+  defineProjection,
   recordIn,
   type SessionEntry,
   type SessionLogReader,
   type SessionLogPort,
 } from '@mini-harness/session-log';
+import type { Sessions } from '@mini-harness/sessions';
+import { toolEventAcknowledgements } from '@mini-harness/tool-journal';
+import type { Context } from '@mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/scopes';
+import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { NativeUserMessage, ResolvedModelOptions } from '@mini-harness/llm';
 
 declare module '@mini-harness/cordis' {

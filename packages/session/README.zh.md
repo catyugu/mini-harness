@@ -15,7 +15,6 @@
 | `session-record-view`                         | 解析产生记录的实例身份，校验展示信息并投影可见记录。       |
 | `session-store`                               | 可替换的持久化契约及快照校验。                             |
 | `session-jsonl`                               | 文件后端和可移植导出使用的版本化 JSONL 历史编码。          |
-| `session-projection`                          | 会话日志的增量投影。                                       |
 | `session-http`                                | HTTP 适配器及共享端点定义。                                |
 
 - [client-sessions](client-sessions/README.zh.md): 持有各会话独立的镜像，包括界面未选中的会话。

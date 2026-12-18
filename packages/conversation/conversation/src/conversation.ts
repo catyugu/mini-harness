@@ -8,7 +8,15 @@ import {
   type RunInfo,
 } from '@mini-harness/conversation-stream';
 import { SubmissionTarget } from '@mini-harness/conversation-stream/shared';
-import { branchEntry } from '@mini-harness/session-projection';
+import {
+  branchEntry,
+  type SessionCommit,
+  type SessionHistoryPosition,
+  type SessionLogReader,
+  type SessionLogPort,
+  type LogRecord,
+  entryIdPattern,
+} from '@mini-harness/session-log';
 import { hasEvent, pendingEvents, postEvent } from '@mini-harness/session-event-delivery';
 import { type SessionEvent } from '@mini-harness/session-event';
 import type { SessionCreation, Sessions } from '@mini-harness/sessions';
@@ -16,12 +24,6 @@ import type { ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from '@mini-harness/run-execution';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
-import type {
-  SessionCommit,
-  SessionHistoryPosition,
-  SessionLogReader,
-  SessionLogPort,
-} from '@mini-harness/session-log';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import {
   terminal,
@@ -59,7 +61,6 @@ import { createTimelineProjection } from './history.ts';
 import { presentTool } from '@mini-harness/tool-display';
 import { recordRun, runAnswer, runHistory, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
-import { type LogRecord, entryIdPattern } from '@mini-harness/session-log';
 import type {
   BranchSelectionInput,
   RevisionInput,

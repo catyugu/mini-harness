@@ -762,9 +762,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
 
   packages/attachments/attachments:
     dependencies:
@@ -1029,9 +1026,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../../conversation/session-transcript
@@ -1176,9 +1170,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/session-record-view':
         specifier: workspace:*
         version: link:../../session/session-record-view
@@ -1279,9 +1270,9 @@ importers:
       '@mini-harness/session-data':
         specifier: workspace:*
         version: link:../../session/session-data
-      '@mini-harness/session-projection':
+      '@mini-harness/session-log':
         specifier: workspace:*
-        version: link:../../session/session-projection
+        version: link:../../session/session-log
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../session-transcript
@@ -1315,9 +1306,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../session-transcript
@@ -1495,9 +1483,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/tool-journal':
         specifier: workspace:*
         version: link:../../tools/tool-journal
@@ -1804,9 +1789,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/string-delta':
         specifier: workspace:*
         version: link:../../platform/string-delta
@@ -1840,9 +1822,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../../conversation/session-transcript
@@ -1861,9 +1840,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/session-record-view':
         specifier: workspace:*
         version: link:../../session/session-record-view
@@ -2321,9 +2297,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../session/session-projection
       '@mini-harness/session-transcript':
         specifier: workspace:*
         version: link:../conversation/session-transcript
@@ -2450,9 +2423,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../session-projection
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -2549,18 +2519,12 @@ importers:
 
   packages/session/session-log:
     dependencies:
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:../record-presentation
-
-  packages/session/session-projection:
-    dependencies:
       '@mini-harness/operation-error':
         specifier: workspace:*
         version: link:../../platform/operation-error
-      '@mini-harness/session-log':
+      '@mini-harness/record-presentation':
         specifier: workspace:*
-        version: link:../session-log
+        version: link:../record-presentation
 
   packages/session/session-record-view:
     dependencies:
@@ -2672,10 +2636,6 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces/workspaces
-    devDependencies:
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../session-projection
 
   packages/settings:
     dependencies:
@@ -3112,9 +3072,6 @@ importers:
       '@mini-harness/session-log':
         specifier: workspace:*
         version: link:../../session/session-log
-      '@mini-harness/session-projection':
-        specifier: workspace:*
-        version: link:../../session/session-projection
       '@mini-harness/string-delta':
         specifier: workspace:*
         version: link:../../platform/string-delta

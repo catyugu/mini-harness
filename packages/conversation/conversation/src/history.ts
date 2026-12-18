@@ -2,10 +2,10 @@ import { freezeJson } from '@mini-harness/immutable-json';
 import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
 import { displayMessage } from './message-view.ts';
 import { runTermination, mergeTimeline } from '@mini-harness/conversation-stream';
-import type { HistoryEntry } from '@mini-harness/conversation-stream';
+import type { HistoryEntry, RunHistory } from '@mini-harness/conversation-stream';
 import { toolCall, transcriptMessage, transcriptSelection } from '@mini-harness/session-transcript';
 import { eventDelivery } from '@mini-harness/session-event-delivery';
-import { defineProjection } from '@mini-harness/session-projection';
+import { defineProjection, type SessionEntry, type SessionLogReader } from '@mini-harness/session-log';
 import { displayRecords } from '@mini-harness/session-record-view';
 import type { ToolPresentationActivity } from '@mini-harness/tool-display';
 import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
@@ -14,7 +14,6 @@ type ProjectTool = (
   source: { sessionId: string; runId: string },
   activity: Extract<ToolPresentationActivity, { type: 'history' }>,
 ) => SessionDisplayRecord | undefined | void;
-import type { SessionEntry, SessionLogReader } from '@mini-harness/session-log';
 import type { RunHistoryEntry } from '@mini-harness/conversation-stream';
 
 import { runHistory, runNamespace } from './run-records.ts';
@@ -22,21 +21,20 @@ import { runHistory, runNamespace } from './run-records.ts';
 type TimelineRow = { seq: number; entries: HistoryEntry[] };
 
 export function createTimelineProjection(projectTool?: ProjectTool) {
-  const read = defineProjection<TimelineRow[], { rows: TimelineRow[]; ancestry: ReadonlySet<string | null> }>(
-    {
-      source: 'branch',
-      initial: () => [],
-      apply(rows, entry, log) {
-        const entries = projectEntry(log, entry, projectTool);
-        freezeJson(entries);
-        rows.push({ seq: entry.seq, entries });
-      },
-      view: (rows, _log, _leaf, ancestry) => ({ rows, ancestry }),
+  const read = defineProjection<TimelineRow[], TimelineRow[]>({
+    source: 'branch',
+    initial: () => [],
+    apply(rows, entry, log) {
+      const entries = projectEntry(log, entry, projectTool);
+      freezeJson(entries);
+      rows.push({ seq: entry.seq, entries });
     },
-  );
+    view: (rows) => rows,
+  });
+  let cached: { log: SessionLogReader; sequence: number; history: RunHistory } | undefined;
   return {
     entry(log: SessionLogReader, entry: SessionEntry) {
-      const { rows } = read(log, entry.id);
+      const rows = read(log, entry.id);
       const selection = transcriptSelection(log, entry.id);
       return {
         entries: rows.at(-1)!.entries,
@@ -44,12 +42,15 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
       };
     },
     history(log: SessionLogReader, leafId = log.leafId) {
-      const { rows, ancestry } = read(log, leafId);
+      const { sequence } = log.position;
+      if (cached?.log === log && cached.sequence === sequence && cached.history.leafId === leafId)
+        return cached.history;
+      const rows = read(log, leafId);
       const selection = transcriptSelection(log, leafId);
       const settlements = log.position.hasRecords(runNamespace)
         ? runHistory(log.position, (after) => log.entries(after)).settlements({
             leafId,
-            ancestry,
+            contains: log.position.branchMembership(leafId),
           })
         : [];
       const timeline = new Map<string, RunHistoryEntry>();
@@ -65,7 +66,10 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
         mergeTimeline(timeline, row.entries);
       }
       advance(Infinity);
-      return { timeline: [...timeline.values()], leafId, ...(selection ? { selection } : {}) };
+      const history = { timeline: [...timeline.values()], leafId, ...(selection ? { selection } : {}) };
+      freezeJson(history);
+      cached = { log, sequence, history };
+      return history;
     },
   };
 }

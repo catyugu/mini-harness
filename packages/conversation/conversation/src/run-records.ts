@@ -1,6 +1,9 @@
-import { defineProjection } from '@mini-harness/session-projection';
-import { recordIn, type PluginEntry } from '@mini-harness/session-log';
-import type { SessionHistoryPosition } from '@mini-harness/session-log';
+import {
+  defineProjection,
+  recordIn,
+  type PluginEntry,
+  type SessionHistoryPosition,
+} from '@mini-harness/session-log';
 import type { Sessions } from '@mini-harness/sessions';
 import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
 import { eventDelivery } from '@mini-harness/session-event-delivery';
@@ -8,43 +11,63 @@ import { deliveredAnswer } from '@mini-harness/conversation-stream';
 import { isRunning, type RunInfo } from '@mini-harness/conversation-stream';
 
 export const runNamespace = 'runs/history';
-type Branch = { leafId: string | null; ancestry: ReadonlySet<string | null> };
+type Branch = { leafId: string | null; contains(id: string | null): boolean };
 
 function onBranch({ parentId, data }: PluginEntry<RunInfo>, branch?: Branch) {
   if (isRunning(data)) return false;
   if (!branch) return true;
   return data.inputEntryId === null
     ? parentId === branch.leafId
-    : branch.ancestry.has(data.inputEntryId) && branch.ancestry.has(parentId);
+    : branch.contains(data.inputEntryId) && branch.contains(parentId);
 }
 
-// Full reads and indexed summaries share the same revision and never expose the writable map.
+type RunLedger = {
+  rows: Map<string, PluginEntry<RunInfo>>;
+  appended: PluginEntry<RunInfo>[];
+  sequence: number;
+  leafId: string | null;
+  last?: PluginEntry<RunInfo>;
+  latest?: PluginEntry<RunInfo>;
+};
+
+// Physical order decides overwrites. Branch eligibility is independent of the last physical record.
 export const runHistory = defineProjection({
   source: 'log',
-  initial: () => new Map<string, PluginEntry<RunInfo>>(),
-  apply(records, entry) {
+  initial: (): RunLedger => ({ rows: new Map(), appended: [], sequence: 0, leafId: null }),
+  apply(ledger, entry) {
     const record = recordIn<RunInfo>(entry, runNamespace);
     if (!record) return;
-    records.delete(record.data.id);
-    records.set(record.data.id, record);
+    ledger.rows.delete(record.data.id);
+    ledger.rows.set(record.data.id, record);
+    ledger.last = record;
+    ledger.appended.push(record);
   },
-  view(records, _position: SessionHistoryPosition, leafId, ancestry) {
-    const branch = { leafId, ancestry };
-    let latest: RunInfo | undefined;
-    let last: RunInfo | undefined;
-    for (const record of records.values()) {
-      last = record.data;
-      if (onBranch(record, branch)) latest = last;
+  view(ledger, position: SessionHistoryPosition, leafId) {
+    const branch = { leafId, contains: position.branchMembership(leafId) };
+    const { rows, last, latest } = ledger;
+    const onSelectedBranch = (row: PluginEntry<RunInfo>) =>
+      rows.get(row.data.id) === row && onBranch(row, branch);
+    if (
+      position.branchAnchor(ledger.sequence, leafId) !== ledger.leafId ||
+      (latest !== undefined && !onSelectedBranch(latest))
+    ) {
+      delete ledger.latest;
+      for (const row of rows.values()) if (onBranch(row, branch)) ledger.latest = row;
+    } else {
+      for (const row of ledger.appended) if (onSelectedBranch(row)) ledger.latest = row;
     }
+    ledger.leafId = leafId;
+    ledger.sequence = position.sequence;
+    ledger.appended.length = 0;
     return {
-      latest,
-      unfinished: last && isRunning(last) ? last : undefined,
+      latest: ledger.latest?.data,
+      unfinished: last && isRunning(last.data) ? last.data : undefined,
       settlement(id: string) {
-        const run = records.get(id)?.data;
+        const run = rows.get(id)?.data;
         if (run && !isRunning(run)) return run;
       },
       settlements(branch?: Branch) {
-        return [...records.values()].filter((record) => onBranch(record, branch));
+        return [...rows.values()].filter((record) => onBranch(record, branch));
       },
     };
   },

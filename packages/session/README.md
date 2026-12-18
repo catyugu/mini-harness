@@ -15,7 +15,6 @@ A branch, an owned child session and a stored file have different lifetimes. Cha
 | `session-record-view`                      | Resolve producer identity, validate presentation and project displayed records. |
 | `session-store`                            | Replaceable persistence contract and snapshot validation.                       |
 | `session-jsonl`                            | Versioned JSONL history encoding used by the file backend and portable exports. |
-| `session-projection`                       | Incremental projections over a session log.                                     |
 | `session-http`                             | HTTP adapter and its shared endpoint schema.                                    |
 
 - [client-sessions](client-sessions/README.md): Retains individual session mirrors, including a session not selected in the UI.

@@ -1,24 +1,18 @@
 import { DomainError } from '@mini-harness/operation-error';
-import type { SessionEntry } from '@mini-harness/session-log';
+import type { SessionEntry, SessionHistoryPosition, SessionLogReader } from './index.ts';
 
 /** The log supplies traversal and caching; each domain owns its deterministic reducer. */
-export interface ProjectionDefinition<
-  State,
-  View,
-  Source = import('@mini-harness/session-log').SessionLogReader,
-> {
+export interface ProjectionDefinition<State, View, Source = SessionLogReader> {
   source: 'log' | 'branch' | 'branch-log';
   initial(): State;
   apply(state: State, entry: SessionEntry, log: Source): void;
-  view(state: State, log: Source, leafId: string | null, ancestry: ReadonlySet<string | null>): View;
+  view(state: State, log: Source, leafId: string | null): View;
 }
 
-export function defineProjection<
-  State,
-  View,
-  Source extends object = import('@mini-harness/session-log').SessionLogReader,
->(definition: ProjectionDefinition<State, View, Source>) {
-  type Reader = Source & import('@mini-harness/session-log').SessionLogReader;
+export function defineProjection<State, View, Source extends object = SessionLogReader>(
+  definition: ProjectionDefinition<State, View, Source>,
+) {
+  type Reader = Source & SessionLogReader;
   const states = new WeakMap<
     Source,
     {
@@ -26,12 +20,10 @@ export function defineProjection<
       leafId: string | null;
       state: State;
       view: View;
-      ancestry: Set<string | null>;
     }
   >();
   const read = (log: Reader, leafId = log.leafId): View => {
     let cached = states.get(log);
-    let ancestry = cached?.ancestry ?? new Set<string | null>([null]);
     let entries: SessionEntry[];
     if (definition.source === 'log') entries = log.entries(cached?.sequence ?? 0);
     else {
@@ -50,30 +42,24 @@ export function defineProjection<
       if (cached && ancestor !== reusable) {
         cached = undefined;
         states.delete(log);
-        ancestry = new Set([null]);
       }
-      for (const entry of branch) ancestry.add(entry.id);
       entries = definition.source === 'branch' ? branch.reverse() : log.entries(cached?.sequence ?? 0);
     }
     if (!cached || entries.length || cached.leafId !== leafId) {
       let selected = entries;
-      if (definition.source === 'branch-log')
+      if (definition.source === 'branch-log') {
+        const onBranch = log.position.branchMembership(leafId);
         selected = entries.filter(
           (entry) =>
-            entry.type !== 'branch-selection' && ancestry.has(entry.category ? entry.parentId : entry.id),
+            entry.type !== 'branch-selection' && onBranch(entry.category ? entry.parentId : entry.id),
         );
-      cached = reduce(log, leafId, selected, entries.at(-1)?.seq ?? cached?.sequence ?? 0, ancestry);
+      }
+      cached = reduce(log, leafId, selected, entries.at(-1)?.seq ?? cached?.sequence ?? 0);
     }
     return cached.view;
   };
 
-  function reduce(
-    source: Source,
-    leafId: string | null,
-    entries: readonly SessionEntry[],
-    sequence: number,
-    ancestry = new Set<string | null>([null]),
-  ) {
+  function reduce(source: Source, leafId: string | null, entries: readonly SessionEntry[], sequence: number) {
     try {
       const state = states.get(source)?.state ?? definition.initial();
       for (const entry of entries) definition.apply(state, entry, source);
@@ -81,8 +67,7 @@ export function defineProjection<
         sequence,
         leafId,
         state,
-        view: definition.view(state, source, leafId, ancestry),
-        ancestry,
+        view: definition.view(state, source, leafId),
       };
       states.set(source, cached);
       return cached;
@@ -95,11 +80,7 @@ export function defineProjection<
 
   /** Adapt Sessions' native namespace index without loading unrelated transcript payloads. */
   read.indexed = (
-    source: Source & {
-      readonly sequence: number;
-      readonly leafId: string | null;
-      ancestors(): Iterable<string>;
-    },
+    source: Source & SessionHistoryPosition,
     entries: (after: number) => readonly SessionEntry[],
   ): View => {
     if (definition.source !== 'log') throw new Error('Indexed projections require physical-log order');
@@ -110,28 +91,17 @@ export function defineProjection<
       cached.sequence = source.sequence;
       return cached.view;
     }
-    const ancestry =
-      cached?.leafId === source.leafId ? cached.ancestry : new Set([null, ...source.ancestors()]);
-    return reduce(source, source.leafId, appended, source.sequence, ancestry).view;
+    return reduce(source, source.leafId, appended, source.sequence).view;
   };
   return read;
 }
 
-/** The same selected-path membership is shared by transactional precondition checks. */
-const branchEntries = defineProjection({
-  source: 'branch',
-  initial: () => new Map<string, SessionEntry>(),
-  apply: (entries, entry) => {
-    entries.set(entry.id, entry);
-  },
-  view: (entries): ReadonlyMap<string, SessionEntry> => entries,
-});
-
-/** Find a record on the selected path without exposing the shared index. */
-export function branchEntry(
-  log: import('@mini-harness/session-log').SessionLogReader,
-  id: string,
-  leafId = log.leafId,
-) {
-  return branchEntries(log, leafId).get(id);
+/** Find an entry on a branch via native topology, not a separate record index. */
+export function branchEntry(log: SessionLogReader, id: string, leafId = log.leafId) {
+  if (leafId !== null && leafId !== log.leafId) {
+    const leaf = log.entry(leafId);
+    if (!leaf || leaf.type !== 'plugin-record' || leaf.category !== undefined)
+      throw new DomainError('invalid_input', 'Unknown session branch');
+  }
+  if (log.position.branchMembership(leafId)(id)) return log.entry(id);
 }

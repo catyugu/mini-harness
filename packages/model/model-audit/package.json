@@ -12,7 +12,6 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/session-projection": "workspace:*",
     "@mini-harness/model-context": "workspace:*",
     "@mini-harness/model-journal": "workspace:*",
     "@mini-harness/string-delta": "workspace:*"

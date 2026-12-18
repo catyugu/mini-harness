@@ -28,7 +28,6 @@
     "@mini-harness/record-presentation": "workspace:*",
     "@mini-harness/run-hooks": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/session-projection": "workspace:*",
     "@mini-harness/session-transcript": "workspace:*",
     "@mini-harness/tool-journal": "workspace:*",
     "@mini-harness/tools": "workspace:*",

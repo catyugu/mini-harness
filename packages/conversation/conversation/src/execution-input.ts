@@ -1,10 +1,9 @@
-import { branchEntry } from '@mini-harness/session-projection';
+import { branchEntry, type SessionLogPort } from '@mini-harness/session-log';
 import type { Context } from '@mini-harness/cordis';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/operation-error';
 import { waitFor } from '@mini-harness/abort-wait';
 import { scopeTarget } from '@mini-harness/scopes';
-import type { SessionLogPort } from '@mini-harness/session-log';
 import { deliverEvents, toolAcknowledgements } from '@mini-harness/session-event-delivery';
 import { messageRecord, toolCall } from '@mini-harness/session-transcript';
 import type { TaskContext } from '@mini-harness/tasks';

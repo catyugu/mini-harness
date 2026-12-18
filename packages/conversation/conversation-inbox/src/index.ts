@@ -1,14 +1,14 @@
-import { defineProjection } from '@mini-harness/session-projection';
-import { transcriptMessage, transcriptNamespace } from '@mini-harness/session-transcript';
-import type { SessionHistoryPosition } from '@mini-harness/session-log';
-import type { Sessions } from '@mini-harness/sessions';
 import {
+  defineProjection,
+  type SessionHistoryPosition,
   recordIn,
   type PluginRecord,
   type SessionLogPort,
   type SessionLogReader,
   type SessionEntry,
 } from '@mini-harness/session-log';
+import { transcriptMessage, transcriptNamespace } from '@mini-harness/session-transcript';
+import type { Sessions } from '@mini-harness/sessions';
 import {
   defaultMessageMode,
   messageModes,

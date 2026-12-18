@@ -1,14 +1,14 @@
-import { branchEntry } from '@mini-harness/session-projection';
-import { freezeJson } from '@mini-harness/immutable-json';
-import type { NativeToolMessage } from '@mini-harness/llm';
-import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
-import type { SessionEventIdentity } from '@mini-harness/session-event';
 import {
+  branchEntry,
   recordIn,
   type SessionLogPort,
   type SessionLogReader,
   type SessionEntry,
 } from '@mini-harness/session-log';
+import { freezeJson } from '@mini-harness/immutable-json';
+import type { NativeToolMessage } from '@mini-harness/llm';
+import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
+import type { SessionEventIdentity } from '@mini-harness/session-event';
 import { applyContentDelta, contentDelta, type ContentDelta } from '@mini-harness/string-delta';
 
 type ToolRecord =

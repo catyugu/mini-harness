@@ -29,7 +29,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 派生视图
 
-使用 `@catyugu/mini-harness/session-projection` 的 `defineProjection`。按需选择物理顺序（`log`）、选中历史（`branch`）或历史与关联的运行记录（`branch-log`）。驱动负责跟踪祖先关系、游标和来源变化。`indexed(position, read)` 可以配合 `after` 只查询新增的命名空间记录。不要另建日志缓存。
+使用 `@catyugu/mini-harness/session-log` 的 `defineProjection`。按需选择物理顺序（`log`）、选中历史（`branch`）或历史与关联的运行记录（`branch-log`）。分支成员关系由 HistoryIndex 提供；驱动负责跟踪归约器游标和来源变化。`indexed(position, read)` 可以配合 `after` 只查询新增的命名空间记录。不要另建日志缓存。
 
 ## 生命周期
 

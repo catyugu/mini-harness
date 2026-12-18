@@ -1,6 +1,12 @@
 import { eventMessage } from '@mini-harness/session-event-delivery';
 import { deliveredMessage } from '@mini-harness/session-transcript';
-import { defineProjection } from '@mini-harness/session-projection';
+import {
+  defineProjection,
+  recordIn,
+  type SessionLogPort,
+  type SessionLogReader,
+  type SessionEntry,
+} from '@mini-harness/session-log';
 import { freezeJson } from '@mini-harness/immutable-json';
 import {
   RequestMessages,
@@ -9,12 +15,6 @@ import {
   type ToolCallPart,
 } from '@mini-harness/llm';
 import type { ModelChoice } from '@mini-harness/llm';
-import {
-  recordIn,
-  type SessionLogPort,
-  type SessionLogReader,
-  type SessionEntry,
-} from '@mini-harness/session-log';
 import type { RecordPresentation } from '@mini-harness/record-presentation';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
@@ -97,54 +97,66 @@ function applyReplacements(
   }
 }
 
+type PendingCall = { entryId: string; call: ToolCallPart; timestamp: number };
+type ContextFold = { entries: SourcedMessage[]; pending: Map<string, PendingCall> };
+
 /** A history prefix may end inside a tool batch. Complete only the model projection. */
-function completeEntries(entries: readonly SourcedMessage[]) {
-  const result: SourcedMessage[] = [];
-  const pending = new Map<string, { entryId: string; call: ToolCallPart; timestamp: number }>();
-  const flush = () => {
-    for (const { entryId, call, timestamp } of pending.values()) {
-      const message: NativeMessage = {
-        role: 'toolResult',
-        toolCallId: call.id,
-        toolName: call.name,
-        content: [{ type: 'text', text: 'Tool result unavailable in this history.' }],
-        state: 'cancelled',
-        timestamp,
-      };
-      freezeJson(message);
-      result.push(Object.freeze({ entryId, message }));
-    }
-    pending.clear();
-  };
-  for (const entry of entries) {
-    const { message, entryId } = entry;
-    if (message.role === 'toolResult') pending.delete(message.toolCallId);
-    else flush();
-    result.push(entry);
-    if (message.role === 'assistant')
-      for (const call of message.content)
-        if (call.type === 'toolCall') pending.set(call.id, { entryId, call, timestamp: message.timestamp });
+function appendMissing(entries: SourcedMessage[], pending: ReadonlyMap<string, PendingCall>) {
+  for (const { entryId, call, timestamp } of pending.values()) {
+    const message: NativeMessage = {
+      role: 'toolResult',
+      toolCallId: call.id,
+      toolName: call.name,
+      content: [{ type: 'text', text: 'Tool result unavailable in this history.' }],
+      state: 'cancelled',
+      timestamp,
+    };
+    freezeJson(message);
+    entries.push(Object.freeze({ entryId, message }));
   }
-  flush();
-  return result;
+}
+
+function finishBatch({ entries, pending }: ContextFold) {
+  appendMissing(entries, pending);
+  pending.clear();
+}
+
+function acceptMessage(state: ContextFold, entry: SourcedMessage) {
+  const { message, entryId } = entry;
+  if (message.role === 'toolResult') state.pending.delete(message.toolCallId);
+  else finishBatch(state);
+  state.entries.push(entry);
+  if (message.role === 'assistant')
+    for (const call of message.content)
+      if (call.type === 'toolCall')
+        state.pending.set(call.id, { entryId, call, timestamp: message.timestamp });
 }
 
 const contextProjection = defineProjection({
   source: 'branch',
-  initial: () => ({ entries: [] as SourcedMessage[], leafId: null as string | null }),
+  initial: (): ContextFold => ({ entries: [], pending: new Map() }),
   apply(state, entry, log) {
     const splice = contextSplice(entry);
     if (splice) {
-      state.entries = completeEntries(state.entries);
+      finishBatch(state);
       applyReplacements(state.entries, splice.replacements, entry.id);
+      const first = splice.replacements.at(-1);
+      if (!first) return;
+      // A splice can change the batch immediately to its left; earlier batches are settled.
+      let boundary = first.start;
+      while (boundary && state.entries[boundary - 1]?.message.role === 'toolResult') boundary--;
+      if (boundary && state.entries[boundary - 1]?.message.role === 'assistant') boundary--;
+      for (const item of state.entries.splice(boundary)) acceptMessage(state, item);
     } else {
       const message = deliveredMessage(log, entry)?.message ?? eventMessage(log, entry);
-      if (message) state.entries.push(Object.freeze({ entryId: entry.id, message }));
+      if (message) acceptMessage(state, Object.freeze({ entryId: entry.id, message }));
     }
-    state.leafId = entry.id;
   },
-  view: ({ entries, leafId }): SessionContext =>
-    Object.freeze({ leafId, entries: Object.freeze(completeEntries(entries)) }),
+  view(state, _log, leafId): SessionContext {
+    const entries = state.entries.slice();
+    appendMissing(entries, state.pending);
+    return Object.freeze({ leafId, entries: Object.freeze(entries) });
+  },
 });
 
 export const modelContext = contextProjection;

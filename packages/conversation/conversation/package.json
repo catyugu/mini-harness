@@ -20,7 +20,6 @@
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/record-presentation": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/session-projection": "workspace:*",
     "@mini-harness/session-record-view": "workspace:*",
     "@mini-harness/session-event": "workspace:*",
     "@mini-harness/session-event-delivery": "workspace:*",
