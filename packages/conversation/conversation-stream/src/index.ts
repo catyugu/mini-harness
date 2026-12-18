@@ -142,40 +142,37 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionDelta): 
   }
   if (event.epoch !== state.epoch || event.sequence !== state.sequence + 1)
     throw new Error('Conversation event sequence has a gap');
-  const { run: _run, ...withoutRun } = state;
-  const next: SessionSnapshot = {
-    ...('summary' in event
-      ? { ...withoutRun, summary: event.summary, ...(event.run ? { run: event.run } : {}) }
-      : state),
-    sequence: event.sequence,
-    epoch: event.epoch,
-    ...applyActivity(state, event),
-  };
+  const next: SessionSnapshot = { ...state, sequence: event.sequence, ...applyActivity(state, event) };
+  if ('summary' in event) {
+    next.summary = event.summary;
+    if (event.run) next.run = event.run;
+    else delete next.run;
+  }
   switch (event.type) {
     case 'inputs':
-      return { ...next, inputs: event.inputs };
+      next.inputs = event.inputs;
+      break;
     case 'run': {
-      const run = event.run;
-      const timeline = state.timeline.filter((entry) => entry.type !== 'termination' || entry.id !== run.id);
-      const termination = runTermination(run);
-      if (termination) timeline.push(termination);
-      return { ...next, timeline };
+      next.timeline = state.timeline.filter(
+        (entry) => entry.type !== 'termination' || entry.id !== event.run.id,
+      );
+      const termination = runTermination(event.run);
+      if (termination) next.timeline.push(termination);
+      break;
     }
     case 'branch': {
       const committed = mergeTimeline(new Map<string, RunHistoryEntry>(), event.entries);
-      return {
-        ...next,
-        leafId: event.leafId,
-        timeline: committed.size
-          ? [...state.timeline.filter((entry) => !committed.has(timelineKey(entry))), ...committed.values()]
-          : state.timeline,
-        ...(event.inputs === undefined ? {} : { inputs: event.inputs }),
-        ...(event.selection ? { selection: event.selection } : {}),
-      };
+      next.leafId = event.leafId;
+      if (committed.size)
+        next.timeline = [
+          ...state.timeline.filter((entry) => !committed.has(timelineKey(entry))),
+          ...committed.values(),
+        ];
+      if (event.inputs !== undefined) next.inputs = event.inputs;
+      if (event.selection) next.selection = event.selection;
     }
-    default:
-      return next;
   }
+  return next;
 }
 
 export function terminalResult(run?: Pick<RunInfo, 'id' | 'state'>): string | undefined {
