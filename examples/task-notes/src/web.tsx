@@ -1,5 +1,4 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import { settingsSection } from '@catyugu/mini-harness/settings/client';
 import { ToolCard, toolView } from '@catyugu/mini-harness/tool-presentation/frontend/browser';
 import {
@@ -12,16 +11,10 @@ import { ConfigField, SettingsForm } from '@catyugu/mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 import { ConfigSchema } from './shared.ts';
 
-declare module '@catyugu/mini-harness/ui-slots' {
-  interface LocaleNamespaceMap {
-    'example-notes': keyof typeof en;
-  }
-}
 export const inject = ['miniSlots', 'miniConfig', 'locale'];
 export function apply(ctx: Context) {
   const id = browserPluginId(ctx);
-  const locale: LocaleService = ctx.locale;
-  locale.register('example-notes', { en, zh });
+  ctx.locale.register('example-notes', { en, zh });
   ctx.miniSlots.inject('conversation.record', () =>
     ctx.miniSlots.register(
       {

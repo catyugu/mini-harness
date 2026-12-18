@@ -89,13 +89,11 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await folder.press('Enter');
   await expect(nested).toHaveAttribute('aria-expanded', 'true');
   await expect(child).toBeVisible();
-  await expectIcon(guideEntry.locator('img[data-file-type-icon]'), /\/assets\/markdown-[\w-]+\.svg$/);
+  const markdownIcon = /\/assets\/markdown-[\w-]+\.svg$/;
+  await expectIcon(guideEntry.locator('img[data-file-type-icon]'), markdownIcon);
   await guideEntry.click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
-  await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute(
-    'src',
-    /\/assets\/markdown-[\w-]+\.svg$/,
-  );
+  await expectIcon(guide.locator('img[data-file-type-icon]'), markdownIcon);
   await expect
     .poll(() =>
       guide.evaluate((tab) => {
@@ -257,7 +255,9 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
     await panel.getByRole('button', { name: file, exact: true }).click();
     await activeTab(file);
   }
-  await expect.poll(() => tabs.evaluate((strip) => strip.scrollWidth - strip.clientWidth)).toBeGreaterThan(0);
+  const overflow = (item: Locator) =>
+    expect.poll(() => item.evaluate((node) => node.scrollWidth - node.clientWidth));
+  await overflow(tabs).toBeGreaterThan(0);
   await home.click();
   await panel.getByRole('button', { name: /Git changes/ }).click();
   const changes = panel.getByRole('tabpanel', { name: 'Git changes', exact: true });
@@ -315,39 +315,33 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await send('Fail to edit');
   await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
   const groups = page.locator('[data-execution]');
+  const disclosure = (item: Locator) => item.locator('[data-disclosure-row]');
   await expect(groups).toHaveCount(3);
   await expect(groups.last()).toHaveAttribute('data-open', 'false');
-  await groups.last().locator('[data-disclosure-row]').first().click();
+  await disclosure(groups.last()).first().click();
   const failed = card('edit', 'Failed');
   const pathPreview = failed.locator('[data-disclosure-preview]');
   await expect(pathPreview).toHaveText(longPath);
   await expect(pathPreview).toHaveCSS('text-overflow', 'ellipsis');
-  await expect
-    .poll(() => pathPreview.evaluate((node) => node.scrollWidth - node.clientWidth))
-    .toBeGreaterThan(0);
-  const openTool = async (item: Locator) => {
-    await item.locator('[data-disclosure-row]').click();
-  };
-  await openTool(failed);
+  await overflow(pathPreview).toBeGreaterThan(0);
+  await disclosure(failed).click();
   await expect(failed.getByText(/Text to replace was not found/)).toBeVisible();
   await expect(failed.getByText(/"newText": "Never applied"/)).toBeVisible();
   const argumentsBlock = failed.locator('pre').filter({ hasText: longPath }).first();
   await expect(argumentsBlock).toBeVisible();
-  await expect
-    .poll(() => argumentsBlock.evaluate((node) => node.scrollWidth - node.clientWidth))
-    .toBeLessThanOrEqual(1);
+  await overflow(argumentsBlock).toBeLessThanOrEqual(1);
   await expect(failed.locator('pre[data-code-block]')).toHaveCount(0);
 
   await page.reload();
   await activeTab('update.js');
   await expect(groups).toHaveCount(3);
-  await groups.nth(0).locator('[data-disclosure-row]').first().click();
-  await groups.nth(1).locator('[data-disclosure-row]').first().click();
+  await disclosure(groups.nth(0)).first().click();
+  await disclosure(groups.nth(1)).first().click();
   const write = card('write');
-  await openTool(write);
+  await disclosure(write).click();
   await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
   const edit = card('edit');
-  await openTool(edit);
+  await disclosure(edit).click();
   const preview = edit.locator('pre[data-code-block]');
   await expect(preview.locator('[data-tone=added]').first()).toContainText('␍␊');
   await expect(preview.getByText('… Edit preview truncated.')).toBeVisible();

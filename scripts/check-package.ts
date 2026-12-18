@@ -639,9 +639,7 @@ async function checkExamples(installation: InstalledPackage) {
       ready: true,
       credential: true,
     });
-    const bootstrap: import('@mini-harness/browser-profile/shared').BrowserBootstrap = await (
-      await get('/api/bootstrap')
-    ).json();
+    const bootstrap: BrowserBootstrap = await (await get('/api/bootstrap')).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
     assert.equal(bootstrap.errors, undefined);
     const notes = bootstrap.ui.find(({ id }) => id === 'journal');
@@ -1190,9 +1188,9 @@ async function checkPackage() {
           path + ' depends on a private workspace: ' + literal.text,
         );
     }
-    await writeFile(
-      join(installed, 'plugin-types.mts'),
-      `
+    for (const [file, source] of Object.entries({
+      'settings-slot.mts': `import { settingsSection } from '${name}/settings/client'; export default { name: settingsSection, id: 'example' };`,
+      'plugin-types.mts': `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
@@ -1227,8 +1225,10 @@ async function checkPackage() {
       // @ts-expect-error The contribution must be a React component.
       ctx.miniSlots.register({ name: 'sidebar.primary', id: 'example' }, 'example');
     `,
-    );
-    await compileFixture(installed, ['plugin-types.mts'], ['--noEmit']);
+    })) {
+      await writeFile(join(installed, file), source);
+      await compileFixture(installed, [file], ['--noEmit', '--customConditions', 'browser']);
+    }
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     const freshHome = join(work, 'uninitialized-home');

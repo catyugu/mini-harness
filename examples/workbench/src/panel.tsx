@@ -5,7 +5,6 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
 import type { PagesPort } from '@catyugu/mini-harness/ui-layout';
 import { settingsSection } from '@catyugu/mini-harness/settings/client';
-import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import type { ComposerModel } from '@catyugu/mini-harness/conversation-composer/client';
 import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/plugin-configuration/client';
@@ -13,15 +12,9 @@ import { remoteCall } from '@catyugu/mini-harness/transport/client';
 import { statusEndpoint } from './shared.ts';
 import { en, zh } from './panel-locale.ts';
 
-declare module '@catyugu/mini-harness/ui-slots' {
-  interface LocaleNamespaceMap {
-    'example-panel': keyof typeof en;
-  }
-}
 export const inject = ['miniPages', 'miniComposer', 'miniSlots', 'locale'];
 export async function apply(ctx: Context) {
-  const locale: LocaleService = ctx.locale;
-  locale.register('example-panel', { en, zh });
+  ctx.locale.register('example-panel', { en, zh });
   const id = browserPluginId(ctx);
   const status = await remoteCall(ctx, statusEndpoint(id), {});
   if (status.replaceComposer) {
