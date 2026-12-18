@@ -257,9 +257,11 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
             fields.publicFields.has(key),
           ),
         );
+        const target = fields.target ?? 'profile';
         settings[id] = {
+          target,
           config: JSON.parse(JSON.stringify(config)),
-          version: ctx.harnessProfile.configuration(declaration.id, fields.target ?? 'profile').version,
+          version: ctx.harnessProfile.configuration(declaration.id, target).version,
         };
       }
       const contribution = ctx.bail('runtime/frontend', entry, 'browser');

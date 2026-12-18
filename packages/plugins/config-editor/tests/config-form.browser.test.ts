@@ -1,6 +1,13 @@
+/// <reference lib="es2024.promise" />
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Context } from '@mini-harness/cordis';
+import { createNotifier } from '@mini-harness/ui-runtime';
+import { Type } from 'typebox';
+import { setImmediate } from 'node:timers/promises';
+import type { ConfigSnapshot } from '../src/shared.ts';
 import {
+  clientConfig,
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
@@ -19,7 +26,7 @@ function configuration() {
     version: '1',
     editable: true,
   };
-  const listeners = new Set<() => void>();
+  const events = createNotifier(lifetime.signal);
   const writes: Partial<Settings>[] = [];
   const publish = (override: Partial<Settings>) => {
     snapshot = {
@@ -28,17 +35,13 @@ function configuration() {
       override,
       version: String(Number(snapshot.version) + 1),
     };
-    for (const listener of listeners) listener();
+    events.notify();
     return snapshot;
   };
   const source: ConfigForm<Settings> = {
     id: 'example',
     getSnapshot: () => snapshot,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    async load() {},
+    subscribe: events.subscribe,
     async save(value, version) {
       if (version !== snapshot.version) throw new Error('Configuration changed');
       writes.push(value);
@@ -120,51 +123,114 @@ test('settings drafts retain invalid text and rejected edits until the final rea
 
 test('a closed form cannot publish an accepted or refused stale write into a reopened draft', async () => {
   const { source, model, lifetime } = configuration();
-  let accept!: () => void;
-  const blocked = new Promise<void>((resolve) => {
-    accept = resolve;
-  });
   const save = source.save;
-  source.save = async (value, version) => {
-    await blocked;
-    return save(value, version);
-  };
-  const release = model.subscribe(() => {});
-  const other = model.subscribe(() => {});
-  model.actions.edit('limit', '21');
-  const pending = model.actions.save();
-  assert.equal(model.getSnapshot().saving, true);
-  release();
-  model.actions.discard();
-  assert.equal(model.getSnapshot().saving, true);
-  assert.equal(model.getSnapshot().fields.limit.text, '21');
-  other();
-  assert.equal(model.getSnapshot().saving, false);
-  assert.equal(model.getSnapshot().fields.limit.text, '8');
-  const reopened = model.subscribe(() => {});
-  model.actions.edit('limit', '22');
-  accept();
-  await pending;
-  assert.equal(source.getSnapshot().config.limit, 21);
-  assert.equal(model.getSnapshot().fields.limit.text, '22');
-  assert.equal(model.getSnapshot().dirty, true);
-  assert.equal(model.getSnapshot().saving, false);
-  assert.equal(model.getSnapshot().saved, false);
-  let refuse!: (error: Error) => void;
-  source.save = () =>
-    new Promise((_, reject) => {
-      refuse = reject;
+  for (const accepted of [true, false]) {
+    const gate = Promise.withResolvers<void>();
+    source.save = (value, version) => gate.promise.then(() => save(value, version));
+    const before = source.getSnapshot().config.limit;
+    const first = model.subscribe(() => {}),
+      other = model.subscribe(() => {});
+    model.actions.edit('limit', String(before + 1));
+    const pending = model.actions.save();
+    first();
+    model.actions.discard();
+    assert.partialDeepStrictEqual(model.getSnapshot(), {
+      saving: true,
+      fields: { limit: { text: String(before + 1) } },
     });
-  const refused = model.actions.save();
-  reopened();
-  const last = model.subscribe(() => {});
-  model.actions.edit('limit', '23');
-  refuse(new Error('Old form write refused'));
-  await refused;
-  assert.equal(model.getSnapshot().fields.limit.text, '23');
-  assert.equal(model.getSnapshot().dirty, true);
-  assert.equal(model.getSnapshot().error, undefined);
-  assert.equal(model.getSnapshot().saving, false);
-  last();
+    other();
+    assert.partialDeepStrictEqual(model.getSnapshot(), {
+      saving: false,
+      fields: { limit: { text: String(before) } },
+    });
+    const reopen = model.subscribe(() => {});
+    model.actions.edit('limit', '22');
+    if (accepted) gate.resolve();
+    else gate.reject(Error('Old form write refused'));
+    await pending;
+    assert.equal(source.getSnapshot().config.limit, accepted ? before + 1 : before);
+    assert.partialDeepStrictEqual(model.getSnapshot(), {
+      fields: { limit: { text: '22' } },
+      dirty: true,
+      saving: false,
+      saved: false,
+      error: undefined,
+    });
+    reopen();
+  }
   lifetime.abort();
+});
+
+test('undo preserves inheritance, explicit reset removes even an equal override', async () => {
+  const { model, publish, writes, lifetime } = configuration();
+  for (const overridden of [false, true]) {
+    const original = overridden ? { limit: 4 } : {};
+    publish(original);
+    const text = overridden ? '4' : '04.0';
+    model.actions.edit('limit', '9');
+    model.actions.edit('limit', text);
+    assert.deepEqual(model.getSnapshot().fields.limit, { text, invalid: false, overridden });
+    assert.equal(model.getSnapshot().dirty, false);
+    model.actions.edit('label', ' changed ');
+    await model.actions.save();
+    assert.deepEqual(writes.pop(), { ...original, label: 'changed' });
+  }
+  model.actions.resetField('limit');
+  model.actions.edit('label', '   ');
+  assert.equal(model.getSnapshot().fields.label.text, '   ');
+  await model.actions.save();
+  assert.deepEqual(writes.pop(), {});
+  lifetime.abort();
+});
+
+test('configuration synchronizes once per remote activation and never spins on mismatched metadata', async (t) => {
+  const ctx = new Context();
+  t.after(() => ctx.fiber.dispose());
+  const { subscribe, notify } = createNotifier(ctx.fiber.signal);
+  let current = { target: 'profile' as 'profile' | 'home', config: { limit: 4 }, version: 'profile' };
+  ctx.provide('miniConfig', { resolve: () => ({ getSnapshot: () => current, subscribe }) });
+  const refresh = t.mock.fn(async () => {});
+  ctx.provide('miniBrowserProfile', { refresh, failures: { getSnapshot: () => new Map(), subscribe } });
+  const form = clientConfig(ctx, Type.Object({ limit: Type.Number() }), 'fixture', 'home');
+  assert.equal(form.getSnapshot().version, null);
+  const held = Promise.withResolvers<ConfigSnapshot>();
+  const config = current.config,
+    value = { config, inherited: config, override: null, version: 'home', editable: true };
+  const read = t.mock.fn(async (): Promise<ConfigSnapshot> => value);
+  read.mock.mockImplementationOnce(() => held.promise);
+  const mount = () => ctx.provide('remote.configuration', { read, write: read, restore: read });
+  const counts = () => [read.mock.callCount(), refresh.mock.callCount()];
+  const publish = async (next: Partial<typeof current>) => {
+    current = { ...current, ...next };
+    notify();
+    await setImmediate();
+  };
+  const unmount = mount();
+  await setImmediate();
+  assert.deepEqual(counts(), [1, 0]);
+  await publish({ version: 'profile2' });
+  notify();
+  assert.deepEqual(counts(), [1, 0]);
+  await unmount();
+  const remove = mount();
+  await setImmediate();
+  assert.partialDeepStrictEqual(form.getSnapshot(), { editable: true, version: 'home' });
+  assert.equal(refresh.mock.callCount(), 0);
+  held.resolve({ ...value, version: 'obsolete', editable: false });
+  await setImmediate();
+  assert.equal(form.getSnapshot().version, 'home');
+  await publish({ target: 'home', version: 'home', config: { limit: 6 } });
+  assert.partialDeepStrictEqual(form.getSnapshot(), {
+    editable: false,
+    config: { limit: 6 },
+    reason: { code: 'conflict' },
+  });
+  assert.deepEqual(counts(), [4, 1]);
+  await publish({ config });
+  assert.equal(form.getSnapshot().editable, true);
+  await publish({ version: 'wrong target version' });
+  assert.equal(form.getSnapshot().editable, false);
+  assert.deepEqual(counts(), [7, 2]);
+  await remove();
+  await assert.rejects(form.restore('home'));
 });

@@ -89,8 +89,7 @@ export function browserModules(ctx: Context) {
         const changed = new Set(configurations.keys());
         for (const [id, value] of Object.entries(snapshot.settings)) {
           const current = configurations.get(id);
-          if (current?.version === value.version && sameData(current.config, value.config))
-            changed.delete(id);
+          if (current?.version === value.version && sameData(current, value)) changed.delete(id);
           else {
             configurations.set(id, value);
             changed.add(id);
