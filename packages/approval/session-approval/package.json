@@ -6,7 +6,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./frontend/browser": {
+      "types": "./src/browser.tsx",
+      "browser": "./src/browser.tsx"
+    }
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",
@@ -15,6 +19,10 @@
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/plugin-config": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
-    "@mini-harness/tools": "workspace:*"
+    "@mini-harness/tools": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/plugin-configuration": "workspace:*"
   }
 }

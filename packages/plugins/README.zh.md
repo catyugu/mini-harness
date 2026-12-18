@@ -10,6 +10,6 @@
 | [plugin-data](plugin-data/README.zh.md) | 按持久化作用域和条目 ID 隔离存储及凭据。     |
 | [plugins](plugins/README.zh.md)         | 提供可选的 Web 管理页、插件开关和诊断信息。  |
 
-可单独替换 [Profile 作用域绑定](profile-scopes/README.zh.md)；[Home 语言偏好](locale-preference/README.zh.md)不依赖浏览器视图。
+可单独替换 [Profile 作用域绑定](profile-scopes/README.zh.md)；[Home 语言偏好](../client/locale/README.zh.md)不依赖浏览器视图。
 
 - [plugin-config](plugin-config/README.zh.md): 声明并投影公开配置字段.

@@ -1,4 +1,4 @@
-import type { LocaleDictOf } from '@mini-harness/client-locale';
+import type { LocaleDictOf } from '@mini-harness/client-locale/client';
 
 export const en = {
   waitSeconds: 'Time to wait for an answer (seconds)',

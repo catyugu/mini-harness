@@ -1,4 +1,4 @@
-import { contextControlLabels } from '@mini-harness/context-controls/frontend/browser';
+import { contextControlLabels } from '@mini-harness/context-management/client';
 export const en = {
   ...contextControlLabels.en,
   usage: 'Usage',

@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "react": "19.3.1",
-    "@mini-harness/context-controls": "workspace:*",
     "@mini-harness/context-management": "workspace:*",
     "@mini-harness/conversation-composer": "workspace:*",
     "@mini-harness/cordis": "workspace:*",

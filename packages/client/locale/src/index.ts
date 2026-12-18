@@ -1,28 +1,22 @@
-import type { LocaleFace, LocaleNamespace, LocaleNamespaceMap, TranslateNS } from '@mini-harness/ui-slots';
-import type { LocalizedText } from '@mini-harness/localized-text';
+import type { Static } from 'typebox';
+import type { Context } from '@mini-harness/cordis';
+import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import { defineConfig } from '@mini-harness/plugin-config';
+import { LocaleConfigSchema } from './shared.ts';
 
-export type LocaleDictOf<N extends LocaleNamespace> = Record<LocaleNamespaceMap[N] & string, string>;
-export type LocaleId = 'en' | 'zh';
-export interface LocaleSnapshot {
-  readonly active: LocaleId;
-  readonly revision: number;
-}
-export interface LocaleService extends LocaleFace {
-  getSnapshot(): LocaleSnapshot;
-  register<N extends LocaleNamespace>(
-    namespace: N,
-    dictionaries: Record<LocaleId, LocaleDictOf<N>>,
-  ): () => void;
-  bind<N extends LocaleNamespace>(namespace: N): TranslateNS<N>;
-  resolveText(text: LocalizedText): string;
-  setLocale(locale: LocaleId): Promise<void>;
-}
-
+/** Preferences are persisted by the Profile editor in Harness Home. */
+const Config = defineConfig({ ...LocaleConfigSchema, 'x-config-target': 'home' });
+type Preference = Readonly<Static<typeof LocaleConfigSchema>>;
 declare module '@mini-harness/cordis' {
   interface Context {
-    locale: LocaleService;
-  }
-  interface Events {
-    'locale/change'(snapshot: LocaleSnapshot): void;
+    /** The active Host preference. Absence does not imply a browser language. */
+    harnessLocale: Preference;
   }
 }
+const provide = ['harnessLocale'];
+function apply(ctx: Context, config: Preference) {
+  ctx.provide('harnessLocale', config);
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/client-locale/frontend/browser');
+}
+
+export default { Config, provide, apply };

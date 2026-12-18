@@ -25,7 +25,7 @@ import {
 } from '@mini-harness/context-management/shared';
 import { Check } from 'typebox/value';
 import { en, zh } from './locale.ts';
-import { ContextSettingsForm } from '@mini-harness/context-controls/frontend/browser';
+import { ContextSettingsForm } from '@mini-harness/context-management/client';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const short = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
@@ -338,7 +338,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
               {open && (
                 <ContextSettingsForm
                   formatError={formatError}
-                  models={models}
+                  models={models.models}
                   t={t}
                   initial={state?.settings ?? draft ?? defaults}
                   signal={signal}

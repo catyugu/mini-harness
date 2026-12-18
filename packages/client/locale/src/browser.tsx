@@ -5,7 +5,7 @@ import {
   SettingsFormModel,
   settingsTextField,
 } from '@mini-harness/plugin-configuration/client';
-import { LocaleConfigSchema } from '@mini-harness/locale-preference/shared';
+import { LocaleConfigSchema } from './shared.ts';
 import { ChoiceField } from '@mini-harness/ui-primitives';
 import { useEffect } from 'react';
 import { LocaleRuntime } from './browser/runtime.ts';

@@ -23,3 +23,5 @@ Rolling summaries reserve room for instructions, the preceding checkpoint, new t
 `/compact` runs a cancellable task in the conversation lane using the branch’s last ordinary model, prompt, tool schemas and output limit. Unload or deletion cancels it. Expand the checkpoint to inspect the actual summary. Disabling automatic compaction does not disable pruning or manual compaction.
 
 The plugin page sets Profile defaults. Restoring there saves the original defaults. The composer edits a full conversation override; restoring there removes it and resumes inheritance. Before the first message the workspace draft holds the choice, then writes it to the new session before the first Run.
+
+The Settings form and Composer popover use the same controls and validators from `@catyugu/mini-harness/context-management/client`; importing them does not activate either surface.

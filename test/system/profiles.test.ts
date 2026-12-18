@@ -173,7 +173,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
       { id: 'locale', disabled: true, config: { preference: 'en' } },
       {
         insert: [
-          { id: 'language', name: '@catyugu/mini-harness/locale-preference', config: { preference: 'zh' } },
+          { id: 'language', name: '@catyugu/mini-harness/client-locale', config: { preference: 'zh' } },
         ],
       },
     ]);

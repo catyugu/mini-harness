@@ -1,10 +1,10 @@
 import css from './style.module.css';
 import { useState } from 'react';
 import type { Translate } from '@mini-harness/ui-slots';
-import type { ModelDirectory } from '@mini-harness/models/shared';
+import type { ModelSummary } from '@mini-harness/llm';
 import type { SettingsFieldSpec, SettingsFieldState } from '@mini-harness/plugin-configuration/client';
 import { Button, ConfigField, Switch } from '@mini-harness/ui-primitives';
-import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/shared';
+import { ratioIssue, type ContextSettings } from '../shared.ts';
 
 const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
 type Field = keyof ContextSettings;
@@ -46,13 +46,13 @@ export function ContextFields({
   t,
 }: {
   fields: Readonly<Record<Field, SettingsFieldState>>;
-  models: ModelDirectory;
+  models: readonly ModelSummary[];
   edit(field: Field, value: string): void;
   t: Translate<keyof typeof contextControlLabels.en | 'apply' | 'restore'>;
 }) {
   const choices = [
     { value: 'null', label: t('currentModel') },
-    ...models.models
+    ...models
       .filter((model) => model.configured)
       .map((model) => ({
         value: JSON.stringify({ provider: model.provider, id: model.id }),
@@ -116,7 +116,7 @@ export function ContextSettingsForm({
   write(value: ContextSettings): Promise<Readonly<ContextSettings>>;
   restore(): Promise<Readonly<ContextSettings>>;
   canRestore: boolean;
-  models: ModelDirectory;
+  models: readonly ModelSummary[];
 }) {
   const fieldsOf = (values: ContextSettings) =>
     Object.fromEntries(

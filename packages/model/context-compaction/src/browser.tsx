@@ -7,7 +7,7 @@ import {
   contextValues,
   ContextFields,
   contextControlLabels,
-} from '@mini-harness/context-controls/frontend/browser';
+} from '@mini-harness/context-management/client';
 
 function setup(ctx: Context) {
   ctx.locale.register('context-settings', contextControlLabels);
@@ -37,7 +37,7 @@ function setup(ctx: Context) {
             formatError={formatError}
             labels={{ save: t('apply'), saved: t('saved'), restore: t('restore') }}
           >
-            <ContextFields fields={state.fields} edit={actions.edit} models={models} t={t} />
+            <ContextFields fields={state.fields} edit={actions.edit} models={models.models} t={t} />
             {invalid && <p role="status">{t('ratioIssue')}</p>}
           </SettingsForm>
         );
