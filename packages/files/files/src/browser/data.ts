@@ -1,16 +1,12 @@
 import type { DirectorySnapshot, FileEntry } from '../client.ts';
 import type { Context } from '@mini-harness/cordis';
-import {
-  workspaceFileInput,
-  type WorkspaceFilePath,
-  type WorkspaceFileScope,
-} from '@mini-harness/workspaces/shared';
+import { workspaceFileInput, type WorkspaceFile } from '@mini-harness/workspaces/shared';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';
 
 export async function readDirectory(
   files: Context['remote.files'],
-  resource: WorkspaceFilePath,
+  resource: WorkspaceFile,
   signal: AbortSignal,
 ): Promise<FileEntry[]> {
   const { path } = resource;
@@ -26,10 +22,10 @@ export async function readDirectory(
 /** The tab owns expansion; active readers retain only visible directory listings. */
 export function createDirectory(
   ctx: Context,
-  scope: WorkspaceFileScope,
-  path: string,
-  directories: ResourceProvider<WorkspaceFilePath, FileEntry[]>,
+  file: WorkspaceFile,
+  directories: ResourceProvider<WorkspaceFile, FileEntry[]>,
 ) {
+  const { path } = file;
   let snapshot: DirectorySnapshot = { expanded: new Set(), listings: new Map() };
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const listings = new Map<string, { source: Observable<ResourceSnapshot<FileEntry[]>>; stop(): void }>();
@@ -56,20 +52,19 @@ export function createDirectory(
       }
     for (const path of shown) {
       if (listings.has(path)) continue;
-      const source = directories.source({ ...scope, path });
+      const source = directories.source({ ...file, path });
       const stop = source.subscribe(publish);
       listings.set(path, { source, stop });
     }
     publish();
   }
   return {
-    scope,
-    path,
+    file,
     refresh: () =>
       directories.invalidate(
         (resource) =>
-          resource.workspaceId === scope.workspaceId &&
-          resource.sessionId === scope.sessionId &&
+          resource.workspaceId === file.workspaceId &&
+          resource.sessionId === file.sessionId &&
           (path === '.' || resource.path === path || resource.path.startsWith(path + '/')),
       ),
     getSnapshot: () => snapshot,

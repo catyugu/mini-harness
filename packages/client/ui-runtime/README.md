@@ -6,7 +6,7 @@ Import `@catyugu/mini-harness/ui-runtime` for observable sources, projections an
 
 ## Projection invalidation
 
-Register a projection through `miniProjections`. An invalidation refreshes its domain; reconnection refreshes all registered domains. Use `createNotifier(ownerSignal, report?)` for independent subscriptions and `notify()` after changing the owner's snapshot.
+Register a projection through `miniProjections`. An invalidation refreshes its domain; reconnection refreshes all registered domains. Use `createNotifier(ownerSignal, report?)` for independent subscriptions and `notify()` after changing the owner's snapshot. `createBinding(ownerSignal)` exposes one optional value to subscribers until the supplying activation ends.
 
 ## Shared resource reads
 

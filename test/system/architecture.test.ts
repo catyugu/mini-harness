@@ -4,6 +4,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { firstPartyReferences } from '../support/module-bindings.ts';
 import { marked } from 'marked';
 import {
   entryTarget,
@@ -40,12 +41,12 @@ function checkCycles(graph: Map<string, Set<string>>) {
 }
 
 const source = (file: string) =>
-  ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
-const references = (file: string) => moduleReferences(source(file), 'first-party');
+  ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+const references = (file: string) => firstPartyReferences(source(file));
 
 test('module bindings express an actual contract, including examples and code fences', () => {
   const check = (file: string, code: string) =>
-    moduleReferences(ts.createSourceFile(file, code, ts.ScriptTarget.Latest), 'first-party');
+    firstPartyReferences(ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true));
   for (const form of ['import', 'export', 'import type', 'export type'])
     assert.throws(
       () => check('negative.ts', form + ' { /* comment */\n } from "plugin";'),

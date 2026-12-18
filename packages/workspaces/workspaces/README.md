@@ -25,4 +25,4 @@ Use `retain(id)` to keep a workspace registered through synchronous publication 
 
 Registration, renaming and ordering reread the current catalog under a short lease. Other processes see the result on their next lookup. Removal reserves the workspace across session deletion, without holding the catalog lease. A session cannot be published into a workspace being removed.
 
-Import pure workspace paths from `@catyugu/mini-harness/workspaces/shared`. Workspace file consumers keep the original workspace and optional session in `WorkspaceFileScope`. A `WorkspaceFilePath` ties that scope to a relative path; `workspaceFileInput` derives the scoped request.
+Import pure workspace paths from `@catyugu/mini-harness/workspaces/shared`. `WorkspaceFile` carries a workspace ID, optional session ID and relative path together from the tree to preview. `workspaceFileKey` identifies it in memory; `workspaceFileInput` maps it to a route input.

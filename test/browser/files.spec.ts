@@ -31,7 +31,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
     prepare(paths) {
       const cwd = join(paths.home, 'default-workspace');
       const previews = {
-        'alternate-tree': ['miniFileTree', 'open(path) { document.body.dataset.opened = path; }'],
+        'alternate-tree': ['miniFileTree', 'open({path}) { document.body.dataset.opened = path; }'],
         'alternate-preview': [
           'miniFilePreview',
           'open({path}) { document.body.dataset.opened = path; }, target({workspaceId}) { return {kind: "tab", owner: workspaceId}; }',

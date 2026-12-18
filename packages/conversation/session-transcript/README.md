@@ -6,4 +6,4 @@ Reads and writes the transcript records for user, assistant and tool messages. R
 
 - Host: `@catyugu/mini-harness/session-transcript` (`transcriptNamespace`, `isUserRecord`).
 
-The title providers read the first named user input with `firstInputText(log, entryId)`. The projection reads a journal; it cannot rename a session.
+`firstUserInput(log)` returns the first identified user submission in journal order, with its entry ID and presentation. The title providers check that identity before using the submitted text or label.

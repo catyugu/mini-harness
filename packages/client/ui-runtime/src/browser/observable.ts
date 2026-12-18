@@ -31,3 +31,22 @@ export function createNotifier(owner: AbortSignal, report: (error: unknown) => v
     },
   };
 }
+
+/** A single optional value is visible only during the supplying activation. */
+export function createBinding<T>(owner: AbortSignal) {
+  const { notify, subscribe } = createNotifier(owner);
+  let current: { value: T } | undefined;
+  return {
+    subscribe,
+    getSnapshot: () => current?.value,
+    bind(value: T) {
+      const binding = (current = { value });
+      notify();
+      return () => {
+        if (current !== binding) return;
+        current = undefined;
+        notify();
+      };
+    },
+  };
+}

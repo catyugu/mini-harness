@@ -16,15 +16,18 @@ export function isCanonicalWorkspacePath(path: unknown): path is string {
 }
 
 /** A path is interpreted against the same workspace and optional session on every hop. */
-export interface WorkspaceFileScope {
+export interface WorkspaceFile {
   workspaceId: string;
   sessionId?: string | undefined;
-}
-export interface WorkspaceFilePath extends WorkspaceFileScope {
   path: string;
 }
 
+/** Stable across reloads; an unscoped workspace file keeps its published preview tab key. */
+export function workspaceFileKey({ workspaceId, sessionId, path }: WorkspaceFile) {
+  return JSON.stringify(['workspace', workspaceId, path, ...(sessionId === undefined ? [] : [sessionId])]);
+}
+
 /** Route inputs omit the optional session only when the path was originally unscoped. */
-export function workspaceFileInput({ workspaceId: id, sessionId, path }: WorkspaceFilePath) {
+export function workspaceFileInput({ workspaceId: id, sessionId, path }: WorkspaceFile) {
   return { id, path, ...(sessionId === undefined ? {} : { sessionId }) };
 }

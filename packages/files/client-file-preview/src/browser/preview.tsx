@@ -6,11 +6,16 @@ import {
   type ResourceProvider,
   type Observable,
   createNotifier,
+  createBinding,
 } from '@mini-harness/ui-runtime';
 import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/shared';
+import {
+  isCanonicalWorkspacePath,
+  normalizeWorkspacePath,
+  workspaceFileKey,
+} from '@mini-harness/workspaces/shared';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';
@@ -38,10 +43,8 @@ function previewInjection(
     refresh: (resource: PreviewResource) => sources.refresh(resource),
     download: (resource: PreviewResource, signal: AbortSignal) => downloadFile(workspace(), resource, signal),
     copyFile: (resource: PreviewResource, signal: AbortSignal) => copyFileText(workspace(), resource, signal),
-    browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
-      if (resource.kind !== 'workspace' || signal.aborted) return;
-      directories.getSnapshot()?.open(path, resource);
-    },
+    browse: (resource: Extract<PreviewResource, { kind: 'workspace' }>) =>
+      directories.getSnapshot()?.open(resource),
     openRelative: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind === 'workspace' && !signal.aborted)
         open({
@@ -256,7 +259,7 @@ function SidebarView(props: PreviewProps) {
         <Button
           variant="ghost"
           onClick={() => {
-            if (!signal.aborted) browse(resource, path, signal);
+            if (!signal.aborted) browse(resource);
           }}
         >
           {t('browseDirectory')}
@@ -334,30 +337,25 @@ function MediaDialogView(props: PreviewProps & { close(): void }) {
 }
 
 function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget {
-  if (resource.kind === 'workspace') return { kind: 'tab', owner: resource.workspaceId } as const;
-  if (mediaType(resource.name, resource.mimeType)) return { kind: 'media' } as const;
-  return owner ? ({ kind: 'tab', owner } as const) : ({ kind: 'dialog' } as const);
+  if (resource.kind === 'workspace') return { kind: 'tab', owner: resource.workspaceId };
+  if (mediaType(resource.name, resource.mimeType)) return { kind: 'media' };
+  return owner ? { kind: 'tab', owner } : { kind: 'dialog' };
 }
 
 export function setup(ctx: Context) {
   const tabs: RightTabsPort = ctx.miniTabs;
-  let workspace: Context['remote.file-preview'] | undefined;
+  const workspace = createBinding<Context['remote.file-preview']>(ctx.fiber.signal);
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
-    if (resource.kind === 'workspace')
-      return JSON.stringify([
-        resource.kind,
-        resource.workspaceId,
-        resource.path,
-        ...(resource.sessionId === undefined ? [] : [resource.sessionId]),
-      ]);
+    if (resource.kind === 'workspace') return workspaceFileKey(resource);
     if (resource.kind === 'remote') return JSON.stringify([resource.kind, resource.path]);
     return JSON.stringify([resource.kind, resource.key]);
   }
   const sources = createResourceProvider(
     {
       key: identity,
-      load: (resource: PreviewResource, signal: AbortSignal) => fetchContent(workspace, resource, signal),
+      load: (resource: PreviewResource, signal: AbortSignal) =>
+        fetchContent(workspace.getSnapshot(), resource, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),
@@ -374,26 +372,13 @@ export function setup(ctx: Context) {
     void sources.invalidate((resource) => resource.kind === 'workspace');
   };
   window.addEventListener('focus', refreshFiles, { signal: ctx.fiber.signal });
-  ctx.inject({ 'remote.file-preview': previewRemote }, (owner) => {
-    workspace = owner['remote.file-preview'];
-    refreshFiles();
-    owner.effect(() => () => {
-      workspace = undefined;
-      refreshFiles();
-    });
-  });
-  let tree: FileTreePort | undefined;
-  const changes = createNotifier(ctx.fiber.signal);
-  ctx.inject(['miniFileTree'], (scope) => {
-    tree = scope.miniFileTree;
-    changes.notify();
-    scope.effect(() => () => {
-      tree = undefined;
-      changes.notify();
-    });
-  });
-  const directories = { getSnapshot: () => tree, subscribe: changes.subscribe };
-  const face = previewInjection(open, sources, directories, () => workspace);
+  workspace.subscribe(refreshFiles);
+  ctx.inject({ 'remote.file-preview': previewRemote }, (scope) =>
+    workspace.bind(scope['remote.file-preview']),
+  );
+  const directories = createBinding<FileTreePort>(ctx.fiber.signal);
+  ctx.inject(['miniFileTree'], (scope) => directories.bind(scope.miniFileTree));
+  const face = previewInjection(open, sources, directories, workspace.getSnapshot);
   ctx.miniSlots.inject('panel.tab', () =>
     ctx.miniSlots.register(
       { name: 'panel.tab', key: 'file-preview.resource', locale: 'preview', inject: () => face },
@@ -487,8 +472,9 @@ export function setup(ctx: Context) {
   function open(resource: PreviewResource, owner?: string) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
+      const tree = directories.getSnapshot();
       if (resource.path.endsWith('/') && tree) {
-        tree.open(resource.path, resource);
+        tree.open(resource);
         return;
       }
       resource = { ...resource, path: normalizeWorkspacePath(resource.path) };

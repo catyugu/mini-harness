@@ -1,13 +1,17 @@
 import type { DirectorySnapshot } from '../client.ts';
-import type { WorkspaceFileScope, WorkspaceFilePath } from '@mini-harness/workspaces/shared';
+import type { WorkspaceFile } from '@mini-harness/workspaces/shared';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import type { WorkspacesData } from '@mini-harness/workspaces/client';
 import type { FilePreviewPort } from '@mini-harness/file-preview/client';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/shared';
+import {
+  isCanonicalWorkspacePath,
+  normalizeWorkspacePath,
+  workspaceFileKey,
+} from '@mini-harness/workspaces/shared';
 import type { Context } from '@mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import { createDirectory, readDirectory, type Directory } from './data.ts';
-import { createNotifier, createResourceProvider } from '@mini-harness/ui-runtime';
+import { createBinding, createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerToolViews } from './tool-views.tsx';
@@ -19,8 +23,7 @@ export function setup(ctx: Context) {
   ctx.locale.register('files', { en, zh });
   const directories = createResourceProvider(
     {
-      key: ({ workspaceId, sessionId, path }: WorkspaceFilePath) =>
-        JSON.stringify([workspaceId, sessionId, path]),
+      key: workspaceFileKey,
       load: (resource, signal) => readDirectory(files, resource, signal),
     },
     ctx.fiber,
@@ -44,35 +47,28 @@ export function setup(ctx: Context) {
   const absentDirectory = { getSnapshot: () => absentSnapshot, subscribe: () => () => {} };
   const tab = tabs.register<Directory>('files.directory', {
     persistence: {
-      save: ({ scope, path }) => (scope.sessionId === undefined ? path : undefined),
+      save: ({ file }) => (file.sessionId === undefined ? file.path : undefined),
       restore: (data, scope) =>
         isCanonicalWorkspacePath(data)
-          ? createDirectory(ctx, { workspaceId: scope }, data, directories)
+          ? createDirectory(ctx, { workspaceId: scope, path: data }, directories)
           : undefined,
     },
-    title: ({ path }) => (path === '.' ? { en: 'Files', zh: '文件' } : (path.split('/').at(-1) ?? path)),
+    title: ({ file: { path } }) =>
+      path === '.' ? { en: 'Files', zh: '文件' } : (path.split('/').at(-1) ?? path),
   });
-  let preview: FilePreviewPort | undefined;
-  const { subscribe, notify } = createNotifier(ctx.fiber.signal);
-  ctx.inject(['miniFilePreview'], (scope) => {
-    preview = scope.miniFilePreview;
-    notify();
-    scope.effect(() => () => {
-      preview = undefined;
-      notify();
-    });
-  });
+  const preview = createBinding<FilePreviewPort>(ctx.fiber.signal);
+  ctx.inject(['miniFilePreview'], (scope) => preview.bind(scope.miniFilePreview));
   ctx.miniSlots.inject('panel.tab', () =>
     ctx.miniSlots.register(
       {
         name: 'panel.tab',
         key: 'files.directory',
         inject: () => ({
-          hooks: { workspaces, canPreview: { getSnapshot: () => Boolean(preview), subscribe } },
+          hooks: { workspaces, canPreview: preview },
           keyedHooks: { directory: (directory: Directory | undefined) => directory ?? absentDirectory },
           open,
-          preview(path: string, scope: WorkspaceFileScope, signal: AbortSignal) {
-            if (!signal.aborted) preview?.open({ kind: 'workspace', ...scope, path });
+          preview(file: WorkspaceFile, signal: AbortSignal) {
+            if (!signal.aborted) preview.getSnapshot()?.open({ ...file, kind: 'workspace' });
           },
         }),
         locale: 'files',
@@ -91,7 +87,8 @@ export function setup(ctx: Context) {
         t,
       }) {
         const directory = data as Directory;
-        const { path } = directory;
+        const { file } = directory;
+        const { path } = file;
         const snapshot = useDirectory(active ? directory : undefined, (value) => value);
         const name =
           useWorkspaces((values) => values.find((item) => item.id === scope)?.name) ?? t('workspace');
@@ -100,7 +97,7 @@ export function setup(ctx: Context) {
             path={path}
             name={name}
             refresh={directory.refresh}
-            open={(path) => open(path, directory.scope)}
+            open={(path) => open({ ...file, path })}
             t={t}
           >
             {renderFactorySlot('files.tree', {
@@ -110,7 +107,7 @@ export function setup(ctx: Context) {
               toggle: (path, open) => {
                 if (!signal.aborted) directory.toggle(path, open);
               },
-              preview: (path) => preview(path, directory.scope, signal),
+              preview: (path) => preview({ ...file, path }, signal),
             })}
           </FileTree>
         );
@@ -118,12 +115,12 @@ export function setup(ctx: Context) {
     ),
   );
 
-  function open(path: string, scope: WorkspaceFileScope) {
-    path = normalizeWorkspacePath(path);
+  function open(resource: WorkspaceFile) {
+    const file = { ...resource, path: normalizeWorkspacePath(resource.path) };
     tab.open({
-      owner: scope.workspaceId,
-      key: scope.sessionId === undefined ? path : '\0' + JSON.stringify([scope.sessionId, path]),
-      data: createDirectory(ctx, scope, path, directories),
+      owner: file.workspaceId,
+      key: file.sessionId === undefined ? file.path : '\0' + workspaceFileKey(file),
+      data: createDirectory(ctx, file, directories),
     });
   }
   ctx.provide('miniFileTree', { open });
@@ -131,7 +128,7 @@ export function setup(ctx: Context) {
     title: { en: en.workspaceFiles, zh: zh.workspaceFiles },
     iconUrl: new URL('../../icon.svg', import.meta.url).href,
     description: { en: en.browse, zh: zh.browse },
-    open: (workspaceId) => open('.', { workspaceId }),
+    open: (workspaceId) => open({ workspaceId, path: '.' }),
   });
   fileCompletion(ctx);
   ctx.inject(['miniSlots'], registerToolViews);

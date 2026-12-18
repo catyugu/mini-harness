@@ -12,7 +12,7 @@ ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' });
 - `remote` uses an authorized download path and file metadata supplied by the resource owner. Media opens in a viewer; other attachments use a tab or dialog. Closing the preview does not delete bytes owned by [Attachments](../../attachments/attachments/README.md).
 - `memory` uses caller-owned data, a stable key and an abort signal. Aborting closes the tab or dialog. Distinct caller lifetimes never share data.
 
-The browser implementation is published separately from the Host code at `@catyugu/mini-harness/file-preview/frontend/browser`. Only the Web entry contributes it. Directory links use an optional file tree; disabling or replacing either provider does not replace the other.
+The browser implementation is published separately from the Host code at `@catyugu/mini-harness/client-file-preview/frontend/browser`. Only the Web entry contributes it. Directory links use an optional file tree; disabling or replacing either provider does not replace the other.
 
 ## Reading and navigation
 

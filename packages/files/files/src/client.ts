@@ -1,4 +1,4 @@
-import type { WorkspaceFileScope } from '@mini-harness/workspaces/shared';
+import type { WorkspaceFile } from '@mini-harness/workspaces/shared';
 import type { OutputOf } from '@mini-harness/transport/shared';
 import type { filesRemote } from './index.ts';
 import type { ResourceSnapshot } from '@mini-harness/ui-runtime';
@@ -20,7 +20,7 @@ export interface DirectoryProps extends DirectorySnapshot {
 
 /** The tree opens a directory in the request's workspace and session. */
 export interface FileTreePort {
-  open(path: string, scope: WorkspaceFileScope): void;
+  open(file: WorkspaceFile): void;
 }
 declare module '@mini-harness/cordis' {
   interface Context {

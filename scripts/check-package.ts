@@ -1,3 +1,4 @@
+import { firstPartyReferences } from '../test/support/module-bindings.ts';
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -36,9 +37,8 @@ import {
 const execFile = promisify(exec);
 async function compileFixture(cwd: string, entries: string[], flags: string[] = []) {
   for (const path of entries)
-    moduleReferences(
-      ts.createSourceFile(path, await readFile(join(cwd, path), 'utf8'), ts.ScriptTarget.Latest),
-      'first-party',
+    firstPartyReferences(
+      ts.createSourceFile(path, await readFile(join(cwd, path), 'utf8'), ts.ScriptTarget.Latest, true),
     );
   return execFile(
     process.execPath,
@@ -968,6 +968,7 @@ async function checkPackage() {
   let fixtureRoot: string | undefined;
   try {
     const { name, filename, files: normalFiles } = await packInto(resolve('dist'), work);
+    const manifestEntries = (await readJsonFile(resolve('dist/package.json'))).exports;
     const inventory = new Set(normalFiles.map(({ path }) => path));
     for (const path of [
       'README.md',
@@ -989,9 +990,11 @@ async function checkPackage() {
       'browser-licenses/KaTeX-fonts.OFL',
       'packages/process/native-process/src/windows-runner.js',
       'packages/process/native-process/THIRD_PARTY_NOTICES.md',
-      ...['cordis', 'cordis-loader', 'cordis-include', 'cosmokit'].flatMap((pkg) =>
-        ['LICENSE', 'src/index.js'].map((file) => `vendor/${pkg}/${file}`),
-      ),
+      ...['cordis', 'cordis-loader', 'cordis-include', 'cosmokit'].flatMap((pkg) => {
+        const entry: string = manifestEntries['./' + pkg].default;
+        assert.ok(entry.startsWith(`./vendor/${pkg}/src/`), entry);
+        return [`vendor/${pkg}/LICENSE`, entry.slice(2)];
+      }),
     ])
       assert.ok(inventory.has(path), 'Missing packaged file: ' + path);
     assert.ok(
@@ -1013,7 +1016,6 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const manifestEntries = (await readJsonFile(resolve('dist/package.json'))).exports;
     const entryCounts: Record<string, number> = {};
     for (const [key, entry] of Object.entries<string | Record<string, string>>(manifestEntries)) {
       const kind = key.includes('*')
@@ -1022,6 +1024,8 @@ async function checkPackage() {
           ? 'resource'
           : Object.keys(entry).join('/');
       entryCounts[kind] = (entryCounts[kind] ?? 0) + 1;
+      if (typeof entry !== 'string')
+        for (const file of Object.values(entry)) assert.ok(inventory.has(file.slice(2)), key);
     }
     console.log('Published exports:', JSON.stringify(entryCounts));
     assert.ok(inventory.has('docs/reference/index.json'));
@@ -1031,9 +1035,6 @@ async function checkPackage() {
       Object.keys(modules),
       Object.keys(manifestEntries).map((entry) => entry.slice(2)),
     );
-    for (const [key, entry] of Object.entries<string | { types: string }>(manifestEntries)) {
-      if (typeof entry !== 'string') assert.ok(inventory.has(entry.types.slice(2)), key);
-    }
     for (const path of Object.keys(documents)) assert.ok(inventory.has(path), 'Unpublished: ' + path);
     for (const path of inventory) {
       if (!path.endsWith('.md') || path.startsWith('vendor/') || path.endsWith('THIRD_PARTY_NOTICES.md'))
@@ -1179,10 +1180,10 @@ async function checkPackage() {
     for (const { path } of files.filter(({ path }) => /\.(?:js|d\.ts)$/.test(path))) {
       const emitted = await readFile(join(published, path), 'utf8');
       const source = ts.createSourceFile(path, emitted, ts.ScriptTarget.Latest, true);
-      for (const literal of moduleReferences(
-        source,
-        path.startsWith(roots.types + '/packages/') ? 'first-party' : undefined,
-      ))
+      const references = path.startsWith(roots.types + '/packages/')
+        ? firstPartyReferences(source)
+        : moduleReferences(source);
+      for (const literal of references)
         assert.ok(
           !literal.text.startsWith('@mini-harness/'),
           path + ' depends on a private workspace: ' + literal.text,

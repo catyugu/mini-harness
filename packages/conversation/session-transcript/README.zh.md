@@ -6,4 +6,4 @@
 
 - Host：`@catyugu/mini-harness/session-transcript` (`transcriptNamespace`, `isUserRecord`)。
 
-标题提供方通过 `firstInputText(log, entryId)` 读取日志中第一条有身份的用户输入。投影只读日志，不能改写会话标题。
+`firstUserInput(log)` 按日志顺序返回第一条有身份的用户提交，包括条目 ID 和展示信息。标题插件先核对条目 ID，再取提交的文本或标签。

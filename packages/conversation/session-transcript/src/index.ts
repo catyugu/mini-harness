@@ -150,23 +150,15 @@ export function deliveredMessage(
   if (delivery) return { message: delivery.message, runId: delivery.runId };
 }
 
-const firstInput = defineProjection({
+/** First identified user submission in physical journal order, independent of the selected branch. */
+export const firstUserInput = defineProjection({
   source: 'log',
-  initial: () => ({ value: undefined as { id: string; text: string | undefined } | undefined }),
+  initial: (): { first?: { id: string; presentation: StoredData<PreparedMessage> } } => ({}),
   apply(state, entry) {
-    if (state.value) return;
+    if (state.first) return;
     const input = transcriptMessage(entry);
     if (isUserRecord(input) && input.messageId && input.origin.source === 'user')
-      state.value = {
-        id: entry.id,
-        text: input.presentation.userText || input.presentation.label,
-      };
+      state.first = Object.freeze({ id: entry.id, presentation: input.presentation });
   },
-  view: (state) => state.value,
+  view: (state) => state.first,
 });
-
-/** Return text only when this entry owns the first user submission in the journal. */
-export function firstInputText(log: SessionLogReader, entryId: string) {
-  const first = firstInput(log);
-  return first?.id === entryId ? first.text : undefined;
-}

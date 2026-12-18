@@ -1,10 +1,10 @@
 import { defineProperty, isNullable } from '@mini-harness/cosmokit'
 import type { Dict } from '@mini-harness/cosmokit'
-import { Context } from './index.ts'
+import { Context } from './context.ts'
 import { getTraceable, symbols, withProps } from './utils.ts'
 import { Fiber, FiberState } from './fiber.ts'
 
-declare module './index.ts' {
+declare module './context.ts' {
   interface Context {
     /**
      * Read a service from the store without the inject requirement.
