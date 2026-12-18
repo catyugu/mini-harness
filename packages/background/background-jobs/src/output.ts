@@ -37,29 +37,27 @@ export class WorkOutputRing {
   }
 
   read(after = 0): WorkOutput {
-    return readWorkOutput({ cursor: this.cursor, truncated: false, chunks: this.chunks }, after);
+    return readWorkOutput({ cursor: this.cursor, chunks: this.chunks }, after);
   }
 }
 
 export function readWorkOutput(
-  output: Omit<WorkOutput, 'chunks'> & { chunks: readonly OutputChunk[] },
+  { cursor, chunks: source }: { cursor: number; chunks: readonly OutputChunk[] },
   after = 0,
 ): WorkOutput {
   if (!Number.isSafeInteger(after) || after < 0)
     throw new DomainError('invalid_input', 'Invalid output cursor');
-  const first = output.chunks[0]?.start ?? output.cursor;
-  const chunks = output.chunks
-    .filter(({ end }) => end > after)
-    .map((chunk) => {
-      if (after <= chunk.start) return { ...chunk };
+  const chunks: OutputChunk[] = [];
+  if (after >= cursor) return { cursor, truncated: false, chunks };
+  for (const chunk of source) {
+    if (chunk.end <= after || !chunk.text) continue;
+    if (after <= chunk.start) chunks.push({ ...chunk });
+    else {
       const bytes = Buffer.from(chunk.text);
       const cut = boundary(bytes, after - chunk.start);
-      return { ...chunk, start: chunk.start + cut, text: bytes.subarray(cut).toString('utf8') };
-    })
-    .filter(({ text }) => text.length > 0);
-  return {
-    cursor: output.cursor,
-    truncated: after < first || (chunks[0]?.start ?? output.cursor) > after,
-    chunks,
-  };
+      if (cut < bytes.length)
+        chunks.push({ ...chunk, start: chunk.start + cut, text: bytes.subarray(cut).toString('utf8') });
+    }
+  }
+  return { cursor, truncated: (chunks[0]?.start ?? cursor) > after, chunks };
 }
