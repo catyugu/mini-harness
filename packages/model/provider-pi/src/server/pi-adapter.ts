@@ -275,26 +275,21 @@ const emptyUsage = () => ({
 });
 
 function toProviderMessage(message: NativeMessage, selected: Model<Api>): Message {
-  if (message.role === 'toolResult') {
-    const { role, toolCallId, toolName, content, timestamp, state } = message;
-    return {
-      role,
-      toolCallId,
-      toolName,
-      content: structuredClone([...content]),
-      timestamp,
-      isError: state !== 'finished',
-    };
+  if (message.role !== 'assistant') {
+    const content = structuredClone(message.content) as (typeof message.content)[number][];
+    if (message.role === 'user') return { ...message, content };
+    const { role, timestamp, toolCallId, toolName, state } = message;
+    return { role, timestamp, toolCallId, toolName, isError: state !== 'finished', content };
   }
-  if (message.role === 'user') return { ...message, content: structuredClone([...message.content]) };
   const { providerData, ...native } = structuredClone(message);
+  const defaults = emptyUsage();
   return {
     ...providerData,
     ...native,
     api: String(providerData?.api ?? selected.api),
     provider: native.provider ?? selected.provider,
     model: native.model ?? selected.id,
-    usage: { ...emptyUsage(), ...native.usage, cost: native.usage?.cost ?? emptyUsage().cost },
+    usage: { ...defaults, ...native.usage, cost: native.usage?.cost ?? defaults.cost },
   } as AssistantMessage;
 }
 
