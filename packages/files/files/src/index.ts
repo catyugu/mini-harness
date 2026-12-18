@@ -2,7 +2,7 @@ import type { RoutePort } from '@mini-harness/transport';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { filesRemote } from './shared.ts';
 
-export default {
+const plugin: Plugin.Object = {
   inject: ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'],
   apply({
     harnessRoutes,
@@ -18,4 +18,6 @@ export default {
         harnessFiles.search(await workspace(id, sessionId, signal), q, signal),
     });
   },
-} satisfies Plugin.Object;
+};
+
+export default plugin;

@@ -2,7 +2,7 @@ import type { RoutePort } from '@mini-harness/transport';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { terminalRemote } from './shared.ts';
 
-export default {
+const plugin: Plugin.Object = {
   inject: ['harnessRoutes', 'harnessTerminal'],
   apply({
     harnessRoutes,
@@ -10,4 +10,6 @@ export default {
   }: Pick<Context, 'harnessTerminal'> & { harnessRoutes: Pick<RoutePort, 'expose'> }) {
     harnessRoutes.expose(terminalRemote, { dialects: harnessTerminal.dialects });
   },
-} satisfies Plugin.Object;
+};
+
+export default plugin;

@@ -4,7 +4,7 @@ import type { ProjectionPort } from '@mini-harness/projection-notices';
 import { contextRemote } from '@mini-harness/context-management/shared';
 import type { Context, Plugin } from '@mini-harness/cordis';
 
-export default {
+const plugin: Plugin.Object = {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessContextManagement'],
   apply(
     ctx: Pick<Context, 'on' | 'harnessContextManagement'> & {
@@ -27,4 +27,6 @@ export default {
       },
     });
   },
-} satisfies Plugin.Object;
+};
+
+export default plugin;
