@@ -58,11 +58,38 @@ test(
   { timeout: 45000 },
   async (t) => {
     const { paths, root } = createFixturePaths('http://127.0.0.1:1/v1');
+    const started = performance.now();
+    const trace = (label: string) =>
+      process.stderr.write(
+        '[install-probe ' + (performance.now() - started).toFixed() + 'ms] ' + label + '\n',
+      );
+    const monitor = join(root, 'monitor.cjs');
+    writeFileSync(
+      monitor,
+      `
+const start = performance.now();
+const trace = (label) => process.stderr.write('[child ' + (performance.now() - start).toFixed() + 'ms] ' + label + '\\n');
+trace('initial node preload');
+let modules = 0;
+require('node:module').registerHooks({
+  load(url, context, next) {
+    if (url.startsWith('file:')) modules++;
+    if (url.endsWith('/npm/bin/npm-cli.js')) trace('enter npm cli; modules=' + modules);
+    return next(url, context);
+  },
+});
+process.once('beforeExit', (code) => trace('beforeExit ' + code + '; modules=' + modules));
+process.once('exit', (code) => require('node:fs').writeSync(2, '[child ' + (performance.now() - start).toFixed() + 'ms] exit event ' + code + '\\n'));
+setTimeout(() => trace('resources after 8s: ' + process.getActiveResourcesInfo().join(',')), 8000).unref();
+`,
+    );
     const packages = new Map<string, { version: string; bytes: Buffer; manifest: object }[]>();
     const tarballs = new Map<string, Buffer>();
     let origin: string;
     const registry = createServer((req, res) => {
       const path = decodeURIComponent(req.url ?? '/');
+      trace('registry ' + req.method + ' ' + path);
+      res.once('finish', () => trace('response ' + path + ' ' + res.statusCode));
       const versions = packages.get(path.slice(1));
       const tarball = tarballs.get(path);
       if (tarball) return res.end(tarball);
@@ -110,12 +137,22 @@ test(
       npm_config_prefer_online: 'true',
       npm_config_ignore_scripts: 'true',
     };
-    const run = (...args: string[]) =>
-      execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
+    const run = (...args: string[]) => {
+      const operation = args[0];
+      const child = execFile(process.execPath, ['--require', monitor, cli, 'web', 'plugin', ...args], {
         env,
         cwd: paths.cwd,
         timeout: 12000,
       });
+      trace('begin ' + operation + ' pid=' + child.child.pid);
+      child.child.stdout?.on('data', (data) => trace(operation + ' stdout ' + String(data).trim()));
+      child.child.stderr?.on('data', (data) => {
+        for (const line of String(data).split(/\r?\n/))
+          if (line.startsWith('[child ')) trace(operation + ' ' + line);
+      });
+      child.child.once('exit', (code, signal) => trace('exit ' + operation + ' ' + code + '/' + signal));
+      return child;
+    };
 
     function publish(name: string, version: string, files: Record<string, string>, dependencies?: object) {
       let exports: string | Record<string, string> = './index.js';
