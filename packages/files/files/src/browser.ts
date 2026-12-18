@@ -1,4 +1,4 @@
-import { filesRemote } from './index.ts';
+import { filesRemote } from './shared.ts';
 import { setup } from './browser/workspace-files.tsx';
 
 export default {

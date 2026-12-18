@@ -1,7 +1,7 @@
 import { DomainError } from '@mini-harness/operation-error';
 import type { Context } from '@mini-harness/cordis';
 import type { ProcessLaunch, ProcessPort } from '@mini-harness/process';
-import type { ShellDialect } from '@mini-harness/terminal';
+import type { ShellDialect } from '@mini-harness/terminal/shared';
 import type { ConversationPermission } from '@mini-harness/tool-policy';
 import { Terminal, type TerminalAccess } from './terminal.ts';
 

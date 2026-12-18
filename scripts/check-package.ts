@@ -188,7 +188,7 @@ async function checkExamples(installation: InstalledPackage) {
     files: `
     import type { RoutePort } from '@catyugu/mini-harness/transport';
     import type { WorkspacePort } from '@catyugu/mini-harness/workspaces';
-    import { filesRemote, type FilesPort } from '@catyugu/mini-harness/files';
+    import { filesRemote, type FilesPort } from '@catyugu/mini-harness/files/shared';
     export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
     export function apply({harnessRoutes:routes,harnessWorkspaces:workspaces,harnessFiles:files}:{
       harnessRoutes:Pick<RoutePort,'expose'>;harnessWorkspaces:Pick<WorkspacePort,'files'>;harnessFiles:FilesPort;
@@ -361,7 +361,7 @@ async function checkExamples(installation: InstalledPackage) {
     import { useState } from 'react';
     import { shared } from '${sharedSpecifier}';
     import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
-    import { filesRemote } from '@catyugu/mini-harness/files';
+    import { filesRemote } from '@catyugu/mini-harness/files/shared';
     import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
     import { greetingRemote } from '${greetingPack.name}/remote';
     declare module '@catyugu/mini-harness/ui-slots' {

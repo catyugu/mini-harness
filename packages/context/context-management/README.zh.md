@@ -25,3 +25,5 @@
 插件页设置 Profile 默认值，在这里恢复会保存插件原始默认值。输入框编辑完整的对话覆盖项，在这里恢复会移除覆盖并重新继承。首条消息前设置保存在工作区草稿中，新会话首次 Run 前再写入会话。
 
 设置页与输入框弹层共用 `@catyugu/mini-harness/context-management/client` 的编辑控件和校验逻辑；导入控件不会激活任何界面。
+
+`context-management-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/context-management`。通过 `@catyugu/mini-harness/context-management/shared` 可导入契约而不挂载路由。

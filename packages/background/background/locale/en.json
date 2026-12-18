@@ -3,6 +3,10 @@
     "ui-background": {
       "title": "Background work UI",
       "description": "Inspect and manage background work in the browser."
+    },
+    "background-web": {
+      "title": "Background work API",
+      "description": "Expose independent work, output and cancellation."
     }
   }
 }

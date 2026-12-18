@@ -7,7 +7,7 @@ import { createShellRunner } from './command.ts';
 import type { ApprovalService } from '@mini-harness/approval';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import { ConfigSchema, type ShellInfo } from '@mini-harness/terminal';
+import { ConfigSchema } from '@mini-harness/terminal/shared';
 
 export default {
   Config: defineConfig(ConfigSchema),
@@ -116,12 +116,4 @@ function apply(ctx: Context) {
     visible: () => current.shells.available.length > 0,
     resolve: tool,
   });
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessTerminal: {
-      dialects(): ShellInfo[];
-    };
-  }
 }

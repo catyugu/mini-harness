@@ -19,3 +19,5 @@ Windows 将 CMD 设为代码页 65001，并为 Python 和 PowerShell 配置 UTF-
 ## 权限边界
 
 `terminal-approval-policy` 在调用方作用域内判断单次命令和打开终端的操作。默认策略要求审批识别出的危险命令和交互终端的开启。允许打开终端即允许后续输入。切换到只读会关闭受影响的终端。从完全信任切回标准模式会关闭在完全信任下打开的终端。关闭提示或信任命令都不能绕过[工具权限](../../tools/tool-policy/README.zh.md)。
+
+`terminal-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/terminal`。通过 `@catyugu/mini-harness/terminal/shared` 可导入契约而不挂载路由。

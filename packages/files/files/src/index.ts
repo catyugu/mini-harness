@@ -1,35 +1,16 @@
-import type { FileView } from '@mini-harness/file-access';
-import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
-import { Type } from 'typebox';
-import { WorkspaceFileInput } from '@mini-harness/workspaces';
-export const filesRemote = defineRemoteService('remote.files', {
-  tree: {
-    method: 'GET',
-    path: '/api/workspaces/:id/files/tree',
-    input: Type.Object(WorkspaceFileInput),
-    output: Type.Array(Type.Object({ name: Type.String(), directory: Type.Boolean() })),
+import type { Plugin } from '@mini-harness/cordis';
+import { filesRemote } from './shared.ts';
+
+export default {
+  inject: ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'],
+  apply({ harnessRoutes, harnessWorkspaces, harnessFiles }) {
+    const workspace = (id: string, session: string | undefined, signal: AbortSignal) =>
+      harnessWorkspaces.files(id, session ?? null, signal);
+    harnessRoutes.expose(filesRemote, {
+      tree: async ({ id, sessionId, path = '.' }, { signal }) =>
+        harnessFiles.tree(await workspace(id, sessionId, signal), path),
+      search: async ({ id, sessionId, q = '' }, { signal }) =>
+        harnessFiles.search(await workspace(id, sessionId, signal), q, signal),
+    });
   },
-  search: {
-    method: 'GET',
-    path: '/api/workspaces/:id/files/search',
-    input: Type.Object({ ...WorkspaceFileInput, q: Type.Optional(Type.String({ maxLength: 200 })) }),
-    output: Type.Array(Type.String()),
-  },
-});
-
-interface WorkspaceFiles {
-  root: string;
-  files: FileView;
-}
-
-export interface FilesPort {
-  tree(workspace: WorkspaceFiles, path: string): ReturnType<FileView['entries']>;
-  search(workspace: WorkspaceFiles, query: string, signal: AbortSignal): Promise<string[]>;
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    'remote.files': Remote.Client<typeof filesRemote>;
-    harnessFiles: FilesPort;
-  }
-}
+} satisfies Plugin.Object;

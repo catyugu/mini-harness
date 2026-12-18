@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/terminal-http": {
-      "title": "终端 API",
-      "description": "提供可用 Shell 解释器的查询接口。"
-    }
-  }
-}

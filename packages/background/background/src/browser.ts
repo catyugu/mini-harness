@@ -1,4 +1,4 @@
-import { backgroundRemote } from './index.ts';
+import { backgroundRemote } from './shared.ts';
 import { setup } from './browser/activity.tsx';
 
 export default {

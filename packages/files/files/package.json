@@ -4,10 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./frontend/browser": {
@@ -17,6 +14,10 @@
     "./icon": "./icon.svg",
     "./client": {
       "types": "./src/client.ts"
+    },
+    "./shared": {
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
     }
   },
   "dependencies": {

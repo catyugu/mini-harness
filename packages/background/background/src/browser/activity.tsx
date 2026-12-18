@@ -5,7 +5,7 @@ import { ToolCard, toolView as readToolView } from '@mini-harness/tool-presentat
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
-import type { Work } from '../index.ts';
+import type { Work } from '../shared.ts';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 

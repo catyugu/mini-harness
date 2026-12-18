@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/background-http": {
-      "title": "后台任务 API",
-      "description": "提供后台任务、输出和取消接口。"
-    }
-  }
-}

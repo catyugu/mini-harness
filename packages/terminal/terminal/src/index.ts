@@ -1,77 +1,9 @@
-import { defineRemoteService, type OutputOf, type Remote } from '@mini-harness/transport/shared';
-import { Type } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/config-schema';
-import type { ApprovalRequest } from '@mini-harness/approval';
+import type { Plugin } from '@mini-harness/cordis';
+import { terminalRemote } from './shared.ts';
 
-export const shellIds = ['sh', 'bash', 'zsh', 'pwsh', 'powershell', 'cmd'] as const;
-export type ShellDialect = (typeof shellIds)[number];
-
-/** Facts of a proposed operation, before approval or process admission. */
-export type TerminalOperation = {
-  sessionId: string;
-  cwd: string;
-  dialect: ShellDialect;
-  executable: string;
-} & ({ type: 'shell'; command: string } | { type: 'terminal/open' });
-
-export type TerminalApprovalPolicy = (operation: Readonly<TerminalOperation>) => ApprovalRequest | undefined;
-
-export const shellLimits = {
-  timeoutMs: {
-    title: 'Command timeout (ms)',
-    description: 'Default command timeout. Agents may override it for individual commands.',
-    minimum: 1,
-    maximum: 86400000,
-    default: 120000,
+export default {
+  inject: ['harnessRoutes', 'harnessTerminal'],
+  apply(ctx) {
+    ctx.harnessRoutes.expose(terminalRemote, { dialects: ctx.harnessTerminal.dialects });
   },
-  maxOutputBytes: {
-    title: 'Output limit (bytes)',
-    description:
-      'Shell: output beyond this limit per stream is saved to a temporary file. Terminal: maximum size of one text snapshot, which also sets the screen history capacity.',
-    minimum: 1,
-    maximum: 1048576,
-    default: 64000,
-  },
-};
-
-export const ConfigSchema = publicConfigSchema(
-  Type.Object(
-    {
-      shell: Type.Optional(Type.Enum(shellIds)),
-      executables: Type.Optional(
-        Type.Partial(
-          Type.Object(Object.fromEntries(shellIds.map((id) => [id, Type.String({ minLength: 1 })]))),
-        ),
-      ),
-      timeoutMs: Type.Integer(shellLimits.timeoutMs),
-      maxOutputBytes: Type.Integer(shellLimits.maxOutputBytes),
-    },
-    { additionalProperties: false },
-  ),
-);
-
-export const terminalRemote = defineRemoteService('remote.terminal', {
-  dialects: {
-    method: 'GET',
-    path: '/api/shell/dialects',
-    input: Type.Object({}),
-    output: Type.Array(
-      Type.Object({
-        id: Type.Enum(shellIds),
-        title: Type.String(),
-        native: Type.Boolean(),
-        executable: Type.Optional(Type.String()),
-      }),
-    ),
-  },
-});
-
-/** Interpreter discovery result shown in Settings. */
-export type ShellInfo = OutputOf<typeof terminalRemote.endpoints.dialects>[number];
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    'remote.terminal': Remote.Client<typeof terminalRemote>;
-    harnessTerminalApprovalPolicy: TerminalApprovalPolicy;
-  }
-}
+} satisfies Plugin.Object;

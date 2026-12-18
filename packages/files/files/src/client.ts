@@ -1,6 +1,6 @@
 import type { WorkspaceFile } from '@mini-harness/workspaces/shared';
 import type { OutputOf } from '@mini-harness/transport/shared';
-import type { filesRemote } from './index.ts';
+import type { filesRemote } from './shared.ts';
 import type { ResourceSnapshot } from '@mini-harness/ui-runtime';
 type ListedFile = OutputOf<typeof filesRemote.endpoints.tree>[number];
 export interface FileEntry extends ListedFile {

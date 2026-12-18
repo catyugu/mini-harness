@@ -1,3 +1,4 @@
+import type { ReadonlyData } from '@mini-harness/transport/shared';
 import { defineRemoteService, type Remote } from '@mini-harness/transport/shared';
 import { Type, type Static } from 'typebox';
 import type { ToolUpdate } from '@mini-harness/tools';
@@ -69,5 +70,20 @@ export type OutputChunk = WorkOutput['chunks'][number];
 declare module '@mini-harness/cordis' {
   interface Context {
     'remote.background': Remote.Client<typeof backgroundRemote>;
+  }
+}
+
+export interface BackgroundPort {
+  list(sessionId: string): readonly ReadonlyData<Work>[];
+  output(sessionId: string, id: string, cursor?: number): WorkOutput;
+  cancel(sessionId: string, id: string): boolean;
+}
+
+declare module '@mini-harness/cordis' {
+  interface Context {
+    harnessBackground: BackgroundPort;
+  }
+  interface Events {
+    'background/changed'(sessionId: string): void;
   }
 }

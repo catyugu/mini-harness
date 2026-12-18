@@ -7,7 +7,7 @@ import { waitFor } from '@mini-harness/abort-wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import { executePreparedTool, prepareTool } from '@mini-harness/tool-invocation';
 import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools';
-import type { Work, WorkOutput } from '@mini-harness/background';
+import type { Work, WorkOutput } from '@mini-harness/background/shared';
 import { WorkOutputRing, readWorkOutput } from './output.ts';
 
 const namespace = 'background/work';

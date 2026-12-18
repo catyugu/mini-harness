@@ -1,12 +1,22 @@
-import type { ContextState } from './shared.ts';
-export { contextRemote } from './shared/endpoints.ts';
+import { contextRemote } from './shared.ts';
+import type { Plugin } from '@mini-harness/cordis';
 
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessContextManagement: {
-      compact(id: string): Promise<'compacted' | 'unchanged' | 'cancelled'>;
-      inspect(id: string): ContextState;
-      configure(id: string, value: unknown): void;
-    };
-  }
-}
+export default {
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessContextManagement'],
+  apply(ctx) {
+    const { harnessRoutes: routes, harnessChanges: changes, harnessContextManagement: context } = ctx;
+    changes.register('context-management');
+    ctx.on('loader/settled', () => changes.invalidate('context-management'));
+    ctx.on('session/changed', ({ id, commit }) => {
+      if (commit) changes.invalidate('context-management', id);
+    });
+    routes.expose(contextRemote, {
+      compact: async ({ id }) => ({ outcome: await context.compact(id) }),
+      read: ({ id }) => context.inspect(id),
+      write: ({ id, settings }) => {
+        context.configure(id, settings);
+        return { ok: true as const };
+      },
+    });
+  },
+} satisfies Plugin.Object;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dangerousCommand } from '../src/index.ts';
-import type { ShellDialect } from '@mini-harness/terminal';
+import type { ShellDialect } from '@mini-harness/terminal/shared';
 test('danger detection recognizes literal commands and options rather than text', () => {
   const cases: [ShellDialect, string, boolean][] = [
     ['sh', 'echo reboot', false],

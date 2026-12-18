@@ -1,18 +1,18 @@
-import type { ReadonlyData } from '@mini-harness/transport/shared';
-import type { Work, WorkOutput } from './shared/endpoints.ts';
-export { backgroundRemote, type Work, type WorkOutput, type OutputChunk } from './shared/endpoints.ts';
+import { backgroundRemote } from './shared.ts';
+import type { Plugin } from '@mini-harness/cordis';
 
-export interface BackgroundPort {
-  list(sessionId: string): readonly ReadonlyData<Work>[];
-  output(sessionId: string, id: string, cursor?: number): WorkOutput;
-  cancel(sessionId: string, id: string): boolean;
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessBackground: BackgroundPort;
-  }
-  interface Events {
-    'background/changed'(sessionId: string): void;
-  }
-}
+export default {
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessBackground'],
+  apply(ctx) {
+    const { harnessRoutes: routes, harnessChanges: changes, harnessBackground: work } = ctx;
+    changes.register('background');
+    ctx.on('background/changed', (id) => changes.invalidate('background', id));
+    routes.expose(backgroundRemote, {
+      list: ({ id }) => work.list(id),
+      output: ({ id, work: workId, after = 0 }) => work.output(id, workId, after),
+      cancel: ({ id, work: workId }) => ({
+        cancelled: work.cancel(id, workId),
+      }),
+    });
+  },
+} satisfies Plugin.Object;

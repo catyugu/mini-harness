@@ -25,3 +25,5 @@ Rolling summaries reserve room for instructions, the preceding checkpoint, new t
 The plugin page sets Profile defaults. Restoring there saves the original defaults. The composer edits a full conversation override; restoring there removes it and resumes inheritance. Before the first message the workspace draft holds the choice, then writes it to the new session before the first Run.
 
 The Settings form and Composer popover use the same controls and validators from `@catyugu/mini-harness/context-management/client`; importing them does not activate either surface.
+
+`context-management-web` loads the Host route adapter at `@catyugu/mini-harness/context-management`. Import its contract from `@catyugu/mini-harness/context-management/shared` without mounting routes.

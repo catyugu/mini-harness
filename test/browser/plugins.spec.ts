@@ -350,7 +350,7 @@ test('independent frontend waits for its native service and accepts a replacemen
       writeClientFixture(
         folder,
         `
-import { filesRemote } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files/shared';
 import { jsx } from 'react/jsx-runtime';
 import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
 export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, miniSlots: null };
@@ -368,7 +368,7 @@ export async function apply(ctx) {
       writeFileSync(
         join(folder, 'plugin.js'),
         `
-import { filesRemote } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files/shared';
 export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
 export function apply(ctx) {
   const { harnessRoutes: routes, harnessFiles: files, harnessWorkspaces: workspaces } = ctx;

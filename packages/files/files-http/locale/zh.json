@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/files-http": {
-      "title": "工作区文件 API",
-      "description": "提供工作区文件树与文件搜索接口。"
-    }
-  }
-}

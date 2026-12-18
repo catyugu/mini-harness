@@ -3,6 +3,10 @@
     "ui-files": {
       "title": "Workspace files UI",
       "description": "Browse and manage workspace files in the browser."
+    },
+    "files-web": {
+      "title": "Workspace files API",
+      "description": "Expose workspace tree and file search routes."
     }
   }
 }
