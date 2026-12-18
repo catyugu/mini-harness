@@ -76,6 +76,6 @@
 - [ui-slots](../packages/client/ui-slots/README.zh.md): 注册、选择和渲染
 - [ui-layout](../packages/client/ui-layout/README.zh.md): 页面、标签页和对话框
 - [ui-primitives](../packages/client/ui-primitives/README.zh.md): 共享控件和内容
-- [locale](../packages/client/locale/README.zh.md): 词典和语言偏好
+- [locale](../packages/locale/README.zh.md): 词典和语言偏好
 - [ui-theme](../packages/ui-theme/README.zh.md): 视觉变量和外观
 - [tool-presentation](../packages/tool-presentation/README.zh.md): 工具卡片和渲染分派

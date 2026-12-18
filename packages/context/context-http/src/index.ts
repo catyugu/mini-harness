@@ -2,17 +2,14 @@ import type { SessionChange } from '@mini-harness/sessions';
 import type { RoutePort } from '@mini-harness/transport';
 import type { ProjectionPort } from '@mini-harness/projection-notices';
 import { contextRemote } from '@mini-harness/context-management/shared';
-import type { Context, Plugin } from '@mini-harness/cordis';
+import type { Plugin } from '@mini-harness/cordis';
 
 const plugin: Plugin.Object = {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessContextManagement'],
-  apply(
-    ctx: Pick<Context, 'on' | 'harnessContextManagement'> & {
-      harnessRoutes: Pick<RoutePort, 'expose'>;
-      harnessChanges: Pick<ProjectionPort, 'register' | 'invalidate'>;
-    },
-  ) {
-    const { harnessRoutes: routes, harnessChanges: changes, harnessContextManagement: context } = ctx;
+  apply(ctx) {
+    const routes: RoutePort = ctx.harnessRoutes;
+    const changes: ProjectionPort = ctx.harnessChanges;
+    const context = ctx.harnessContextManagement;
     changes.register('context-management');
     ctx.on('loader/settled', () => changes.invalidate('context-management'));
     ctx.on('session/changed', ({ id, commit }: SessionChange) => {

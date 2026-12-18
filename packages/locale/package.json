@@ -1,5 +1,5 @@
 {
-  "name": "@mini-harness/client-locale",
+  "name": "@mini-harness/locale",
   "version": "0.0.0",
   "private": true,
   "type": "module",

@@ -35,6 +35,6 @@
     "@mini-harness/browser-profile": "workspace:*",
     "@mini-harness/session-selection": "workspace:*",
     "@mini-harness/client-sessions": "workspace:*",
-    "@mini-harness/client-locale": "workspace:*"
+    "@mini-harness/locale": "workspace:*"
   }
 }

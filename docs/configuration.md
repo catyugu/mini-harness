@@ -8,7 +8,7 @@ Harness Home defaults to `~/.mini-harness`. Set `MINI_HARNESS_HOME` before start
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Launch and composition | [Profiles](profiles.md): manifest policy, bundles and `cordis.patch.yml` layers                                                                |
 | Editable fields        | [Settings](../packages/settings/README.md): versioned Profile or Home transaction                                                              |
-| Language               | [Locale](../packages/client/locale/README.md): `preference: en` or `preference: zh` in the Home patch; absent follows the browser              |
+| Language               | [Locale](../packages/locale/README.md): `preference: en` or `preference: zh` in the Home patch; absent follows the browser                     |
 | Model connections      | [Pi](../packages/model/provider-pi/README.md): provider settings in patch layers, secrets in `.credentials.yaml`                               |
 | Workspace catalog      | [Workspaces](../packages/workspaces/workspaces/README.md): `storages/workspace.json`                                                           |
 | Conversation data      | [Sessions](session-log.md): catalog and logs; [Attachments](../packages/attachments/attachments/README.md): original uploads                   |

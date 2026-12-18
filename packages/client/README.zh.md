@@ -10,4 +10,4 @@
 | [ui-slots](ui-slots/README.zh.md)           | 将插件贡献挂到对应插槽，所属实例结束时撤销。 |
 | [ui-layout](ui-layout/README.zh.md)         | 管理响应式框架、主页面、标签页和对话框。     |
 | [ui-primitives](ui-primitives/README.zh.md) | 提供可复用的 React 控件。                    |
-| [client-locale](locale/README.zh.md)        | 选择界面语言，按功能查找对应词典。           |
+| [locale](../locale/README.zh.md)            | 选择界面语言，按功能查找对应词典。           |

@@ -76,6 +76,6 @@ Browse by source directory: [profile](../packages/profile/README.md), [context](
 - [ui-slots](../packages/client/ui-slots/README.md): Registration, selection and rendering
 - [ui-layout](../packages/client/ui-layout/README.md): Pages, tabs and dialogs
 - [ui-primitives](../packages/client/ui-primitives/README.md): Shared controls and content
-- [locale](../packages/client/locale/README.md): Dictionaries and language preference
+- [locale](../packages/locale/README.md): Dictionaries and language preference
 - [ui-theme](../packages/ui-theme/README.md): Visual tokens and appearance
 - [tool-presentation](../packages/tool-presentation/README.md): Tool cards and renderer dispatch

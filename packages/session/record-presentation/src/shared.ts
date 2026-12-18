@@ -14,5 +14,5 @@ export const LiveRecordSchema = Type.Object({
   activity: Type.Optional(
     Type.Union([Type.String(), Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) })]),
   ),
-  streams: Type.Optional(Type.Immutable(Type.Record(Type.String(), Type.String()))),
+  streams: Type.Optional(Type.Record(Type.String(), Type.String())),
 });

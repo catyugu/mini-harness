@@ -1,7 +1,12 @@
+import type { LiveRecord } from '@mini-harness/record-presentation';
 import { DisplayRecordSchema, LiveRecordSchema } from '@mini-harness/record-presentation/shared';
-import { Type } from 'typebox';
+import { Type, type Static } from 'typebox';
 import { activeTaskStates, taskStates } from '@mini-harness/tasks';
-import { AssistantContentSchema, ResolvedModelOptionsSchema } from '@mini-harness/llm';
+import {
+  AssistantContentSchema,
+  ResolvedModelOptionsSchema,
+  type NativeAssistantMessage,
+} from '@mini-harness/llm';
 import { MessageOriginSchema } from '@mini-harness/input/shared';
 import { SessionRecordSchema } from '@mini-harness/session-data';
 import { messageModes } from './modes.ts';
@@ -44,13 +49,14 @@ const message = {
   parentId: HistoryPositionSchema,
   timestamp: Type.Number(),
 };
+const parts = Type.Record(Type.String(), Type.Unknown());
 export const HistoryEntrySchema = Type.Union([
   Type.Object({
     ...message,
     role: Type.Literal('user'),
     runId: Type.String(),
     text: Type.String(),
-    parts: Type.Record(Type.String(), Type.Unknown()),
+    parts: Type.Unsafe<Readonly<Static<typeof parts>>>(parts),
     messageId: Type.Optional(Type.String()),
     origin: MessageOriginSchema,
   }),
@@ -58,7 +64,7 @@ export const HistoryEntrySchema = Type.Union([
     ...message,
     role: Type.Literal('assistant'),
     runId: Type.String(),
-    content: Type.Immutable(AssistantContentSchema),
+    content: Type.Unsafe<NativeAssistantMessage['content']>(AssistantContentSchema),
   }),
   Type.Object({ ...DisplayRecordSchema.properties, runId: Type.Optional(Type.String()) }),
   Type.Object({ type: Type.Literal('continuation'), id: Type.String(), runId: Type.String() }),
@@ -70,7 +76,7 @@ const inboxEntry = {
   origin: MessageOriginSchema,
   timestamp: Type.Number(),
   text: Type.String(),
-  parts: Type.Record(Type.String(), Type.Unknown()),
+  parts,
 };
 export const InboxEntrySchema = Type.Union([
   Type.Object({ ...inboxEntry, state: Type.Literal('pending') }),
@@ -96,7 +102,7 @@ export const SessionSnapshotSchema = Type.Object({
   ...status,
   ...RunHistorySchema.properties,
   partial: Type.String(),
-  records: Type.Immutable(Type.Array(Type.Immutable(LiveRecordSchema))),
+  records: Type.Immutable(Type.Array(Type.Unsafe<Readonly<LiveRecord>>(LiveRecordSchema))),
   inputs: Type.Array(InboxEntrySchema),
 });
 export const SessionDeltaSchema = Type.Union([

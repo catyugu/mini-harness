@@ -16,7 +16,7 @@ declare module '@mini-harness/cordis' {
 const provide = ['harnessLocale'];
 function apply(ctx: Context, config: Preference) {
   ctx.provide('harnessLocale', config);
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/client-locale/frontend/browser');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/locale/frontend/browser');
 }
 
 export default { Config, provide, apply };

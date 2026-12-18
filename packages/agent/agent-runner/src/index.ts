@@ -1,4 +1,3 @@
-import type { ModelPreference } from '@mini-harness/model-preference';
 import type { ModelSelectionPolicy } from '@mini-harness/model-selection';
 import { modelContext } from '@mini-harness/model-context';
 import { transcriptSelection } from '@mini-harness/session-transcript';
@@ -66,7 +65,7 @@ function selectInput(
   const policy: ModelSelectionPolicy | undefined = ctx.get('harnessModelSelection');
   const models = ctx.get('harnessModels');
   if (!policy || !models) return 'Models and Model Selection are required to accept input';
-  const preference: ModelPreference | undefined = ctx.get('harnessModelPreference');
+  const preference = ctx.get('harnessModelPreference');
   const selected = policy({ models, recent: preference?.recent() ?? undefined }, item, previous);
   if (typeof selected === 'string') return selected;
   return imageInputError(selected.binding.capabilities, images) ?? selected;

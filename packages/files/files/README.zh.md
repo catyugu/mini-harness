@@ -22,4 +22,4 @@
 
 `files-web` 提供工作区目录树和搜索路由。浏览器服务 `miniFileTree.open(file)` 接收完整的 `WorkspaceFile`，打开目录时保留其会话。`ui-files` 提供目录树、`@` 补全和工具卡片。移除浏览器贡献不影响路由和工具。历史编辑卡片使用记录的参数，而不是当前文件内容。[文件预览](../file-preview/README.zh.md)和 [Git 差异](../../git-diff/README.zh.md)分别负责自己的标签页。
 
-`files-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/files`。通过 `@catyugu/mini-harness/files/shared` 可导入契约而不挂载路由。
+根入口不再提供共享契约：原先从 `@catyugu/mini-harness/files` 导入的端点契约和对应类型应改从 `@catyugu/mini-harness/files/shared` 导入。根入口只负责激活 `files-web` 的 Host 路由适配器。

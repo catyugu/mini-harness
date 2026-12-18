@@ -6,7 +6,7 @@
 
 ## 谁负责视图？
 
-- [主题](../../packages/ui-theme/README.zh.md)提供变量，[原语](../../packages/client/ui-primitives/README.zh.md)渲染控件和内容。[插槽](../../packages/client/ui-slots/README.zh.md)选择贡献并注入有类型的选择器、命令和[本地化](../../packages/client/locale/README.zh.md)能力。组件不持有 Context。
+- [主题](../../packages/ui-theme/README.zh.md)提供变量，[原语](../../packages/client/ui-primitives/README.zh.md)渲染控件和内容。[插槽](../../packages/client/ui-slots/README.zh.md)选择贡献并注入有类型的选择器、命令和[本地化](../../packages/locale/README.zh.md)能力。组件不持有 Context。
 - [布局](../../packages/client/ui-layout/README.zh.md)管理页面和工作区标签页。[工具展示](../../packages/tool-presentation/README.zh.md)分派工具记录。[设置](../../packages/settings/README.zh.md)承载配置视图，由 Profile 提交修改。
 - [对话](../../packages/conversation/conversation/README.zh.md)管理选择和草稿。`miniSessions.acquire(id, signal)` 持有共享会话模型，不复制历史。选择变化只释放对应视图的引用。命令可以继续持有直到结束。
 

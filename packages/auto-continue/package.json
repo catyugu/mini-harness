@@ -36,7 +36,7 @@
     "typebox": "1.3.27",
     "@mini-harness/config-editor": "workspace:*",
     "@mini-harness/conversation-composer": "workspace:*",
-    "@mini-harness/client-locale": "workspace:*",
+    "@mini-harness/locale": "workspace:*",
     "@mini-harness/conversation-view": "workspace:*"
   }
 }

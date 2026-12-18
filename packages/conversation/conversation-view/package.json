@@ -31,7 +31,7 @@
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/workspace-links": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
-    "@mini-harness/client-locale": "workspace:*",
+    "@mini-harness/locale": "workspace:*",
     "@mini-harness/session-selection": "workspace:*"
   }
 }

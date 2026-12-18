@@ -1,4 +1,4 @@
-import type { LocaleDictOf } from '@mini-harness/client-locale/client';
+import type { LocaleDictOf } from '@mini-harness/locale/client';
 
 export const en = {
   title: 'Auto continue',
