@@ -9,19 +9,41 @@ if (!tests.length) throw new Error('No Node tests found');
 // shared resource. Four files is the reviewed ceiling: higher values looked faster locally but
 // made Windows CI and small machines less predictable.
 const concurrency = '4';
-// Browser unit suites still run under Node, but exercise the real browser export condition.
-for (const browser of [false, true]) {
-  const files = tests.filter((path) => path.endsWith('.browser.test.js') === browser);
-  if (!files.length) continue;
-  const result = spawnSync(
-    process.execPath,
-    [...(browser ? ['--conditions=browser'] : []), '--test', '--test-concurrency=' + concurrency, ...files],
-    {
-      // Test homes require physical paths. macOS exposes /private/var through the /var symlink.
-      env: { ...process.env, TMPDIR: realpathSync.native(tmpdir()) },
-      stdio: 'inherit',
-    },
-  );
+const env = { ...process.env, TMPDIR: realpathSync.native(tmpdir()) };
+function run(args: string[]) {
+  const result = spawnSync(process.execPath, args, { env, stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+// Temporary verification of the fixture-only change on the original hosted platform.
+const verifiesWindows =
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.platform === 'win32' &&
+  ['22', '24'].includes(process.versions.node.split('.')[0]!);
+if (verifiesWindows) {
+  console.log('Installation fixture verification on Windows / ' + process.version);
+  for (let i = 1; i <= 10; i++) {
+    console.log('Directed installation run ' + i + '/10');
+    run([
+      '--test',
+      '--test-name-pattern=Profile npm dependencies resolve ordinary modules and browser build output',
+      'dist/test/plugins/installation.test.js',
+    ]);
+  }
+}
+
+for (let i = 1; i <= (verifiesWindows ? 3 : 1); i++) {
+  if (verifiesWindows) console.log('Original four-file concurrency run ' + i + '/3');
+  // Browser unit suites still run under Node, but exercise the real browser export condition.
+  for (const browser of [false, true]) {
+    const files = tests.filter((path) => path.endsWith('.browser.test.js') === browser);
+    if (!files.length) continue;
+    run([
+      ...(browser ? ['--conditions=browser'] : []),
+      '--test',
+      '--test-concurrency=' + concurrency,
+      ...files,
+    ]);
+  }
 }
