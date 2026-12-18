@@ -43,4 +43,4 @@ export function respond(
 
 ## 取消与恢复
 
-调用方信号可取消 Run。`onRequest` 用于观察请求版本和尝试次数。开始输出前遇到暂时性失败可重试。上下文超限时，`recover(request, failure)` 可以在同一步修复最后尝试的快照。未处理的失败、无效调用或耗尽步数都会使 Run 失败。[上下文管理](../../context-management/README.zh.md)负责持久对话的恢复；[提示词](../prompt/README.zh.md)独立选择系统片段。
+调用方信号可取消 Run。`onRequest` 用于观察请求版本和尝试次数。开始输出前遇到暂时性失败可重试。上下文超限时，`recover(request, failure)` 可以在同一步修复最后尝试的快照。未处理的失败、无效调用或耗尽步数都会使 Run 失败。[上下文管理](../../context/context-management/README.zh.md)负责持久对话的恢复；[提示词](../prompt/README.zh.md)独立选择系统片段。

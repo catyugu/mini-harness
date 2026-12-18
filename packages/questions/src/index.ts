@@ -6,7 +6,7 @@ import { sessionEvent } from '@mini-harness/session-event';
 import type { RoutePort } from '@mini-harness/transport';
 import { DomainError } from '@mini-harness/operation-error';
 import { defineTool, type ToolResult } from '@mini-harness/tools';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import type { QuestionsSnapshot } from './shared/endpoints.ts';
 import {
   ConfigSchema,

@@ -1,13 +1,13 @@
 import { defineTool, type ToolResult } from '@mini-harness/tools';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import { Type, type Static } from 'typebox';
 import { createShellRunner } from './command.ts';
 import type { ApprovalService } from '@mini-harness/approval';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import { ConfigSchema, type ShellInfo } from '@mini-harness/terminal';
+import { ConfigSchema } from '@mini-harness/terminal/shared';
 
 export default {
   Config: defineConfig(ConfigSchema),
@@ -17,7 +17,7 @@ export default {
 } satisfies Plugin.Object;
 
 function apply(ctx: Context) {
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/terminal-settings/frontend/browser');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/shell-terminal/frontend/browser');
   const sessions = ctx.harnessSessions;
   function configure(options: Static<typeof ConfigSchema>) {
     const shells = discoverShells(options.shell, options.executables);
@@ -116,12 +116,4 @@ function apply(ctx: Context) {
     visible: () => current.shells.available.length > 0,
     resolve: tool,
   });
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessTerminal: {
-      dialects(): ShellInfo[];
-    };
-  }
 }

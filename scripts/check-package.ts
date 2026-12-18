@@ -188,7 +188,7 @@ async function checkExamples(installation: InstalledPackage) {
     files: `
     import type { RoutePort } from '@catyugu/mini-harness/transport';
     import type { WorkspacePort } from '@catyugu/mini-harness/workspaces';
-    import { filesRemote, type FilesPort } from '@catyugu/mini-harness/files';
+    import { filesRemote, type FilesPort } from '@catyugu/mini-harness/files/shared';
     export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
     export function apply({harnessRoutes:routes,harnessWorkspaces:workspaces,harnessFiles:files}:{
       harnessRoutes:Pick<RoutePort,'expose'>;harnessWorkspaces:Pick<WorkspacePort,'files'>;harnessFiles:FilesPort;
@@ -311,7 +311,7 @@ async function checkExamples(installation: InstalledPackage) {
     await writeFile(
       join(providerDirectory, target + '.js'),
       `
-      import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+      import { defineConfig } from '@catyugu/mini-harness/config-schema';
       import { Type } from 'typebox';
       export default {Config:defineConfig(Type.Object({label:Type.String({default:'initial','x-public':true,'x-editable':true})},{'x-config-target':'${target}'})),apply(){}};
     `,
@@ -361,7 +361,7 @@ async function checkExamples(installation: InstalledPackage) {
     import { useState } from 'react';
     import { shared } from '${sharedSpecifier}';
     import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
-    import { filesRemote } from '@catyugu/mini-harness/files';
+    import { filesRemote } from '@catyugu/mini-harness/files/shared';
     import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
     import { greetingRemote } from '${greetingPack.name}/remote';
     declare module '@catyugu/mini-harness/ui-slots' {
@@ -849,7 +849,9 @@ async function checkExamples(installation: InstalledPackage) {
       const workbench = page.getByRole('textbox', { name: 'Workbench input' });
       await workbench.fill('Installed independent frontend');
       await page.getByRole('button', { name: 'Send', exact: true }).click();
-      await expect(page.getByText('Installed independent frontend', { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('paragraph').filter({ hasText: /^Installed independent frontend$/ }),
+      ).toBeVisible();
     } finally {
       await browser.close();
     }
@@ -930,9 +932,9 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
         contracts.push(
           [lang + '/cookbook/adding-a-model-provider', lang + '/modules/llm/ModelSource'],
           [lang + '/cookbook/adding-a-settings-page',
-            ...['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/plugin-config/defineConfig'].map(path => lang + '/' + path)],
+            ...['examples/task-notes/src/shared.ts', 'examples/task-notes/src/plugin.ts', 'modules/config-schema/defineConfig'].map(path => lang + '/' + path)],
         );
-        assert.match(await lookup(lang + '/modules/plugin-config/defineConfig'), /x-public.*x-editable/);
+        assert.match(await lookup(lang + '/modules/config-schema/defineConfig'), /x-public.*x-editable/);
       }
       for (const [path, ...links] of contracts) {
         const text = await lookup(path);

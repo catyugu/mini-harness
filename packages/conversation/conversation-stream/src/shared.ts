@@ -1,6 +1,12 @@
-import { Type } from 'typebox';
+import type { LiveRecord } from '@mini-harness/record-presentation';
+import { DisplayRecordSchema, LiveRecordSchema } from '@mini-harness/record-presentation/shared';
+import { Type, type Static } from 'typebox';
 import { activeTaskStates, taskStates } from '@mini-harness/tasks';
-import { AssistantContentSchema, ResolvedModelOptionsSchema } from '@mini-harness/llm';
+import {
+  AssistantContentSchema,
+  ResolvedModelOptionsSchema,
+  type NativeAssistantMessage,
+} from '@mini-harness/llm';
 import { MessageOriginSchema } from '@mini-harness/input/shared';
 import { SessionRecordSchema } from '@mini-harness/session-data';
 import { messageModes } from './modes.ts';
@@ -37,35 +43,20 @@ export const RunTerminationSchema = Type.Object({
   cancellationReason: RunInfoSchema.properties.cancellationReason,
   state: Type.Enum(['failed', 'cancelled', 'interrupted']),
 });
-export const DisplayRecordSchema = Type.Object({
-  type: Type.Literal('record'),
-  id: Type.String(),
-  plugin: Type.String(),
-  instanceId: Type.String(),
-  kind: Type.String(),
-  title: Type.String(),
-  content: Type.Optional(Type.Unknown()),
-});
-export const LiveRecordSchema = Type.Object({
-  ...DisplayRecordSchema.properties,
-  activity: Type.Optional(
-    Type.Union([Type.String(), Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) })]),
-  ),
-  streams: Type.Optional(Type.Record(Type.String(), Type.String())),
-});
 const message = {
   type: Type.Literal('message'),
   id: Type.String(),
   parentId: HistoryPositionSchema,
   timestamp: Type.Number(),
 };
+const parts = Type.Record(Type.String(), Type.Unknown());
 export const HistoryEntrySchema = Type.Union([
   Type.Object({
     ...message,
     role: Type.Literal('user'),
     runId: Type.String(),
     text: Type.String(),
-    parts: Type.Record(Type.String(), Type.Unknown()),
+    parts: Type.Unsafe<Readonly<Static<typeof parts>>>(parts),
     messageId: Type.Optional(Type.String()),
     origin: MessageOriginSchema,
   }),
@@ -73,7 +64,7 @@ export const HistoryEntrySchema = Type.Union([
     ...message,
     role: Type.Literal('assistant'),
     runId: Type.String(),
-    content: AssistantContentSchema,
+    content: Type.Unsafe<NativeAssistantMessage['content']>(AssistantContentSchema),
   }),
   Type.Object({ ...DisplayRecordSchema.properties, runId: Type.Optional(Type.String()) }),
   Type.Object({ type: Type.Literal('continuation'), id: Type.String(), runId: Type.String() }),
@@ -85,7 +76,7 @@ const inboxEntry = {
   origin: MessageOriginSchema,
   timestamp: Type.Number(),
   text: Type.String(),
-  parts: Type.Record(Type.String(), Type.Unknown()),
+  parts,
 };
 export const InboxEntrySchema = Type.Union([
   Type.Object({ ...inboxEntry, state: Type.Literal('pending') }),
@@ -111,10 +102,10 @@ export const SessionSnapshotSchema = Type.Object({
   ...status,
   ...RunHistorySchema.properties,
   partial: Type.String(),
-  records: Type.Array(LiveRecordSchema),
+  records: Type.Immutable(Type.Array(Type.Unsafe<Readonly<LiveRecord>>(LiveRecordSchema))),
   inputs: Type.Array(InboxEntrySchema),
 });
-export const SessionEventSchema = Type.Union([
+export const SessionDeltaSchema = Type.Union([
   Type.Object({ ...sequence, type: Type.Literal('assistant-start') }),
   Type.Object({ ...sequence, type: Type.Literal('delta'), text: Type.String() }),
   Type.Object({

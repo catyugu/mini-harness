@@ -1,7 +1,7 @@
 export const pluginSettings = 'settings.plugin';
 export const settingsSection = 'settings.section';
 
-import type { PluginIcon } from '@mini-harness/plugin-icon';
+import type { IconSource } from '@mini-harness/ui-primitives';
 
 type SectionControls = { close(): void };
 
@@ -26,7 +26,7 @@ declare module '@mini-harness/ui-slots' {
       kind: 'list';
       scope: 'root';
       props: SectionControls;
-      metadata?: { icon: PluginIcon };
+      metadata?: { icon: IconSource };
     };
     'settings.general.item': { kind: 'list'; scope: 'root' };
     'settings.plugin': { kind: 'keyed'; scope: 'root' };

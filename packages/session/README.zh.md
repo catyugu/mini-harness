@@ -19,8 +19,9 @@
 | `session-http`                                | HTTP 适配器及共享端点定义。                                |
 
 - [client-sessions](client-sessions/README.zh.md): 持有各会话独立的镜像，包括界面未选中的会话。
-- [live-record](live-record/README.zh.md): 验证实时展示内容并绑定到产生记录的身份。
 - [record-owner](record-owner/README.zh.md): 从产生记录的 Fiber 获取稳定的记录归属。
 - [session-event](session-event/README.zh.md): 已发布会话事件的身份与解码。
 - [session-event-delivery](session-event-delivery/README.zh.md): 分支内的事件投递与确认。
 - [session-selection](session-selection/README.zh.md): 持有当前工作区、会话选择及其访问生命周期。
+
+[session-title](session-title/README.zh.md) 命名首条输入；可选的 [ai-session-title](ai-session-title/README.zh.md) 生成简短标题。手动标题由 Sessions 保护。

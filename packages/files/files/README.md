@@ -21,3 +21,5 @@ Only the two mutation tools require `access: 'normal'`. Search respects `.gitign
 ## Browser surface
 
 `files-web` serves the workspace tree and search routes. The `miniFileTree.open(file)` browser service takes a complete `WorkspaceFile` and keeps its session when opening a directory. `ui-files` supplies the tree, `@` completion and tool cards. Removing the browser contribution leaves routes and tools available. Cards use recorded arguments for historical edits, not today's file contents. [File Preview](../file-preview/README.md) and [Git Diff](../../git-diff/README.md) own their respective tabs.
+
+The root is no longer a shared import: move existing imports of endpoint contracts and their types from `@catyugu/mini-harness/files` to `@catyugu/mini-harness/files/shared`. The root now only activates the Host route adapter for `files-web`.

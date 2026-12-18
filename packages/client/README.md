@@ -10,4 +10,4 @@ A browser plugin chooses where to mount its view and which data to observe. Shar
 | [ui-slots](ui-slots/README.md)           | Matches contributions to mounted slots and withdraws them with their owners. |
 | [ui-layout](ui-layout/README.md)         | Owns the responsive frame, main pages, tabs and dialogs.                     |
 | [ui-primitives](ui-primitives/README.md) | Supplies reusable React controls.                                            |
-| [client-locale](locale/README.md)        | Selects the language and resolves feature dictionaries.                      |
+| [locale](../locale/README.md)            | Selects the language and resolves feature dictionaries.                      |

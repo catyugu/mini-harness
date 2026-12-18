@@ -1,6 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import type { LocalizedText } from '@mini-harness/localized-text';
-import type { ViewMessage } from '@mini-harness/transcript-view';
+import type { ViewMessage } from '@mini-harness/conversation-stream';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { RevisionTarget } from '@mini-harness/conversation-submission';
 

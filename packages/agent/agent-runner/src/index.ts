@@ -1,3 +1,4 @@
+import type { ModelSelectionPolicy } from '@mini-harness/model-selection';
 import { modelContext } from '@mini-harness/model-context';
 import { transcriptSelection } from '@mini-harness/session-transcript';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
@@ -22,7 +23,7 @@ import {
   modelOptions,
 } from '@mini-harness/llm';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
-import { observeModel, recordModelRequests } from '@mini-harness/model-request-history';
+import { observeModel, recordModelRequests } from '@mini-harness/model-journal';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/model-request';
 import {
   type InputContext,
@@ -61,11 +62,11 @@ function selectInput(
   previous: ResolvedModelOptions | undefined,
   images = 0,
 ) {
-  const policy = ctx.get('harnessModelSelection');
+  const policy: ModelSelectionPolicy | undefined = ctx.get('harnessModelSelection');
   const models = ctx.get('harnessModels');
   if (!policy || !models) return 'Models and Model Selection are required to accept input';
-  const recent = ctx.get('harnessModelPreference')?.recent() ?? undefined;
-  const selected = policy({ models, recent }, item, previous);
+  const preference = ctx.get('harnessModelPreference');
+  const selected = policy({ models, recent: preference?.recent() ?? undefined }, item, previous);
   if (typeof selected === 'string') return selected;
   return imageInputError(selected.binding.capabilities, images) ?? selected;
 }

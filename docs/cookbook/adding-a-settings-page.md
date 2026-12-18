@@ -8,11 +8,11 @@ Follow the [Task notes project](../../examples/task-notes/README.md). Share only
 
 In the [shared schema](../../examples/task-notes/src/shared.ts), `author` has `x-public: true` and is read-only. Only `label` also has `x-editable: true`. Both flags apply to the entire top-level value. A field without `x-public: true` stays private even if marked editable.
 
-The [Host](../../examples/task-notes/src/plugin.ts) adds the private `credentialKey` before calling `defineConfig` from `@catyugu/mini-harness/plugin-config`. Keep private defaults out of the browser bundle and credentials in plugin secrets. See `modules/plugin-config/defineConfig`. Use `publicConfigSchema` only if every field is public and editable. Read the accepted value in `apply(ctx, config)` or `ctx.fiber.effectiveConfig`.
+The [Host](../../examples/task-notes/src/plugin.ts) adds the private `credentialKey` before calling `defineConfig` from `@catyugu/mini-harness/config-schema`. Keep private defaults out of the browser bundle and credentials in plugin secrets. See `modules/config-schema/defineConfig`. Use `publicConfigSchema` only if every field is public and editable. Read the accepted value in `apply(ctx, config)` or `ctx.fiber.effectiveConfig`.
 
 ## Bind a form once
 
-In [browser setup](../../examples/task-notes/src/web.tsx), call `clientConfig(ctx, ConfigSchema)` from `@catyugu/mini-harness/plugin-configuration/client`. Supply `entryId` and `target` explicitly when editing another owner or Harness Home. Create one `SettingsFormModel` with field specs and the Fiber signal. Share it through `store` so the component receives `useStore`, `actions` and locale helpers.
+In [browser setup](../../examples/task-notes/src/web.tsx), call `clientConfig(ctx, ConfigSchema)` from `@catyugu/mini-harness/config-editor/client`. Supply `entryId` and `target` explicitly when editing another owner or Harness Home. Create one `SettingsFormModel` with field specs and the Fiber signal. Share it through `store` so the component receives `useStore`, `actions` and locale helpers.
 
 Use `settings.section` for a page, `settings.general.item` for a preference with a stable ID or `settings.plugin` with `key: config.id` for an entry. Bind optional outlets with `miniSlots.inject`. `SettingsForm` presents actions and feedback. `ConfigField` displays text, validation, overrides and reset actions. Neither owns persistence.
 

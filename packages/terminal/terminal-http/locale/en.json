@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/terminal-http": {
-      "title": "Terminal API",
-      "description": "Expose available shell interpreters."
-    }
-  }
-}

@@ -1,4 +1,5 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
+import type { ModelPreference } from '@mini-harness/model-preference';
 import type { Context } from '@mini-harness/cordis';
 import { modelRemote } from './shared/endpoints.ts';
 import type { ModelDirectory } from './shared.ts';
@@ -19,14 +20,14 @@ function apply(ctx: Context) {
   ctx.harnessRoutes.expose(modelRemote, {
     directory: async (): Promise<ModelDirectory> => {
       const models = await catalog.available();
-      const preference = ctx.get('harnessModelPreference')?.recent();
+      const preference: ModelPreference | undefined = ctx.get('harnessModelPreference');
+      const choice = preference?.recent();
       const recent =
-        preference &&
+        choice &&
         models.some(
-          ({ configured, provider, id }) =>
-            configured && provider === preference.provider && id === preference.id,
+          ({ configured, provider, id }) => configured && provider === choice.provider && id === choice.id,
         );
-      return { models, recent: recent ? preference : null };
+      return { models, recent: recent ? choice : null };
     },
   });
 }

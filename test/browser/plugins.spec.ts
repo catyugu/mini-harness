@@ -163,7 +163,7 @@ test('a failed browser plugin reports the saved state and can be retried', async
       writeFileSync(
         join(folder, 'plugin.mjs'),
         `
-import { defineConfig } from '@catyugu/mini-harness/plugin-config';
+import { defineConfig } from '@catyugu/mini-harness/config-schema';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
 import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
@@ -350,7 +350,7 @@ test('independent frontend waits for its native service and accepts a replacemen
       writeClientFixture(
         folder,
         `
-import { filesRemote } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files/shared';
 import { jsx } from 'react/jsx-runtime';
 import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
 export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, miniSlots: null };
@@ -368,7 +368,7 @@ export async function apply(ctx) {
       writeFileSync(
         join(folder, 'plugin.js'),
         `
-import { filesRemote } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files/shared';
 export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
 export function apply(ctx) {
   const { harnessRoutes: routes, harnessFiles: files, harnessWorkspaces: workspaces } = ctx;

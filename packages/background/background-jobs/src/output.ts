@@ -1,5 +1,5 @@
 import { DomainError } from '@mini-harness/operation-error';
-import type { OutputChunk, WorkOutput } from '@mini-harness/background';
+import type { OutputChunk, WorkOutput } from '@mini-harness/background/shared';
 
 function boundary(bytes: Buffer, offset: number) {
   while (offset < bytes.length && (bytes.readUInt8(offset) & 0xc0) === 0x80) offset++;

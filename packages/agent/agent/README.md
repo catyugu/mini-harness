@@ -43,4 +43,4 @@ The caller supplies tool schemas. Agent rejects duplicate call IDs. [Tools](../.
 
 ## Cancellation and recovery
 
-The caller’s signal cancels the Run. `onRequest` observes request versions and attempts. Transient failures can retry before output starts. On context overflow, `recover(request, failure)` may repair the last attempted snapshot in the same step. An unhandled failure, invalid call or exhausted step budget rejects the Run. [Context management](../../context-management/README.md) handles persistent conversation recovery; [Prompt](../prompt/README.md) selects system sections independently.
+The caller’s signal cancels the Run. `onRequest` observes request versions and attempts. Transient failures can retry before output starts. On context overflow, `recover(request, failure)` may repair the last attempted snapshot in the same step. An unhandled failure, invalid call or exhausted step budget rejects the Run. [Context management](../../context/context-management/README.md) handles persistent conversation recovery; [Prompt](../prompt/README.md) selects system sections independently.

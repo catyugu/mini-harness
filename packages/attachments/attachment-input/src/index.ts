@@ -257,7 +257,7 @@ function mountDrafts(ctx: Context) {
 
   function claim(reference: string, target: InputTarget) {
     const { client, messageId } = target;
-    const [draftId = '', digest] = reference.split(':', 2);
+    const draftId = reference.split(':', 1)[0]!;
     const draft = owned(client, draftId);
     if (!draft || !sameTarget(draft.target, target))
       throw new HttpError('forbidden', 'Unknown draft or target');
@@ -266,8 +266,7 @@ function mountDrafts(ctx: Context) {
       throw new HttpError('conflict', 'Draft belongs to another submission');
     checkTarget(target, ctx.harnessSessions, ctx.harnessWorkspaces);
     const { items, reference: current } = manifest(draft);
-    if (current !== digest || reference !== draftId + ':' + digest)
-      throw new HttpError('conflict', 'Draft contents changed');
+    if (reference !== draftId + ':' + current) throw new HttpError('conflict', 'Draft contents changed');
     const files = items.map(({ file }) => requireOriginal(storage, file));
     if (!files.length) throw new HttpError('invalid_input', 'Empty attachment draft');
     draft.messageId = messageId;

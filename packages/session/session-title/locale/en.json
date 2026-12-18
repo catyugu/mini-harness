@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/session-title": {
+      "title": "Conversation Titles",
+      "description": "Name conversations after their first user input."
+    }
+  }
+}

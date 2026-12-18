@@ -1,6 +1,6 @@
 import { Type } from 'typebox';
 import { defaultMessageMode, messageModes } from '@mini-harness/conversation-stream';
-import { publicConfigSchema } from '@mini-harness/plugin-config';
+import { publicConfigSchema } from '@mini-harness/config-schema';
 
 export const ConfigSchema = publicConfigSchema(
   Type.Object(

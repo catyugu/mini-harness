@@ -30,6 +30,7 @@
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/conversation-composer": "workspace:*",
     "react": "19.3.1",
-    "typebox": "1.3.27"
+    "typebox": "1.3.27",
+    "@mini-harness/model-preference": "workspace:*"
   }
 }

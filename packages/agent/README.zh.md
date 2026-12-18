@@ -12,3 +12,6 @@
 
 - [agent-reasoning](agent-reasoning/README.zh.md): 在时间线中显示实时及已提交的推理内容。
 - [agent-runner](agent-runner/README.zh.md): 默认模型与工具执行循环；替换它不需要更换收件箱。
+
+- [run-execution](run-execution/README.zh.md): 可替换的 Run 执行端口及其输入。
+- [run-hooks](run-hooks/README.zh.md): 按作用域转换输入、工具结果与模型消息。

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import type { CliDeclaration } from '@mini-harness/profile';
 import { DomainError } from '@mini-harness/operation-error';
 import { assertData, type profileEntries } from '@mini-harness/cordis-include/profile';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import { Check } from 'typebox/value';
 import { Type, type Static } from 'typebox';
 import { webServer } from './server.ts';

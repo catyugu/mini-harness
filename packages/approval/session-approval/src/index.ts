@@ -1,7 +1,7 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { randomUUID } from 'node:crypto';
 import type { Context, Plugin } from '@mini-harness/cordis';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import { DomainError } from '@mini-harness/operation-error';
 import { ToolDenied } from '@mini-harness/tools';
 
@@ -28,7 +28,7 @@ const modeRecord = (data: ApprovalMode): PluginRecord<ApprovalMode> => ({
 });
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/approval-settings/frontend/browser');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/session-approval/frontend/browser');
   const sessions = ctx.harnessSessions;
   const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
   ctx.on('internal/update', () => {});

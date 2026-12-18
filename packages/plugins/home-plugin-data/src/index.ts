@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256 } from '@mini-harness/content-digest';
 import { lstatSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Service } from '@mini-harness/cordis';
@@ -12,13 +12,21 @@ import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { CredentialPort, PluginData, PluginSecrets } from '@mini-harness/plugin-data';
 import type { Context } from '@mini-harness/cordis';
 
-function storagePath(service: object, directory: string, name: string) {
+function privateOwner(service: object, name: string) {
   const ctx = Service.caller(service);
-  const { id, scope } = entryAddress(pluginEntryFiber(ctx));
+  const owner = entryAddress(pluginEntryFiber(ctx));
   ctx.fiber.signal.throwIfAborted();
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(name)) throw new Error('Invalid private data name');
-  const instance = scope ? createHash('sha256').update(scope).digest('hex') : 'application';
-  return join(directory, encodeURIComponent(id), instance, name + '.json');
+  return owner;
+}
+
+function scopeKey(scope?: ScopeAddress) {
+  return scope ? sha256(Buffer.from(scope)) : 'application';
+}
+
+function storagePath(service: object, directory: string, name: string) {
+  const { id, scope } = privateOwner(service, name);
+  return join(directory, encodeURIComponent(id), scopeKey(scope), name + '.json');
 }
 
 function pluginData(directory: string): PluginData {
@@ -39,16 +47,9 @@ function pluginData(directory: string): PluginData {
   });
 }
 
-function credentialScope(scope?: ScopeAddress) {
-  return 'plugin-' + (scope ? createHash('sha256').update(scope).digest('hex') : 'application');
-}
-
 function secretKey(service: object, name: string) {
-  const ctx = Service.caller(service);
-  const { id, scope } = entryAddress(pluginEntryFiber(ctx));
-  ctx.fiber.signal.throwIfAborted();
-  if (!/^[a-z][a-z0-9-]{0,63}$/.test(name)) throw new Error('Invalid private data name');
-  return credentialScope(scope) + '/p' + createHash('sha256').update(id).digest('hex') + '-' + name;
+  const { id, scope } = privateOwner(service, name);
+  return 'plugin-' + scopeKey(scope) + '/p' + sha256(Buffer.from(id)) + '-' + name;
 }
 
 function pluginSecrets(credentials: CredentialPort): PluginSecrets {
@@ -89,7 +90,7 @@ export default {
     ctx.on('profile/scopes-forgotten', async (keys) => {
       removeScopeData(directory, keys);
       for (const key of keys) {
-        const scope = credentialScope(key);
+        const scope = 'plugin-' + scopeKey(key);
         await credentials.idle();
         for (const id of credentials.records(scope).keys())
           await credentials.modify(scope + '/' + id, () => undefined);
@@ -104,7 +105,7 @@ function removeScopeData(root: string, keys: readonly ScopeAddress[]) {
     if (!info) return;
     if (!info.isDirectory() || relative(root, realpathSync(root)))
       throw new Error('Plugin data directory has been redirected');
-    const instances = [...keys].map((key) => createHash('sha256').update(key).digest('hex'));
+    const instances = keys.map(scopeKey);
     for (const entry of readdirSync(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       for (const instance of instances)

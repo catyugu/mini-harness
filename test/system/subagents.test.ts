@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs, { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import test from 'node:test';
-import { isViewMessage } from '@mini-harness/transcript-view';
+import { isViewMessage } from '@mini-harness/conversation-stream';
 import { modelMessages } from '@mini-harness/model-context';
 import type { ToolDisplay } from '@mini-harness/tool-presentation/shared';
 import { runTool } from '@mini-harness/tool-invocation';

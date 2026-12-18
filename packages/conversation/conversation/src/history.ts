@@ -2,7 +2,7 @@ import { freezeJson } from '@mini-harness/immutable-json';
 import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
 import { displayMessage } from './message-view.ts';
 import { runTermination, mergeTimeline } from '@mini-harness/conversation-stream';
-import type { HistoryEntry } from '@mini-harness/transcript-view';
+import type { HistoryEntry } from '@mini-harness/conversation-stream';
 import { toolCall, transcriptMessage, transcriptSelection } from '@mini-harness/session-transcript';
 import { eventDelivery } from '@mini-harness/session-event-delivery';
 import { defineProjection } from '@mini-harness/session-projection';

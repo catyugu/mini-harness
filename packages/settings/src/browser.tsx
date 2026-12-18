@@ -2,8 +2,7 @@ import { settingsSection } from './client.ts';
 import css from './browser/style.module.css';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import type { PluginIcon } from '@mini-harness/plugin-icon';
-import { Button, Modal, Icon } from '@mini-harness/ui-primitives';
+import { Button, Modal, Icon, type IconSource } from '@mini-harness/ui-primitives';
 import type { FactoryComponentPropsOf } from '@mini-harness/ui-slots';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { en, zh } from './browser/locale.ts';
@@ -42,7 +41,7 @@ function setup(ctx: Context) {
     notify();
   }
 
-  type NavigationRow = { id: string; label: string; icon: PluginIcon };
+  type NavigationRow = { id: string; label: string; icon: IconSource };
   let entries = sections.getSnapshot();
   let revision = -1;
   let rows: readonly NavigationRow[] = [];

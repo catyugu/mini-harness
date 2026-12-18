@@ -1,6 +1,6 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { ConfigSchema } from './shared/config.ts';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import type { Context } from '@mini-harness/cordis';
 
 const Config = defineConfig(ConfigSchema);

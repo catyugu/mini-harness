@@ -1,4 +1,4 @@
-import type { LocaleDictOf } from '@catyugu/mini-harness/client-locale';
+import type { LocaleDictOf } from '@catyugu/mini-harness/locale/client';
 
 export const en = { saved: 'Saved to task notes', label: 'Task note label' } as const;
 export const zh = {

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, normalize } from 'node:path';
 import { discoverShells } from '../src/dialects.ts';
-import { shellIds } from '@mini-harness/terminal';
+import { shellIds } from '@mini-harness/terminal/shared';
 
 test('configured executables take precedence and a missing path disables its interpreter', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'mini-harness-shells-'));

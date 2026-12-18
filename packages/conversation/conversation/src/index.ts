@@ -13,7 +13,7 @@ import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {
   MessageMode,
   InboxEntry,
-  SessionEvent as SessionDelta,
+  SessionDelta,
   SessionSnapshot,
   SessionSummary,
   RunHistory,

@@ -12,7 +12,7 @@ import {
   seedRunningRun,
   readEventsUntil,
 } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/transcript-view';
+import { isViewMessage } from '@mini-harness/conversation-stream';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { applySessionEvent, type SessionEvent } from '@mini-harness/conversation-stream';
+import { applySessionEvent, type SessionDelta } from '@mini-harness/conversation-stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 function sessionLogFile(home: string, id: string) {
@@ -93,7 +93,7 @@ test(
     assert.equal(status.run.state, 'running');
     const { harnessConversation: execution } = app.runtime.ctx;
     const pending = execution.currentRun(item.id)?.result;
-    const observed: SessionEvent[] = [];
+    const observed: SessionDelta[] = [];
     const current = execution.snapshot(item.id);
     const detach = execution.watch(item.id, current.sequence, current.epoch, (event) => observed.push(event));
     const record = app.runtime.ctx.harnessSessions.log(item.id).append({
@@ -240,7 +240,7 @@ test(
     const baseline = execution.snapshot(id);
     execution.send(id, { message: 'Continue' });
     const run = expectPresent(execution.currentRun(id), 'new run');
-    const events: SessionEvent[] = [];
+    const events: SessionDelta[] = [];
     const inputIdentities: { leafId: string; inputEntryId?: string | null }[] = [];
     const detach = execution.watch(id, baseline.sequence, baseline.epoch, (event) => {
       if (
@@ -458,7 +458,7 @@ test('a Session subscription spans runs and Profile refreshes, then resets after
   const { id } = await ctx.harnessSessions.create();
   await sendRun(ctx, id, 'First');
   const others = await Promise.all(Array.from({ length: 34 }, () => ctx.harnessSessions.create()));
-  const events: SessionEvent[] = [];
+  const events: SessionDelta[] = [];
   let mirror = execution.snapshot(id);
   let closed = false;
   const stop = execution.watch(
@@ -496,10 +496,10 @@ test('a Session subscription spans runs and Profile refreshes, then resets after
     events.slice(1).map(({ sequence }) => sequence),
     events.slice(1).map((_, index) => first.sequence + index + 1),
   );
-  const refreshes = new Map<string, SessionEvent[]>();
+  const refreshes = new Map<string, SessionDelta[]>();
   for (const other of others) {
     const snapshot = execution.snapshot(other.id);
-    const observed: SessionEvent[] = [];
+    const observed: SessionDelta[] = [];
     refreshes.set(other.id, observed);
     t.after(execution.watch(other.id, snapshot.sequence, snapshot.epoch, (event) => observed.push(event)));
   }
@@ -516,7 +516,7 @@ test('a Session subscription spans runs and Profile refreshes, then resets after
     [0, 'previous-process'],
     [Number.MAX_SAFE_INTEGER, first.epoch],
   ] as const) {
-    const replay: SessionEvent[] = [];
+    const replay: SessionDelta[] = [];
     execution.watch(id, cursor, epoch, (event) => replay.push(event))();
     assert.equal(replay.length, 1);
     assert.equal(replay[0]?.type, 'snapshot');

@@ -3,7 +3,7 @@ import { Check } from 'typebox/value';
 import {
   defaultMessageMode,
   isRunning,
-  type SessionEvent as ConversationEvent,
+  type SessionDelta,
   type SessionSnapshot,
   type RunInfo,
 } from '@mini-harness/conversation-stream';
@@ -740,7 +740,7 @@ class Conversation implements ConversationPort {
     id: string,
     after: number,
     epoch: string | undefined,
-    emit: (event: ConversationEvent) => void,
+    emit: (event: SessionDelta) => void,
     end = () => {},
   ) {
     this.registry.assertAvailable(id);

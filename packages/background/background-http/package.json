@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@mini-harness/background": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/projection-notices": "workspace:*"
   }
 }

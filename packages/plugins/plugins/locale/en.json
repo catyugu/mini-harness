@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/plugins": {
-      "title": "Plugins",
-      "description": "Plugin management"
-    }
-  }
-}

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/session-title": {
+      "title": "对话标题",
+      "description": "使用首条用户输入命名对话。"
+    }
+  }
+}

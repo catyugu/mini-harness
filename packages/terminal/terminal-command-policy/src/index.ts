@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import type { ShellDialect, TerminalApprovalPolicy } from '@mini-harness/terminal';
+import type { ShellDialect, TerminalApprovalPolicy } from '@mini-harness/terminal/shared';
 
 // Recognize simple literal commands for accident prevention, not containment.
 // Unsupported shell grammar is deliberately left to the shell.

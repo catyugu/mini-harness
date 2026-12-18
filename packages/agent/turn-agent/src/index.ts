@@ -4,7 +4,7 @@ import type { AgentEvent, AgentPort, AgentRun } from '@mini-harness/agent';
 import { executeToolCalls } from '@mini-harness/tool-execution';
 import { requestModel } from '@mini-harness/model-request';
 import { ConfigSchema } from './config.ts';
-import { defineConfig } from '@mini-harness/plugin-config';
+import { defineConfig } from '@mini-harness/config-schema';
 import type { Plugin } from '@mini-harness/cordis';
 
 class AgentLoop implements AgentPort {
@@ -71,10 +71,8 @@ class AgentLoop implements AgentPort {
   }
 }
 
-const Config = defineConfig(ConfigSchema);
-
 export default {
-  Config,
+  Config: defineConfig(ConfigSchema),
   provide: ['harnessAgent'],
   apply(ctx) {
     ctx.on('internal/update', () => {});

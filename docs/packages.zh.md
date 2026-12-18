@@ -4,15 +4,15 @@
 
 通过这些链接查找行为归属。源码分组不是公开导入路径。要核对准确声明，请在[文档工具](../packages/documentation/README.zh.md)中打开 `modules`。组合和运行时边界见[架构](architecture.zh.md)。
 
-按源码目录浏览：[agent](../packages/agent/README.zh.md)、[app](../packages/app/README.zh.md)、[attachments](../packages/attachments/README.zh.md)、[client](../packages/client/README.zh.md)、[conversation](../packages/conversation/README.zh.md)、[files](../packages/files/README.zh.md)、[model](../packages/model/README.zh.md)、[plugins](../packages/plugins/README.zh.md)、[session](../packages/session/README.zh.md)、[approval](../packages/approval/README.zh.md)、[background](../packages/background/README.zh.md)、[process](../packages/process/README.zh.md)、[skills](../packages/skills/README.zh.md)、[terminal](../packages/terminal/README.zh.md)、[tools](../packages/tools/README.zh.md)、[workspaces](../packages/workspaces/README.zh.md)、[tooling](../packages/tooling/README.zh.md)。
+按源码目录浏览：[profile](../packages/profile/README.zh.md), [context](../packages/context/README.zh.md), [agent](../packages/agent/README.zh.md)、[app](../packages/app/README.zh.md)、[attachments](../packages/attachments/README.zh.md)、[client](../packages/client/README.zh.md)、[conversation](../packages/conversation/README.zh.md)、[files](../packages/files/README.zh.md)、[model](../packages/model/README.zh.md)、[plugins](../packages/plugins/README.zh.md)、[session](../packages/session/README.zh.md)、[approval](../packages/approval/README.zh.md)、[background](../packages/background/README.zh.md)、[process](../packages/process/README.zh.md)、[skills](../packages/skills/README.zh.md)、[terminal](../packages/terminal/README.zh.md)、[tools](../packages/tools/README.zh.md)、[workspaces](../packages/workspaces/README.zh.md)、[tooling](../packages/tooling/README.zh.md)。
 
 ## Profile 与平台
 
-- [profile](../packages/app/profile/README.zh.md): Profile 启动与解析
+- [profile](../packages/profile/profile/README.zh.md): Profile 启动与解析
 - [host](../packages/app/host/README.zh.md): 实例身份、启动准入和进程控制
 - [headless](../packages/app/headless/README.zh.md): 单次提示命令行
 - [web-app](../packages/app/web-app/README.zh.md): 监听、浏览器引导和发布
-- [plugins](../packages/plugins/plugins/README.zh.md): 插件目录和控制项
+- [plugin-manager](../packages/plugins/plugin-manager/README.zh.md): 插件目录和控制项
 - [scopes](../packages/plugins/scopes/README.zh.md): 资源标识和绑定
 - [plugin-data](../packages/plugins/plugin-data/README.zh.md): 条目所属存储和凭据
 - [platform](../packages/platform/README.zh.md): 路径、存储和 Host 机制
@@ -30,7 +30,7 @@
 - [background](../packages/background/background/README.zh.md): 独立工具任务
 - [subagents](../packages/subagents/README.zh.md): 子会话和委派
 - [auto-continue](../packages/auto-continue/README.zh.md): 恢复和有界后续工作
-- [context-management](../packages/context-management/README.zh.md): 请求预算和压缩
+- [context-management](../packages/context/context-management/README.zh.md): 请求预算和压缩
 - [questions](../packages/questions/README.zh.md): 提问、等待和延迟回答
 
 ## 模型集成
@@ -49,7 +49,7 @@
 - [conversation](../packages/conversation/conversation/README.zh.md): 收件箱、Run 策略和浏览器会话模型
 - [input](../packages/conversation/input/README.zh.md): 消息准备与展示数据
 - [sending-mode](../packages/conversation/sending-mode/README.zh.md): 默认投递模式
-- [conversation-title](../packages/conversation/conversation-title/README.zh.md): 初始标题和生成标题
+- [ai-session-title](../packages/session/ai-session-title/README.zh.md): 初始标题和生成标题
 - [agent-reasoning](../packages/agent/agent-reasoning/README.zh.md): 推理记录和渲染
 - [tool-policy](../packages/tools/tool-policy/README.zh.md): 工具权限
 - [message-actions](../packages/conversation/message-actions/README.zh.md): 复制、编辑和分叉
@@ -76,6 +76,6 @@
 - [ui-slots](../packages/client/ui-slots/README.zh.md): 注册、选择和渲染
 - [ui-layout](../packages/client/ui-layout/README.zh.md): 页面、标签页和对话框
 - [ui-primitives](../packages/client/ui-primitives/README.zh.md): 共享控件和内容
-- [locale](../packages/client/locale/README.zh.md): 词典和语言偏好
+- [locale](../packages/locale/README.zh.md): 词典和语言偏好
 - [ui-theme](../packages/ui-theme/README.zh.md): 视觉变量和外观
 - [tool-presentation](../packages/tool-presentation/README.zh.md): 工具卡片和渲染分派

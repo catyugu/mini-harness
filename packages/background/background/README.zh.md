@@ -11,3 +11,5 @@
 各通道输出有容量上限，使用 UTF-8 字节游标读取。先提交输出，再保存终态摘要和精简的 `details`。列表只需读取摘要。`report` 发送时间线事件，不生成排队消息。终态事件用工作 ID 去重，已完成的等待会确认该事件。重启会把未完成工作标记为中断，并补发遗漏的通知。
 
 `background/changed` 通知准入、进度、输出和结算变化。`background-web` 提供操作和投影修订，`ui-background` 在页头展示名称、参数、进度、结果和取消控件。展开行可查看完整输入与增量输出，包括失败或取消摘要。
+
+`background-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/background-http`。通过 `@catyugu/mini-harness/background/shared` 可导入契约而不挂载路由。

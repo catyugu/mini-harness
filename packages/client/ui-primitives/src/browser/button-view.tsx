@@ -1,12 +1,11 @@
 import type { ComponentProps } from 'react';
-import type { PluginIcon } from '@mini-harness/plugin-icon';
-import { Icon } from './icon-view.tsx';
+import { Icon, type IconSource } from './icon-view.tsx';
 import css from './button.module.css';
 
 type ButtonProps = ComponentProps<'button'> & {
   variant?: 'primary' | 'ghost' | 'outline' | 'toolbar';
   size?: 'md' | 'sm';
-} & ({ icon: PluginIcon; label: string; children?: never } | { icon?: never; label?: never });
+} & ({ icon: IconSource; label: string; children?: never } | { icon?: never; label?: never });
 
 export function Button({
   className,

@@ -1,4 +1,4 @@
-import type { LocaleDictOf } from '@mini-harness/client-locale';
+import type { LocaleDictOf } from '@mini-harness/locale/client';
 
 export const en = {
   invalidLink: 'Invalid file link.',

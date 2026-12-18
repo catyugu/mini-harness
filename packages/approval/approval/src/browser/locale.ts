@@ -5,7 +5,7 @@ export const en = {
   once: 'Allow once',
   session: 'Allow for session and forks',
 } as const;
-export const zh: import('@mini-harness/client-locale').LocaleDictOf<'approval'> = {
+export const zh: import('@mini-harness/locale/client').LocaleDictOf<'approval'> = {
   approval: '审批',
   deny: '拒绝',
   remaining: '剩余 {seconds} 秒',

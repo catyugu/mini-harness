@@ -11,7 +11,7 @@ import {
   settingsNumberField,
   settingsTextField,
   type SettingsFieldSpec,
-} from '@mini-harness/plugin-configuration/client';
+} from '@mini-harness/config-editor/client';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigSchema, continuation, modes, type Mode } from './shared.ts';
 import { en, zh } from './browser/locale.ts';

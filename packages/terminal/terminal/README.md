@@ -19,3 +19,5 @@ Windows sets CMD to code page 65001 and configures Python and PowerShell for UTF
 ## Permission boundary
 
 `terminal-approval-policy` evaluates one-shot commands and terminal openings in the caller's scope. The default policy flags recognized dangerous commands and interactive openings. A grant to open a terminal covers subsequent input. Read-only closes affected terminals. Switching from Full trust to Standard closes terminals opened under Full trust. Neither disabling prompts nor trusting a command overrides [Tool Access](../../tools/tool-policy/README.md).
+
+The root is no longer a shared import: move existing imports of schemas, endpoint contracts and types from `@catyugu/mini-harness/terminal` to `@catyugu/mini-harness/terminal/shared`. The root now only activates the Host route adapter for `terminal-web`.

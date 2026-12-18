@@ -13,10 +13,12 @@ This directory is not an import address. Each independent contract has one owner
 - `@catyugu/mini-harness/image-format`: Recognize image media types and byte signatures.
 - `@catyugu/mini-harness/operation-error`: Classify errors safe to show to callers.
 - `@catyugu/mini-harness/localized-text`: Describe translatable text without a renderer.
-- `@catyugu/mini-harness/plugin-icon`: Describe a symbolic or inline icon without a renderer.
 - `@catyugu/mini-harness/abort-wait`: Cancel a wait, not the operation.
 - `@catyugu/mini-harness/yaml-edit`: Edit YAML without changing other aliases.
 
 Lease sidecars persist. `tryLease` never waits; `acquireLease` supports a deadline and cancellation; synchronous `withLease` retries for up to 40 ms. Do not replace a locked sidecar or hold a document lease across a network wait.
 
 - [string-delta](string-delta/README.md): Encode reversible changes between two strings.
+
+- [environment](environment/README.md): Home and working directory identity.
+- [module-resolution](module-resolution/README.md): Resolve ESM from a declaring module.

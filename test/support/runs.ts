@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Context } from '@mini-harness/cordis';
 import type { RunSubmission } from '@mini-harness/conversation-submission';
-import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/conversation-stream';
+import type { RunHistoryEntry, StreamEvent, SessionDelta } from '@mini-harness/conversation-stream';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/tool-presentation/shared';
 import type { SessionLogPort, PluginRecord } from '@mini-harness/session-log';
 import type { ToolResult } from '@mini-harness/tools';
@@ -127,11 +127,11 @@ export function seedInbox(
   });
 }
 
-export async function readEventsUntil(response: Response, complete: (event: SessionEvent) => boolean) {
+export async function readEventsUntil(response: Response, complete: (event: SessionDelta) => boolean) {
   assert.ok(response.body);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  const events: SessionEvent[] = [];
+  const events: SessionDelta[] = [];
   let buffer = '';
   try {
     for (;;) {
@@ -142,7 +142,7 @@ export async function readEventsUntil(response: Response, complete: (event: Sess
         const line = buffer.slice(0, index);
         buffer = buffer.slice(index + 1);
         if (!line.trim()) continue;
-        const event = JSON.parse(line) as SessionEvent;
+        const event = JSON.parse(line) as SessionDelta;
         events.push(event);
         if (complete(event)) return events;
       }

@@ -172,9 +172,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     await profile.update([
       { id: 'locale', disabled: true, config: { preference: 'en' } },
       {
-        insert: [
-          { id: 'language', name: '@catyugu/mini-harness/locale-preference', config: { preference: 'zh' } },
-        ],
+        insert: [{ id: 'language', name: '@catyugu/mini-harness/locale', config: { preference: 'zh' } }],
       },
     ]);
     assert.equal(await read('cookbook/adding-a-tool'), await read('zh/cookbook/adding-a-tool'));

@@ -25,7 +25,7 @@ pnpm run check:i18n
 
 The English heading slug path identifies each section. The preamble uses `/` and repeated paths start at `~2`. The record stores the first 16 hexadecimal digits of SHA-256 for each side's normalized Markdown including its heading, under `en` and `zh`. Switchers, code fences and generated blocks are handled separately. No residual block means no record. Digests detect edits, not factual or semantic agreement.
 
-Runtime dictionaries use a separate gate for exported locale metadata, browser keys and interpolation placeholders. Missing translations cannot rely on fallback. See [Locale](../packages/client/locale/README.md).
+Runtime dictionaries use a separate gate for exported locale metadata, browser keys and interpolation placeholders. Missing translations cannot rely on fallback. See [Locale](../packages/locale/README.md).
 
 ## One home per fact
 

@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/files-http": {
-      "title": "Workspace files API",
-      "description": "Expose workspace tree and file search routes."
-    }
-  }
-}

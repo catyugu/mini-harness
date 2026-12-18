@@ -4,7 +4,7 @@ import { contentDelta, applyContentDelta, type ContentDelta } from '@mini-harnes
 import { isDeepStrictEqual } from 'node:util';
 import { validateRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
 import type { Plugin } from '@mini-harness/cordis';
-import { modelRecord, requestSettings } from '@mini-harness/model-request-history';
+import { modelRecord, requestSettings } from '@mini-harness/model-journal';
 import { type SessionEntry, type SessionLogReader } from '@mini-harness/session-log';
 
 interface AuditedRequest {

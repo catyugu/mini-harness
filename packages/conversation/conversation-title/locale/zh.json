@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/conversation-title": {
-      "title": "智能对话标题",
-      "description": "使用对话模型，根据首条用户消息生成简短标题。"
-    }
-  }
-}

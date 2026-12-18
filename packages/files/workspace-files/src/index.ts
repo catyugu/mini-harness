@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { fileTools } from './tools.ts';
 import { FileSearch } from './search.ts';
-import type { FilesPort } from '@mini-harness/files';
+import type { FilesPort } from '@mini-harness/files/shared';
 
 function setup(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;

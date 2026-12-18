@@ -1,4 +1,6 @@
 import type { LocalizedText } from '@mini-harness/localized-text';
+import type { DisplayRecordSchema, LiveRecordSchema } from './shared.ts';
+import type { Static } from 'typebox';
 
 export interface RecordOwner {
   pluginId: string;
@@ -13,20 +15,11 @@ export type RecordDisplay = {
 
 export type RecordPresentation = RecordDisplay & { owner: RecordOwner };
 
-export interface SessionDisplayRecord {
-  type: 'record';
-  id: string;
-  plugin: string;
-  instanceId: string;
-  kind: string;
-  title: string;
-  content?: unknown;
-}
-
-export interface LiveRecord extends SessionDisplayRecord {
+export type SessionDisplayRecord = Static<typeof DisplayRecordSchema>;
+export type LiveRecord = Omit<Static<typeof LiveRecordSchema>, 'activity' | 'streams'> & {
   activity?: LocalizedText;
-  streams?: Readonly<Record<string, string>>;
-}
+  streams?: Readonly<Static<typeof LiveRecordSchema.properties.streams>>;
+};
 
 /** Producer-facing live publication; the session owns the stream state and wire protocol. */
 export interface RecordPublisher {

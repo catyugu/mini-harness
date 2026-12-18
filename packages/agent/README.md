@@ -12,3 +12,6 @@ A turn needs both a request and a way to act on its result. Change the instructi
 
 - [agent-reasoning](agent-reasoning/README.md): Presents live and committed reasoning in the timeline.
 - [agent-runner](agent-runner/README.md): Default model/tool execution loop; replacing it does not replace the Inbox.
+
+- [run-execution](run-execution/README.md): Replaceable Run execution port, including the input it accepts.
+- [run-hooks](run-hooks/README.md): Scoped input, tool-result and model-message transforms.

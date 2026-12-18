@@ -6,7 +6,7 @@ English | [中文](frontend.zh.md)
 
 ## Who owns a view?
 
-- [Theme](../../packages/ui-theme/README.md) supplies tokens. [Primitives](../../packages/client/ui-primitives/README.md) render controls and content. [Slots](../../packages/client/ui-slots/README.md) select contributions and inject typed selectors, commands and [locale](../../packages/client/locale/README.md). Components do not hold Context.
+- [Theme](../../packages/ui-theme/README.md) supplies tokens. [Primitives](../../packages/client/ui-primitives/README.md) render controls and content. [Slots](../../packages/client/ui-slots/README.md) select contributions and inject typed selectors, commands and [locale](../../packages/locale/README.md). Components do not hold Context.
 - [Layout](../../packages/client/ui-layout/README.md) owns pages and workspace tabs. [Tool Presentation](../../packages/tool-presentation/README.md) dispatches tool records. [Settings](../../packages/settings/README.md) hosts configuration views; the Profile commits edits.
 - [Conversation](../../packages/conversation/conversation/README.md) owns selection and drafts. `miniSessions.acquire(id, signal)` retains a shared session model, not a second history. Selection changes release only that view's claim. Commands can retain it until settlement.
 

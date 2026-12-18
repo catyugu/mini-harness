@@ -19,8 +19,9 @@ A branch, an owned child session and a stored file have different lifetimes. Cha
 | `session-http`                             | HTTP adapter and its shared endpoint schema.                                    |
 
 - [client-sessions](client-sessions/README.md): Retains individual session mirrors, including a session not selected in the UI.
-- [live-record](live-record/README.md): Validate and bind a live display to the producer identity.
 - [record-owner](record-owner/README.md): Resolve the producing Fiber to a stable record owner.
 - [session-event](session-event/README.md): Identity and decoding of a posted conversation event.
 - [session-event-delivery](session-event-delivery/README.md): Branch-aware event delivery and acknowledgements.
 - [session-selection](session-selection/README.md): Owns the active workspace, conversation and selection lifetime.
+
+[session-title](session-title/README.md) names the first input. Optional [ai-session-title](ai-session-title/README.md) generates a short title; Sessions protects manual edits.

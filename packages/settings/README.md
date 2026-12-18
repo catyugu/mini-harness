@@ -14,6 +14,6 @@ Without `x-config-target`, the browser defaults to `profile`, but callers may re
 
 ## Browser contributions
 
-Create `clientConfig` from `@catyugu/mini-harness/plugin-configuration/client` at setup, passing the Host Entry ID when it differs. Give the registration's `store` a `SettingsFormModel`. The first edit captures the version. External changes do not overwrite a draft; a stale save reports a conflict. `SettingsForm` discards uncommitted changes on unmount. See [adding a settings page](../../docs/cookbook/adding-a-settings-page.md).
+Create `clientConfig` from `@catyugu/mini-harness/config-editor/client` at setup, passing the Host Entry ID when it differs. Give the registration's `store` a `SettingsFormModel`. The first edit captures the version. External changes do not overwrite a draft; a stale save reports a conflict. `SettingsForm` discards uncommitted changes on unmount. See [adding a settings page](../../docs/cookbook/adding-a-settings-page.md).
 
-Use `settings.section` with `settings.section.view` for a page, `settings.general.item` for General, or `settings.plugin` keyed by Entry ID for per-plugin forms. Only the active page mounts. Changing language preserves the current page and draft. The `locale` preference is stored in Harness Home's `cordis.patch.yml` across Profiles. See [Locale](../client/locale/README.md).
+Use `settings.section` with `settings.section.view` for a page, `settings.general.item` for General, or `settings.plugin` keyed by Entry ID for per-plugin forms. Only the active page mounts. Changing language preserves the current page and draft. The `locale` preference is stored in Harness Home's `cordis.patch.yml` across Profiles. See [Locale](../locale/README.md).

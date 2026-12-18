@@ -73,7 +73,7 @@ export async function executeToolCalls(
       yield {
         call,
         parallel,
-        run: (signal) => settle(signal),
+        run: settle,
         skip: (reason, signal) => settle(signal, reason),
       };
     }
