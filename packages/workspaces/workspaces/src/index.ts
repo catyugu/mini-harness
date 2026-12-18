@@ -38,3 +38,17 @@ declare module '@mini-harness/cordis' {
 export { WorkspaceFileInput, workspaceRemote, type WorkspaceRecord } from './shared/endpoints.ts';
 export { isCanonicalWorkspacePath, normalizeWorkspacePath } from './shared/path.ts';
 export { extension, codeExtensions } from './shared/file-type.ts';
+
+/** A path is interpreted against the same workspace and optional session on every hop. */
+export interface WorkspaceFileScope {
+  workspaceId: string;
+  sessionId?: string | undefined;
+}
+export interface WorkspaceFilePath extends WorkspaceFileScope {
+  path: string;
+}
+
+/** Route inputs omit the optional session only when the path was originally unscoped. */
+export function workspaceFileInput({ workspaceId: id, sessionId, path }: WorkspaceFilePath) {
+  return { id, path, ...(sessionId === undefined ? {} : { sessionId }) };
+}

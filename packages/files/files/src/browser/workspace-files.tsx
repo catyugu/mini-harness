@@ -1,14 +1,13 @@
-import type { DirectorySnapshot } from '../client.ts';
-import type { WorkspaceFileScope, WorkspaceFilePath } from '@mini-harness/workspace-links/shared';
-import type { FileTreePort } from '@mini-harness/workspace-links/client';
+import type { DirectorySnapshot, FileTreePort } from '../client.ts';
+import type { WorkspaceFileScope, WorkspaceFilePath } from '@mini-harness/workspaces';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import type { WorkspacesData } from '@mini-harness/workspaces/client';
-import { openWorkspaceFile, previewSource } from '@mini-harness/file-preview/client';
+import type { FilePreviewPort } from '@mini-harness/file-preview/client';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import type { Context } from '@mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import { createDirectory, readDirectory, type Directory } from './data.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { createNotifier, createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerToolViews } from './tool-views.tsx';
@@ -53,13 +52,23 @@ export function setup(ctx: Context) {
     },
     title: ({ path }) => (path === '.' ? { en: 'Files', zh: '文件' } : (path.split('/').at(-1) ?? path)),
   });
+  let preview: FilePreviewPort | undefined;
+  const { subscribe, notify } = createNotifier(ctx.fiber.signal);
+  ctx.inject(['miniFilePreview'], (scope) => {
+    preview = scope.miniFilePreview;
+    notify();
+    scope.effect(() => () => {
+      preview = undefined;
+      notify();
+    });
+  });
   ctx.miniSlots.inject('panel.tab', () =>
     ctx.miniSlots.register(
       {
         name: 'panel.tab',
         key: 'files.directory',
         inject: () => ({
-          hooks: { workspaces, preview: previewSource(ctx) },
+          hooks: { workspaces, canPreview: { getSnapshot: () => Boolean(preview), subscribe } },
           keyedHooks: { directory: (directory: Directory | undefined) => directory ?? absentDirectory },
           refresh: (directory: Directory) =>
             directories.invalidate(
@@ -70,8 +79,8 @@ export function setup(ctx: Context) {
             ),
           toggle: (directory: Directory, path: string, open: boolean) => directory.toggle(path, open),
           open,
-          preview: (path: string, scope: WorkspaceFileScope, signal: AbortSignal) => {
-            if (!signal.aborted) openWorkspaceFile(ctx, path, scope);
+          preview(path: string, scope: WorkspaceFileScope, signal: AbortSignal) {
+            if (!signal.aborted) preview?.open({ kind: 'workspace', ...scope, path });
           },
         }),
         locale: 'files',
@@ -83,7 +92,7 @@ export function setup(ctx: Context) {
         scope,
         useDirectory,
         useWorkspaces,
-        usePreview,
+        useCanPreview,
         renderFactorySlot,
         refresh,
         toggle,
@@ -107,7 +116,7 @@ export function setup(ctx: Context) {
             {renderFactorySlot('files.tree', {
               path,
               ...snapshot,
-              canPreview: usePreview(Boolean),
+              canPreview: useCanPreview(Boolean),
               toggle: (path, open) => {
                 if (!signal.aborted) toggle(directory, path, open);
               },

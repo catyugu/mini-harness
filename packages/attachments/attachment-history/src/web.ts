@@ -1,12 +1,18 @@
 import { pipeline } from 'node:stream/promises';
+import type { Sessions } from '@mini-harness/sessions';
+import type { RoutePort } from '@mini-harness/transport';
 import type { Context } from '@mini-harness/cordis';
 import { HttpError } from '@mini-harness/transport';
 import { downloadRoute } from '@mini-harness/attachment-references/shared';
 import { attachmentReferences } from '@mini-harness/attachment-references';
 
-import type { Sessions } from '@mini-harness/sessions';
-
-export function mountRoutes(ctx: Context, sessions: Sessions) {
+export function mountRoutes(
+  ctx: Pick<Context, 'effect' | 'get'> & {
+    harnessRoutes: RoutePort;
+    harnessSessions: Pick<Sessions, 'assertAvailable' | 'inspectLog' | 'registerResources'>;
+  },
+) {
+  const sessions = ctx.harnessSessions;
   const downloads = new Map<AbortController, { id: string; done: Promise<void> }>();
   async function drain(ids: readonly string[]) {
     const selected = new Set(ids);

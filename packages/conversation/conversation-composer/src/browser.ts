@@ -54,11 +54,13 @@ function inputError(key: keyof typeof errors) {
 }
 
 function createComposerModel(
-  ctx: Context,
-  selection: SelectionPort,
-  sessions: ClientSessions,
-  workspaces: WorkspacesData,
+  ctx: Pick<Context, 'fiber' | 'bail' | 'parallel' | 'logger' | 'emit' | 'on' | 'effect'> & {
+    miniSelection: SelectionPort;
+    miniSessions: ClientSessions;
+    miniWorkspaces: Pick<WorkspacesData, 'find' | 'subscribe'>;
+  },
 ): ComposerModel {
+  const { miniSelection: selection, miniSessions: sessions, miniWorkspaces: workspaces } = ctx;
   const signal = ctx.fiber.signal;
   const selected = selection.current;
   const commands = new Map<string, ComposerCommand>(),
@@ -115,7 +117,7 @@ function createComposerModel(
     delete current.submissionError;
     if (current === draft()) change(focus);
   }
-  ctx.on('selection/changed', () => change());
+  ctx.effect(() => selection.subscribe(() => change()));
   function finish(current: Draft) {
     ctx.emit('composer/closed', current.draftId);
   }
@@ -301,7 +303,7 @@ function createComposerModel(
       pendingEdit?.abort();
       const controller = new AbortController();
       pendingEdit = controller;
-      const request = AbortSignal.any([signal, caller, ctx.miniSelection.current.signal, controller.signal]);
+      const request = AbortSignal.any([signal, caller, selected.signal, controller.signal]);
       const next = blank({
         text: message.text,
         revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId }),
@@ -368,9 +370,6 @@ export default {
   inject: ['miniSelection', 'miniSessions', 'miniWorkspaces'],
   provide: ['miniComposer'],
   apply(ctx: Context) {
-    ctx.provide(
-      'miniComposer',
-      Service.track(createComposerModel(ctx, ctx.miniSelection, ctx.miniSessions, ctx.miniWorkspaces)),
-    );
+    ctx.provide('miniComposer', Service.track(createComposerModel(ctx)));
   },
 };

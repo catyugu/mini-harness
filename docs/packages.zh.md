@@ -62,6 +62,7 @@
 - [attachments](../packages/attachments/README.zh.md)：共享原件、上传草稿与历史访问
 - [file-upload](../packages/files/file-upload/README.zh.md)：独立流式上传
 - [file-preview](../packages/files/file-preview/README.zh.md): 预览和下载
+- [client-file-preview](../packages/files/client-file-preview/README.zh.md): 可替换的浏览器文件预览与目录导航
 - [git-diff](../packages/git-diff/README.zh.md): 只读更改检查
 - [skills](../packages/skills/skills/README.zh.md): 指令发现和加载
 - [process](../packages/process/process/README.zh.md): 进程和伪终端生命周期

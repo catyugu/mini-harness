@@ -32,7 +32,6 @@
     "@mini-harness/file-preview": "workspace:*",
     "@mini-harness/tool-presentation": "workspace:*",
     "@mini-harness/conversation-composer": "workspace:*",
-    "typebox": "1.3.27",
-    "@mini-harness/workspace-links": "workspace:*"
+    "typebox": "1.3.27"
   }
 }

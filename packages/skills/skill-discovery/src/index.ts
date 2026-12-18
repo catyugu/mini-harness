@@ -1,13 +1,19 @@
+import type { Paths } from '@mini-harness/environment';
 import type { Context, Plugin } from '@mini-harness/cordis';
-import type { PromptSection } from '@mini-harness/prompt';
+import type { PromptPort } from '@mini-harness/prompt';
 import type { InputContext } from '@mini-harness/run-hooks';
 import type { Sessions } from '@mini-harness/sessions';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools';
 import { SkillLoader, defaultSkillRoots, skillInstruction } from './loader.ts';
 
-function setup(ctx: Context) {
-  const sessions: Sessions = ctx.harnessSessions;
+function setup(
+  ctx: Pick<Context, 'logger' | 'provide' | 'on' | 'harnessTools'> & {
+    harnessSessions: Pick<Sessions, 'workingDirectory'>;
+    harnessState: { paths: Pick<Paths, 'home'> };
+    harnessPrompt: Pick<PromptPort, 'register'>;
+  },
+) {
   const loader = new SkillLoader(defaultSkillRoots(ctx.harnessState.paths.home), (path, error) =>
     ctx.logger.warn('Could not discover skill at %s: %s', path, String(error)),
   );
@@ -25,12 +31,11 @@ function setup(ctx: Context) {
     }
     return [...content, instruction];
   });
-  const skillPrompt: PromptSection = {
+  ctx.harnessPrompt.register({
     id: 'skills',
     order: 400,
     render: ({ cwd }) => loader.prompt(cwd),
-  };
-  ctx.harnessPrompt.register(skillPrompt);
+  });
   ctx.harnessTools.register({
     name: 'load_skill',
     resolve: (sessionId) =>
@@ -45,7 +50,7 @@ function setup(ctx: Context) {
         ),
         async execute({ name }, { signal }) {
           signal.throwIfAborted();
-          const skill = await loader.load(sessions.workingDirectory(sessionId), name);
+          const skill = await loader.load(ctx.harnessSessions.workingDirectory(sessionId), name);
           signal.throwIfAborted();
           return {
             state: 'finished',

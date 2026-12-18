@@ -7,7 +7,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './server/preview.ts';
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/file-preview/frontend/browser');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/client-file-preview/frontend/browser');
   const { harnessRoutes: routes } = ctx;
   ctx.inject(['harnessPrompt'], (prompt) => {
     const prompts: PromptPort = prompt.harnessPrompt;

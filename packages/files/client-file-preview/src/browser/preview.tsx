@@ -1,7 +1,12 @@
 import css from './style.module.css';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createResourceProvider, type ResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
+import {
+  createResourceProvider,
+  type ResourceProvider,
+  type Observable,
+  createNotifier,
+} from '@mini-harness/ui-runtime';
 import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import {
@@ -12,9 +17,9 @@ import {
 } from '@mini-harness/workspaces';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
-import type { PreviewResource, PreviewTarget } from '../client.ts';
-import { workspaceDirectories } from '@mini-harness/workspace-links/client';
-import { imageMime, mediaType, previewRemote } from '../shared.ts';
+import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';
+import type { FileTreePort } from '@mini-harness/files/client';
+import { imageMime, mediaType, previewRemote } from '@mini-harness/file-preview/shared';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf, type PreviewContent } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 
@@ -26,9 +31,9 @@ type PreviewProps = PropsLocale<'preview'> &
   };
 
 function previewInjection(
-  ctx: Context,
+  open: (resource: PreviewResource) => void,
   sources: ResourceProvider<PreviewResource, PreviewContent>,
-  directories: ReturnType<typeof workspaceDirectories>,
+  directories: Observable<FileTreePort | undefined>,
   workspace: () => Context['remote.file-preview'] | undefined,
 ) {
   return {
@@ -43,7 +48,7 @@ function previewInjection(
     },
     openRelative: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind === 'workspace' && !signal.aborted)
-        ctx.miniFilePreview.open({
+        open({
           ...resource,
           path: path.startsWith('/')
             ? '.' + path
@@ -65,18 +70,19 @@ function FileActions({
   copy?: boolean;
   report(message: unknown): void;
 }) {
-  const [state, setState] = useState<'idle' | 'pending' | 'copied'>('idle');
+  const [state, setState] = useState<'idle' | 'download' | 'copy' | 'copied'>('idle');
   useEffect(() => {
     if (state !== 'copied') return;
     const timer = setTimeout(() => setState('idle'), 1000);
     return () => clearTimeout(timer);
   }, [state]);
-  async function run(action: typeof download, success: 'idle' | 'copied') {
-    setState('pending');
+  async function run(action: 'download' | 'copy') {
+    setState(action);
     report('');
     try {
-      await action(resource, signal);
-      if (!signal.aborted) setState(success);
+      if (action === 'download') await download(resource, signal);
+      else await copyFile(resource, signal);
+      if (!signal.aborted) setState(action === 'copy' ? 'copied' : 'idle');
     } catch (error) {
       if (!signal.aborted) {
         report(error);
@@ -84,21 +90,16 @@ function FileActions({
       }
     }
   }
-  const pending = state === 'pending';
+  const pending = state === 'download' || state === 'copy';
   return (
     <>
-      <Button
-        label={t('downloadFile')}
-        icon="download"
-        disabled={pending}
-        onClick={() => run(download, 'idle')}
-      />
+      <Button label={t('downloadFile')} icon="download" disabled={pending} onClick={() => run('download')} />
       {copy && (
         <Button
           label={state === 'copied' ? t('copied') : t('copyFile')}
           icon={state === 'copied' ? 'check' : 'copy'}
           disabled={pending || state === 'copied'}
-          onClick={() => run(copyFile, 'copied')}
+          onClick={() => run('copy')}
         />
       )}
     </>
@@ -116,31 +117,31 @@ function Media({
   signal: AbortSignal;
   fail(): void;
 }) {
-  const node = useRef<HTMLImageElement | HTMLVideoElement | null>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   useLayoutEffect(() => {
     if (signal.aborted) return;
-    const element = node.current!;
+    const node = image.current ?? video.current!;
     const controller = new AbortController();
-    const video = element instanceof HTMLVideoElement ? element : undefined;
-    element.src = blobUrl(data, mimeType, AbortSignal.any([signal, controller.signal]));
+    node.src = blobUrl(data, mimeType, AbortSignal.any([signal, controller.signal]));
     return () => {
-      video?.pause();
-      element.removeAttribute('src');
-      video?.load();
+      if (node instanceof HTMLVideoElement) node.pause();
+      node.removeAttribute('src');
+      if (node instanceof HTMLVideoElement) node.load();
       controller.abort();
     };
   }, [data, mimeType, signal]);
-  const presentation = {
-    ref: (element: HTMLImageElement | HTMLVideoElement | null) => {
-      node.current = element;
-    },
-    className: css['file-preview-media']!,
-    onError: fail,
-  };
   return imageMime.test(mimeType) ? (
-    <img {...presentation} alt={name} />
+    <img ref={image} className={css['file-preview-media']!} alt={name} onError={fail} />
   ) : (
-    <video {...presentation} aria-label={name} controls playsInline />
+    <video
+      ref={video}
+      className={css['file-preview-media']!}
+      aria-label={name}
+      controls
+      playsInline
+      onError={fail}
+    />
   );
 }
 
@@ -385,8 +386,18 @@ export function setup(ctx: Context) {
       refreshFiles();
     });
   });
-  const directories = workspaceDirectories(ctx);
-  const face = previewInjection(ctx, sources, directories, () => workspace);
+  let tree: FileTreePort | undefined;
+  const changes = createNotifier(ctx.fiber.signal);
+  ctx.inject(['miniFileTree'], (scope) => {
+    tree = scope.miniFileTree;
+    changes.notify();
+    scope.effect(() => () => {
+      tree = undefined;
+      changes.notify();
+    });
+  });
+  const directories = { getSnapshot: () => tree, subscribe: changes.subscribe };
+  const face = previewInjection(open, sources, directories, () => workspace);
   const inject = () => face;
   ctx.miniSlots.inject('panel.tab', () =>
     ctx.miniSlots.register(
@@ -482,12 +493,9 @@ export function setup(ctx: Context) {
   function open(resource: PreviewResource, owner?: string) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
-      if (resource.path.endsWith('/')) {
-        const files = directories.getSnapshot();
-        if (files) {
-          files.open(resource.path, resource);
-          return;
-        }
+      if (resource.path.endsWith('/') && tree) {
+        tree.open(resource.path, resource);
+        return;
       }
       resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
     }

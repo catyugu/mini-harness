@@ -24,3 +24,5 @@ Use `retain(id)` to keep a workspace registered through synchronous publication 
 `remove` reserves the workspace, then calls `harnessWorkspaceSessionRemoval`. Without that provider it fails without shortening the catalog. [Sessions](../../session/sessions/README.md) drains and permanently deletes conversation trees. The workspace loses its scope and catalog entry, **not its project files**. Do not initiate removal in a Profile lifecycle callback. A client disconnect stops waiting, not an admitted operation; shutdown waits for it.
 
 Registration, renaming and ordering reread the current catalog under a short lease. Other processes see the result on their next lookup. Removal reserves the workspace across session deletion, without holding the catalog lease. A session cannot be published into a workspace being removed.
+
+Workspace file consumers keep the original workspace and optional session in `WorkspaceFileScope`. A `WorkspaceFilePath` ties that scope to a relative path; `workspaceFileInput` derives the scoped request.

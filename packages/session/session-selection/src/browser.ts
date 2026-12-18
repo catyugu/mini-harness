@@ -117,6 +117,6 @@ export default {
   provide: ['miniSelection'],
   apply(ctx: Context) {
     ctx.provide('miniSelection', new Selection(ctx));
-    ctx.inject(['miniTabs'], (scope) => syncWorkspaceTabs(scope, scope.miniTabs, scope.miniWorkspaces));
+    ctx.inject(['miniTabs'], syncWorkspaceTabs);
   },
 };

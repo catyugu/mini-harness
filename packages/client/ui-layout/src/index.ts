@@ -1,4 +1,3 @@
-import type { SlotOptions } from '@mini-harness/ui-slots';
 import type { LocalizedText } from '@mini-harness/localized-text';
 
 export interface RightTab<T> {
@@ -40,12 +39,9 @@ export interface RightPanelEntry {
 }
 
 /** Layout owns tab state while the registered type owns its payload and view. */
-export interface WorkspaceTabs {
+export interface RightTabsPort {
   selectScope(id?: string): void;
   prune(owners: ReadonlySet<string>): void;
-}
-
-export interface RightTabsPort {
   register<T>(type: string, definition: RightTabType<T>): { open(tab: RightTab<T>): void };
   contribute(id: string, entry: RightPanelEntry): void;
 }
@@ -72,15 +68,14 @@ declare module '@mini-harness/cordis' {
   interface Context {
     miniLayout: { closeDrawer(restore?: boolean): void };
     miniPages: PagesPort;
-    miniTabs: RightTabsPort & WorkspaceTabs;
+    miniTabs: RightTabsPort;
     miniDialogs: {
       confirm(message: LocalizedText, options: ConfirmationOptions): Promise<boolean>;
     };
   }
 }
 
-export type MainPageContribution = SlotOptions<'main'> & { name: 'main' };
-export type SidebarFooterContribution = SlotOptions<'sidebar.footer'> & { name: 'sidebar.footer' };
+export const SIDEBAR_FOOTER = 'sidebar.footer';
 
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {

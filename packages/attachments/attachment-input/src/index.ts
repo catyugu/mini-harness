@@ -1,12 +1,12 @@
-import type { Attachments } from '@mini-harness/attachments';
 import type { Sessions } from '@mini-harness/sessions';
+import type { WorkspacePort } from '@mini-harness/workspaces';
 import { imageMimeType } from '@mini-harness/image-format';
 import { randomUUID } from 'node:crypto';
 import { addAbortSignal } from 'node:stream';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
+import type { Attachments } from '@mini-harness/attachments';
 import type { InputTarget } from '@mini-harness/conversation-submission';
-import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { sha256 } from '@mini-harness/content-digest';
 import { HttpError, requestClient, type RouteRequest } from '@mini-harness/transport';
@@ -70,21 +70,39 @@ function sameTarget(a: AttachmentTarget, b: AttachmentTarget) {
     a.sessionId === b.sessionId && a.workspaceId === b.workspaceId && a.sourceEntryId === b.sourceEntryId
   );
 }
-function mountDrafts(ctx: Context, sessions: Sessions, storage: Attachments) {
-  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/attachment-input/frontend/browser');
-  const workspaces: WorkspacePort = ctx.harnessWorkspaces;
-  const routes = ctx.harnessRoutes;
-  const drafts = new Map<string, Draft>();
-
-  function check({ sessionId, workspaceId, sourceEntryId }: AttachmentTarget) {
-    if (sessionId) {
-      if (sessions.assertAvailable(sessionId).workspaceId !== workspaceId)
-        throw new HttpError('forbidden', 'Wrong conversation workspace');
-    } else if (!workspaceId || sourceEntryId) {
-      throw new HttpError('invalid_input', 'A workspace is required');
-    }
-    using _workspace = workspaceId === null ? undefined : workspaces.retain(workspaceId);
+function requireOriginal(storage: Pick<Attachments, 'stat'>, file: StoredFile) {
+  if (storage.stat(file.id)?.size !== file.size)
+    throw new HttpError('unavailable', 'Original file unavailable: ' + file.name);
+  return file;
+}
+function checkTarget(
+  { sessionId, workspaceId, sourceEntryId }: AttachmentTarget,
+  {
+    harnessSessions,
+    harnessWorkspaces,
+  }: {
+    harnessSessions: Pick<Sessions, 'assertAvailable'>;
+    harnessWorkspaces: Pick<WorkspacePort, 'retain'>;
+  },
+) {
+  if (sessionId) {
+    if (harnessSessions.assertAvailable(sessionId).workspaceId !== workspaceId)
+      throw new HttpError('forbidden', 'Wrong conversation workspace');
+  } else if (!workspaceId || sourceEntryId) {
+    throw new HttpError('invalid_input', 'A workspace is required');
   }
+  using _workspace = workspaceId === null ? undefined : harnessWorkspaces.retain(workspaceId);
+}
+
+function mountDrafts(ctx: Context) {
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/attachment-input/frontend/browser');
+  const {
+    harnessSessions: sessions,
+    harnessAttachments: storage,
+    harnessRoutes: routes,
+    harnessWorkspaces: workspaces,
+  } = ctx;
+  const drafts = new Map<string, Draft>();
 
   function savedFiles(id: string, entry: string) {
     const record = transcriptMessage(sessions.entry(id, entry));
@@ -152,7 +170,7 @@ function mountDrafts(ctx: Context, sessions: Sessions, storage: Attachments) {
   routes.raw('POST', endpoint, async (request) => {
     const target = await request.body();
     if (!Check(targetSchema, target)) throw new HttpError('invalid_input', 'Invalid draft target');
-    check(target);
+    checkTarget(target, ctx);
     const { draft: id } = request.params;
     const owner = requestClient(request.request.headers);
     const previous = owned(owner, id);
@@ -186,7 +204,7 @@ function mountDrafts(ctx: Context, sessions: Sessions, storage: Attachments) {
       try {
         const file = await storage.save(addAbortSignal(signal, request.request), meta.size, signal);
         signal.throwIfAborted();
-        check(draft.target);
+        checkTarget(draft.target, ctx);
         const image = file.imageType;
         if (!image && imageMimeType.test(meta.mimeType))
           throw new HttpError('invalid_input', 'Invalid image content: ' + meta.name);
@@ -251,15 +269,11 @@ function mountDrafts(ctx: Context, sessions: Sessions, storage: Attachments) {
     requireOpen(draft);
     if (draft.messageId !== undefined && draft.messageId !== messageId)
       throw new HttpError('conflict', 'Draft belongs to another submission');
-    check(target);
+    checkTarget(target, ctx);
     const { items, reference: current } = manifest(draft);
     if (current !== digest || reference !== draftId + ':' + digest)
       throw new HttpError('conflict', 'Draft contents changed');
-    for (const { file } of items) {
-      if (storage.stat(file.id)?.size !== file.size)
-        throw new HttpError('unavailable', 'Original file unavailable: ' + file.name);
-    }
-    const files = items.map(({ file }) => file);
+    const files = items.map(({ file }) => requireOriginal(storage, file));
     if (!files.length) throw new HttpError('invalid_input', 'Empty attachment draft');
     draft.messageId = messageId;
     return {
@@ -295,7 +309,5 @@ function mountDrafts(ctx: Context, sessions: Sessions, storage: Attachments) {
 
 export default {
   inject: ['harnessRoutes', 'harnessSessions', 'harnessWorkspaces', 'harnessAttachments'],
-  apply(ctx) {
-    mountDrafts(ctx, ctx.harnessSessions, ctx.harnessAttachments);
-  },
+  apply: mountDrafts,
 } satisfies Plugin.Object;

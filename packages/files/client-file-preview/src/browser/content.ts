@@ -6,9 +6,9 @@ import {
   textLimit,
   type previewRemote,
   type PreviewContent as RemoteContent,
-} from '../shared.ts';
-import { workspaceFileInput } from '@mini-harness/workspace-links/shared';
-import type { PreviewResource } from '../client.ts';
+} from '@mini-harness/file-preview/shared';
+import { workspaceFileInput } from '@mini-harness/workspaces';
+import type { PreviewResource } from '@mini-harness/file-preview/client';
 
 export type PreviewContent =
   | Exclude<RemoteContent, { kind: 'bytes' }>

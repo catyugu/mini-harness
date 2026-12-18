@@ -1,5 +1,4 @@
 import type { Skills } from '@mini-harness/skills';
-import type { Paths } from '@mini-harness/environment';
 import { constants, type Stats } from 'node:fs';
 import { open, opendir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -8,7 +7,7 @@ import { basename, dirname, join } from 'node:path';
 type Skill = { name: string; description: string; content: string; file: string; root: string };
 export type SkillRoots = (cwd: string) => readonly string[];
 
-export function defaultSkillRoots(appHome: Paths['home'], userHome = homedir()): SkillRoots {
+export function defaultSkillRoots(appHome: string, userHome = homedir()): SkillRoots {
   return (cwd) => [
     join(userHome, '.agents', 'skills'),
     join(appHome, 'skills'),

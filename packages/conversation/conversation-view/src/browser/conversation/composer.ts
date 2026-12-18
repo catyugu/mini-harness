@@ -1,4 +1,4 @@
-import { openWorkspaceFile } from '@mini-harness/file-preview/client';
+import type { FilePreviewPort } from '@mini-harness/file-preview/client';
 import css from '../style.module.css';
 import type { Context } from '@mini-harness/cordis';
 import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
@@ -34,7 +34,8 @@ export function createComposer(
   const state = promptState(
     (path) => {
       const scope = selection.scope();
-      if (scope) openWorkspaceFile(ctx, path, scope, 'sidebar');
+      const preview: Pick<FilePreviewPort, 'open'> | undefined = ctx.get('miniFilePreview');
+      if (scope) preview?.open({ kind: 'workspace', ...scope, path }, 'sidebar');
     },
     (text, start, end, composing) => {
       model.setText(text, start, end);

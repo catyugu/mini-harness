@@ -4,7 +4,7 @@ import {
   workspaceFileInput,
   type WorkspaceFilePath,
   type WorkspaceFileScope,
-} from '@mini-harness/workspace-links/shared';
+} from '@mini-harness/workspaces';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';
 

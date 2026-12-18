@@ -62,6 +62,7 @@ Browse by source directory: [agent](../packages/agent/README.md), [app](../packa
 - [attachments](../packages/attachments/README.md): Shared originals, upload drafts and history access
 - [file-upload](../packages/files/file-upload/README.md): Independent streaming uploads
 - [file-preview](../packages/files/file-preview/README.md): Previews and downloads
+- [client-file-preview](../packages/files/client-file-preview/README.md): Replaceable browser preview and directory navigation
 - [git-diff](../packages/git-diff/README.md): Read-only change inspection
 - [skills](../packages/skills/skills/README.md): Instruction discovery and loading
 - [process](../packages/process/process/README.md): Process and PTY lifetime
