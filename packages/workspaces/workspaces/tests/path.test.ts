@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '../src/shared/path.ts';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '../src/shared.ts';
 
 test('workspace path identity is lexical and retains unresolved parent components', () => {
   const cases: [string, string][] = [

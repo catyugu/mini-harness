@@ -16,8 +16,8 @@
       "types": "./src/client.ts"
     },
     "./shared": {
-      "browser": "./src/shared/path.ts",
-      "default": "./src/shared/path.ts"
+      "browser": "./src/shared.ts",
+      "default": "./src/shared.ts"
     }
   },
   "dependencies": {
