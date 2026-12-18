@@ -1,6 +1,6 @@
 {
   "meta": {
-    "context-management-web": {
+    "@catyugu/mini-harness/context-http": {
       "title": "上下文管理 API",
       "description": "提供上下文查看、配置和压缩接口。"
     }

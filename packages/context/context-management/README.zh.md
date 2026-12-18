@@ -4,7 +4,7 @@
 
 可选的 context-compaction 提供方准备模型输入、裁剪工具输出、用引用替代历史图像，并处理输入超限后的恢复。模型执行器负责重试。`context-management-web` 适配器提供设置、统计、投影修订和手动压缩。
 
-只需要设置 Schema、范围检查或状态类型时，导入 `@catyugu/mini-harness/context-management/shared`，不会加载 HTTP 端点。
+只需要设置 Schema、范围检查或状态类型时，导入 `@catyugu/mini-harness/context-management/shared`，不会挂载 Web 适配器。
 
 ## 计量投影后的请求
 
@@ -26,4 +26,4 @@
 
 设置页与输入框弹层共用 `@catyugu/mini-harness/context-management/client` 的编辑控件和校验逻辑；导入控件不会激活任何界面。
 
-`context-management-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/context-management`。通过 `@catyugu/mini-harness/context-management/shared` 可导入契约而不挂载路由。
+`context-management-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/context-http`。通过 `@catyugu/mini-harness/context-management/shared` 可导入契约而不挂载路由。

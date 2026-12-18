@@ -1,9 +1,14 @@
-import type { Plugin } from '@mini-harness/cordis';
+import type { RoutePort } from '@mini-harness/transport';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { filesRemote } from './shared.ts';
 
 export default {
   inject: ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'],
-  apply({ harnessRoutes, harnessWorkspaces, harnessFiles }) {
+  apply({
+    harnessRoutes,
+    harnessWorkspaces,
+    harnessFiles,
+  }: Pick<Context, 'harnessFiles' | 'harnessWorkspaces'> & { harnessRoutes: Pick<RoutePort, 'expose'> }) {
     const workspace = (id: string, session: string | undefined, signal: AbortSignal) =>
       harnessWorkspaces.files(id, session ?? null, signal);
     harnessRoutes.expose(filesRemote, {

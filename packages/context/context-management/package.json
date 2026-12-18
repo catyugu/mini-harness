@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./shared": {
       "browser": "./src/shared.ts",
       "default": "./src/shared.ts"
@@ -12,9 +11,7 @@
     "./client": {
       "types": "./src/client.ts",
       "browser": "./src/client.ts"
-    },
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    }
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

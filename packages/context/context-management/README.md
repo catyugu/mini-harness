@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 The optional context-compaction provider prepares model input, prunes tool output, replaces older images with references and handles input-limit recovery. The model executor owns retries. The `context-management-web` adapter exposes settings, statistics, projection revisions and manual compaction.
 
-Use `@catyugu/mini-harness/context-management/shared` for the settings schema, range checks and state types without loading HTTP endpoints.
+Use `@catyugu/mini-harness/context-management/shared` for the settings schema, range checks and state types without mounting the Web adapter.
 
 ## Measure the projected request
 
@@ -26,4 +26,4 @@ The plugin page sets Profile defaults. Restoring there saves the original defaul
 
 The Settings form and Composer popover use the same controls and validators from `@catyugu/mini-harness/context-management/client`; importing them does not activate either surface.
 
-`context-management-web` loads the Host route adapter at `@catyugu/mini-harness/context-management`. Import its contract from `@catyugu/mini-harness/context-management/shared` without mounting routes.
+`context-management-web` loads the Host route adapter at `@catyugu/mini-harness/context-http`. Import its contract from `@catyugu/mini-harness/context-management/shared` without mounting routes.

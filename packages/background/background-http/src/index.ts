@@ -1,9 +1,16 @@
-import { backgroundRemote } from './shared.ts';
-import type { Plugin } from '@mini-harness/cordis';
+import type { RoutePort } from '@mini-harness/transport';
+import type { ProjectionPort } from '@mini-harness/projection-notices';
+import { backgroundRemote } from '@mini-harness/background/shared';
+import type { Context, Plugin } from '@mini-harness/cordis';
 
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessBackground'],
-  apply(ctx) {
+  apply(
+    ctx: Pick<Context, 'on' | 'harnessBackground'> & {
+      harnessRoutes: Pick<RoutePort, 'expose'>;
+      harnessChanges: Pick<ProjectionPort, 'register' | 'invalidate'>;
+    },
+  ) {
     const { harnessRoutes: routes, harnessChanges: changes, harnessBackground: work } = ctx;
     changes.register('background');
     ctx.on('background/changed', (id) => changes.invalidate('background', id));

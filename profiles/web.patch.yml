@@ -40,12 +40,12 @@
       name: '@catyugu/mini-harness/approval/frontend/browser'
       runtime: browser
     - id: context-management-web
-      name: '@catyugu/mini-harness/context-management'
+      name: '@catyugu/mini-harness/context-http'
     - id: ui-context-management
       name: '@catyugu/mini-harness/context-status/frontend/browser'
       runtime: browser
     - id: background-web
-      name: '@catyugu/mini-harness/background'
+      name: '@catyugu/mini-harness/background-http'
     - id: ui-background
       name: '@catyugu/mini-harness/background/frontend/browser'
       runtime: browser

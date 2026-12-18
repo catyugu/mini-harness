@@ -12,4 +12,4 @@ Channel output is bounded and read using UTF-8 byte cursors. Commit output befor
 
 `background/changed` signals admission, progress, output and settlement. `background-web` exposes operations and projection revisions. `ui-background` shows the name, arguments, progress, result and cancellation controls in the header. Expand a row for full input and incremental output, including failure or cancellation summaries.
 
-`background-web` loads the Host route adapter at `@catyugu/mini-harness/background`. Import its contract from `@catyugu/mini-harness/background/shared` without mounting routes.
+`background-web` loads the Host route adapter at `@catyugu/mini-harness/background-http`. Import its contract from `@catyugu/mini-harness/background/shared` without mounting routes.

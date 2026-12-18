@@ -12,4 +12,4 @@
 
 `background/changed` 通知准入、进度、输出和结算变化。`background-web` 提供操作和投影修订，`ui-background` 在页头展示名称、参数、进度、结果和取消控件。展开行可查看完整输入与增量输出，包括失败或取消摘要。
 
-`background-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/background`。通过 `@catyugu/mini-harness/background/shared` 可导入契约而不挂载路由。
+`background-web` 在 Host 加载路由适配器 `@catyugu/mini-harness/background-http`。通过 `@catyugu/mini-harness/background/shared` 可导入契约而不挂载路由。
