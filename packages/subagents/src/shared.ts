@@ -1,6 +1,8 @@
-import { ModelChoiceSchema } from '@mini-harness/llm';
+import { ModelChoiceSchema, type ModelChoice } from '@mini-harness/llm';
 import { Type } from 'typebox';
 import { publicConfigSchema } from '@mini-harness/config-schema';
+
+export const modelChoiceKey = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
 
 export const childLimits = {
   maxDepth: { title: 'Maximum child depth', minimum: 0, maximum: 8, default: 1 },

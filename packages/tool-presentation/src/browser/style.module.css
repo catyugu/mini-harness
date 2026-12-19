@@ -5,11 +5,7 @@
   flex: none;
   white-space: nowrap;
 }
-.tool-duration {
-  color: var(--muted);
-  font-size: var(--font-caption);
-  font-variant-numeric: tabular-nums;
-}
+
 .tool-state {
   padding: 1px 3px;
   color: var(--muted);

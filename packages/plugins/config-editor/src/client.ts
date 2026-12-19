@@ -61,7 +61,7 @@ export function settingsTextField<K extends string>(field: K): SettingsFieldSpec
 
 /** One plugin form stages field text over the accepted document; only save writes. */
 export class SettingsFormModel<T, K extends keyof T & string> {
-  private readonly specs: Map<K, SettingsFieldSpec<K>>;
+  private readonly specs: Map<K, SettingsFieldSpec<K> & { onChange(text: string): void; onReset(): void }>;
   private readonly readers = new Set<() => void>();
   private draft: { baseline: ConfigSnapshotView<T>; fields: Map<K, FieldDraft> } | undefined;
   private saveState: SaveState | undefined;
@@ -72,7 +72,16 @@ export class SettingsFormModel<T, K extends keyof T & string> {
     specs: readonly SettingsFieldSpec<K>[],
     private readonly signal: AbortSignal,
   ) {
-    this.specs = new Map(specs.map((spec) => [spec.field, spec]));
+    this.specs = new Map(
+      specs.map((spec) => [
+        spec.field,
+        {
+          ...spec,
+          onChange: (text: string) => this.stage(spec.field, text),
+          onReset: () => this.stage(spec.field),
+        },
+      ]),
+    );
     this.snapshot = this.read();
     if (!signal.aborted) {
       const unsubscribe = source.subscribe(() => this.publish());
@@ -100,6 +109,21 @@ export class SettingsFormModel<T, K extends keyof T & string> {
   };
 
   readonly actions = {
+    number: (field: K, { minimum: min, maximum: max }: { minimum: number; maximum: number }) => {
+      const { text: value, overridden, invalid } = this.snapshot.fields[field];
+      const { onChange, onReset } = this.specs.get(field)!;
+      return {
+        name: field,
+        type: 'number' as const,
+        min,
+        max,
+        value,
+        overridden,
+        invalid,
+        onChange,
+        onReset,
+      };
+    },
     edit: (field: K, text: string) => this.stage(field, text),
     resetField: (field: K) => this.stage(field),
     save: () => this.save(false),

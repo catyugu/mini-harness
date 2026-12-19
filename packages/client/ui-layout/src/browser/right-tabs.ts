@@ -82,7 +82,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
   const types = new Map<string, RightTabType<unknown>>();
-  const entries = new Map<string, RightPanelEntry>();
+  let entries: PanelView['entries'] = [];
   let scope: string | undefined;
   let emptyOpen = false;
   let nextId = 0;
@@ -183,7 +183,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
         };
       }),
       active: active?.id,
-      entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
+      entries: scope ? entries : [],
       open: panelOpen(),
       focus: snapshot.focus + Number(focus),
     };
@@ -348,11 +348,11 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     },
     contribute(id: string, entry: RightPanelEntry) {
       Service.caller(this).effect(() => {
-        if (entries.has(id)) throw new Error('Duplicate panel entry: ' + id);
-        entries.set(id, entry);
+        if (entries.some(([key]) => key === id)) throw new Error('Duplicate panel entry: ' + id);
+        entries = entries.concat([[id, entry]]).sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0));
         publish();
         return () => {
-          entries.delete(id);
+          entries = entries.filter(([key]) => key !== id);
           publish();
         };
       }, 'Panel entry: ' + id);

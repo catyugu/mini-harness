@@ -38,6 +38,6 @@ export function Choices({ choose }: { choose(id: string): void }) {
 
 ## 渲染内容
 
-`MarkdownText` 将词元渲染为 React 元素，保持流式输出中已提交块的稳定性。原始 HTML 按文本显示。拒绝可执行链接和数据链接，省略远程图片，数学公式使用关闭信任选项的 KaTeX。功能包提供工作区链接行为和自有图片数据。`CodeBlock` 与 `DiffBlock` 保留空白，复制代码时不含行号栏。
+`MarkdownText` 将词元渲染为 React 元素，保持流式输出中已提交块的稳定性。原始 HTML 按文本显示。拒绝可执行链接和数据链接，省略远程图片，数学公式使用关闭信任选项的 KaTeX。功能包提供工作区链接行为和自有图片数据。`CodeBlock` 与 `DiffBlock` 保留空白，复制代码时不含行号栏。 使用 `useMarkdownLabels(t)` 提供本地化 Markdown 控件文字。`CodeBlock` 可通过 `limit: { lines, notice }` 限制显示行数；复制操作仍使用原文。 弹层表面、状态文字和时间戳可组合使用功能自己的类名与对应的 `surfaceStyles` 类名。
 
 使用[主题](../../ui-theme/README.zh.md)变量。局部尺寸留在功能包内，并检查键盘操作、长译文、减少动态效果设置和窄屏表现。

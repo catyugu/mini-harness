@@ -162,9 +162,11 @@ export class SessionRegistry implements Sessions {
   }
 
   list(workspaceId?: string | null) {
-    return [...this.snapshots().values()]
-      .filter(({ record }) => workspaceId === undefined || record.workspaceId === workspaceId)
-      .map(({ record }) => ({ ...record }));
+    const views = this.snapshots().values();
+    if (workspaceId === undefined) return Array.from(views, ({ record }) => ({ ...record }));
+    const result: SessionRecord[] = [];
+    for (const { record } of views) if (record.workspaceId === workspaceId) result.push({ ...record });
+    return result;
   }
 
   get(id: string) {
@@ -644,15 +646,15 @@ export class SessionRegistry implements Sessions {
 
   private ownedTree(ids: string[]) {
     const records = this.snapshots();
+    if (!Array.isArray(ids) || ids.some((id) => !records.has(id)))
+      throw new DomainError('invalid_input', 'Unknown conversation');
     const children = new Map<string, string[]>();
     for (const { record } of records.values()) {
       if (!record.ownerId) continue;
-      const siblings = children.get(record.ownerId) ?? [];
-      siblings.push(record.id);
-      children.set(record.ownerId, siblings);
+      const siblings = children.get(record.ownerId);
+      if (siblings) siblings.push(record.id);
+      else children.set(record.ownerId, [record.id]);
     }
-    if (!Array.isArray(ids) || ids.some((id) => !records.has(id)))
-      throw new DomainError('invalid_input', 'Unknown conversation');
     const selected = new Set(ids);
     for (const id of selected) for (const child of children.get(id) ?? []) selected.add(child);
     return [...selected].map((id) => records.get(id)!);

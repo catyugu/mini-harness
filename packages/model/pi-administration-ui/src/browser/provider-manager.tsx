@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { ProviderActions } from '../browser.tsx';
-import { Button, Icon } from '@mini-harness/ui-primitives';
+import { surfaceStyles, Button, Icon } from '@mini-harness/ui-primitives';
 import type { ProviderDirectory, ProviderInfo } from '@mini-harness/pi-administration/shared';
 import { ProviderEditor } from './provider-editor.tsx';
 
@@ -150,7 +150,7 @@ export function ProviderManager({
         )}
         {editing === '' && editor()}
       </div>
-      <p className={css['provider-status']!} role="status">
+      <p className={css['provider-status']! + ' ' + surfaceStyles.status} role="status">
         {status &&
           ('error' in status ? (
             formatError(status.error)

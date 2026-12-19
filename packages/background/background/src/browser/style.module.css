@@ -74,9 +74,6 @@
 .task-state,
 .task-row time {
   flex: none;
-  color: var(--muted);
-  font-size: var(--font-caption);
-  font-variant-numeric: tabular-nums;
 }
 .task-state {
   max-width: 30%;
@@ -202,24 +199,6 @@
 }
 
 .background-task-list {
-  position: absolute;
   position-area: bottom span-right;
-  position-try-fallbacks: flip-block, flip-inline;
-  inset: auto;
-  margin: 6px;
   width: min(440px, calc(100vw - 20px));
-  max-height: min(65dvh, 510px);
-  box-sizing: border-box;
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--menu-surface-fill);
-  backdrop-filter: var(--menu-backdrop-filter);
-  color: var(--ink);
-  border: 0;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-popover);
-  padding: 6px;
-  white-space: normal;
-  font-size: var(--font-meta);
-  line-height: var(--line-ui);
 }

@@ -8,7 +8,7 @@ import {
   settingsTextField,
 } from '@mini-harness/config-editor/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
+import { surfaceStyles, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits, terminalRemote } from '@mini-harness/terminal/shared';
 import { en, zh } from './locale.ts';
 
@@ -67,7 +67,7 @@ function registerConfiguration(ctx: Context) {
         const shells = result && 'shells' in result ? result.shells : undefined;
         if (!shells)
           return (
-            <p className={css.hint!} role="status">
+            <p className={css.hint! + ' ' + surfaceStyles.status} role="status">
               {result && 'error' in result && result.error
                 ? formatError(result.error)
                 : t('loadingInterpreters')}
@@ -75,10 +75,6 @@ function registerConfiguration(ctx: Context) {
           );
         const selected = state.fields.shell.text;
         const current = selected || shells.find((shell) => shell.native)?.id;
-        const limits = [
-          ['timeoutMs', shellLimits.timeoutMs],
-          ['maxOutputBytes', shellLimits.maxOutputBytes],
-        ] as const;
         const renderForm = (approval?: ApprovalFields) => {
           const other = approval?.state;
           const dirty = state.dirty || !!other?.dirty;
@@ -106,7 +102,7 @@ function registerConfiguration(ctx: Context) {
               formatError={formatError}
               labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restoreDefaults') }}
             >
-              <p className={css.hint!}>{t('permissions')}</p>
+              <p className={css.hint! + ' ' + surfaceStyles.status}>{t('permissions')}</p>
               <ConfigField
                 name="shell"
                 label={t('defaultInterpreter')}
@@ -121,18 +117,13 @@ function registerConfiguration(ctx: Context) {
                 ]}
                 disabled={!shells.length}
               />
-              {limits.map(([key, { minimum, maximum }]) => (
+              {(['timeoutMs', 'maxOutputBytes'] as const).map((key) => (
                 <ConfigField
                   key={key}
                   label={t(key)}
-                  name={key}
+                  {...actions.number(key, shellLimits[key])}
                   description={t(key === 'timeoutMs' ? 'timeoutDescription' : 'outputDescription')}
-                  type="number"
-                  min={minimum}
-                  max={maximum}
-                  value={state.fields[key].text}
-                  invalid={state.fields[key].invalid}
-                  onChange={(value) => actions.edit(key, value)}
+                  overridden={false}
                 />
               ))}
               {approval?.children}

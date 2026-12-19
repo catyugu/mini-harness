@@ -7,7 +7,14 @@ import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import type { Work } from '../shared.ts';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
-import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
+import {
+  surfaceStyles,
+  useClipboardCopy,
+  Button,
+  Icon,
+  StateDot,
+  type StateDotState,
+} from '@mini-harness/ui-primitives';
 
 const statusDot = {
   queued: 'ongoing',
@@ -59,6 +66,20 @@ type TaskProps = PropsLocale<'background'> & {
   report(error: unknown): void;
 };
 
+function TaskCopy({ value, label, t }: { value: string; label: string; t: TranslateNS<'background'> }) {
+  const { status, onCopy } = useClipboardCopy(value);
+  return (
+    <Button
+      icon={status === 'copied' ? 'check' : 'copy'}
+      label={status === 'copied' ? t('copied') : label}
+      title={status === 'error' ? t('copyUnavailable') : undefined}
+      size="sm"
+      disabled={status === 'pending' || status === 'copied'}
+      onClick={onCopy}
+    />
+  );
+}
+
 function Output({ task, sessionId, signal, readOutput, t, formatError }: TaskProps) {
   const [content, setContent] = useState<{ output: string; truncated: boolean; error: unknown }>({
     output: '',
@@ -109,12 +130,11 @@ function Output({ task, sessionId, signal, readOutput, t, formatError }: TaskPro
   const output = useRef<HTMLPreElement>(null);
   const following = useRef(true);
   const command = JSON.stringify(task.arguments, null, 2);
-  const fallback =
+  const text =
+    content.output ||
     task.result?.content.join('\n') ||
-    task.progress?.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
-  const text = content.output || fallback || (live(task) ? t('waitingOutput') : t('noOutput'));
-  const inputCopy = useClipboardCopy(command);
-  const outputCopy = useClipboardCopy(text);
+    task.progress?.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n') ||
+    (live(task) ? t('waitingOutput') : t('noOutput'));
   const warning = [
     content.truncated ? t('truncated') : '',
     content.error === undefined ? task.error : formatError(content.error),
@@ -128,25 +148,11 @@ function Output({ task, sessionId, signal, readOutput, t, formatError }: TaskPro
     <div className={css['task-detail']!}>
       <div className={css['task-input']!} hidden={!command}>
         <pre>{command}</pre>
-        <Button
-          icon={inputCopy.status === 'copied' ? 'check' : 'copy'}
-          label={inputCopy.status === 'copied' ? t('copied') : t('copyInput')}
-          title={inputCopy.status === 'error' ? t('copyUnavailable') : undefined}
-          size="sm"
-          disabled={inputCopy.status === 'pending' || inputCopy.status === 'copied'}
-          onClick={inputCopy.onCopy}
-        />
+        <TaskCopy value={command} label={t('copyInput')} t={t} />
       </div>
       <div className={css['task-output-heading']!}>
         <span>{t('output')}</span>
-        <Button
-          icon={outputCopy.status === 'copied' ? 'check' : 'copy'}
-          label={outputCopy.status === 'copied' ? t('copied') : t('copyOutput')}
-          title={outputCopy.status === 'error' ? t('copyUnavailable') : undefined}
-          size="sm"
-          disabled={outputCopy.status === 'pending' || outputCopy.status === 'copied'}
-          onClick={outputCopy.onCopy}
-        />
+        <TaskCopy value={text} label={t('copyOutput')} t={t} />
       </div>
       <p className={css['task-notice']!} role="status">
         {warning}
@@ -165,20 +171,8 @@ function Output({ task, sessionId, signal, readOutput, t, formatError }: TaskPro
     </div>
   );
 }
-function TaskRow({
-  task,
-  sessionId,
-  signal,
-  now,
-  expanded,
-  toggle,
-  readOutput,
-  cancelTask,
-  report,
-  t,
-  text,
-  formatError,
-}: TaskProps & { now: number; expanded: boolean; toggle(): void }) {
+function TaskRow(props: TaskProps & { now: number; expanded: boolean; toggle(): void }) {
+  const { task, sessionId, signal, now, expanded, toggle, cancelTask, report, t } = props;
   const argument =
     Object.values(task.arguments).find(
       (value): value is string => typeof value === 'string' && value !== '',
@@ -204,7 +198,7 @@ function TaskRow({
           <StateDot state={state} />
           <span className={css['task-label']!}>{title}</span>
           <span className={css['task-state']!}>{stateText}</span>
-          <time>{duration(task, now, t)}</time>
+          <time className={surfaceStyles.timestamp}>{duration(task, now, t)}</time>
           <Icon name="chevron" className={css['task-chevron']!} />
         </button>
         <Button
@@ -226,19 +220,7 @@ function TaskRow({
           }}
         />
       </div>
-      {expanded && (
-        <Output
-          task={task}
-          sessionId={sessionId}
-          signal={signal}
-          readOutput={readOutput}
-          cancelTask={cancelTask}
-          report={report}
-          t={t}
-          text={text}
-          formatError={formatError}
-        />
-      )}
+      {expanded && <Output {...props} />}
     </div>
   );
 }
@@ -337,8 +319,16 @@ export function setup(ctx: Context) {
           const timer = setInterval(() => setNow(Date.now()), 1000);
           return () => clearInterval(timer);
         }, [open]);
-        const pending = tasks.filter(live);
-        const settled = tasks.filter((task) => !live(task) && !dismissed.has(task.id));
+        const pending: Work[] = [],
+          settled: Work[] = [];
+        for (const task of tasks) {
+          if (live(task)) pending.push(task);
+          else if (!dismissed.has(task.id)) settled.push(task);
+        }
+        function showFinished(next: boolean | undefined) {
+          setFinishedOpen(next);
+          if (!next && settled.some(({ id }) => id === expanded)) setExpanded(undefined);
+        }
         const finished = finishedOpen ?? !pending.length;
         const total = pending.length + settled.length;
         const hidden = !active || (!total && !notice);
@@ -384,7 +374,7 @@ export function setup(ctx: Context) {
             <div
               ref={panel}
               id="backgroundTasks"
-              className={css['background-task-list']!}
+              className={css['background-task-list']! + ' ' + surfaceStyles.popover}
               popover="auto"
               role="region"
               aria-label={t('tasks')}
@@ -411,10 +401,7 @@ export function setup(ctx: Context) {
                     type="button"
                     className={css['task-group-toggle']!}
                     aria-expanded={finished}
-                    onClick={() => {
-                      setFinishedOpen(!finished);
-                      if (finished && settled.some(({ id }) => id === expanded)) setExpanded(undefined);
-                    }}
+                    onClick={() => showFinished(!finished)}
                   >
                     <Icon name="chevron" />
                     <span>{t('finishedCount', { count: settled.length })}</span>
@@ -425,8 +412,7 @@ export function setup(ctx: Context) {
                     title={t('hideFinished')}
                     onClick={() => {
                       setDismissed(new Set([...dismissed, ...settled.map(({ id }) => id)]));
-                      setFinishedOpen(undefined);
-                      if (settled.some(({ id }) => id === expanded)) setExpanded(undefined);
+                      showFinished(undefined);
                     }}
                   >
                     {t('clear')}

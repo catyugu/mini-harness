@@ -1,9 +1,10 @@
+import { useMemo } from 'react';
 import css from './style.module.css';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/config-editor/client';
 import { ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
-import { childLimits, ConfigSchema } from '../shared.ts';
+import { childLimits, ConfigSchema, modelChoiceKey } from '../shared.ts';
 
 export function registerConfiguration(ctx: Context) {
   const configuration = clientConfig(ctx, ConfigSchema);
@@ -38,7 +39,12 @@ export function registerConfiguration(ctx: Context) {
         const state = useStore((value) => value);
         const models = useModels((value) => value);
         const enabled = state.fields.allowModelSelection.text === 'true';
-        const selected: ModelChoice[] = JSON.parse(state.fields.allowedModels.text);
+        const text = state.fields.allowedModels.text;
+        const selected = useMemo(
+          () =>
+            new Map((JSON.parse(text) as ModelChoice[]).map((choice) => [modelChoiceKey(choice), choice])),
+          [text],
+        );
         const groups = new Map<string, (typeof models.models)[number][]>();
         if (enabled)
           for (const model of models.models) {
@@ -47,10 +53,6 @@ export function registerConfiguration(ctx: Context) {
             if (group) group.push(model);
             else groups.set(model.provider, [model]);
           }
-        const limits = [
-          ['maxDepth', childLimits.maxDepth],
-          ['maxParallel', childLimits.maxParallel],
-        ] as const;
         return (
           <SettingsForm
             state={state}
@@ -62,20 +64,12 @@ export function registerConfiguration(ctx: Context) {
             <section className={css['config-section']!}>
               <h3>{t('runLimits')}</h3>
               <div className={css.limits}>
-                {limits.map(([id, { minimum, maximum }]) => (
+                {(['maxDepth', 'maxParallel'] as const).map((id) => (
                   <ConfigField
                     key={id}
                     label={t(id)}
-                    name={id}
-                    type="number"
-                    min={minimum}
-                    max={maximum}
-                    value={state.fields[id].text}
-                    overridden={state.fields[id].overridden}
-                    invalid={state.fields[id].invalid}
+                    {...actions.number(id, childLimits[id])}
                     resetLabel={t('restore')}
-                    onReset={() => actions.resetField(id)}
-                    onChange={(value) => actions.edit(id, value)}
                   />
                 ))}
               </div>
@@ -99,23 +93,18 @@ export function registerConfiguration(ctx: Context) {
                     <div key={provider}>
                       <strong>{group[0]!.providerName ?? provider}</strong>
                       {group.map(({ id, name }) => {
-                        const matches = (choice: ModelChoice) =>
-                          choice.provider === provider && choice.id === id;
+                        const key = modelChoiceKey({ provider, id });
                         return (
                           <label key={id}>
                             <input
                               type="checkbox"
-                              checked={selected.some(matches)}
-                              onChange={(event) =>
-                                actions.edit(
-                                  'allowedModels',
-                                  JSON.stringify(
-                                    event.currentTarget.checked
-                                      ? [...selected, { provider, id }]
-                                      : selected.filter((choice) => !matches(choice)),
-                                  ),
-                                )
-                              }
+                              checked={selected.has(key)}
+                              onChange={(event) => {
+                                const next = new Map(selected);
+                                if (event.currentTarget.checked) next.set(key, { provider, id });
+                                else next.delete(key);
+                                actions.edit('allowedModels', JSON.stringify([...next.values()]));
+                              }}
                             />
                             <span>
                               {name}

@@ -3,7 +3,15 @@ import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState 
 import type { ComposerModel } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
 import type { ModelSelection, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
-import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
+import {
+  surfaceStyles,
+  Button,
+  Icon,
+  Input,
+  Menu,
+  MenuGroup,
+  MenuItemButton,
+} from '@mini-harness/ui-primitives';
 import { modelCandidates, supportedThinking } from '@mini-harness/model-selection/shared';
 import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
 
@@ -115,30 +123,33 @@ export function registerModelControls(ctx: Context) {
         const thinking = supportedThinking(levels, options.thinkingLevel, previous?.thinkingLevel);
         const pane = active === 'thinking' && !levels.length ? 'root' : active;
         const open = pane !== 'closed';
+        const searching = pane === 'models';
+        const catalog = useMemo(
+          () =>
+            searching
+              ? Array.from(configured, ([id, model]) => ({
+                  entry: [id, model] as [string, ModelSummary],
+                  fields: [model.name, model.id, provider(model.provider), model.provider].map((label) =>
+                    label.toLowerCase(),
+                  ),
+                }))
+              : [],
+          [searching, configured, provider],
+        );
         const { keys, groups } = useMemo(() => {
           const keys: string[] = [];
           const groups = new Map<string, [string, ModelSummary][]>();
-          if (pane === 'models') {
-            const terms = query.trim().toLowerCase().split(/\s+/);
-            for (const entry of configured) {
-              const [id, model] = entry;
-              if (
-                query &&
-                !terms.every((term) =>
-                  [model.name, model.id, provider(model.provider), model.provider].some((label) =>
-                    label.toLowerCase().includes(term),
-                  ),
-                )
-              )
-                continue;
-              keys.push(id);
-              const group = groups.get(model.provider);
-              if (group) group.push(entry);
-              else groups.set(model.provider, [entry]);
-            }
+          const terms = query.trim().toLowerCase().split(/\s+/);
+          for (const { entry, fields } of catalog) {
+            if (query && !terms.every((term) => fields.some((label) => label.includes(term)))) continue;
+            const [id, model] = entry;
+            keys.push(id);
+            const group = groups.get(model.provider);
+            if (group) group.push(entry);
+            else groups.set(model.provider, [entry]);
           }
           return { keys, groups };
-        }, [pane, query, configured, provider]);
+        }, [query, catalog]);
         const chosen = selected && key(selected);
         let highlighted = keys[0];
         if (cursor && keys.includes(cursor)) highlighted = cursor;
@@ -354,7 +365,11 @@ export function registerModelControls(ctx: Context) {
                   renderSlot('conversation.model.pane', controls, { entryKey: pane.key })}
               </div>
             </Menu>
-            {notice && <p role="status">{notice}</p>}
+            {notice && (
+              <p className={surfaceStyles.status} role="status">
+                {notice}
+              </p>
+            )}
           </div>
         );
       },

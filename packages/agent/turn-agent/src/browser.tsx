@@ -18,7 +18,6 @@ function registerConfiguration(ctx: Context) {
       },
       function AgentConfiguration({ useStore, actions, t, formatError }) {
         const state = useStore((value) => value);
-        const field = state.fields.maxTurns;
         return (
           <SettingsForm
             state={state}
@@ -29,16 +28,8 @@ function registerConfiguration(ctx: Context) {
           >
             <ConfigField
               label={t('maxTurns')}
-              name="maxTurns"
-              type="number"
-              min={turnLimit.minimum}
-              max={turnLimit.maximum}
-              value={field.text}
-              overridden={field.overridden}
-              invalid={field.invalid}
+              {...actions.number('maxTurns', turnLimit)}
               resetLabel={t('restore')}
-              onReset={() => actions.resetField('maxTurns')}
-              onChange={(value) => actions.edit('maxTurns', value)}
             />
           </SettingsForm>
         );

@@ -65,8 +65,7 @@ export interface SessionTreeOptions {
   active: string | undefined;
   receipts: ReadonlyMap<string, string>;
   expanded: ReadonlySet<string>;
-  selected: ReadonlySet<string>;
-  selecting: boolean;
+  selected: ReadonlySet<string> | undefined;
   query: string;
   matches: ReadonlyMap<string, SessionSearchResult>;
   toggle(id: string): void;
@@ -91,24 +90,28 @@ export function SessionTree({
   const [order, save] = useNavigationList(
     parent ? `parent:${parent}` : workspace ? `workspace:${workspace}` : 'unbound',
   );
-  const rows = useMemo(() => {
-    if (!order.length) return siblings;
-    const rank = new Map(order.map((id, i) => [id, i]));
-    return [...siblings].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
-  }, [siblings, order]);
-  const drag = useReorder(rows, !options.selecting && !options.query, save);
+  const rank = useMemo(() => {
+    if (!order.length) return;
+    const result = new Map<string, number>();
+    order.forEach((id, i) => result.set(id, i));
+    return result;
+  }, [order]);
+  const rows = useMemo(
+    () => (rank ? [...siblings].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1)) : siblings),
+    [siblings, rank],
+  );
+  const drag = useReorder(rows, !options.selected && !options.query, save);
   return (
     <ul className={css['session-branch']!}>
       {rows.map((item) => {
         const active = item.id === options.active;
         const open = options.expanded.has(item.id) || Boolean(options.query);
         const hit = options.matches.get(item.id);
-        const start = item.title.toLowerCase().indexOf(options.query);
         const titleMatch = hit?.field === 'title' && hit.snippet === item.title;
+        const start = !titleMatch && options.query ? item.title.toLowerCase().indexOf(options.query) : -1;
         let title: string | ReturnType<typeof highlight> = item.title;
         if (titleMatch) title = highlight(item.title, ...hit.match);
-        else if (options.query && start >= 0)
-          title = highlight(item.title, start, start + options.query.length);
+        else if (start >= 0) title = highlight(item.title, start, start + options.query.length);
         const result = terminalResult(item.run);
         const unread = result !== undefined && options.receipts.get(item.id) !== result;
         let status: { state: StateDotState; label: string } | undefined;
@@ -141,7 +144,7 @@ export function SessionTree({
                   onClick={() => options.toggle(item.id)}
                 />
               )}
-              {options.selecting ? (
+              {options.selected ? (
                 <>
                   <input
                     type="checkbox"

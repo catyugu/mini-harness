@@ -38,6 +38,6 @@ export function Choices({ choose }: { choose(id: string): void }) {
 
 ## Rendering content
 
-`MarkdownText` renders tokens as React elements and keeps committed streaming blocks stable. Raw HTML stays literal. Executable and data links are rejected, remote images omitted, and math uses KaTeX with trust disabled. The feature supplies workspace-link behavior and owned image data. `CodeBlock` and `DiffBlock` preserve whitespace; copying code excludes visual gutters.
+`MarkdownText` renders tokens as React elements and keeps committed streaming blocks stable. Raw HTML stays literal. Executable and data links are rejected, remote images omitted, and math uses KaTeX with trust disabled. The feature supplies workspace-link behavior and owned image data. `CodeBlock` and `DiffBlock` preserve whitespace; copying code excludes visual gutters. Use `useMarkdownLabels(t)` for localized Markdown controls. A `CodeBlock` can limit displayed lines with `limit: { lines, notice }`; its copy action still uses the original text. Combine a feature’s own class with the relevant `surfaceStyles` class for popover surfaces, status text or timestamps.
 
 Use [Theme](../../ui-theme/README.md) tokens. Keep feature geometry local and check keyboard access, long translated labels, reduced motion and narrow screens.

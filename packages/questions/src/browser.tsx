@@ -31,7 +31,6 @@ function registerSettings(ctx: Context) {
       },
       function QuestionConfiguration({ useStore, actions, t, formatError }) {
         const state = useStore((value) => value);
-        const field = state.fields.waitSeconds;
         return (
           <SettingsForm
             state={state}
@@ -42,16 +41,8 @@ function registerSettings(ctx: Context) {
           >
             <ConfigField
               label={t('waitSeconds')}
-              name="waitSeconds"
-              type="number"
-              min={waitSeconds.minimum}
-              max={waitSeconds.maximum}
-              value={field.text}
-              overridden={field.overridden}
-              invalid={field.invalid}
+              {...actions.number('waitSeconds', waitSeconds)}
               resetLabel={t('restore')}
-              onReset={() => actions.resetField('waitSeconds')}
-              onChange={(value) => actions.edit('waitSeconds', value)}
             />
           </SettingsForm>
         );

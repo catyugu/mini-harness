@@ -1,3 +1,10 @@
+import surfaces from './browser/surface.module.css';
+
+export const surfaceStyles = {
+  popover: surfaces.popover!,
+  status: surfaces.status!,
+  timestamp: surfaces.timestamp!,
+} as const;
 export { Button } from './browser/button-view.tsx';
 export { Icon, type IconSource } from './browser/icon-view.tsx';
 export { SettingsForm } from './browser/settings-form.tsx';
@@ -13,7 +20,12 @@ export { useListbox, Menu, MenuSurface, MenuItemButton, MenuGroup } from './brow
 export { StateDot, type StateDotState } from './browser/state-dot.tsx';
 export { PathLabel } from './browser/path-label.tsx';
 export { useClipboardCopy } from './browser/use-clipboard-copy.ts';
-export { MarkdownText, type MarkdownLabels, type MarkdownLinkPath } from './browser/markdown-text.tsx';
+export {
+  MarkdownText,
+  useMarkdownLabels,
+  type MarkdownLabels,
+  type MarkdownLinkPath,
+} from './browser/markdown-text.tsx';
 export { Input } from './browser/input.tsx';
 export { Checkbox } from './browser/checkbox.tsx';
 export { TextShimmer } from './browser/text-shimmer.tsx';

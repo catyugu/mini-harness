@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { DisclosureRow, CodeBlock, ImagePreview } from '@mini-harness/ui-primitives';
+import { surfaceStyles, DisclosureRow, CodeBlock, ImagePreview } from '@mini-harness/ui-primitives';
 import type { PropsLocale, SlotComponentPropsOf } from '@mini-harness/ui-slots';
 import { imageMimeType } from '@mini-harness/image-format';
 import css from './browser/style.module.css';
@@ -90,7 +90,7 @@ export function ToolCard({
         <>
           {headerAccessory}
           {elapsed !== undefined && Number.isFinite(elapsed) && (
-            <span className={css['tool-duration']!}>
+            <span className={surfaceStyles.timestamp}>
               {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
             </span>
           )}
