@@ -21,11 +21,19 @@ export function presentTool(
 ) {
   const target = scopeTarget(ctx, scope);
   const listeners = ctx.events.listeners('conversation/tool-display', target);
-  const first = listeners.reduceRight(
-    (byScope, listener) => byScope.set(scopeOf(listener.context), listener),
-    new Map<ScopeKey | undefined, (typeof listeners)[number]>(),
-  );
-  const selected = first.get(scopeChainOf(scope).find((key) => first.has(key)));
+  const first = new Map<ScopeKey | undefined, (typeof listeners)[number]>();
+  for (const listener of listeners) {
+    const key = scopeOf(listener.context);
+    if (!first.has(key)) first.set(key, listener);
+  }
+  let selected = first.get(undefined);
+  for (const key of scopeChainOf(scope)) {
+    const local = first.get(key);
+    if (local) {
+      selected = local;
+      break;
+    }
+  }
   if (!selected) return;
   try {
     const display = selected.callback.call(target, source, structuredClone(activity));
