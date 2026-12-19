@@ -59,7 +59,7 @@ export interface Sessions {
   workingDirectory(id: string): string;
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];
-  descendants(ids: string[]): string[];
+  descendants(ids: string[]): readonly Readonly<SessionRecord>[];
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
   /** No-ops only read. An actual selection checks under its writer and retains it only after appending. */

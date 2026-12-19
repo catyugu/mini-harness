@@ -654,7 +654,7 @@ export class SessionRegistry implements Sessions {
   }
 
   descendants(ids: string[]) {
-    return this.ownedTree(ids).map(({ record }) => record.id);
+    return this.ownedTree(ids).map(({ record }) => record);
   }
 
   export(ids: string[]) {

@@ -112,7 +112,7 @@ function setup(ctx: Context) {
       change({ id, action }) {
         sessions.assertAvailable(id);
         if (action === resolveMode(read(id).mode)) return status(id);
-        if (action === 'off') for (const child of sessions.descendants([id])) cancel(child);
+        if (action === 'off') for (const { id: child } of sessions.descendants([id])) cancel(child);
         else cancel(id);
         save(id, { ...initial, mode: action });
         return status(id);
@@ -327,7 +327,7 @@ function setup(ctx: Context) {
   ctx.on('runs/ended', (run) => {
     const id = run.sessionId;
     if (run.cancellationReason === 'stop') {
-      for (const child of sessions.descendants([id])) cancel(child);
+      for (const { id: child } of sessions.descendants([id])) cancel(child);
     }
     queued.delete(id);
     const parent = sessions.get(id)?.ownerId;

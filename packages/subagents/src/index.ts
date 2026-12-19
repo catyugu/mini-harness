@@ -184,25 +184,17 @@ function apply(ctx: Context) {
         isConcurrencySafe: () => true,
         async execute() {
           sessions.assertAvailable(id);
-          const agents = sessions.descendants([rootId(id)]).flatMap((sessionId) => {
-            if (sessionId === id) return [];
-            const agent = sessions.get(sessionId);
-            if (!agent) return [];
+          const agents = [];
+          for (const { id: sessionId, title, ownerId } of sessions.descendants([rootId(id)])) {
+            if (sessionId === id) continue;
             const run = execution.info(sessionId);
-            return [
-              {
-                sessionId,
-                title: agent.title,
-                ownerId: agent.ownerId,
-                run: run && {
-                  id: run.id,
-                  state: run.state,
-                  createdAt: run.createdAt,
-                  finishedAt: run.finishedAt,
-                },
-              },
-            ];
-          });
+            let status;
+            if (run) {
+              const { id, state, createdAt, finishedAt } = run;
+              status = { id, state, createdAt, finishedAt };
+            }
+            agents.push({ sessionId, title, ownerId, run: status });
+          }
           return response(agents);
         },
       }),

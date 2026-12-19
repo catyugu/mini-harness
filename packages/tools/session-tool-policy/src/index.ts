@@ -34,7 +34,7 @@ const plugin: Plugin.Object = {
       sessions.assertAvailable(id);
       if (get(id) === permission) return;
       sessions.log(id).append(permissionRecord(permission));
-      for (const affected of sessions.descendants([id]))
+      for (const { id: affected } of sessions.descendants([id]))
         void ctx
           .parallel(
             'conversation/permission-changed',
