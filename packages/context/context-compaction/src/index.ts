@@ -1,5 +1,5 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
-import { modelContext } from '@mini-harness/model-context';
+import { modelContext, replaceContext } from '@mini-harness/model-context';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
 import { originalToolExecution } from '@mini-harness/tool-journal';
 import type { ConversationPort } from '@mini-harness/conversation';
@@ -16,6 +16,7 @@ import { Type } from 'typebox';
 import type { ContextSettings, ContextState } from '@mini-harness/context-management/shared';
 import { Config, validateSettings } from './config.ts';
 import { configuration, ContextManagement, withCompaction } from './management.ts';
+import { prune, textPage } from './prune.ts';
 import { statistics } from './statistics.ts';
 
 function setup(ctx: Context) {
@@ -59,8 +60,8 @@ function setup(ctx: Context) {
       const records = execution.records(id);
       return withCompaction(records, async (recordId) => {
         const log = sessions.log(id);
-        const { entries } = modelContext(log);
-        if (!entries.length) return;
+        const projection = modelContext(log);
+        if (!projection.entries.length) return;
         const settingsForRequest = latestRequestSettings(log);
         if (!settingsForRequest)
           throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
@@ -80,14 +81,12 @@ function setup(ctx: Context) {
             capabilities,
             entries.map(({ message }) => message),
           );
-        const request = await manager.prune(
+        const replacements = prune(projection);
+        if (replacements.length) replaceContext(log, { replacements }, projection.leafId);
+        const request = await manager.measureContext(
           log,
-          {
-            ...settingsForRequest,
-            model,
-            messages: await projectMessages(entries),
-            signal,
-          },
+          { ...settingsForRequest, model, signal },
+          replacements.length ? modelContext(log).entries : projection.entries,
           projectMessages,
         );
         return manager.compact(
@@ -188,17 +187,7 @@ function setup(ctx: Context) {
               return [];
             })
             .join('\n');
-          const end = Math.min(offset + limit, text.length);
-          return {
-            state: 'finished',
-            content: [
-              {
-                type: 'text',
-                text:
-                  text.slice(offset, end) + (end < text.length ? '\n[Continue with offset ' + end + ']' : ''),
-              },
-            ],
-          };
+          return { state: 'finished', content: [{ type: 'text', text: textPage(text, offset, limit) }] };
         },
       }),
   });
