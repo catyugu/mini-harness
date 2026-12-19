@@ -1,5 +1,18 @@
 import type { Readable, Writable } from 'node:stream';
 
+/** Resolves true when the work has not settled within the bound. */
+export async function timedOut(work: Promise<unknown>, ms: number) {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), ms);
+  });
+  try {
+    return await Promise.race([work.then(() => false), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface ProcessLaunch {
   file: string;
   args?: readonly string[];

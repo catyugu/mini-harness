@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Import types from `@catyugu/mini-harness/process`. The [native provider](../native-process/README.md) supplies the port; inject `harnessProcess` for native processes and terminals. Supply an executable, arguments and working directory. An explicit `env` replaces the inherited environment. [Terminal](../../terminal/terminal/README.md) owns interpreter selection, output limits and conversation IDs.
+Import process contracts and the bounded wait helper `timedOut(work, ms)` from `@catyugu/mini-harness/process`. The [native provider](../native-process/README.md) supplies the port; inject `harnessProcess` for native processes and terminals. Supply an executable, arguments and working directory. An explicit `env` replaces the inherited environment. [Terminal](../../terminal/terminal/README.md) owns interpreter selection, output limits and conversation IDs.
 
 ## Exit is not release
 
