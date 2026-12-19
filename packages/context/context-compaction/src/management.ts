@@ -86,7 +86,7 @@ export class ContextManagement {
 
   private async measureContext(
     log: SessionLogPort,
-    request: LlmRequest,
+    request: Omit<LlmRequest, 'messages'>,
     entries: readonly ProjectedMessage[],
     projectMessages: ProjectMessages,
   ) {
@@ -94,19 +94,15 @@ export class ContextManagement {
     return this.measure(log, { ...settings, messages: await projectMessages(entries, request.signal) });
   }
 
-  private async replace(
+  async project(
     log: SessionLogPort,
-    request: LlmRequest,
+    request: LlmRequest | Omit<LlmRequest, 'messages'>,
     projectMessages: ProjectMessages,
     replacements: ContextReplacement[],
   ) {
-    if (!replacements.length) return this.measure(log, request);
-    replaceContext(log, { replacements }, log.leafId);
+    if (replacements.length) replaceContext(log, { replacements }, log.leafId);
+    else if ('messages' in request) return this.measure(log, request);
     return this.measureContext(log, request, modelContext(log).entries, projectMessages);
-  }
-
-  prune(log: SessionLogPort, request: LlmRequest, projectMessages: ProjectMessages) {
-    return this.replace(log, request, projectMessages, prune(modelContext(log)));
   }
 
   async compact(
@@ -224,7 +220,7 @@ export class ContextManagement {
   ) {
     const replacements = prune(modelContext(log));
     let changed = replacements.length > 0;
-    let current = await this.replace(log, request, projectMessages, replacements);
+    let current = await this.project(log, request, projectMessages, replacements);
     const pressure = () =>
       totalTokens(current.inputMeasurement) >= current.inputMeasurement.budget * settings.triggerRatio;
     if (pressure() || reason !== 'normal') {
@@ -232,7 +228,7 @@ export class ContextManagement {
       const images = offloadImages(projection, pendingInputStart(log, projection));
       if (images.length) {
         changed = true;
-        current = await this.replace(log, current, projectMessages, images);
+        current = await this.project(log, current, projectMessages, images);
       }
       if (reason === 'image-limit' && !images.length)
         throw new DomainError(

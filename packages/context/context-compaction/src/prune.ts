@@ -3,6 +3,16 @@ import type { ContextReplacement, SessionContext } from '@mini-harness/model-con
 
 const toolLimit = 8000;
 
+/** Offsets count UTF-16 units of original text, never the continuation marker. */
+export function textPage(text: string, offset: number, limit: number) {
+  const next = (end: number) => '\n[Continue with offset ' + end + ']';
+  let end = Math.min(text.length, offset + Math.min(limit, toolLimit));
+  if (end === text.length) return text.slice(offset);
+  end = Math.min(end, offset + toolLimit - next(end).length);
+  if (text.codePointAt(end - 1)! > 0xffff) end--;
+  return text.slice(offset, end) + next(end);
+}
+
 function reference(id: string, label: string) {
   return '[' + label + '. Use read_context with entry "' + id + '" to retrieve the original.]';
 }
