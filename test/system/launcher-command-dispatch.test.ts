@@ -310,7 +310,7 @@ export function apply(ctx) {
     );
     const prefix = ['independent', '--patch', overlay];
     const help = (await command(...prefix, '--help')).stdout;
-    for (const option of ['--message', '--quiet', '--dynamic']) assert.ok(help.includes(option));
+    for (const option of ['--quiet', '--dynamic']) assert.ok(help.includes(option));
     assert.equal(help.match(/--message/g)?.length, 1);
     assert.equal(readFileSync(imported, 'utf8'), 'entry');
     assert.equal(existsSync(applied), false);
