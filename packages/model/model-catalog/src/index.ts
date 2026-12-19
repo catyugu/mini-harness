@@ -94,6 +94,8 @@ export default {
       };
     }
     function* models(ordered: Contribution[], provider?: string, lists?: Listings) {
+      // Resolve each identity once. A present key with no value has nothing left to publish,
+      // whether the match was ambiguous or its winning source already yielded it.
       const matches = new Map<string, ReturnType<typeof match>>();
       for (const entry of ordered) {
         if (!('source' in entry)) continue;
