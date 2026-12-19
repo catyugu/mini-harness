@@ -174,6 +174,7 @@ test('editing and forking preserve unbound attachments and preview ownership', a
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await expect(assistant).toHaveCount(0);
     await prompt.fill('Independent fork draft');
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await expect(prompt).toHaveText('Independent fork draft');
   } finally {
     forkReceipt.resolve();

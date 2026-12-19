@@ -2,12 +2,13 @@ import type { Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/operation-error';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/immutable-json';
-import type {
-  SessionPersistence,
-  SessionSnapshot,
-  SessionReader,
-  SessionWriter,
-  SessionSnapshotInput,
+import {
+  validateSession,
+  type SessionPersistence,
+  type SessionSnapshot,
+  type SessionReader,
+  type SessionWriter,
+  type SessionSnapshotInput,
 } from '@mini-harness/session-store';
 import type { SessionRecord } from '@mini-harness/session-data';
 import type { SessionEntry } from '@mini-harness/session-log';
@@ -32,7 +33,7 @@ export class MemorySessionPersistence implements SessionPersistence {
     return this.sessions.get(id)?.snapshot;
   }
   list() {
-    return [...this.sessions.values()].map(({ snapshot }) => snapshot);
+    return new Map(Array.from(this.sessions, ([id, { snapshot }]) => [id, snapshot]));
   }
 
   private require({ record, generation }: SessionSnapshot) {
@@ -42,6 +43,7 @@ export class MemorySessionPersistence implements SessionPersistence {
   }
 
   async create({ record, entries, owner, source }: SessionSnapshotInput) {
+    validateSession(record);
     if (this.pending.has(record.id)) conflict();
     if (this.stat(record.id)) return;
     if (
@@ -63,7 +65,9 @@ export class MemorySessionPersistence implements SessionPersistence {
     const stored = this.require(session);
     const { record, generation } = stored.snapshot;
     if (title.titleSource === 'manual' || record.titleSource !== 'manual') {
-      stored.snapshot = { record: { ...record, ...title }, generation };
+      const next = { ...record, ...title };
+      validateSession(next);
+      stored.snapshot = { record: next, generation };
       freezeJson(stored.snapshot);
     }
     return stored.snapshot;
@@ -124,7 +128,7 @@ export class MemorySessionPersistence implements SessionPersistence {
     const ids = new Set(sessions.map((session) => this.require(session).snapshot.record.id));
     for (const {
       record: { id, ownerId },
-    } of this.list()) {
+    } of this.list().values()) {
       if (ids.has(id) ? this.held.has(id) : ownerId && ids.has(ownerId)) conflict();
     }
     for (const id of ids) {

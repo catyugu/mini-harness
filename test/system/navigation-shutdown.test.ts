@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { waitFor } from '@mini-harness/abort-wait';
 import { fixture } from '../support/api-fixture.ts';
 import { setWebRequirements } from '../support/profile.ts';
 
@@ -21,25 +22,16 @@ test('HTTP shutdown cancels active requests and closes projection streams', { ti
   const first = await reader.read();
   assert.equal(first.done, false, 'the initial snapshot arrives on an open stream');
 
-  let alarm: NodeJS.Timeout;
-  const bounded = <T>(promise: Promise<T>): Promise<T> =>
-    Promise.race([
-      promise,
-      new Promise<T>((_resolve, reject) => {
-        alarm = setTimeout(() => reject(new Error('Projection stream held the server open')), 10000);
-        alarm.unref();
-      }),
-    ]).finally(() => clearTimeout(alarm));
-
   try {
     const pending = fetch(base + '/api/fixture-pending', { headers });
-    await bounded(entered.promise);
+    await entered.promise;
+    const deadline = AbortSignal.timeout(10000);
     const stopping = app.close();
-    const cancelled = await bounded(pending);
+    const cancelled = await waitFor(pending, deadline);
     assert.equal(cancelled.status, 503);
     assert.equal((await cancelled.json()).code, 'unavailable');
-    await bounded(stopping);
-    const tail = await bounded(reader.read());
+    await waitFor(stopping, deadline);
+    const tail = await waitFor(reader.read(), deadline);
     assert.equal(tail.done, true, 'the server gracefully terminates the projection stream');
   } finally {
     await reader.cancel().catch(() => {});

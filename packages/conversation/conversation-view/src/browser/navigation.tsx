@@ -1,6 +1,6 @@
 import { useDialogTask, keepComposing } from './dialog-task.ts';
 import css from './style.module.css';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/session-data';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
@@ -9,7 +9,7 @@ import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
 import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
-import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
+import { groupSessions, sessionHierarchy, workspaceTree } from './navigation-tree.ts';
 import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
 
 const collapseKey = 'mini-harness-collapsed-workspaces';
@@ -165,12 +165,9 @@ export function sessionNavigation(ctx: Context) {
   } = ctx;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const t = ctx.locale.bind('conversation');
-  function selectWorkspace(id: string, draft = false) {
-    state.selectWorkspace(id);
-    if (draft) state.clearConversation();
+  function openNavigation() {
     pages.open();
     layout.closeDrawer();
-    if (draft) ctx.emit('composer/focus');
   }
 
   const signal = ctx.fiber.signal;
@@ -187,8 +184,17 @@ export function sessionNavigation(ctx: Context) {
             workspaces: workspaceStore,
             selection: state,
           },
+          findSession: (id: string | undefined) => sessionStore.find(id),
           searchSessions: (text: string, signal: AbortSignal) => sessionStore.search(text, signal),
-          selectWorkspace,
+          selectWorkspace(id: string) {
+            state.selectWorkspace(id);
+            openNavigation();
+          },
+          newConversation(id: string) {
+            state.newConversation(id);
+            openNavigation();
+            ctx.emit('composer/focus');
+          },
           report,
           browseWorkspace: (path: string, signal: AbortSignal) => workspaceStore.browse(path, signal),
           createWorkspace: (path: string) => workspaceStore.create(path),
@@ -208,8 +214,7 @@ export function sessionNavigation(ctx: Context) {
           },
           activate(id: string) {
             state.selectConversation(id);
-            pages.open();
-            layout.closeDrawer();
+            openNavigation();
           },
           async remove(item: SessionSummary) {
             if (
@@ -241,8 +246,10 @@ export function sessionNavigation(ctx: Context) {
         useReceipts,
         useWorkspaces,
         useSelection,
+        findSession,
         searchSessions,
         selectWorkspace,
+        newConversation,
         report,
         saveWorkspace,
         saveSession,
@@ -263,7 +270,8 @@ export function sessionNavigation(ctx: Context) {
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
         const [matches, setMatches] = useState<ReadonlyMap<string, SessionSearchResult>>(new Map());
-        const { children, grouped, labels, parents } = workspaceTree(workspaces, sessions);
+        const { children, labels, parents } = useMemo(() => workspaceTree(workspaces), [workspaces]);
+        const grouped = useMemo(() => groupSessions(workspaces, sessions), [workspaces, sessions]);
         const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
         const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
           () => new Set(JSON.parse(localStorage.getItem(collapseKey) ?? '[]')),
@@ -309,16 +317,12 @@ export function sessionNavigation(ctx: Context) {
         }
         useEffect(() => localStorage.setItem(collapseKey, JSON.stringify([...collapsed])), [collapsed]);
         useLayoutEffect(() => {
-          const item = sessions.find((item) => item.id === selectedLocation.sessionId);
+          const item = findSession(visit);
           if (!item) return;
           if (visit !== initialVisit.current && item.workspaceId) revealWorkspace(item.workspaceId);
           setExpanded((prior) => {
             const next = new Set(prior);
-            for (
-              let parent = item.ownerId;
-              parent;
-              parent = sessions.find((item) => item.id === parent)?.ownerId ?? null
-            )
+            for (let parent = item.ownerId; parent; parent = findSession(parent)?.ownerId ?? null)
               next.add(parent);
             return next.size === prior.size ? prior : next;
           });
@@ -334,6 +338,7 @@ export function sessionNavigation(ctx: Context) {
               !term || record.name.toLowerCase().includes(term) || record.path.toLowerCase().includes(term);
             const conversations = sessionHierarchy(
               grouped.get(record.id) ?? [],
+              findSession,
               nameMatch ? '' : term,
               matches,
             );
@@ -344,17 +349,12 @@ export function sessionNavigation(ctx: Context) {
           });
         }
         const tree = branches();
-        const unbound = sessionHierarchy(grouped.get(null) ?? [], term, matches);
+        const unbound = sessionHierarchy(grouped.get(null) ?? [], findSession, term, matches);
         visible.push(...unbound.visible);
-        const directWorkspaces = new Set(workspaces.map(({ id }) => id));
-        const selected = new Set(
-          sessions
-            .filter(
-              ({ id, workspaceId }) =>
-                selection?.has(id) && (workspaceId === null || directWorkspaces.has(workspaceId)),
-            )
-            .map(({ id }) => id),
-        );
+        const selected = new Set<string>();
+        if (selection?.size)
+          for (const { id, workspaceId } of sessions)
+            if (selection.has(id) && grouped.has(workspaceId)) selected.add(id);
 
         function toggleSearch() {
           if (searching) {
@@ -501,7 +501,7 @@ export function sessionNavigation(ctx: Context) {
                     create={() => {
                       if (signal.aborted) return;
                       revealWorkspace(id);
-                      selectWorkspace(id, true);
+                      newConversation(id);
                     }}
                   />
                 </div>

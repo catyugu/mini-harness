@@ -1,11 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from './button-view.tsx';
 import css from './settings-form.module.css';
 
 export function SettingsForm({
   state,
   onSave,
-  onDiscard,
   onRestore,
   labels,
   formatError,
@@ -22,16 +21,12 @@ export function SettingsForm({
     error: unknown;
   };
   onSave(): void;
-  onDiscard(): void;
   onRestore?(): void;
   labels: { save: string; saved: string; restore: string };
   formatError(error: unknown): string;
   className?: string;
   children: ReactNode;
 }) {
-  const discard = useRef(onDiscard);
-  discard.current = onDiscard;
-  useEffect(() => () => discard.current(), []);
   return (
     <form
       className={[css.form, className].filter(Boolean).join(' ')}

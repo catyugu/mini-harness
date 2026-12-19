@@ -5,65 +5,65 @@ function workspacePath(path: string) {
   return /^(?:[a-z]:|\\\\)/i.test(path) ? path.replaceAll('\\', '/').toLowerCase() : path;
 }
 
-function hierarchy(workspaces: readonly WorkspaceRecord[]) {
-  const paths = new Map(workspaces.map((record) => [record.id, workspacePath(record.path)]));
-  const parents = new Map<string, string>();
-  for (const record of workspaces) {
-    const path = paths.get(record.id);
-    if (path === undefined) throw new Error('Workspace normalization lost an entry');
-    let parent: WorkspaceRecord | undefined;
-    let longestPrefix = -1;
-    for (const candidate of workspaces) {
-      const root = paths.get(candidate.id);
-      if (root === undefined || candidate.id === record.id) continue;
-      if (path.startsWith(root.endsWith('/') ? root : root + '/') && root.length > longestPrefix) {
-        parent = candidate;
-        longestPrefix = root.length;
-      }
-    }
-    if (parent) parents.set(record.id, parent.id);
+export function workspaceTree(workspaces: readonly WorkspaceRecord[]) {
+  const byPath = new Map<string, string>();
+  for (const { id, path } of workspaces) {
+    const normalized = workspacePath(path);
+    if (!byPath.has(normalized)) byPath.set(normalized, id);
   }
-  return parents;
-}
-export function workspaceTree(
-  workspaces: readonly WorkspaceRecord[],
-  sessions: readonly SessionSummary[] = [],
-) {
-  const parents = hierarchy(workspaces);
+  const parents = new Map<string, string>();
+  const labels = new Map<string, number>();
   const children = new Map<string | undefined, WorkspaceRecord[]>();
   for (const record of workspaces) {
-    const parent = parents.get(record.id);
+    const path = workspacePath(record.path);
+    let parent: string | undefined;
+    for (let end = path.length; (end = path.lastIndexOf('/', end - 1)) >= 0; ) {
+      const directory = byPath.get(path.slice(0, end + 1));
+      const ancestor = directory !== record.id && directory ? directory : byPath.get(path.slice(0, end));
+      if (ancestor && ancestor !== record.id) {
+        parents.set(record.id, (parent = ancestor));
+        break;
+      }
+      if (!end) break;
+    }
     const group = children.get(parent) ?? [];
     group.push(record);
     children.set(parent, group);
+    labels.set(record.name, (labels.get(record.name) ?? 0) + 1);
   }
+  return { parents, children, labels };
+}
+
+export function groupSessions(workspaces: readonly WorkspaceRecord[], sessions: readonly SessionSummary[]) {
   const grouped = new Map<string | null, SessionSummary[]>();
-  for (const session of sessions) {
-    const group = grouped.get(session.workspaceId) ?? [];
-    group.push(session);
-    grouped.set(session.workspaceId, group);
-  }
-  const labels = new Map<string, number>();
-  for (const { name } of workspaces) labels.set(name, (labels.get(name) ?? 0) + 1);
-  return { parents, children, grouped, labels };
+  grouped.set(null, []);
+  for (const { id } of workspaces) grouped.set(id, []);
+  for (const session of sessions) grouped.get(session.workspaceId)?.push(session);
+  return grouped;
 }
 
 export function sessionHierarchy(
   sessions: readonly SessionSummary[],
+  find: (id: string) => SessionSummary | undefined,
   query: string,
   matches?: { has(id: string): boolean },
 ) {
-  const byId = new Map(sessions.map((item) => [item.id, item]));
-  const included = new Set<string>();
-  for (const item of sessions)
-    if (!query || item.title.toLowerCase().includes(query) || matches?.has(item.id)) {
-      for (let id: string | null = item.id; id && !included.has(id); id = byId.get(id)?.ownerId ?? null)
-        included.add(id);
-    }
-  const visible = sessions.filter((item) => included.has(item.id));
+  const owner = (item: SessionSummary) => {
+    const parent = item.ownerId ? find(item.ownerId) : undefined;
+    return parent?.workspaceId === item.workspaceId ? parent : undefined;
+  };
+  let visible = sessions;
+  if (query) {
+    const included = new Set<string>();
+    for (const item of sessions)
+      if (item.title.toLowerCase().includes(query) || matches?.has(item.id))
+        for (let row: SessionSummary | undefined = item; row && !included.has(row.id); row = owner(row))
+          included.add(row.id);
+    visible = sessions.filter(({ id }) => included.has(id));
+  }
   const children = new Map<string | null, SessionSummary[]>();
   for (const item of visible) {
-    const parent = item.ownerId && byId.has(item.ownerId) ? item.ownerId : null;
+    const parent = owner(item)?.id ?? null;
     const group = children.get(parent) ?? [];
     group.push(item);
     children.set(parent, group);

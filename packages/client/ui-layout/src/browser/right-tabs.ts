@@ -125,10 +125,8 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     const descriptions = panel.tabs.flatMap((tab): TabDescriptor[] =>
       tab.descriptor === undefined ? [] : [{ type: tab.type, key: tab.key, data: tab.descriptor }],
     );
-    const active = panel.active
-      ? (descriptions.find((tab) => tab.type === panel.active?.type && tab.key === panel.active.key) ??
-        descriptions.at(-1))
-      : undefined;
+    const selected = panel.active;
+    const active = selected && selected.descriptor === undefined ? descriptions.at(-1) : selected;
     localStorage.setItem(
       prefix + ownerId,
       JSON.stringify({
@@ -141,8 +139,8 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
 
   const current = () => (scope === undefined ? undefined : states.get(scope));
   const panelOpen = () => current()?.open ?? emptyOpen;
-  function visible(panel: PanelTabs) {
-    return panel.tabs.filter((tab) => types.has(tab.type) && tab.resource !== undefined);
+  function visible(tab: Tab) {
+    return types.has(tab.type) && tab.resource !== undefined;
   }
 
   /** Only an explicit restoration transition can reject a persisted descriptor. */
@@ -166,7 +164,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   function publish(focus = false) {
     if (signal.aborted) return;
     const panel = current();
-    const tabs = panel ? visible(panel) : [];
+    const tabs = panel?.tabs.filter(visible) ?? [];
     const selected = panel?.active;
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
     if (active && panelOpen()) active.resource!.lifetime ??= new AbortController();
@@ -196,7 +194,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   function select(id?: string) {
     if (!scope) return;
     const panel = state(scope);
-    const tab = id === undefined ? undefined : visible(panel).find((item) => item.id === id);
+    const tab = id === undefined ? undefined : panel.tabs.find((item) => item.id === id && visible(item));
     if (id !== undefined && !tab) return;
     if (panel.active !== tab) {
       panel.active = tab;

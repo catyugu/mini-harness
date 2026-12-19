@@ -25,36 +25,32 @@ const unavailable = (error: unknown) =>
 const sameFile = (before: Stats, after: Stats) => before.dev === after.dev && before.ino === after.ino;
 
 async function readSkill(file: string) {
+  const actual = await realpath(file);
+  const before = await stat(actual);
+  if (!before.isFile() || before.nlink !== 1 || before.size > maximumSize) return;
+  const handle = await open(
+    actual,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+  );
   try {
-    const actual = await realpath(file);
-    const before = await stat(actual);
-    if (!before.isFile() || before.nlink !== 1 || before.size > maximumSize) return;
-    const handle = await open(
-      actual,
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
-    );
-    try {
-      const opened = await handle.stat();
-      if (!opened.isFile() || opened.nlink !== 1 || !sameFile(before, opened) || opened.size > maximumSize)
-        return;
-      // Read at most one byte beyond the limit, even if the file grows after stat.
-      const buffer = Buffer.alloc(maximumSize + 1);
-      let bytes = 0;
-      while (bytes < buffer.length) {
-        const result = await handle.read(buffer, bytes, buffer.length - bytes, bytes);
-        if (!result.bytesRead) break;
-        bytes += result.bytesRead;
-      }
-      if (bytes > maximumSize || (await realpath(file)) !== actual) return;
-      const after = await stat(actual);
-      if (!after.isFile() || after.nlink !== 1 || !sameFile(opened, after) || after.size !== bytes) return;
-      const parsed = parseSkill(buffer.subarray(0, bytes).toString('utf8'), basename(dirname(file)));
-      return parsed && { ...parsed, file: actual };
-    } finally {
-      await handle.close();
+    const opened = await handle.stat();
+    if (!opened.isFile() || opened.nlink !== 1 || !sameFile(before, opened) || opened.size > maximumSize)
+      return;
+    // Read at most one byte beyond the limit, even if the file grows after stat.
+    const buffer = Buffer.alloc(maximumSize + 1);
+    let bytes = 0;
+    while (bytes < buffer.length) {
+      const result = await handle.read(buffer, bytes, buffer.length - bytes, bytes);
+      if (!result.bytesRead) break;
+      bytes += result.bytesRead;
     }
-  } catch (error) {
-    if (!unavailable(error)) throw error;
+    if (bytes > maximumSize || (await realpath(file)) !== actual) return;
+    const after = await stat(actual);
+    if (!after.isFile() || after.nlink !== 1 || !sameFile(opened, after) || after.size !== bytes) return;
+    const parsed = parseSkill(buffer.subarray(0, bytes).toString('utf8'), basename(dirname(file)));
+    return parsed && { ...parsed, file: actual };
+  } finally {
+    await handle.close();
   }
 }
 const xml = (text: string) =>
@@ -71,7 +67,7 @@ export class SkillLoader implements Skills {
     private readonly diagnose: (path: string, error: unknown) => void,
   ) {}
 
-  async discover(cwd: string): Promise<Skill[]> {
+  private async discover(cwd: string) {
     const skills = new Map<string, Skill>();
     const files = new Set<string>();
     let entriesLeft = maximumEntries;
@@ -106,7 +102,7 @@ export class SkillLoader implements Skills {
                 files.add(skill.file);
                 if (!skills.has(skill.name)) skills.set(skill.name, { ...skill, root });
               } catch (error) {
-                this.diagnose(child, error);
+                if (!unavailable(error)) this.diagnose(child, error);
               }
             } else if (entry.isDirectory() || entry.isSymbolicLink()) {
               await visit(child, depth + 1);
@@ -118,15 +114,18 @@ export class SkillLoader implements Skills {
       };
       await visit(root, 0);
     }
-    return [...skills.values()].sort((a, b) => a.name.localeCompare(b.name, 'en'));
+    return skills;
   }
 
   async list(cwd: string) {
-    return (await this.discover(cwd)).map(({ name, description }) => ({ name, description }));
+    return Array.from((await this.discover(cwd)).values(), ({ name, description }) => ({
+      name,
+      description,
+    })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
   }
 
   async load(cwd: string, name: string) {
-    const skill = (await this.discover(cwd)).find((item) => item.name === name);
+    const skill = (await this.discover(cwd)).get(name);
     if (!skill) throw new Error('Unknown skill: ' + name);
     return skill;
   }

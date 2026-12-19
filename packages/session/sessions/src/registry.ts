@@ -30,7 +30,6 @@ import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import {
   SessionCommitError,
-  validateOwnership,
   type SessionPersistence,
   type SessionReader,
   type SessionSnapshot,
@@ -64,7 +63,7 @@ export class SessionRegistry implements Sessions {
     const snapshots = this.snapshots();
     const workspaces = this.workspaceService();
     const known = workspaces && new Set(workspaces.list().map(({ id }) => id));
-    for (const { record } of snapshots) {
+    for (const { record } of snapshots.values()) {
       const view = this.views.get(record.id)!;
       if (record.workspaceId !== null && known && !known.has(record.workspaceId)) {
         // A concurrent workspace removal may have unpublished this generation since list().
@@ -106,15 +105,23 @@ export class SessionRegistry implements Sessions {
   }
 
   private snapshots() {
-    if (this.failure) return [...this.views.values()].map((view) => view.snapshot);
+    if (this.failure) {
+      const last = new Map<string, SessionSnapshot>();
+      for (const [id, view] of this.views) last.set(id, view.snapshot);
+      return last;
+    }
     const sessions = this.persistence.list();
-    const records = validateOwnership(sessions.map(({ record }) => record));
-    for (const snapshot of sessions) this.accept(snapshot);
-    for (const id of this.views.keys())
-      if (!records.has(id)) {
+    for (const [id, snapshot] of sessions) {
+      if (this.views.get(id)?.snapshot !== snapshot) this.accept(snapshot);
+    }
+    // Every published ID now has a view, so equal sizes rule out stale views.
+    if (this.views.size !== sessions.size) {
+      for (const id of this.views.keys()) {
+        if (sessions.has(id)) continue;
         this.release(id);
         this.views.delete(id);
       }
+    }
     return sessions;
   }
 
@@ -135,7 +142,8 @@ export class SessionRegistry implements Sessions {
   }
 
   private busy(id: string) {
-    return [...this.resources].some((participant) => participant.busy?.(id));
+    for (const participant of this.resources) if (participant.busy?.(id)) return true;
+    return false;
   }
 
   private assertWritable() {
@@ -154,7 +162,7 @@ export class SessionRegistry implements Sessions {
   }
 
   list(workspaceId?: string | null) {
-    return this.snapshots()
+    return [...this.snapshots().values()]
       .filter(({ record }) => workspaceId === undefined || record.workspaceId === workspaceId)
       .map(({ record }) => ({ ...record }));
   }
@@ -224,14 +232,14 @@ export class SessionRegistry implements Sessions {
 
   private available(id: string) {
     const view = this.admission(id);
-    if (view) return view.snapshot;
+    if (view) return view;
     this.assertOpen();
     if (this.deleting.has(id)) throw new DomainError('conflict', 'Conversation is being deleted');
     throw new DomainError('not_found', 'Conversation not found');
   }
 
   assertAvailable(id: string) {
-    return { ...this.available(id).record };
+    return { ...this.available(id).snapshot.record };
   }
 
   /** Stop accepting work; existing writers remain available while runs drain. */
@@ -258,7 +266,7 @@ export class SessionRegistry implements Sessions {
     this.assertWritable();
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    const parent = ownerId === null ? undefined : this.available(ownerId);
+    const parent = ownerId === null ? undefined : this.available(ownerId).snapshot;
     const owner = parent?.record;
     if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
@@ -313,7 +321,7 @@ export class SessionRegistry implements Sessions {
         ].join('-');
         if (this.get(id)) return this.assertAvailable(id);
       }
-      const source = origin === null ? undefined : this.available(origin.sessionId);
+      const source = origin === null ? undefined : this.available(origin.sessionId).snapshot;
       let creation = input;
       if (source) {
         const { title = `Branch · ${source.record.title}`.slice(0, 140) } = input;
@@ -384,7 +392,7 @@ export class SessionRegistry implements Sessions {
   }
 
   rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
-    const session = this.available(id);
+    const { snapshot: session } = this.available(id);
     if (source === 'auto') title = title.slice(0, 72);
     try {
       const updated = this.persistence.rename(session, { title, titleSource: source });
@@ -517,15 +525,14 @@ export class SessionRegistry implements Sessions {
   log(id: string): SessionLogPort {
     const existing = this.writers.get(id);
     if (existing) return existing;
-    const record = this.available(id);
-    const view = this.views.get(id)!;
+    const view = this.available(id);
     if (view.error && this.busy(id))
       throw new DomainError('unavailable', 'The conversation must finish before reopening its log');
     const log = this.accessHistory(
       id,
       () =>
         new SessionLog(
-          record,
+          view.snapshot,
           this.persistence,
           (commit) => this.notify(id, commit),
           (error) => this.fault(id, error),
@@ -636,11 +643,9 @@ export class SessionRegistry implements Sessions {
   }
 
   private ownedTree(ids: string[]) {
-    const records = new Map<string, SessionSnapshot>();
+    const records = this.snapshots();
     const children = new Map<string, string[]>();
-    for (const session of this.snapshots()) {
-      const { record } = session;
-      records.set(record.id, session);
+    for (const { record } of records.values()) {
       if (!record.ownerId) continue;
       const siblings = children.get(record.ownerId) ?? [];
       siblings.push(record.id);
@@ -654,24 +659,23 @@ export class SessionRegistry implements Sessions {
   }
 
   descendants(ids: string[]) {
-    return this.ownedTree(ids).map(({ record }) => record.id);
+    return this.ownedTree(ids).map(({ record }) => record);
   }
 
   export(ids: string[]) {
-    return this.ownedTree(ids).map((session) => {
-      const { record } = session;
+    return this.ownedTree(ids).map(({ record, generation }) => {
       const { id } = record;
-      if (this.available(id).generation !== session.generation)
+      const view = this.available(id);
+      if (view.snapshot.generation !== generation)
         throw new DomainError('conflict', 'Conversation changed during export');
       if (this.busy(id))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
-      if (this.views.get(id)?.error)
+      if (view.error)
         throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
-      const history = this.accessHistory(id, () => {
-        using reader = this.persistence.open(session);
-        return this.load(this.views.get(id)!, reader);
+      return this.accessHistory(id, () => {
+        using reader = this.persistence.open(view.snapshot);
+        return { record, log: this.load(view, reader) };
       });
-      return { record, log: history };
     });
   }
 
@@ -684,7 +688,9 @@ export class SessionRegistry implements Sessions {
   removeWorkspaceSessions(workspaceId: string) {
     this.assertOpen();
     this.assertWritable();
-    return this.remove(this.snapshots().filter(({ record }) => record.workspaceId === workspaceId));
+    return this.remove(
+      [...this.snapshots().values()].filter(({ record }) => record.workspaceId === workspaceId),
+    );
   }
 
   private remove(records: readonly SessionSnapshot[]) {

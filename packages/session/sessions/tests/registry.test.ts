@@ -19,17 +19,14 @@ function fixture(
   return { ctx, sessions, persistence };
 }
 
-test('startup rejects duplicate identities and orphaned sessions from a replacement provider', async (t) => {
+test('a replacement provider never publishes duplicate or orphaned sessions', async (t) => {
   const { sessions, persistence } = fixture(t);
   const record = await sessions.create();
-  const session = persistence.stat(record.id)!;
-  const load = () => fixture(t, persistence);
-  const list = t.mock.method(persistence, 'list', () => [session, session]);
-  assert.throws(load, /Duplicate conversation identity/);
-  list.mock.mockImplementation(() => [
-    { ...session, record: { ...record, ownerId: '22222222-2222-4222-8222-222222222222' } },
-  ]);
-  assert.throws(load, /Invalid conversation ancestry/);
+  const input = { record, owner: undefined, entries: [] };
+  assert.equal(await persistence.create(input), undefined);
+  const orphan = { ...record, id: '22222222-2222-4222-8222-222222222222', ownerId: record.id };
+  await assert.rejects(persistence.create({ ...input, record: orphan }), /Conversation changed/);
+  assert.deepEqual(fixture(t, persistence).sessions.list(), [record]);
 });
 
 test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', async (t) => {

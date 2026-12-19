@@ -22,6 +22,8 @@ type ContributionInput = {
 
 type Contribution = ContributionInput & { scope?: ScopeKey; signal: AbortSignal };
 
+type Listings = ReadonlyMap<Contribution, ModelSummary[]>;
+
 async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
   try {
     yield* adapter.stream(request);
@@ -48,11 +50,12 @@ export default {
       let selected: Contribution | undefined;
       let definition: { entry: Contribution; model: ResolvedModel } | undefined;
       for (const entry of ordered) {
+        if (definition && !sameRank(definition.entry, entry)) break;
         if ('source' in entry) {
           const resolved = entry.source.resolve(model);
           if (!resolved) continue;
-          if (definition && sameRank(definition.entry, entry)) return;
-          definition ??= { entry, model: resolved };
+          if (definition) return;
+          definition = { entry, model: resolved };
         } else if (!entry.adapter.accepts(model)) continue;
         if (selected && sameRank(selected, entry)) return;
         selected ??= entry;
@@ -62,10 +65,10 @@ export default {
     function bind({ transport, definition }: NonNullable<ReturnType<typeof match>>): ModelBinding {
       const { adapter, owner } = transport;
       const { model, capabilities } = definition.model;
-      const signals = [transport.signal, definition.entry.signal];
+      const lifetime = AbortSignal.any([transport.signal, definition.entry.signal]);
       function requestSignal(request: LlmRequest) {
         validateBoundRequest(definition.model, request);
-        const signal = AbortSignal.any([request.signal, ...signals]);
+        const signal = AbortSignal.any([request.signal, lifetime]);
         signal.throwIfAborted();
         return signal;
       }
@@ -78,7 +81,6 @@ export default {
           if (count) return owner.fiber.run((signal) => count.call(adapter, { ...request, signal }), signal);
         },
         async stream(request, emit) {
-          const lifetime = AbortSignal.any(signals);
           const signal = requestSignal(request);
           await owner.fiber.run(async () => {
             for await (const event of streamAdapter(adapter, { ...request, signal })) {
@@ -91,18 +93,20 @@ export default {
         },
       };
     }
-    function* models(ordered: Contribution[], lists = new Map<Contribution, ModelSummary[]>()) {
+    function* models(ordered: Contribution[], provider?: string, lists?: Listings) {
+      // Resolve each identity once. A present key with no value has nothing left to publish,
+      // whether the match was ambiguous or its winning source already yielded it.
       const matches = new Map<string, ReturnType<typeof match>>();
       for (const entry of ordered) {
         if (!('source' in entry)) continue;
-        for (const model of lists.get(entry) ?? entry.source.list()) {
+        for (const model of lists?.get(entry) ?? entry.source.list()) {
+          if (provider !== undefined && model.provider !== provider) continue;
           const key = JSON.stringify([model.provider, model.id]);
           if (!matches.has(key)) matches.set(key, match(ordered, model));
           const selected = matches.get(key);
-          if (selected?.definition.entry === entry) {
-            yield { model, selected };
-            matches.set(key, undefined);
-          }
+          if (selected?.definition.entry !== entry) continue;
+          matches.set(key, undefined);
+          yield { model, selected };
         }
       }
     }
@@ -128,8 +132,7 @@ export default {
       'harnessModels',
       Service.track<ModelCatalogPort>({
         register(source, adapter, priority = 0) {
-          const owner = Service.caller(this);
-          return add({ source, adapter, priority, owner });
+          return add({ source, adapter, priority, owner: Service.caller(this) });
         },
         list() {
           return Array.from(models(visible(Service.caller(this))), ({ model }) => model);
@@ -152,20 +155,18 @@ export default {
                 }
               }),
           );
-          return Array.from(models(visible(caller), new Map(lists)), ({ model }) => model);
+          return Array.from(models(visible(caller), undefined, new Map(lists)), ({ model }) => model);
         },
-        resolve(choice) {
+        resolve({ id, provider }) {
           const ordered = visible(Service.caller(this));
-          if (choice.id !== undefined) {
-            const selected = match(ordered, { provider: choice.provider, id: choice.id });
-            return selected && bind(selected);
-          }
-          for (const { model, selected } of models(ordered))
-            if (model.provider === choice.provider) return bind(selected);
+          const binding =
+            id === undefined
+              ? models(ordered, provider).next().value?.selected
+              : match(ordered, { provider, id });
+          return binding && bind(binding);
         },
         registerOverride(adapter, priority = 0) {
-          const owner = Service.caller(this);
-          return add({ adapter, priority, owner });
+          return add({ adapter, priority, owner: Service.caller(this) });
         },
       }),
     );

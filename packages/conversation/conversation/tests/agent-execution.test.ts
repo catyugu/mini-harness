@@ -1,3 +1,4 @@
+import { waitFor } from '@mini-harness/abort-wait';
 import { messageRecord, transcriptMessage } from '@mini-harness/session-transcript';
 import { toolExecution } from '@mini-harness/tool-journal';
 import { prepareInput } from '@mini-harness/input';
@@ -640,14 +641,7 @@ test(
         isConcurrencySafe: ({ wait }) => typeof wait === 'boolean',
         async execute({ wait }, { callId: id, signal }) {
           started.push(id);
-          if (wait) {
-            await Promise.race([
-              waitForDurability,
-              new Promise<never>((_, reject) =>
-                signal?.addEventListener('abort', () => reject(signal.reason), { once: true }),
-              ),
-            ]);
-          }
+          if (wait) await waitFor(waitForDurability, signal);
           return { state: 'finished', content: [{ type: 'text', text: id }] };
         },
       }),

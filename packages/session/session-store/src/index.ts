@@ -40,7 +40,8 @@ type ForgetScopes = (ids: readonly string[]) => Promise<void>;
 
 /** Application-wide persistence. Every operation on a snapshot checks its generation. */
 export interface SessionPersistence {
-  list(): readonly SessionSnapshot[];
+  /** Return a read-only index in publication order; validate identities and ownership before publishing. */
+  list(): ReadonlyMap<string, SessionSnapshot>;
   stat(id: string): SessionSnapshot | undefined;
   /** Publish the complete snapshot if absent, checking parent generation and workspace at commit. */
   create(input: SessionSnapshotInput): Promise<SessionSnapshot | undefined>;
@@ -90,22 +91,17 @@ export function validateSession(record: SessionRecord) {
     throw new Error('Invalid conversation origin');
 }
 
-export function validateOwnership(sessions: readonly SessionRecord[]) {
-  const records = new Map<string, SessionRecord>();
-  for (const record of sessions) {
+export function validateOwnership(snapshots: ReadonlyMap<string, SessionSnapshot>) {
+  for (const [id, { record }] of snapshots) {
     validateSession(record);
-    records.set(record.id, record);
-  }
-  if (records.size !== sessions.length) throw new Error('Duplicate conversation identity');
-  for (const record of sessions) {
+    if (record.id !== id) throw new Error('Invalid conversation identity');
     const ancestors = new Set([record.id]);
     for (let item = record; item.ownerId; ) {
-      const parent = records.get(item.ownerId);
+      const parent = snapshots.get(item.ownerId)?.record;
       if (!parent || parent.workspaceId !== record.workspaceId || ancestors.has(parent.id))
         throw new Error('Invalid conversation ancestry');
       ancestors.add(parent.id);
       item = parent;
     }
   }
-  return records;
 }

@@ -259,7 +259,7 @@ test('child initialization distinguishes uncommitted input from uncertain public
   }
   const unpublishedId = expectPresent(failedId, 'unpublished session ID');
   assert.deepEqual(published, []);
-  assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
+  assert.deepEqual(sessions.descendants([parent.id]), [parent]);
   await storage.recover(async () => assert.fail('Failed initialization left pending scopes'));
   const folder = join(paths.home, 'sessions');
   if (existsSync(folder))
@@ -281,9 +281,9 @@ test('child initialization distinguishes uncommitted input from uncertain public
     { times: 1 },
   );
   await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
-  assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
+  assert.deepEqual(sessions.descendants([parent.id]), [parent]);
   const child = expectPresent(
-    storage.list().find(({ record }) => record.ownerId === parent.id)?.record,
+    [...storage.list().values()].find(({ record }) => record.ownerId === parent.id)?.record,
     'published child',
   );
   for (let restart = 0; restart < 2; restart++) {
@@ -459,7 +459,10 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
     ).content;
   const child = receipt(resultFor(root.id, 'spawn'));
   const leaf = receipt(resultFor(child.sessionId, 'spawn'));
-  assert.deepEqual(sessions.descendants([root.id]), [root.id, child.sessionId, leaf.sessionId]);
+  assert.deepEqual(
+    sessions.descendants([root.id]).map(({ id }) => id),
+    [root.id, child.sessionId, leaf.sessionId],
+  );
   assert.deepEqual(execution.history(leaf.sessionId).selection?.model, {
     provider: 'local-mock',
     id: 'mock-model',
@@ -968,5 +971,6 @@ test('restart projects an unknown creation outcome without starting another chil
   assert.equal(recovered?.toolName, 'spawn');
   assert.equal(recovered?.state, 'cancelled');
   assert.deepEqual(toolRecords(ctx.harnessConversation.history(parent.id).timeline), []);
-  assert.deepEqual(ctx.harnessSessions.descendants([parent.id]), [parent.id, existing.id]);
+  const subtree = ctx.harnessSessions.descendants([parent.id]);
+  assert.deepEqual(subtree, [ctx.harnessSessions.get(parent.id), existing]);
 });

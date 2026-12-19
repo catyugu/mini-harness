@@ -30,8 +30,8 @@ export class SessionFS implements SessionPersistence {
     this.directory = new SessionDirectory(paths.home);
   }
 
-  list(): readonly SessionSnapshot[] {
-    return [...this.directory.published.values()];
+  list() {
+    return this.directory.published;
   }
 
   stat(id: string): SessionSnapshot | undefined {
@@ -89,14 +89,12 @@ export class SessionFS implements SessionPersistence {
     return await this.directory.publish(publish);
   }
 
-  rename(session: SessionSnapshot, title: Pick<SessionRecord, 'title' | 'titleSource'>): SessionSnapshot {
+  rename(session: SessionSnapshot, { title, titleSource }: Pick<SessionRecord, 'title' | 'titleSource'>) {
     return this.directory.update((state) => {
       const before = current(state.published, session);
-      if (title.titleSource === 'auto' && before.record.titleSource === 'manual') return before;
-      const next = {
-        ...before,
-        record: { ...before.record, title: title.title, titleSource: title.titleSource },
-      };
+      if (titleSource === 'auto' && before.record.titleSource === 'manual') return before;
+      const next = { ...before, record: { ...before.record, title, titleSource } };
+      validateSession(next.record);
       state.published.set(next.record.id, next);
       return next;
     });

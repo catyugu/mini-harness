@@ -1,3 +1,4 @@
+import { timedOut } from '@mini-harness/process';
 import { once } from 'node:events';
 import type { Socket } from 'node:net';
 import type { Worker } from 'node:worker_threads';
@@ -10,19 +11,6 @@ interface ConptyAgent {
 
 /** Releasing a handle that the worker never closes must not keep the process alive. */
 const releaseTimeoutMs = 5000;
-
-/** Resolves true when the work has not settled within the bound. */
-async function timedOut(work: Promise<unknown>, ms: number) {
-  let timer: NodeJS.Timeout | undefined;
-  const deadline = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(true), ms);
-  });
-  try {
-    return await Promise.race([work.then(() => false), deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * Release the ConPTY handles that remain after a terminal exits.
@@ -40,8 +28,5 @@ export async function releaseConpty(pty: IPty): Promise<void> {
     throw new Error('node-pty no longer keeps the ConPTY handles this module releases');
   const closed = agent.inSocket.closed ? undefined : once(agent.inSocket, 'close');
   agent.inSocket.destroy();
-  await Promise.all([
-    closed && timedOut(closed, releaseTimeoutMs),
-    timedOut(worker.terminate(), releaseTimeoutMs),
-  ]);
+  await timedOut(Promise.all([closed, worker.terminate()]), releaseTimeoutMs);
 }

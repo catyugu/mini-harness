@@ -7,7 +7,6 @@ import {
 } from '@mini-harness/config-editor/client';
 import { LocaleConfigSchema } from './shared.ts';
 import { ChoiceField } from '@mini-harness/ui-primitives';
-import { useEffect } from 'react';
 import { LocaleRuntime } from './browser/runtime.ts';
 import { en, zh } from '@mini-harness/ui-slots';
 
@@ -41,7 +40,6 @@ function setup(ctx: Context) {
       function Language({ useLocale, useStore, actions, t, formatError }) {
         const active = useLocale((value) => value.active);
         const state = useStore((value) => value);
-        useEffect(() => actions.discard, [actions]);
         const options = [
           { id: 'en', label: 'English' },
           { id: 'zh', label: '中文' },

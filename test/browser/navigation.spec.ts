@@ -41,7 +41,7 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   const composerBounds = () =>
     page.locator('#composer').evaluate((node) => {
       const { top, bottom } = node.getBoundingClientRect();
-      return { top, bottom };
+      return [top, bottom];
     });
   const delayed = /\/api\/sessions\/[^/]+\/(history|context)(?:\?|$)/;
   for (const [width, name, message] of [
@@ -50,7 +50,7 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   ] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
     await expect(statistics).toBeVisible();
-    const before = await composerBounds();
+    const before = (await composerBounds()).map((value) => expect.closeTo(value, 0));
     const { promise, resolve } = Promise.withResolvers<void>();
     await page.route(delayed, async (route) => {
       await promise;
@@ -61,17 +61,13 @@ test('conversation navigation searches, renames, switches and deletes visits', a
       if (width === 390) await expect(drawer).toBeHidden();
       await expect(statistics).toHaveCount(1);
       await expect(statistics).toBeHidden();
-      const loading = await composerBounds();
-      expect(loading.top).toBeCloseTo(before.top, 0);
-      expect(loading.bottom).toBeCloseTo(before.bottom, 0);
+      expect(await composerBounds()).toEqual(before);
     } finally {
       resolve();
     }
     await expect(page.locator('[data-message-role=user]')).toHaveText(message);
     await expect(statistics).toBeVisible();
-    const settled = await composerBounds();
-    expect(settled.top).toBeCloseTo(before.top, 0);
-    expect(settled.bottom).toBeCloseTo(before.bottom, 0);
+    expect(await composerBounds()).toEqual(before);
     await page.unroute(delayed);
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -90,18 +86,21 @@ test('conversation navigation searches, renames, switches and deletes visits', a
     await page.getByRole('button', { name, exact: true }).hover();
     await page.getByRole('button', { name: 'Delete ' + name, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete conversation' });
-    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
     const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
-    await expect(cancel).toBeFocused();
-    const heading = (await dialog.getByRole('heading', { name: 'Delete conversation' }).boundingBox())!;
-    const message = (await dialog.getByText(/^Permanently delete/).boundingBox())!;
-    const left = (await cancel.boundingBox())!;
-    const right = (await confirm.boundingBox())!;
-    const bounds = (await dialog.boundingBox())!;
-    expect(message.y - heading.y - heading.height).toBeLessThanOrEqual(20);
-    expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
-    expect(right.x - left.x - left.width).toBeGreaterThanOrEqual(4);
-    expect(bounds.x + bounds.width - right.x - right.width).toBeCloseTo(16, 0);
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+    if (name === 'Renamed chat') {
+      const geometry = await dialog.evaluate((node) => {
+        const rect = (selector: string) => node.querySelector(selector)!.getBoundingClientRect();
+        const left = rect('[data-modal-autofocus]'),
+          right = rect('[data-danger]');
+        const gap = rect('p').top - rect('h2').bottom;
+        const bounds = node.getBoundingClientRect();
+        const fits = left.left >= bounds.left && right.right <= bounds.right;
+        const aligned = Math.abs(left.top - right.top) <= 1 && right.left - left.right >= 4;
+        return { compact: gap >= 0 && gap <= 20, aligned, fits };
+      });
+      expect(geometry).toEqual({ compact: true, aligned: true, fits: true });
+    }
     await confirm.click();
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }

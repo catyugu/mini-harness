@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-从 `@catyugu/mini-harness/process` 导入类型，通过[本机提供方](../native-process/README.zh.md)获取端口；注入 `harnessProcess` 来使用原生进程和终端。提供可执行文件、参数和工作目录，显式指定的 `env` 会替换继承的环境。[终端](../../terminal/terminal/README.zh.md)负责选择解释器、限制输出和管理对话中的终端 ID。
+从 `@catyugu/mini-harness/process` 导入进程契约和有界等待函数 `timedOut(work, ms)`，通过[本机提供方](../native-process/README.zh.md)获取端口；注入 `harnessProcess` 来使用原生进程和终端。提供可执行文件、参数和工作目录，显式指定的 `env` 会替换继承的环境。[终端](../../terminal/terminal/README.zh.md)负责选择解释器、限制输出和管理对话中的终端 ID。
 
 ## 退出不等于释放
 

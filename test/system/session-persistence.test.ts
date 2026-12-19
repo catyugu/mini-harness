@@ -347,7 +347,7 @@ test(
       using held = tryLease(join(paths.home, 'sessions.json.lock'));
       assert.ok(held);
       assert.equal(storage.stat(local.id)?.record.title, 'Local');
-      assert.equal(storage.list().length, 3);
+      assert.equal(storage.list().size, 3);
     }
     assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
     assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'rotated' });
@@ -363,7 +363,8 @@ test(
     assert.throws(() => sessions.log(child), { code: 'conflict' });
     assert.equal(sessions.metadata(child)?.logError, undefined);
     await assert.rejects(sessions.delete([owner]), { code: 'conflict' });
-    assert.deepEqual(sessions.descendants([owner]), [owner, child]);
+    const subtree = (id: string) => sessions.descendants([id]).map((record) => record.id);
+    assert.deepEqual(subtree(owner), [owner, child]);
     if (process.platform !== 'win32')
       assert.equal(statSync(join(paths.home, 'sessions', child + '.lock')).mode & 0o777, 0o600);
     const id = await ask('seed');
@@ -387,7 +388,7 @@ test(
     assert.equal(value(), 'new');
     assert.throws(() => storage.openWriter(previous, () => {}), { code: 'conflict' });
     const added = await duringDrain('child');
-    assert.deepEqual(sessions.descendants([id]), [id, added]);
+    assert.deepEqual(subtree(id), [id, added]);
     // Kill the deleting peer after atomic unpublish, before scope and file cleanup.
     const file = join(paths.home, 'sessions', 'unbound', added + '.jsonl');
     const digest = createHash('sha256').update('durable').digest('hex');

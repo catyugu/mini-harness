@@ -19,7 +19,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## Identity and storage
 
-Read `metadata(id)` for the record, execution scope and log diagnostic from a single catalog generation. Missing sessions return `undefined`.
+Read `metadata(id)` for the record, execution scope and log diagnostic from a single catalog generation. Missing sessions return `undefined`. `descendants(ids)` lists records from one directory snapshot, not permission to act on them.
 
 Use `admissionScope(id)` before scheduling background work. Missing, deleting and closing sessions return `undefined`. A storage fault still propagates. The lookup does not reserve a writer.
 

@@ -19,7 +19,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 
 ## 身份与存储
 
-通过 `metadata(id)` 读取同一目录代次的会话记录、执行作用域和日志诊断。会话不存在时返回 `undefined`。
+通过 `metadata(id)` 读取同一目录代次的会话记录、执行作用域和日志诊断。会话不存在时返回 `undefined`。`descendants(ids)` 从同一目录快照列出记录，不授予操作权限。
 
 调度后台工作前用 `admissionScope(id)` 查询。会话不存在、正在删除或正在关闭时返回 `undefined`。存储故障仍会向外传播。查询不会预留写入句柄。
 

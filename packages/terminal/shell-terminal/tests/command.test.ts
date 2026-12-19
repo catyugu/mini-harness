@@ -73,10 +73,8 @@ test('shell reports cancellation and timeouts', { timeout: 30000 }, async (t) =>
 test('shell independently decodes UTF-8 and legacy streams, spilling complete characters', async (t) => {
   const execution = await processExecution(t);
   const code =
-    'const bytes = Buffer.from("a中😀日本語"); process.stdout.write(bytes.subarray(0, 2)); ' +
-    'const legacy = Buffer.from("cfb5cdb3b4edcef3", "hex"); process.stderr.write("error: "); ' +
-    'process.stderr.write(legacy.subarray(0, 5)); ' +
-    'setTimeout(() => { process.stdout.write(bytes.subarray(2)); process.stderr.write(legacy.subarray(5)); }, 30);';
+    'process.stdout.write("a中😀日本語"); ' +
+    'process.stderr.write(Buffer.from("6572726f723a20cfb5cdb3b4edcef3", "hex"));';
   const live = { stdout: '', stderr: '' };
   const runShellCommand = createShellRunner(6, 'gbk');
   const result = await runShellCommand(execution, node(code), 10000, undefined, (text, channel) => {

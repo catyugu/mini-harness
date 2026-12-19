@@ -232,19 +232,16 @@ export const setup = async (ctx: Context) => {
         const snapshot = usePlugins((value) => value);
         const pending = useControls((value) => value);
         const failures = useFailures((value) => value);
-        const views = useConfiguration((value) => value);
+        const configured = new Set(useConfiguration((value) => value).map((view) => view.key));
         const [detail, setDetail] = useState<string>();
         const [status, setStatus] = useState<Outcome>(null);
-        const groups = [
-          {
-            id: 'builtinPlugins' as const,
-            items: snapshot.filter(
-              (plugin) => !plugin.external && views.some(({ key }) => key === plugin.id),
-            ),
-          },
-          { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
-        ];
-        const entry = groups.flatMap(({ items }) => items).find(({ id }) => id === detail);
+        const groups = { builtinPlugins: Array<PluginMetadata>(), localPlugins: Array<PluginMetadata>() };
+        let entry: PluginMetadata | undefined;
+        for (const plugin of snapshot) {
+          if (!plugin.external && !configured.has(plugin.id)) continue;
+          groups[plugin.external ? 'localPlugins' : 'builtinPlugins'].push(plugin);
+          if (plugin.id === detail) entry = plugin;
+        }
         if (detail !== undefined && !entry) setDetail(undefined);
         const entryError = entry && (failures.get(entry.id) ?? entry.error);
         const root = useRef<HTMLElement>(null);
@@ -307,15 +304,14 @@ export const setup = async (ctx: Context) => {
                     />
                   </aside>
                 )}
-                {views.some(({ key }) => key === entry.id) &&
-                  renderSlot('settings.plugin', {}, { entryKey: entry.id })}
+                {configured.has(entry.id) && renderSlot('settings.plugin', {}, { entryKey: entry.id })}
               </section>
             ) : (
-              groups.map((group) => (
-                <section className={css['catalog-group']!} key={group.id}>
-                  <h2>{t(group.id)}</h2>
-                  {!group.items.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
-                  {group.items.map((plugin) => {
+              (['builtinPlugins', 'localPlugins'] as const).map((label) => (
+                <section className={css['catalog-group']!} key={label}>
+                  <h2>{t(label)}</h2>
+                  {!groups[label].length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
+                  {groups[label].map((plugin) => {
                     const title = text(plugin.title);
                     const description = text(plugin.description);
                     return (
@@ -377,11 +373,13 @@ export const setup = async (ctx: Context) => {
         locale: 'plugins',
       },
       function Builtins({ signal, usePlugins, useControls, useFailures, setEnabled, t, text, formatError }) {
-        const builtin = usePlugins((value) => value).filter((plugin) => !plugin.external);
         const pending = useControls((value) => value);
         const failures = useFailures((value) => value);
         const [status, setStatus] = useState<Outcome>(null);
-        const other = builtin.filter((plugin) => !plugin.toggle);
+        const controls: PluginMetadata[] = [],
+          other: PluginMetadata[] = [];
+        const plugins = usePlugins((value) => value);
+        for (const plugin of plugins) if (!plugin.external) (plugin.toggle ? controls : other).push(plugin);
         const renderPlugin = (plugin: PluginMetadata) => {
           const title = text(plugin.title);
           const description = text(plugin.description);
@@ -420,8 +418,8 @@ export const setup = async (ctx: Context) => {
             <p data-plugin-status className={css['catalog-status']!} role="status">
               {outcomeText(status, t, formatError)}
             </p>
-            {!builtin.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
-            {builtin.filter((plugin) => plugin.toggle).map(renderPlugin)}
+            {!controls.length && !other.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
+            {controls.map(renderPlugin)}
             {other.length > 0 && (
               <section className={css['builtin-inventory']!}>
                 <h4>{t('otherBuiltins')}</h4>

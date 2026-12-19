@@ -12,10 +12,7 @@ import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits, terminalRemote } from '@mini-harness/terminal/shared';
 import { en, zh } from './locale.ts';
 
-type ApprovalFields = Pick<
-  ComponentProps<typeof SettingsForm>,
-  'state' | 'onSave' | 'onDiscard' | 'children'
-> & {
+type ApprovalFields = Pick<ComponentProps<typeof SettingsForm>, 'state' | 'onSave' | 'children'> & {
   onRestore(): void;
 };
 
@@ -105,10 +102,6 @@ function registerConfiguration(ctx: Context) {
               onRestore={() => {
                 void actions.restore();
                 approval?.onRestore();
-              }}
-              onDiscard={() => {
-                actions.discard();
-                approval?.onDiscard();
               }}
               formatError={formatError}
               labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restoreDefaults') }}

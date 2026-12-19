@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/operation-error';
-import type { ProcessExit, RunningTerminal } from '@mini-harness/process';
+import { timedOut, type ProcessExit, type RunningTerminal } from '@mini-harness/process';
 import type { ShellDialect } from '@mini-harness/terminal/shared';
 import type { ApprovalGrant } from '@mini-harness/approval';
 import { TerminalOutput } from './terminal-output.ts';
@@ -19,19 +19,6 @@ export interface TerminalCallbacks {
 
 /** A PTY that never reports exit must not keep a closing terminal, and its process, alive. */
 const closeTimeoutMs = 5000;
-
-/** Resolves true when the work has not settled within the bound. */
-async function timedOut(work: Promise<unknown>, ms: number) {
-  let timer: NodeJS.Timeout | undefined;
-  const deadline = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(true), ms);
-  });
-  try {
-    return await Promise.race([work.then(() => false), deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 export class Terminal {
   readonly id = randomUUID();

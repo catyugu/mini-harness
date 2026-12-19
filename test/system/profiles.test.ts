@@ -617,8 +617,9 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     await profile.update([{ id: 'group', disabled: true }]);
     assert.equal(loader.get('group/nested/nested-consumer'), undefined);
     assert.equal(nested(), undefined);
-    assert.match(readFileSync(file, 'utf8'), /# user declarations/);
-    assert.doesNotMatch(readFileSync(file, 'utf8'), /temporary/);
+    const declaration = readFileSync(file, 'utf8');
+    assert.match(declaration, /# user declarations/);
+    assert.doesNotMatch(declaration, /temporary/);
 
     const home = join(paths.home, 'cordis.patch.yml');
     const homeSource = readFileSync(home, 'utf8');

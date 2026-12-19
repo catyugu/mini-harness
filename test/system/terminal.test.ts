@@ -1,3 +1,4 @@
+import { waitFor } from '@mini-harness/abort-wait';
 import { scopeComposition } from '../support/profile.ts';
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
@@ -186,20 +187,15 @@ test('independent shell calls use one task, retain output channels and do not du
   });
   const id = String(receipt.details?.workId);
   const base = '/sessions/' + session.id + '/background';
-  const [{ result }] = await waitUntil(
-    async () => (await request(base)).body,
-    (items) => items[0]?.state === 'completed',
-  );
-  assert.equal(result.details.exitCode, 0);
-  assert.equal(result.details.timeoutMs, 30000);
-  const { body: output } = await request(base + '/' + id + '/output');
-  assert.match(
-    output.chunks
-      .filter(({ channel }: { channel: string }) => channel === 'stdout')
-      .map(({ text }: { text: string }) => text)
-      .join(''),
-    /task-output/,
-  );
+  const control = tool(ctx, session.id, 'background_control');
+  await runTool(control, 'wait', { action: 'wait', workId: id }, { signal: AbortSignal.timeout(35000) });
+  const [{ id: workId, state, result }, ...extra] = (await request(base)).body;
+  assert.deepEqual([workId, state, ...extra], [id, 'completed']);
+  assert.partialDeepStrictEqual(result.details, { exitCode: 0, timeoutMs: 30000 });
+  let stdout = '';
+  for (const chunk of (await request(base + '/' + id + '/output')).body.chunks)
+    if (chunk.channel === 'stdout') stdout += chunk.text;
+  assert.match(stdout, /^task-output\r?\n$/);
   assert.doesNotMatch(JSON.stringify(result), /task-output/);
   await ctx.harnessSessions.delete([session.id]);
   await request.expect(404, base);
@@ -266,12 +262,11 @@ test(
         (records) => records.some((record) => record.streams?.stdout?.includes('held-shell-ready')),
       );
       const previous = expectPresent(runs.currentRun(held), 'running shell');
-      const started = performance.now();
+      const deadline = AbortSignal.timeout(10000);
       if (mode === 'stop') assert.equal(runs.stop(held, previous.id), true);
       else
         runs.send(held, { message: 'Reply after Interrupt', origin: { source: 'user' }, mode: 'interrupt' });
-      await cancelled;
-      assert.ok(performance.now() - started < 10000);
+      await waitFor(cancelled, deadline);
       if (mode === 'interrupt') {
         const replacement = runs.currentRun(held);
         if (replacement) await replacement.result;

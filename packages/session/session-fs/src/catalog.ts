@@ -22,7 +22,6 @@ interface Catalog {
 function decode({ version, sessions, pendingCleanup = [] }: Catalog) {
   if (version !== 3) throw new Error('Unsupported conversation catalog version');
   if (!Array.isArray(sessions)) throw new Error('Invalid conversation index');
-  validateOwnership(sessions);
   const published = new Map<string, SessionSnapshot>();
   for (const { generation, ...record } of sessions) {
     if (generation !== undefined && (typeof generation !== 'string' || !generation))
@@ -30,8 +29,10 @@ function decode({ version, sessions, pendingCleanup = [] }: Catalog) {
     // Pre-generation v3 rows need a stable identity across processes, not an eager rewrite.
     const snapshot = { record, generation: generation ?? 'v3:' + record.createdAt };
     freezeJson(snapshot);
+    if (published.has(record.id)) throw new Error('Duplicate conversation identity');
     published.set(record.id, snapshot);
   }
+  validateOwnership(published);
   const unpublished = new Map<string, Identity>();
   if (!Array.isArray(pendingCleanup)) throw new Error('Invalid session cleanup journal');
   for (const item of pendingCleanup) {

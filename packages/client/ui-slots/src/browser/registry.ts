@@ -93,7 +93,7 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
   }
 
   failedCells() {
-    const live = new Set(select(this.entries, this.kind).map((entry) => cell(entry, this.kind)));
+    const live = new Set(Array.from(this.active.keys(), (entry) => cell(entry, this.kind)));
     const failures = new Map<string, number>();
     for (const entry of this.entries) {
       const key = cell(entry, this.kind);
@@ -103,8 +103,9 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
   }
 
   update(entries: readonly Entry[]) {
+    const selected = new Set(entries);
     for (const [entry, instance] of this.active) {
-      if (entries.includes(entry)) continue;
+      if (selected.has(entry)) continue;
       instance.lifetime.abort();
       this.active.delete(entry);
     }
@@ -112,32 +113,23 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
       const previous = this.active.get(entry);
       if (previous) return previous.view;
       const lifetime = new AbortController();
-      const { View, key, id, children, metadata, registrant, label, select, inject, locale, store, slots } =
-        entry;
+      const { priority, order, failed, key, id, ...fields } = entry;
       const view: Selected = {
+        ...fields,
         id: this.nextId(),
         key: (this.kind === 'list' || this.kind === 'hoc' ? id : key) ?? '',
-        View,
         signal: lifetime.signal,
         scope: this.scope!,
-        children,
-        ...(metadata === undefined ? {} : { metadata }),
-        ...(registrant === undefined ? {} : { registrant }),
-        ...(label === undefined ? {} : { label }),
         ...(this.kind === 'hoc' && key !== undefined ? { dispatchKey: key } : {}),
-        ...(select === undefined ? {} : { select }),
-        ...(inject === undefined ? {} : { inject }),
-        ...(locale === undefined ? {} : { locale }),
-        ...(store === undefined ? {} : { store }),
-        ...(slots === undefined ? {} : { slots }),
       };
       this.active.set(entry, { view, lifetime });
       return view;
     });
     if (next.length === this.snapshot.length && next.every((view, index) => view === this.snapshot[index]))
-      return;
+      return false;
     this.snapshot = next;
     this.notify();
+    return true;
   }
 }
 
@@ -200,8 +192,7 @@ export class SlotCore {
     const entries = record.entries;
     record.entries = [];
     for (const entry of entries) this.releaseChildren(entry);
-    record.update([]);
-    record.notify();
+    if (!record.update([])) record.notify();
   }
 
   private releaseChildren(entry: Entry) {
@@ -233,12 +224,15 @@ export class SlotCore {
     for (const [child] of children) {
       if (child === name || this.record(child).declaration) throw new Error('Duplicate slot owner: ' + child);
     }
-    const { select: selector, inject, ...details } = option ?? {};
+    const { select: selector, inject } = option ?? {};
     if (inject !== undefined && typeof inject !== 'function') throw new Error('Invalid injection: ' + name);
     if (record.kind !== 'factory' && typeof option?.store === 'function')
       throw new Error('An ordinary registration requires a store instance: ' + name);
+    const fields: Record<string, unknown> = {};
+    for (const key of ['id', 'key', 'metadata', 'label', 'locale', 'store', 'slots'] as const)
+      if (option?.[key] !== undefined) fields[key] = option[key];
     const entry: Entry = {
-      ...details,
+      ...fields,
       View: View as View,
       ...(registrant === undefined ? {} : { registrant }),
       priority: option?.priority ?? 0,

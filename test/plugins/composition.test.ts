@@ -669,7 +669,7 @@ export const apply = (ctx) => {
   assert.ok(rejected);
   assert.equal(rejected.content.state, 'error');
   assert.match(JSON.stringify(rejected.content.content), /Invalid arguments for fork/);
-  assert.deepEqual(ctx.harnessSessions.descendants([inherited.id]), [inherited.id]);
+  assert.deepEqual(ctx.harnessSessions.descendants([inherited.id]), [inherited]);
   assert.deepEqual(ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(await sendRun(ctx, sibling.id, 'Use the application model'), 'Mock response');
   assert.deepEqual(conversationHistory(ctx, sibling.id).selection?.model, applicationChoice);

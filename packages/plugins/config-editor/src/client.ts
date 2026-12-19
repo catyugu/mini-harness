@@ -81,7 +81,7 @@ export class SettingsFormModel<T, K extends keyof T & string> {
         () => {
           unsubscribe();
           this.readers.clear();
-          this.actions.discard();
+          this.discard();
         },
         { once: true },
       );
@@ -95,7 +95,7 @@ export class SettingsFormModel<T, K extends keyof T & string> {
     const reader = () => listener();
     this.readers.add(reader);
     return () => {
-      if (this.readers.delete(reader) && !this.readers.size) this.actions.discard();
+      if (this.readers.delete(reader) && !this.readers.size) this.discard();
     };
   };
 
@@ -104,15 +104,14 @@ export class SettingsFormModel<T, K extends keyof T & string> {
     resetField: (field: K) => this.stage(field),
     save: () => this.save(false),
     restore: () => this.save(true),
-    discard: () => {
-      // Another settings surface can still be reading this registration-owned draft.
-      if (this.readers.size) return;
-      if (!this.draft && !this.saveState) return;
-      this.draft = undefined;
-      this.saveState = undefined;
-      this.publish();
-    },
   };
+
+  private discard() {
+    if (!this.draft && !this.saveState) return;
+    this.draft = undefined;
+    this.saveState = undefined;
+    this.publish();
+  }
 
   private stage(field: K, text?: string) {
     const accepted = this.source.getSnapshot();

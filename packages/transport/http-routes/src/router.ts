@@ -90,8 +90,7 @@ function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 102
 }
 
 type Registration = {
-  pattern: RegExp;
-  parameterized: boolean;
+  pattern?: RegExp;
   handler: RouteHandler;
   owner: Fiber;
   lifetime: AbortSignal;
@@ -185,23 +184,17 @@ export class RouteRegistry implements RoutePort {
   ): [string, Registration] {
     if (!METHODS.includes(method) || !/^\/[a-zA-Z0-9_:/-]+$/.test(path))
       throw new Error('Invalid route: ' + method + ' ' + path);
-    const key = method + ' ' + path;
-    const parts = path
-      .split('/')
-      .slice(1)
-      .map((segment) => {
-        if (segment.startsWith(':')) {
-          if (!/^:[a-zA-Z][a-zA-Z0-9_]*$/.test(segment)) throw new Error('Invalid route parameter');
-          return '(?<' + segment.slice(1) + '>[^/]+)';
-        }
-        if (!/^[a-zA-Z0-9_-]+$/.test(segment)) throw new Error('Invalid route segment');
-        return segment;
-      });
+    for (const part of path.slice(1).split('/')) {
+      if (part.startsWith(':')) {
+        if (!/^:[a-zA-Z][a-zA-Z0-9_]*$/.test(part)) throw new Error('Invalid route parameter');
+      } else if (!/^[a-zA-Z0-9_-]+$/.test(part)) throw new Error('Invalid route segment');
+    }
     return [
-      key,
+      method + ' ' + path,
       {
-        pattern: new RegExp('^/' + parts.join('/') + '$'),
-        parameterized: path.includes(':'),
+        ...(path.includes(':')
+          ? { pattern: new RegExp('^' + path.replace(/:([a-zA-Z][a-zA-Z0-9_]*)/g, '(?<$1>[^/]+)') + '$') }
+          : {}),
         // The compiled pattern guarantees the named parameters of this route.
         handler: handler as RouteHandler,
         owner: caller.fiber,
@@ -249,26 +242,29 @@ export class RouteRegistry implements RoutePort {
     this.admission.abort(new HttpError('unavailable', 'Application is closing'));
   }
 
+  private match(method: string | undefined, path: string) {
+    const prefix = method + ' ';
+    const literal = this.routes.get(prefix + path);
+    if (literal && !literal.pattern && active(literal)) return { route: literal };
+    for (const [key, route] of this.routes) {
+      if (!route.pattern || !key.startsWith(prefix) || !active(route)) continue;
+      const match = route.pattern.exec(path);
+      if (match) return { route, groups: match.groups };
+    }
+  }
+
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL) {
     this.admission.signal.throwIfAborted();
-    const method = req.method;
-    const path = url.pathname;
-    const entries = [...this.routes.entries()].filter(
-      ([key, route]) => key.startsWith(method + ' ') && active(route),
-    );
-    const matching = entries
-      .sort(([, a], [, b]) => Number(a.parameterized) - Number(b.parameterized))
-      .map(([, route]) => ({ route, match: route.pattern.exec(path) }))
-      .find(({ match }) => match !== null);
-    if (!matching?.match) return;
-    const { route, match } = matching;
+    const match = this.match(req.method, url.pathname);
+    if (!match) return;
+    const { route, groups } = match;
     const provider = req.headers['x-mini-harness-provider'];
     if (provider !== undefined && provider !== route.service?.provider)
       throw new HttpError('unavailable', 'Remote service provider has changed');
     let params: Record<string, string>;
     try {
       params = Object.fromEntries(
-        Object.entries(match.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]),
+        Object.entries(groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]),
       );
     } catch {
       throw new HttpError('invalid_input', 'Invalid URL encoding');

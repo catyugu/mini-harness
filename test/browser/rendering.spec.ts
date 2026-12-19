@@ -551,8 +551,7 @@ Below display math`,
   await expect(tasks).toHaveCount(2);
   await expect(tasks.first()).toBeChecked();
   await expect(tasks.last()).not.toBeChecked();
-  await expect(tasks.first()).toBeDisabled();
-  await expect(tasks.last()).toBeDisabled();
+  for (const task of [tasks.first(), tasks.last()]) await expect(task).toBeDisabled();
   await expect(page.locator('[data-message-role] input')).toHaveCount(2);
   await expect(listCard.locator('[data-disclosure-header]').first()).toContainText('Done');
   await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/^Inspect the workspace first\./);
@@ -569,10 +568,11 @@ Below display math`,
     });
   await thoughtView.evaluate((view) => (view.scrollTop = 180));
   await expect(thoughtView).toHaveJSProperty('scrollTop', 180);
-  expect(await headerOffset()).toBeLessThan(2);
+  const expectPinned = () => expect.poll(headerOffset).toBeLessThan(2);
+  await expectPinned();
   await reasonHeader.click();
-  expect(await headerOffset()).toBeLessThan(2);
   await expect(reasoning.locator('p')).toBeHidden();
+  await expectPinned();
   expect(failures.some((message) => message.includes('conversation.tool-view (bad-renderer)'))).toBe(true);
   expect(unhandled).toEqual([]);
   await expect(page.locator('body')).toHaveAttribute('data-active-failed-renderers', '0');

@@ -8,7 +8,8 @@ import { createNotifier } from '@mini-harness/ui-runtime';
 export class LocaleRuntime implements LocaleService {
   private readonly dictionaries = new Map<string, Record<LocaleId, Readonly<Record<string, string>>>>();
   private readonly bindings = new Map<string, Translate>();
-  private readonly notifications: ReturnType<typeof createNotifier>;
+  private readonly notify;
+  readonly subscribe;
   private snapshot: LocaleSnapshot;
   private readonly preferred: LocaleId;
 
@@ -16,7 +17,9 @@ export class LocaleRuntime implements LocaleService {
     private readonly ctx: Context,
     private readonly save: (locale: LocaleId) => Promise<void>,
   ) {
-    this.notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+    ({ notify: this.notify, subscribe: this.subscribe } = createNotifier(ctx.fiber.signal, (error) =>
+      ctx.logger.error(error),
+    ));
     const languages = typeof navigator === 'undefined' ? [] : navigator.languages;
     const first = languages
       .map((value) => value.toLowerCase().split('-')[0])
@@ -26,7 +29,6 @@ export class LocaleRuntime implements LocaleService {
   }
 
   getSnapshot = () => this.snapshot;
-  subscribe = (notify: () => void) => this.notifications.subscribe(notify);
 
   adopt(locale: LocaleId | undefined) {
     const active = locale ?? this.preferred;
@@ -97,7 +99,7 @@ export class LocaleRuntime implements LocaleService {
     const changed = active !== this.snapshot.active;
     this.snapshot = { active, revision: this.snapshot.revision + 1 };
     if (typeof document !== 'undefined') document.documentElement.lang = active === 'zh' ? 'zh-CN' : 'en';
-    this.notifications.notify();
+    this.notify();
     if (changed) this.ctx.emit('locale/change', this.snapshot);
   }
 }

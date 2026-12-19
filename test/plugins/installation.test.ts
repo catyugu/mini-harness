@@ -251,8 +251,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       metadata.icon,
       'data:image/svg+xml;base64,' + Buffer.from(files['icon.svg']).toString('base64'),
     );
-    const response = await request('/settings', 'PATCH', { patches: [{ id: id, disabled: false }] });
-    assert.equal(response.status, 200, await response.text());
+    await expectStatus(request('/settings', 'PATCH', { patches: [{ id, disabled: false }] }));
     assert.equal(await (await request('/extensions/' + id + '/label')).json(), 'From dependency');
     const bootstrap = await (await request('/bootstrap')).json();
     const entry = bootstrap.ui.find((entry: { id: string }) => entry.id === id);

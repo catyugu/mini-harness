@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ProcessCommand } from '@mini-harness/process';
+import { waitFor } from '@mini-harness/abort-wait';
 import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
@@ -46,21 +47,20 @@ function alive(pid: number) {
     assert.equal(state.status, 0, state.stderr);
     return !state.stdout.trim().startsWith('Z');
   }
+  return signalPid(pid);
+}
+
+function signalPid(pid: number, signal: 0 | NodeJS.Signals = 0, kill = process.kill) {
   try {
-    process.kill(pid, 0);
-    return true;
+    return kill(pid, signal);
   } catch (error) {
     assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
     return false;
   }
 }
 
-async function inactive(pid: number) {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (!alive(pid)) return;
-    await setTimeout(20);
-  }
-  assert.fail('Process ' + pid + ' remains active');
+async function inactive(pid: number, check = alive, signal = AbortSignal.timeout(2000)) {
+  while (check(pid)) await setTimeout(20, undefined, { signal });
 }
 
 function watchPids(output: Readable, count: number) {
@@ -123,18 +123,16 @@ test(
       const waiting = child.waitForExit(observer.signal);
       observer.abort();
       assert.equal(await waiting, false);
-      const start = performance.now();
       if (rootExits) child.stdin.end('exit');
       else {
         controller.abort();
         controller.abort();
       }
-      const [out, err, status, empty] = await Promise.all([
-        output.collected,
-        stderr,
-        child.finished,
-        child.waitForExit(),
-      ]);
+      const [status, empty] = await waitFor(
+        Promise.all([child.finished, child.waitForExit()]),
+        AbortSignal.timeout(10000),
+      );
+      const [out, err] = await Promise.all([output.collected, stderr]);
       assert.equal(empty, true);
       assert.equal(err, '');
       if (rootExits) assert.deepEqual(status, { code: 0, signal: null });
@@ -143,16 +141,6 @@ test(
       assert.equal(out.match(/pid /g)?.length, 3);
       for (const pid of output.pids) await inactive(pid);
       verified = true;
-      console.log(
-        'Managed range cleanup (' +
-          process.platform +
-          ', direct exited=' +
-          rootExits +
-          '): ' +
-          Math.round(performance.now() - start) +
-          'ms; all 3 PIDs inactive',
-      );
-      assert.ok(performance.now() - start < 10000);
     }
 
     const immediate = new AbortController();
@@ -195,18 +183,13 @@ test(
       await output.ready;
       const [runner, target] = [...output.pids];
       assert.ok(runner && target);
-      const start = performance.now();
       process.kill(runner, 'SIGKILL');
-      await Promise.all([
-        assert.rejects(child.finished),
-        assert.rejects(child.waitForExit()),
-        output.collected,
-        released,
-      ]);
+      const failed = Promise.all([assert.rejects(child.finished), assert.rejects(child.waitForExit())]);
+      await waitFor(failed, AbortSignal.timeout(10000));
+      await Promise.all([output.collected, released]);
       await inactive(target);
       await inactive(runner);
       verified = true;
-      assert.ok(performance.now() - start < 10000);
       return;
     }
 
@@ -241,9 +224,8 @@ test(
         return kill(target, signal);
       });
       try {
-        const started = performance.now();
         controller.abort();
-        await assert.rejects(held.waitForExit(), denied);
+        await assert.rejects(held.waitForExit(AbortSignal.timeout(10000)), denied);
         await output.collected;
         if (operation === 'signal') {
           let released = false;
@@ -254,7 +236,6 @@ test(
           assert.equal(released, false, 'Caller failure does not release native ownership');
           assert.equal(alive(pid), true);
         }
-        assert.ok(performance.now() - started < 10000);
       } finally {
         mock.mock.restore();
         if (alive(pid)) kill(pid, 'SIGKILL');
@@ -294,20 +275,6 @@ async function readyPid(output: Readable, marker: string) {
   assert.fail('Process exited before ' + marker);
 }
 
-/** A killed child is reaped on a later event-loop turn, so signal 0 answers until then. */
-async function waitUntilGone(pid: number) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
-      return;
-    }
-    await setTimeout(10);
-  }
-  assert.fail('Process ' + pid + ' still answers signal 0 after 200ms');
-}
-
 test(
   'a failed PTY signal ends the caller stream and releases provider unload',
   { skip: process.platform === 'win32', timeout: 5000 },
@@ -325,7 +292,7 @@ test(
     const kill = process.kill.bind(process);
     let exited = false;
     t.after(async () => {
-      if (!exited) kill(pid, 'SIGKILL');
+      if (!exited) signalPid(pid, 'SIGKILL', kill);
       await entries.update([]);
     });
 
@@ -350,9 +317,8 @@ test(
     assert.equal(kill(pid, 0), true, 'The released child still runs');
     kill(pid, 'SIGKILL');
     // The terminated child answers signal 0 as a zombie until the loop reaps it.
-    await waitUntilGone(pid);
+    await inactive(pid, signalPid, t.signal);
     exited = true;
-    assert.throws(() => kill(pid, 0), { code: 'ESRCH' });
   },
 );
 
@@ -388,9 +354,9 @@ test(
       return kill(target, signal);
     });
 
-    const started = Date.now();
+    const started = performance.now();
     await entries.update([]);
-    assert.ok(Date.now() - started >= 4500, 'Provider unload waited for the bound, not forever');
+    assert.ok(performance.now() - started >= 4500, 'Provider unload waited for the bound, not forever');
     assert.equal(
       warnings.filter((text) => text.includes('did not exit after termination')).length,
       1,
