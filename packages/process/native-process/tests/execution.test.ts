@@ -46,21 +46,20 @@ function alive(pid: number) {
     assert.equal(state.status, 0, state.stderr);
     return !state.stdout.trim().startsWith('Z');
   }
+  return signalPid(pid);
+}
+
+function signalPid(pid: number, signal: 0 | NodeJS.Signals = 0, kill = process.kill) {
   try {
-    process.kill(pid, 0);
-    return true;
+    return kill(pid, signal);
   } catch (error) {
     assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
     return false;
   }
 }
 
-async function inactive(pid: number) {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (!alive(pid)) return;
-    await setTimeout(20);
-  }
-  assert.fail('Process ' + pid + ' remains active');
+async function inactive(pid: number, check = alive, signal = AbortSignal.timeout(2000)) {
+  while (check(pid)) await setTimeout(20, undefined, { signal });
 }
 
 function watchPids(output: Readable, count: number) {
@@ -294,20 +293,6 @@ async function readyPid(output: Readable, marker: string) {
   assert.fail('Process exited before ' + marker);
 }
 
-/** A killed child is reaped on a later event-loop turn, so signal 0 answers until then. */
-async function waitUntilGone(pid: number) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
-      return;
-    }
-    await setTimeout(10);
-  }
-  assert.fail('Process ' + pid + ' still answers signal 0 after 200ms');
-}
-
 test(
   'a failed PTY signal ends the caller stream and releases provider unload',
   { skip: process.platform === 'win32', timeout: 5000 },
@@ -325,7 +310,7 @@ test(
     const kill = process.kill.bind(process);
     let exited = false;
     t.after(async () => {
-      if (!exited) kill(pid, 'SIGKILL');
+      if (!exited) signalPid(pid, 'SIGKILL', kill);
       await entries.update([]);
     });
 
@@ -350,9 +335,8 @@ test(
     assert.equal(kill(pid, 0), true, 'The released child still runs');
     kill(pid, 'SIGKILL');
     // The terminated child answers signal 0 as a zombie until the loop reaps it.
-    await waitUntilGone(pid);
+    await inactive(pid, signalPid, t.signal);
     exited = true;
-    assert.throws(() => kill(pid, 0), { code: 'ESRCH' });
   },
 );
 
