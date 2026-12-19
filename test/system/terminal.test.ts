@@ -360,6 +360,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   assert.equal((await open()).state, 'finished');
   ctx.harnessConversationPermissions.set(session.id, 'readOnly');
   assert.ok(!sessionTools(ctx, session.id).some(({ name }) => name === 'shell'));
+  assert.deepEqual(terminalNames(ctx, session.id), ['terminal_list', 'terminal_read']);
   ctx.harnessConversationPermissions.set(session.id, 'normal');
   assert.equal((await open()).state, 'finished');
   await app.runtime.configuration.update([{ id: 'approval', disabled: false }]);
@@ -427,9 +428,11 @@ test(
       if (result?.type !== 'text') assert.fail('Missing terminal result');
       return JSON.parse(result.text);
     };
-    assert.deepEqual(terminalNames(ctx, id), ['terminal_list', 'terminal_open']);
+    const all = ['close', 'list', 'open', 'read', 'send'].map((name) => 'terminal_' + name);
+    assert.deepEqual(terminalNames(ctx, id), all);
     const root = workspaceRoot(ctx);
     const terminal = await run('Open a terminal');
+    assert.deepEqual(terminalNames(ctx, id), all);
     assert.equal(terminal.status, 'running');
     assert.equal(await realpath(terminal.cwd), await realpath(root));
     await app.runtime.configuration.editConfig('terminal', (current) => ({ ...current, timeoutMs: 90000 }));
@@ -445,6 +448,7 @@ test(
       /not found/,
     );
     await terminalResult(ctx, sibling, 'terminal_close', { id: foreign.id });
+    assert.deepEqual(terminalNames(ctx, sibling), all);
 
     const scoped = `session:${id}` as const;
     const providers = new URL('../support/scoped-providers.js', import.meta.url).href;
@@ -466,7 +470,10 @@ test(
       }),
     ]);
     await ctx.harnessProfileScopes.resolve(scoped);
-    assert.ok(!terminalNames(ctx, id).includes('terminal_open'));
+    assert.deepEqual(
+      terminalNames(ctx, id),
+      all.filter((name) => name !== 'terminal_open'),
+    );
 
     let revision = 0;
     const read = async (accept: (output: string) => boolean) => {

@@ -32,6 +32,8 @@ export function registerTerminalTools(
   const canOpen = (_id: string, caller: Context) =>
     current().shells.available.length > 0 && Boolean(caller.get('harnessProcess')?.startTerminal);
 
+  const canManage = (id: string, caller: Context) => canOpen(id, caller) || terminals.has(id);
+
   function register<Schema extends TSchema>(definition: {
     name: string;
     description: string;
@@ -104,7 +106,7 @@ export function registerTerminalTools(
       { id: terminalId, input: Type.String({ minLength: 1, maxLength: 16000 }), timeoutMs },
       { additionalProperties: false },
     ),
-    visible: terminals.has,
+    visible: canManage,
     execute: (args, { signal }, id) =>
       terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal),
   });
@@ -114,7 +116,7 @@ export function registerTerminalTools(
     description:
       'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
     parameters: Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
-    visible: terminals.has,
+    visible: canManage,
     execute: (args, { signal }, id) =>
       terminals.requireTerminal(id, args.id).read(args.revision, args.timeoutMs ?? 0, signal),
   });
@@ -123,7 +125,7 @@ export function registerTerminalTools(
     access: 'always',
     description: 'List the open and exited terminals owned by this conversation.',
     parameters: Type.Object({}, { additionalProperties: false }),
-    visible: (id, caller) => canOpen(id, caller) || terminals.has(id),
+    visible: canManage,
     execute: (_args, _context, id) => terminals.list(id),
   });
   register({
@@ -131,7 +133,7 @@ export function registerTerminalTools(
     access: 'normal',
     description: 'Close a terminal and discard its output.',
     parameters: Type.Object({ id: terminalId }, { additionalProperties: false }),
-    visible: terminals.has,
+    visible: canManage,
     async execute(args, _context, id) {
       await terminals.close(terminals.requireTerminal(id, args.id));
       return { id: args.id, status: 'closed' };

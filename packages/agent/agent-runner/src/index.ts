@@ -175,20 +175,21 @@ async function runAgent(
     const listed = ctx.get('harnessTools')?.list(id) ?? [];
     const tools = new Map<string, (typeof listed)[number]>();
     const schemas = [];
+    const prompt = ctx.get('harnessPrompt');
     const metadata = [];
-    for (const tool of listed) {
+    for (const tool of [...listed].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       const { name, description, parameters, label, metadata: details } = tool;
       const schema = { name, description, parameters };
       tools.set(name, tool);
       schemas.push(schema);
-      metadata.push({
-        ...schema,
-        ...(label === undefined ? {} : { label }),
-        ...(details === undefined ? {} : { metadata: details }),
-      });
+      if (prompt)
+        metadata.push({
+          ...schema,
+          ...(label === undefined ? {} : { label }),
+          ...(details === undefined ? {} : { metadata: details }),
+        });
     }
-    const systemPrompt =
-      (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
+    const systemPrompt = (await prompt?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
     const messages = await projectMessages(modelContext(log).entries, signal);
     const preparation: RequestPreparation = {
       ...step,

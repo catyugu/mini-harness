@@ -48,7 +48,7 @@ class Prompt implements PromptPort {
     const parts: string[] = [];
     const { signal, ...input } = context;
     for (const { owner, render, signal: registration } of [...sections.values()].sort(
-      (a, b) => a.order - b.order || a.id.localeCompare(b.id),
+      (a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     )) {
       const text = await owner.run(
         (signal) => render({ ...input, signal }),

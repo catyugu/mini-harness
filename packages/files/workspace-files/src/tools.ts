@@ -64,7 +64,7 @@ export const fileTools = {
         signal.throwIfAborted();
         const lines = textFile(bytes).split('\n');
         if (offset > lines.length) throw new Error('Offset exceeds file length (' + lines.length + ' lines)');
-        const end = Math.min(lines.length, offset - 1 + limit);
+        const end = offset - 1 + limit;
         const result = lines.slice(offset - 1, end).join('\n');
         return textResult(
           result +
@@ -100,7 +100,6 @@ export const fileTools = {
       label: 'Write',
       description:
         'Create or replace a UTF-8 file by absolute or working-directory-relative path. Creates parent directories.',
-      metadata: { guidance: ['Write files by absolute or working-directory-relative path'] },
       parameters: Type.Object(
         { path: pathSchema, content: Type.String({ maxLength: 2 * 1024 * 1024 }) },
         { additionalProperties: false },
@@ -125,7 +124,6 @@ export const fileTools = {
       label: 'Edit',
       description:
         'Apply exact text replacements to a UTF-8 file by absolute or working-directory-relative path. Each oldText must occur exactly once. All edits are validated before writing.',
-      metadata: { guidance: ['Edit files with exact text replacements'] },
       parameters: Type.Object(
         {
           path: pathSchema,
@@ -189,7 +187,6 @@ export const fileTools = {
       label: 'Find',
       description:
         'Find paths matching a glob below an absolute or working-directory-relative path. Directories end with /. Respects .gitignore and skips links.',
-      metadata: { guidance: ['Find files by glob'] },
       parameters: Type.Object(
         {
           pattern: Type.String({ minLength: 1, maxLength: 4096 }),
@@ -213,7 +210,6 @@ export const fileTools = {
       label: 'Search',
       description:
         'Structured text search, not a shell command. Match individual lines using RE2 (no lookaround or backreferences), or literal text. Directory traversal respects .gitignore and skips links; an explicit file is searched directly. Files containing NUL bytes are skipped. Returns path, 1-based line number and text; matching lines use a colon and surrounding context uses a hyphen.',
-      metadata: { guidance: ['Search text files below the working directory'] },
       parameters: Type.Object(
         {
           pattern: Type.String({

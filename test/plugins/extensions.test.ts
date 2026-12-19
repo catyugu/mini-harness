@@ -32,7 +32,7 @@ export const inject = ["harnessPrompt"];
 export const apply = (ctx) => {
     ctx.harnessPrompt.register({ id: 'workspace-status', order: 600, render: () => '[App status]' });
     ctx.harnessPrompt.register({ id: 'base', order: 0, render: () => '[Custom base]' });
-    ctx.harnessPrompt.register({ id: 'plan', order: 500, render: async ({ tools }) => tools.some(({ name }) => name === 'load_skill') ? '[Plan]' : undefined });
+    ctx.harnessPrompt.register({ id: 'Plan', order: 550, render: async ({ tools }) => tools.some(({ name }) => name === 'load_skill') ? '[Plan]' : undefined });
   };
 `,
   );

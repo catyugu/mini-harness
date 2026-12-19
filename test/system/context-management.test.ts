@@ -293,9 +293,9 @@ test('model projection keeps attachment paths with their message until its conte
 test('context overflow repairs the current request and leaves raw tool results recoverable', async (t) => {
   let calls = 0,
     overflowed = false;
-  let restored = false;
+  let restored = '';
   let entryId = '';
-  const payload = 'diagnostics '.repeat(1200);
+  const payload = 'diagnostics'.padEnd(7971, '.') + '🌍'.repeat(4015);
   const { app, request } = await fixture(t, ({ messages }) => {
     const last = messages.at(-1);
     if (summary(last?.content)) return checkpointFixture;
@@ -307,10 +307,18 @@ test('context overflow repairs the current request and leaves raw tool results r
       assert.doesNotMatch(last?.content ?? '', /display metadata marker/);
       return { overflow: 'context' };
     }
-    if (last?.content === 'Read back the full diagnostic') {
-      return { tool: 'read_context', args: { entry: entryId }, callId: 'read-original' };
+    if (last?.content === 'Read back the full diagnostic')
+      return { tool: 'read_context', args: { entry: entryId, limit: 12_000 } };
+    if (entryId && last?.role === 'tool') {
+      const next = /\n\[Continue with offset (\d+)\]$/.exec(last.content);
+      const page = last.content.slice(0, next?.index);
+      assert.doesNotMatch(page, /\p{Surrogate}/u);
+      restored += page;
+      if (next) {
+        assert.equal(Number(next[1]), restored.length);
+        return { tool: 'read_context', args: { entry: entryId, offset: restored.length, raw: true } };
+      }
     }
-    if (last?.role === 'tool' && last.content.startsWith('diagnostics')) restored = true;
     return 'Done';
   });
   const ctx = app.runtime.ctx;
@@ -350,7 +358,7 @@ test('context overflow repairs the current request and leaves raw tool results r
   for (const entry of modelAuditEntries(log).filter(({ type }) => type === 'model-request'))
     validateRequestSnapshot(requestSnapshot(log, entry.id));
   await sendRun(ctx, session.id, 'Read back the full diagnostic');
-  assert.equal(restored, true);
+  assert.equal(restored, payload);
 });
 
 test('session overrides inherit defaults, reject invalid ratios and accept unstructured checkpoints', async (t) => {
