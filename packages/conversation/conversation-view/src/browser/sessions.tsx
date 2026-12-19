@@ -1,4 +1,5 @@
-import { useState, type DragEvent } from 'react';
+import { useNavigationList } from './navigation-tree.ts';
+import { useMemo, useState, type DragEvent } from 'react';
 import css from './style.module.css';
 import type { SessionSearchResult } from '@mini-harness/session-data';
 import { Button, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
@@ -68,7 +69,6 @@ export interface SessionTreeOptions {
   selecting: boolean;
   query: string;
   matches: ReadonlyMap<string, SessionSearchResult>;
-  reorder(ids: string[]): void;
   toggle(id: string): void;
   select(id: string, checked: boolean): void;
   activate(id: string): void;
@@ -86,8 +86,17 @@ export function SessionTree({
   parent?: string | null;
 }) {
   const { t } = options;
-  const rows = children.get(parent) ?? [];
-  const drag = useReorder(rows, !options.selecting && !options.query, options.reorder);
+  const siblings = children.get(parent) ?? [];
+  const workspace = siblings[0]?.workspaceId;
+  const [order, save] = useNavigationList(
+    parent ? `parent:${parent}` : workspace ? `workspace:${workspace}` : 'unbound',
+  );
+  const rows = useMemo(() => {
+    if (!order.length) return siblings;
+    const rank = new Map(order.map((id, i) => [id, i]));
+    return [...siblings].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
+  }, [siblings, order]);
+  const drag = useReorder(rows, !options.selecting && !options.query, save);
   return (
     <ul className={css['session-branch']!}>
       {rows.map((item) => {

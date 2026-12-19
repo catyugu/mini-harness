@@ -9,11 +9,8 @@ import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
 import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
-import { groupSessions, sessionHierarchy } from './navigation-tree.ts';
+import { groupSessions, sessionHierarchy, useNavigationList } from './navigation-tree.ts';
 import { SessionTree, useReorder, type SessionTreeOptions } from './sessions.tsx';
-
-const orderKey = 'mini-harness-session-order';
-const collapseKey = 'mini-harness-collapsed-workspaces';
 
 function WorkspaceActions({
   record,
@@ -263,25 +260,15 @@ export function sessionNavigation(ctx: Context) {
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
         const [matches, setMatches] = useState<ReadonlyMap<string, SessionSearchResult>>(new Map());
-        const [order, setOrder] = useState<string[]>(() =>
-          JSON.parse(localStorage.getItem(orderKey) ?? '[]'),
-        );
         const labels = useMemo(() => {
           const counts = new Map<string, number>();
           for (const { name } of workspaces) counts.set(name, (counts.get(name) ?? 0) + 1);
           return counts;
         }, [workspaces]);
-        const grouped = useMemo(() => {
-          const rank = new Map(order.map((id, i) => [id, i]));
-          const groups = groupSessions(workspaces, sessions);
-          for (const rows of groups.values())
-            rows.sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
-          return groups;
-        }, [workspaces, sessions, order]);
+        const grouped = useMemo(() => groupSessions(workspaces, sessions), [workspaces, sessions]);
         const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-        const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
-          () => new Set(JSON.parse(localStorage.getItem(collapseKey) ?? '[]')),
-        );
+        const [collapsedIds, setCollapsed] = useNavigationList('collapsed-workspaces');
+        const collapsed = useMemo(() => new Set(collapsedIds), [collapsedIds]);
         const [selection, setSelection] = useState<ReadonlySet<string>>();
         const [searching, setSearching] = useState(false);
         const [query, setQuery] = useState('');
@@ -314,13 +301,8 @@ export function sessionNavigation(ctx: Context) {
         const initialVisit = useRef(visit);
 
         function revealWorkspace(id: string) {
-          setCollapsed((prior) => {
-            const next = new Set(prior);
-            next.delete(id);
-            return next.size === prior.size ? prior : next;
-          });
+          if (collapsed.has(id)) setCollapsed(collapsedIds.filter((item) => item !== id));
         }
-        useEffect(() => localStorage.setItem(collapseKey, JSON.stringify([...collapsed])), [collapsed]);
         useLayoutEffect(() => {
           const item = findSession(visit);
           if (!item) return;
@@ -370,12 +352,6 @@ export function sessionNavigation(ctx: Context) {
         const sessionOptions: SessionTreeOptions = {
           active: selectedLocation.sessionId,
           receipts,
-          reorder(ids) {
-            const moved = new Set(ids);
-            const next = [...ids, ...order.filter((id) => !moved.has(id) && findSession(id))];
-            localStorage.setItem(orderKey, JSON.stringify(next));
-            setOrder(next);
-          },
           expanded,
           selected,
           selecting: Boolean(selection),
@@ -418,12 +394,7 @@ export function sessionNavigation(ctx: Context) {
                   className={css['tree-button']!}
                   label={t(open ? 'collapseWorkspace' : 'expandWorkspace', { name })}
                   aria-expanded={open}
-                  onClick={() => {
-                    const next = new Set(collapsed);
-                    if (open) next.add(id);
-                    else next.delete(id);
-                    setCollapsed(next);
-                  }}
+                  onClick={() => (collapsed.has(id) ? revealWorkspace(id) : setCollapsed([...collapsed, id]))}
                 />
                 <Button
                   size="sm"
@@ -458,7 +429,9 @@ export function sessionNavigation(ctx: Context) {
                   }}
                 />
               </div>
-              {open && <SessionTree children={conversations.children} options={sessionOptions} />}
+              {open && conversations.visible.length > 0 && (
+                <SessionTree children={conversations.children} options={sessionOptions} />
+              )}
             </li>
           );
         });
