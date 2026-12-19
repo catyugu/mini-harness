@@ -34,32 +34,36 @@ export function workspaceTree(workspaces: readonly WorkspaceRecord[]) {
   return { parents, children, labels };
 }
 
-export function groupSessions(sessions: readonly SessionSummary[]) {
+export function groupSessions(workspaces: readonly WorkspaceRecord[], sessions: readonly SessionSummary[]) {
   const grouped = new Map<string | null, SessionSummary[]>();
-  for (const session of sessions) {
-    const group = grouped.get(session.workspaceId) ?? [];
-    group.push(session);
-    grouped.set(session.workspaceId, group);
-  }
+  grouped.set(null, []);
+  for (const { id } of workspaces) grouped.set(id, []);
+  for (const session of sessions) grouped.get(session.workspaceId)?.push(session);
   return grouped;
 }
 
 export function sessionHierarchy(
   sessions: readonly SessionSummary[],
+  find: (id: string) => SessionSummary | undefined,
   query: string,
   matches?: { has(id: string): boolean },
 ) {
-  const byId = new Map(sessions.map((item) => [item.id, item]));
-  const included = new Set<string>();
-  for (const item of sessions)
-    if (!query || item.title.toLowerCase().includes(query) || matches?.has(item.id)) {
-      for (let id: string | null = item.id; id && !included.has(id); id = byId.get(id)?.ownerId ?? null)
-        included.add(id);
-    }
-  const visible = sessions.filter((item) => included.has(item.id));
+  const owner = (item: SessionSummary) => {
+    const parent = item.ownerId ? find(item.ownerId) : undefined;
+    return parent?.workspaceId === item.workspaceId ? parent : undefined;
+  };
+  let visible = sessions;
+  if (query) {
+    const included = new Set<string>();
+    for (const item of sessions)
+      if (item.title.toLowerCase().includes(query) || matches?.has(item.id))
+        for (let row: SessionSummary | undefined = item; row && !included.has(row.id); row = owner(row))
+          included.add(row.id);
+    visible = sessions.filter(({ id }) => included.has(id));
+  }
   const children = new Map<string | null, SessionSummary[]>();
   for (const item of visible) {
-    const parent = item.ownerId && byId.has(item.ownerId) ? item.ownerId : null;
+    const parent = owner(item)?.id ?? null;
     const group = children.get(parent) ?? [];
     group.push(item);
     children.set(parent, group);
