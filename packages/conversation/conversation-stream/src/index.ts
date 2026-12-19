@@ -76,11 +76,11 @@ function commitBranch(
 ) {
   if (!entries.length) return { partial, records };
   const only = entries.length === 1 ? entries[0] : undefined;
-  const changed = timeline || (records.length && !only) ? mergeTimeline(new Map(), entries) : undefined;
+  const batchRecords = !only && records.length && entries.some((entry) => entry.type === 'record');
+  const changed = timeline || batchRecords ? mergeTimeline(new Map(), entries) : undefined;
   if (records.length && only?.type === 'record')
     records = records.filter((record) => record.id !== only.id || record.instanceId !== only.instanceId);
-  else if (records.length && !only && changed)
-    records = records.filter((record) => !changed.has(timelineKey(record)));
+  else if (batchRecords && changed) records = records.filter((record) => !changed.has(timelineKey(record)));
   if (partial && entries.some((entry) => entry.type === 'message' && entry.role === 'assistant'))
     partial = '';
   return {

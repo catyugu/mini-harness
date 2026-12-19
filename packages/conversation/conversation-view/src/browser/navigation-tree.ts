@@ -38,9 +38,7 @@ export function sessionHierarchy(
   const included = new Set<string>();
   if (query)
     for (const item of sessions) {
-      const target = grouped.get(item.workspaceId);
-      if (!target || target.showAll || (!matches.has(item.id) && !item.title.toLowerCase().includes(query)))
-        continue;
+      if (!matches.has(item.id) && !item.title.toLowerCase().includes(query)) continue;
       for (let row: SessionSummary | undefined = item; row && !included.has(row.id); row = owner(row))
         included.add(row.id);
     }
