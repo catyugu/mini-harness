@@ -1,3 +1,4 @@
+import { waitFor } from '@mini-harness/abort-wait';
 import { bootProfile } from '@mini-harness/profile';
 import { historicalMessage, seedInboxPause } from '../support/runs.ts';
 import assert from 'node:assert/strict';
@@ -93,13 +94,7 @@ test(
       assert.ok(event.type === 'record-update' && event.operation === 'set');
       assert.strictEqual(event.record, snapshot.records[0]);
     })();
-    const abort = AbortSignal.timeout(5000);
-    await Promise.race([
-      strategy.dispose(),
-      new Promise<never>((_, reject) =>
-        abort.addEventListener('abort', () => reject(abort.reason), { once: true }),
-      ),
-    ]);
+    await waitFor(strategy.dispose(), AbortSignal.timeout(5000));
     await assert.rejects(run.result, (reason) => reason === input.task.signal.reason);
     assert.equal(run.snapshot().state, 'cancelled');
     assert.equal(execution.result(id, run.id)?.run.cancellationReason, undefined);
