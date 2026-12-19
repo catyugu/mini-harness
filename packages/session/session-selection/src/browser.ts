@@ -71,7 +71,7 @@ class Selection implements SelectionPort {
   }
 
   clearConversation() {
-    this.set(this.state.workspaceId, undefined, true);
+    this.set(this.state.workspaceId ?? this.ctx.miniWorkspaces.getSnapshot()[0]?.id, undefined, true);
   }
 
   private isDeleting(id: string) {
