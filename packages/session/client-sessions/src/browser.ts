@@ -22,14 +22,14 @@ async function setupSessionData(ctx: Context) {
   );
   await sessions.refresh();
   ctx.miniProjections.register('sessions', sessions);
-  const models = new Map<
-    string,
-    {
-      controller: AbortController;
-      model: ReturnType<typeof createSession>;
-      consumers: Set<AbortSignal>;
-    }
-  >();
+  const index = () => new Map(sessions.getSnapshot().map((row) => [row.id, row]));
+  let byId = index();
+  const models = new Map<string, ReturnType<typeof open>>();
+  function open(id: string) {
+    const controller = new AbortController();
+    const model = createSession(ctx, id, AbortSignal.any([ctx.fiber.signal, controller.signal]));
+    return { controller, model, consumers: new Set<AbortSignal>() };
+  }
   function release(id: string) {
     const entry = models.get(id);
     if (!entry) return;
@@ -44,19 +44,18 @@ async function setupSessionData(ctx: Context) {
   }
   function getModel(id: string) {
     ctx.fiber.signal.throwIfAborted();
-    if (!service.find(id)) throw new Error('Conversation not found');
+    if (!byId.has(id)) throw new Error('Conversation not found');
     let entry = models.get(id);
     if (!entry) {
-      const controller = new AbortController();
-      const signal = AbortSignal.any([ctx.fiber.signal, controller.signal]);
-      entry = { controller, model: createSession(ctx, id, signal), consumers: new Set() };
+      entry = open(id);
       models.set(id, entry);
     }
     return entry;
   }
   sessions.subscribe(() => {
-    for (const id of models.keys()) if (!service.find(id)) release(id);
-  }, ctx.fiber.signal);
+    byId = index();
+    for (const id of models.keys()) if (!byId.has(id)) release(id);
+  });
   const receipts = createReceipts(ctx);
   const absent = { getSnapshot: () => undefined, subscribe: () => () => {} };
   const service: ClientSessions = {
@@ -85,8 +84,7 @@ async function setupSessionData(ctx: Context) {
         getSnapshot: () => models.get(id)?.model.getSnapshot(),
         subscribe(listener) {
           const lifetime = new AbortController();
-          const model = service.acquire(id, lifetime.signal);
-          const unsubscribe = model.subscribe(listener);
+          const unsubscribe = service.acquire(id, lifetime.signal).subscribe(listener);
           return () => {
             unsubscribe();
             lifetime.abort();
@@ -94,7 +92,7 @@ async function setupSessionData(ctx: Context) {
         },
       };
     },
-    find: (id) => sessions.getSnapshot().find((item) => item.id === id),
+    find: (id) => (id === undefined ? undefined : byId.get(id)),
     refresh: (id) => sessions.refreshIds([id]),
     async submit(id, input, revision) {
       return getModel(id).model.submit(input, revision);
