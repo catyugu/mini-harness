@@ -1,6 +1,6 @@
 import { useDialogTask, keepComposing } from './dialog-task.ts';
 import css from './style.module.css';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/session-data';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
@@ -9,7 +9,7 @@ import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
 import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
-import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
+import { groupSessions, sessionHierarchy, workspaceTree } from './navigation-tree.ts';
 import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
 
 const collapseKey = 'mini-harness-collapsed-workspaces';
@@ -263,7 +263,8 @@ export function sessionNavigation(ctx: Context) {
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
         const [matches, setMatches] = useState<ReadonlyMap<string, SessionSearchResult>>(new Map());
-        const { children, grouped, labels, parents } = workspaceTree(workspaces, sessions);
+        const { children, labels, parents } = useMemo(() => workspaceTree(workspaces), [workspaces]);
+        const grouped = useMemo(() => groupSessions(sessions), [sessions]);
         const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
         const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
           () => new Set(JSON.parse(localStorage.getItem(collapseKey) ?? '[]')),
