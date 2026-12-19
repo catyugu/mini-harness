@@ -5,7 +5,6 @@ import type { ViewMessage } from '@mini-harness/conversation-stream';
 import { type LiveRecord } from '@mini-harness/record-presentation';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspace-links';
 import {
-  surfaceStyles,
   DisclosureRow,
   FileTypeIcon,
   Button,
@@ -50,10 +49,7 @@ function Footer({
   const valid = Number.isFinite(date.getTime());
   return (
     <div className={css['message-footer']!} role="group" aria-label={t('messageActions')}>
-      <time
-        className={css['message-time']! + ' ' + surfaceStyles.timestamp}
-        dateTime={valid ? date.toISOString() : undefined}
-      >
+      <time className={css['message-time']!} dateTime={valid ? date.toISOString() : undefined}>
         {valid &&
           date.toLocaleString(undefined, {
             month: 'numeric',

@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { ProviderActions } from '../browser.tsx';
-import { surfaceStyles, Button, Icon } from '@mini-harness/ui-primitives';
+import { MetaText, Button, Icon } from '@mini-harness/ui-primitives';
 import type { ProviderDirectory, ProviderInfo } from '@mini-harness/pi-administration/shared';
 import { ProviderEditor } from './provider-editor.tsx';
 
@@ -131,7 +131,7 @@ export function ProviderManager({
             {editing === provider.id && editor(provider)}
           </article>
         ))}
-        {!visible.length && <p>{t('emptyProviders')}</p>}
+        {!visible.length && <MetaText>{t('emptyProviders')}</MetaText>}
       </div>
       <div className={css['provider-add']!}>
         {editing === undefined && (
@@ -150,7 +150,7 @@ export function ProviderManager({
         )}
         {editing === '' && editor()}
       </div>
-      <p className={css['provider-status']! + ' ' + surfaceStyles.status} role="status">
+      <MetaText className={css['provider-status']!} role="status">
         {status &&
           ('error' in status ? (
             formatError(status.error)
@@ -161,7 +161,7 @@ export function ProviderManager({
                 ' ' + t('refreshFailed', { error: formatError(status.refreshError) })}
             </>
           ))}
-      </p>
+      </MetaText>
     </div>
   );
 }

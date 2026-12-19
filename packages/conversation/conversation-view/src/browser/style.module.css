@@ -319,6 +319,9 @@
 }
 .message-time {
   margin-left: 8px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
 }
 .message-row.user .message-footer {
   justify-content: flex-end;

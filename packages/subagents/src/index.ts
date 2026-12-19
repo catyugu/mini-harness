@@ -13,7 +13,7 @@ import { defineTool, type ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
 import { trajectoryLimits, trajectorySteps } from './server/trajectory.ts';
 
-import { ConfigSchema, modelChoiceKey } from './shared.ts';
+import { ConfigSchema } from './shared.ts';
 
 type SubagentPolicy = Static<typeof ConfigSchema>;
 
@@ -70,9 +70,10 @@ function apply(ctx: Context) {
   function choices(): ModelChoice[] {
     const { allowModelSelection, allowedModels } = policy();
     if (!allowModelSelection || !allowedModels.length) return [];
-    const configured = new Set<string>();
-    for (const model of ctx.harnessModels.list()) if (model.configured) configured.add(modelChoiceKey(model));
-    return allowedModels.filter((model) => configured.has(modelChoiceKey(model)));
+    const models = ctx.harnessModels.list();
+    return allowedModels.filter(({ provider, id }) =>
+      models.some((m) => m.configured && m.provider === provider && m.id === id),
+    );
   }
 
   const canCreate = (id: string) => sessions.ancestors(id).length < policy().maxDepth;
@@ -93,11 +94,11 @@ function apply(ctx: Context) {
       origin = { sessionId: ownerId, entryId: execution.toolCallParent(ownerId, executionId, callId) };
     }
     const selected = request.model;
-    if (selected) {
-      const key = modelChoiceKey(selected);
-      if (!choices().some((model) => modelChoiceKey(model) === key))
-        throw new DomainError('invalid_input', 'Choose an authorized child model or omit model to inherit.');
-    }
+    if (
+      selected &&
+      !choices().some(({ provider, id }) => selected.provider === provider && selected.id === id)
+    )
+      throw new DomainError('invalid_input', 'Choose an authorized child model or omit model to inherit.');
     const model = selected ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model);
     if (!model) throw new DomainError('invalid_input', 'Configure a model before starting a child agent');
     const prepared = execution.prepare({

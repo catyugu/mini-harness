@@ -8,7 +8,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { Work } from '../shared.ts';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import {
-  surfaceStyles,
+  overlaySurface,
   useClipboardCopy,
   Button,
   Icon,
@@ -198,7 +198,7 @@ function TaskRow(props: TaskProps & { now: number; expanded: boolean; toggle(): 
           <StateDot state={state} />
           <span className={css['task-label']!}>{title}</span>
           <span className={css['task-state']!}>{stateText}</span>
-          <time className={surfaceStyles.timestamp}>{duration(task, now, t)}</time>
+          <time>{duration(task, now, t)}</time>
           <Icon name="chevron" className={css['task-chevron']!} />
         </button>
         <Button
@@ -374,7 +374,7 @@ export function setup(ctx: Context) {
             <div
               ref={panel}
               id="backgroundTasks"
-              className={css['background-task-list']! + ' ' + surfaceStyles.popover}
+              className={css['background-task-list']! + ' ' + overlaySurface}
               popover="auto"
               role="region"
               aria-label={t('tasks')}

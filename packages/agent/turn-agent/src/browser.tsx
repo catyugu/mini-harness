@@ -1,6 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/config-editor/client';
-import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
+import { ConfigField, numberFieldProps, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, turnLimit } from './config.ts';
 import { en, zh } from './browser/locale.ts';
 
@@ -18,6 +18,7 @@ function registerConfiguration(ctx: Context) {
       },
       function AgentConfiguration({ useStore, actions, t, formatError }) {
         const state = useStore((value) => value);
+        const field = state.fields.maxTurns;
         return (
           <SettingsForm
             state={state}
@@ -28,8 +29,10 @@ function registerConfiguration(ctx: Context) {
           >
             <ConfigField
               label={t('maxTurns')}
-              {...actions.number('maxTurns', turnLimit)}
+              {...numberFieldProps('maxTurns', turnLimit, field, actions.edit)}
+              overridden={field.overridden}
               resetLabel={t('restore')}
+              onReset={() => actions.resetField('maxTurns')}
             />
           </SettingsForm>
         );

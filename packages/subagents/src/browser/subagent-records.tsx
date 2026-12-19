@@ -8,7 +8,7 @@ import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from '@mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-stream';
-import { surfaceStyles, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
+import { overlaySurface, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {
   return t(waitingForUser ? 'waiting' : (run?.state ?? 'idle'));
@@ -195,7 +195,7 @@ export const setup = (ctx: Context) => {
             <div
               ref={panel}
               id="subagentTasks"
-              className={css['subagent-list']! + ' ' + surfaceStyles.popover}
+              className={css['subagent-list']! + ' ' + overlaySurface}
               popover="auto"
               role="region"
               aria-label={t('subagents')}

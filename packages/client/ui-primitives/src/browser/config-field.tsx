@@ -3,6 +3,23 @@ import { Button } from './button-view.tsx';
 import { Input } from './input.tsx';
 import css from './config-field.module.css';
 
+export function numberFieldProps<K extends string>(
+  name: K,
+  { minimum: min, maximum: max }: { minimum: number; maximum: number },
+  { text: value, invalid }: { text: string; invalid: boolean },
+  edit: (field: K, text: string) => void,
+) {
+  return {
+    name,
+    type: 'number' as const,
+    min,
+    max,
+    value,
+    invalid,
+    onChange: (text: string) => edit(name, text),
+  };
+}
+
 /** Controlled field; its model owns the draft, validation and persistence. */
 export function ConfigField({
   label,

@@ -50,7 +50,6 @@
   border-radius: var(--radius);
   background: var(--surface);
 }
-.provider-list > p,
 .provider-editor > [role='alert'] {
   color: var(--danger);
   margin: 0;

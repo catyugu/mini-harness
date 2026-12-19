@@ -1,14 +1,11 @@
-import surfaces from './browser/surface.module.css';
+import surface from './browser/surface.module.css';
 
-export const surfaceStyles = {
-  popover: surfaces.popover!,
-  status: surfaces.status!,
-  timestamp: surfaces.timestamp!,
-} as const;
+export const overlaySurface = surface.overlay!;
+export { MetaText } from './browser/meta-text.tsx';
 export { Button } from './browser/button-view.tsx';
 export { Icon, type IconSource } from './browser/icon-view.tsx';
 export { SettingsForm } from './browser/settings-form.tsx';
-export { ConfigField } from './browser/config-field.tsx';
+export { ConfigField, numberFieldProps } from './browser/config-field.tsx';
 export { trapTab } from './browser/dialog.ts';
 export { Modal } from './browser/modal.tsx';
 export { CodeBlock, DiffBlock, type DiffPart, type CodeLabels } from './browser/code.tsx';

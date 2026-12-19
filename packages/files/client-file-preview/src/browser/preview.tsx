@@ -17,7 +17,7 @@ import {
   workspaceFileKey,
 } from '@mini-harness/workspaces/shared';
 import {
-  surfaceStyles,
+  MetaText,
   Button,
   FileTypeIcon,
   Modal,
@@ -250,12 +250,12 @@ function SidebarView(props: PreviewProps) {
           <FileActions {...props} copy={data.kind === 'text'} report={setActionError} />
         )}
       </header>
-      <p className={css['file-status']! + ' ' + surfaceStyles.status} data-error role="status">
+      <MetaText className={css['file-status']!} data-error role="status">
         {actionError ? formatError(actionError) : null}
-      </p>
-      <p className={css['file-status']! + ' ' + surfaceStyles.status} role="status">
+      </MetaText>
+      <MetaText className={css['file-status']!} role="status">
         {status}
-      </p>
+      </MetaText>
       {data?.kind === 'directory' && files && resource.kind === 'workspace' && (
         <Button
           variant="ghost"

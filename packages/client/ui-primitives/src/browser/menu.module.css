@@ -16,17 +16,10 @@
     margin: 6px 0;
   }
   .surface {
+    composes: overlay from './surface.module.css';
     max-width: calc(100vw - 16px);
     max-height: min(65dvh, 520px);
-    overflow: auto;
-    overscroll-behavior: contain;
     padding: var(--space);
-    border: 0;
-    border-radius: var(--radius);
-    color: var(--ink);
-    background: var(--menu-surface-fill);
-    backdrop-filter: var(--menu-backdrop-filter);
-    box-shadow: var(--shadow-popover);
     font-size: var(--font-ui);
   }
   .surface[data-side='top'] {

@@ -1,20 +1,19 @@
 import css from './style.module.css';
-import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/transport/client';
 import type { Context } from '@mini-harness/cordis';
 import type { PluginMetadata } from '../shared.ts';
 import { patchSettings } from '@mini-harness/settings/shared';
 import { createNotifier, RemoteStore } from '@mini-harness/ui-runtime';
-import { surfaceStyles, Button, Icon, Menu, StateDot, Switch } from '@mini-harness/ui-primitives';
+import { MetaText, Button, Icon, Menu, StateDot, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
   if (!value) return '';
   const error = formatError(value.error);
-  if (value.kind === 'error') return error;
-  return t(value.kind, { error });
+  return value.kind === 'error' ? error : t(value.kind, { error });
 }
 
 function PluginArtwork({ src }: { src: string | undefined }) {
@@ -91,11 +90,20 @@ function PluginDiagnostic({
   );
 }
 
-function PluginRow({
+function PluginCopy({ title, description }: { title: string; description: string }) {
+  return (
+    <span className={css['plugin-copy']!}>
+      <strong>{title}</strong>
+      {description && <small>{description}</small>}
+    </span>
+  );
+}
+
+function PluginControls({
   plugin,
-  open,
+  toggle,
+  title,
   failures,
-  text,
   t,
   signal,
   pending,
@@ -103,53 +111,25 @@ function PluginRow({
   outcome,
 }: {
   plugin: PluginMetadata;
-  open?(id: string): void;
+  toggle: boolean;
+  title: string;
   failures: ReadonlyMap<string, string>;
-  text: PropsLocale<'plugins'>['text'];
   t: TranslateNS<'plugins'>;
   signal: AbortSignal;
   pending: string | undefined;
   setEnabled(id: string, enabled: boolean): Promise<Outcome>;
   outcome(message: Outcome): void;
 }) {
-  const title = text(plugin.title),
-    description = text(plugin.description);
-  const copy = (
-    <span className={css['plugin-copy']!}>
-      <strong>{title}</strong>
-      {description && <small>{description}</small>}
-    </span>
-  );
-  const switchVisible = open ? plugin.external : plugin.toggle;
-  const Tag = open ? 'article' : 'div';
   return (
-    <Tag
-      className={css[open ? 'catalog-row' : plugin.toggle ? 'builtin-row' : 'builtin-card']}
-      data-plugin-inventory={open ? undefined : plugin.id}
-    >
-      {open ? (
-        <button
-          className={css['catalog-description']!}
-          type="button"
-          data-plugin-row={plugin.id}
-          aria-label={t('pluginSettings', { name: title })}
-          disabled={Boolean(pending)}
-          onClick={() => open(plugin.id)}
-        >
-          <PluginArtwork src={plugin.icon} />
-          {copy}
-        </button>
-      ) : (
-        copy
-      )}
+    <>
       <PluginDiagnostic
         plugin={plugin}
         browserError={failures.get(plugin.id)}
         title={title}
-        switchVisible={switchVisible}
+        switchVisible={toggle}
         t={t}
       />
-      {switchVisible && (
+      {toggle && (
         <Switch
           label={title}
           aria-busy={pending === plugin.id || undefined}
@@ -164,7 +144,7 @@ function PluginRow({
           }}
         />
       )}
-    </Tag>
+    </>
   );
 }
 
@@ -281,7 +261,7 @@ export const setup = async (ctx: Context) => {
         const configured = useMemo(() => new Set(contributions.map((view) => view.key)), [contributions]);
         const [detail, setDetail] = useState<string>();
         const [status, setStatus] = useState<Outcome>(null);
-        const row = { failures, text, signal, pending, setEnabled, outcome: setStatus, t };
+        const controls = { failures, signal, pending, setEnabled, outcome: setStatus, t };
         const entry =
           detail === undefined
             ? undefined
@@ -299,9 +279,25 @@ export const setup = async (ctx: Context) => {
             <section className={css['catalog-group']!} key={label}>
               <h2>{t(label)}</h2>
               {!groups[label].length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
-              {groups[label].map((plugin) => (
-                <PluginRow key={plugin.id} plugin={plugin} {...row} open={openDetail} />
-              ))}
+              {groups[label].map((plugin) => {
+                const title = text(plugin.title);
+                return (
+                  <article key={plugin.id} className={css['catalog-row']}>
+                    <button
+                      className={css['catalog-description']!}
+                      type="button"
+                      data-plugin-row={plugin.id}
+                      aria-label={t('pluginSettings', { name: title })}
+                      disabled={Boolean(pending)}
+                      onClick={() => openDetail(plugin.id)}
+                    >
+                      <PluginArtwork src={plugin.icon} />
+                      <PluginCopy title={title} description={text(plugin.description)} />
+                    </button>
+                    <PluginControls plugin={plugin} title={title} toggle={plugin.external} {...controls} />
+                  </article>
+                );
+              })}
             </section>
           ));
         }
@@ -339,13 +335,9 @@ export const setup = async (ctx: Context) => {
                 <p>{t('introduction')}</p>
               </header>
             )}
-            <p
-              data-plugin-status
-              className={css['catalog-status']! + ' ' + surfaceStyles.status}
-              role="status"
-            >
+            <MetaText data-plugin-status className={css['catalog-status']!} role="status">
               {outcomeText(status, t, formatError)}
-            </p>
+            </MetaText>
             {entry ? (
               <section>
                 <Button
@@ -399,23 +391,29 @@ export const setup = async (ctx: Context) => {
         const pending = useControls((value) => value);
         const failures = useFailures((value) => value);
         const [status, setStatus] = useState<Outcome>(null);
-        const row = { failures, text, signal, pending, setEnabled, outcome: setStatus, t };
+        const row = { failures, signal, pending, setEnabled, outcome: setStatus, t };
         const controls: PluginMetadata[] = [],
           other: PluginMetadata[] = [];
         const plugins = usePlugins((value) => value);
         for (const plugin of plugins) if (!plugin.external) (plugin.toggle ? controls : other).push(plugin);
-        const renderPlugin = (plugin: PluginMetadata) => (
-          <PluginRow key={plugin.id} plugin={plugin} {...row} />
-        );
+        const renderPlugin = (plugin: PluginMetadata) => {
+          const title = text(plugin.title);
+          return (
+            <div
+              key={plugin.id}
+              className={css[plugin.toggle ? 'builtin-row' : 'builtin-card']}
+              data-plugin-inventory={plugin.id}
+            >
+              <PluginCopy title={title} description={text(plugin.description)} />
+              <PluginControls plugin={plugin} title={title} toggle={plugin.toggle} {...row} />
+            </div>
+          );
+        };
         return (
           <div>
-            <p
-              data-plugin-status
-              className={css['catalog-status']! + ' ' + surfaceStyles.status}
-              role="status"
-            >
+            <MetaText data-plugin-status className={css['catalog-status']!} role="status">
               {outcomeText(status, t, formatError)}
-            </p>
+            </MetaText>
             {!controls.length && !other.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
             {controls.map(renderPlugin)}
             {other.length > 0 && (

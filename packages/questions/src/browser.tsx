@@ -1,5 +1,5 @@
 import css from './browser/style.module.css';
-import { Button, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
+import { Button, ConfigField, numberFieldProps, SettingsForm } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
@@ -31,6 +31,7 @@ function registerSettings(ctx: Context) {
       },
       function QuestionConfiguration({ useStore, actions, t, formatError }) {
         const state = useStore((value) => value);
+        const field = state.fields.waitSeconds;
         return (
           <SettingsForm
             state={state}
@@ -41,8 +42,10 @@ function registerSettings(ctx: Context) {
           >
             <ConfigField
               label={t('waitSeconds')}
-              {...actions.number('waitSeconds', waitSeconds)}
+              {...numberFieldProps('waitSeconds', waitSeconds, field, actions.edit)}
+              overridden={field.overridden}
               resetLabel={t('restore')}
+              onReset={() => actions.resetField('waitSeconds')}
             />
           </SettingsForm>
         );

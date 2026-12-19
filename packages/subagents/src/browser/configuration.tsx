@@ -3,7 +3,7 @@ import css from './style.module.css';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/config-editor/client';
-import { ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
+import { ConfigField, numberFieldProps, SettingsForm, Switch } from '@mini-harness/ui-primitives';
 import { childLimits, ConfigSchema, modelChoiceKey } from '../shared.ts';
 
 export function registerConfiguration(ctx: Context) {
@@ -68,8 +68,10 @@ export function registerConfiguration(ctx: Context) {
                   <ConfigField
                     key={id}
                     label={t(id)}
-                    {...actions.number(id, childLimits[id])}
+                    {...numberFieldProps(id, childLimits[id], state.fields[id], actions.edit)}
+                    overridden={state.fields[id].overridden}
                     resetLabel={t('restore')}
+                    onReset={() => actions.resetField(id)}
                   />
                 ))}
               </div>

@@ -13,7 +13,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation-composer/client';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import {
-  surfaceStyles,
+  overlaySurface,
   DisclosureRow,
   MarkdownText,
   useMarkdownLabels,
@@ -86,7 +86,7 @@ function Statistic({
       </Button>
       <div
         id={id}
-        className={css['context-details'] + ' ' + surfaceStyles.popover}
+        className={css['context-details'] + ' ' + overlaySurface}
         popover="auto"
         role="dialog"
         aria-label={label}
@@ -340,7 +340,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             <div
               ref={panel}
               id={popoverId}
-              className={css['context-details'] + ' ' + surfaceStyles.popover}
+              className={css['context-details'] + ' ' + overlaySurface}
               popover="auto"
               role="dialog"
               aria-label={t('contextSettings')}

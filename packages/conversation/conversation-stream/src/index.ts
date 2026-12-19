@@ -69,28 +69,21 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   return next;
 }
 
-function commitBranch(
+const indexCommit = (entries: readonly HistoryEntry[]) => mergeTimeline(new Map(), entries);
+
+function commitActivity(
   { partial, records }: SessionActivity,
   entries: readonly HistoryEntry[],
-  timeline?: readonly RunHistoryEntry[],
-) {
-  if (!entries.length) return { partial, records };
+  committed: ReadonlyMap<string, RunHistoryEntry>,
+): SessionActivity {
   const only = entries.length === 1 ? entries[0] : undefined;
-  const batchRecords = !only && records.length && entries.some((entry) => entry.type === 'record');
-  const changed = timeline || batchRecords ? mergeTimeline(new Map(), entries) : undefined;
   if (records.length && only?.type === 'record')
     records = records.filter((record) => record.id !== only.id || record.instanceId !== only.instanceId);
-  else if (batchRecords && changed) records = records.filter((record) => !changed.has(timelineKey(record)));
+  else if (records.length && entries.some((entry) => entry.type === 'record'))
+    records = records.filter((record) => !committed.has(timelineKey(record)));
   if (partial && entries.some((entry) => entry.type === 'message' && entry.role === 'assistant'))
     partial = '';
-  return {
-    partial,
-    records,
-    ...(timeline &&
-      changed && {
-        timeline: [...timeline.filter((row) => !changed.has(timelineKey(row))), ...changed.values()],
-      }),
-  };
+  return { partial, records };
 }
 
 export function applyActivity({ partial, records }: SessionActivity, event: StreamEvent): SessionActivity {
@@ -107,14 +100,16 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
     case 'record-update':
       return { partial, records: updateRecords(records, event) };
     case 'branch':
-      return commitBranch({ partial, records }, event.entries);
+      return commitActivity({ partial, records }, event.entries, indexCommit(event.entries));
     default:
       return { partial, records };
   }
 }
 
 const timelineKey = (entry: RunHistoryEntry) =>
-  entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
+  entry.type === 'record'
+    ? 'record:' + entry.instanceId.length + ':' + entry.instanceId + entry.id
+    : entry.type + ':' + entry.id;
 
 /** Apply history entries in commit order; a new presentation replaces the same owned record. */
 export function mergeTimeline(timeline: Map<string, RunHistoryEntry>, entries: readonly RunHistoryEntry[]) {
@@ -149,13 +144,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionDelta): 
   }
   if (event.epoch !== state.epoch || event.sequence !== state.sequence + 1)
     throw new Error('Conversation event sequence has a gap');
-  const next: SessionSnapshot = {
-    ...state,
-    sequence: event.sequence,
-    ...(event.type === 'branch'
-      ? commitBranch(state, event.entries, state.timeline)
-      : applyActivity(state, event)),
-  };
+  const next: SessionSnapshot = { ...state, sequence: event.sequence };
   if ('summary' in event) {
     next.summary = event.summary;
     if (event.run) next.run = event.run;
@@ -174,12 +163,19 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionDelta): 
       break;
     }
     case 'branch': {
+      const committed = indexCommit(event.entries);
+      if (committed.size)
+        next.timeline = [
+          ...state.timeline.filter((entry) => !committed.has(timelineKey(entry))),
+          ...committed.values(),
+        ];
       next.leafId = event.leafId;
       if (event.inputs !== undefined) next.inputs = event.inputs;
       if (event.selection) next.selection = event.selection;
+      return Object.assign(next, commitActivity(state, event.entries, committed));
     }
   }
-  return next;
+  return Object.assign(next, applyActivity(state, event));
 }
 
 export function terminalResult(run?: Pick<RunInfo, 'id' | 'state'>): string | undefined {

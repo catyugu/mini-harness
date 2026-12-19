@@ -11,6 +11,7 @@ import {
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
+  type SettingsFieldSpec,
   type ConfigForm,
   type ConfigSnapshotView,
 } from '../src/client.ts';
@@ -52,9 +53,19 @@ function configuration() {
       return publish({});
     },
   };
+  class PluginField implements SettingsFieldSpec<'limit'> {
+    readonly field = 'limit';
+    #codec = settingsNumberField(this.field);
+    format(value: unknown) {
+      return this.#codec.format(value);
+    }
+    parse(text: string) {
+      return this.#codec.parse(text);
+    }
+  }
   const model = new SettingsFormModel(
     source,
-    [settingsNumberField('limit'), settingsTextField('label')],
+    [new PluginField(), settingsTextField('label')],
     lifetime.signal,
   );
   return { source, model, publish, writes, lifetime };
