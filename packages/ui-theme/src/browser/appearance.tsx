@@ -5,10 +5,8 @@ import css from './settings.module.css';
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/config-editor/client';
 import { ConfigSchema } from '../shared/config.ts';
 import type { Context } from '@mini-harness/cordis';
-import { en, zh } from './locale.ts';
 
 export function setup(ctx: Context) {
-  ctx.locale.register('theme', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   const sync = () => {
     document.documentElement.dataset.theme = configuration.getSnapshot().config.appearance;
@@ -26,7 +24,7 @@ export function setup(ctx: Context) {
         name: 'settings.general.item',
         id: configuration.id,
         order: -10,
-        locale: 'theme',
+        locale: 'common',
         store: form,
       },
       function Theme({ useStore, actions, t, formatError }) {
