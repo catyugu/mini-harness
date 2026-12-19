@@ -14,7 +14,7 @@ export interface SelectionPort extends Observable<Readonly<SelectionState>> {
   selectWorkspace(id: string): void;
   selectConversation(id: string): void;
   removeConversations(ids: string[]): Promise<void>;
-  clearConversation(): void;
+  newConversation(workspaceId?: string): void;
 }
 
 export interface CurrentSession {

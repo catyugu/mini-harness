@@ -165,12 +165,9 @@ export function sessionNavigation(ctx: Context) {
   } = ctx;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const t = ctx.locale.bind('conversation');
-  function selectWorkspace(id: string, draft = false) {
-    state.selectWorkspace(id);
-    if (draft) state.clearConversation();
+  function openNavigation() {
     pages.open();
     layout.closeDrawer();
-    if (draft) ctx.emit('composer/focus');
   }
 
   const signal = ctx.fiber.signal;
@@ -189,7 +186,15 @@ export function sessionNavigation(ctx: Context) {
           },
           findSession: (id: string | undefined) => sessionStore.find(id),
           searchSessions: (text: string, signal: AbortSignal) => sessionStore.search(text, signal),
-          selectWorkspace,
+          selectWorkspace(id: string) {
+            state.selectWorkspace(id);
+            openNavigation();
+          },
+          newConversation(id: string) {
+            state.newConversation(id);
+            openNavigation();
+            ctx.emit('composer/focus');
+          },
           report,
           browseWorkspace: (path: string, signal: AbortSignal) => workspaceStore.browse(path, signal),
           createWorkspace: (path: string) => workspaceStore.create(path),
@@ -209,8 +214,7 @@ export function sessionNavigation(ctx: Context) {
           },
           activate(id: string) {
             state.selectConversation(id);
-            pages.open();
-            layout.closeDrawer();
+            openNavigation();
           },
           async remove(item: SessionSummary) {
             if (
@@ -245,6 +249,7 @@ export function sessionNavigation(ctx: Context) {
         findSession,
         searchSessions,
         selectWorkspace,
+        newConversation,
         report,
         saveWorkspace,
         saveSession,
@@ -496,7 +501,7 @@ export function sessionNavigation(ctx: Context) {
                     create={() => {
                       if (signal.aborted) return;
                       revealWorkspace(id);
-                      selectWorkspace(id, true);
+                      newConversation(id);
                     }}
                   />
                 </div>

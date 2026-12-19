@@ -27,7 +27,7 @@ const setup = (ctx: Context) => {
         inject: () => ({
           newConversation() {
             pages.open();
-            state.clearConversation();
+            state.newConversation();
             focusDraft();
           },
         }),

@@ -17,14 +17,17 @@ class Selection implements SelectionPort {
   constructor(private readonly ctx: Context) {
     const { miniSessions: sessions, miniWorkspaces: workspaces } = ctx;
     const remembered = sessionStorage.getItem(sessionKey);
-    this.reconcile();
+    const blank = this.blankSelection(this.state.workspaceId);
     const available = sessions.getSnapshot().filter(({ workspaceId }) => this.hasWorkspace(workspaceId));
     const initial =
       available.find(({ id }) => id === remembered) ??
-      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === this.state.workspaceId) ??
+      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === blank.workspaceId) ??
       available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === null);
-    if (initial) this.set(initial.workspaceId ?? undefined, initial.id);
-    else sessionStorage.removeItem(sessionKey);
+    if (initial) this.commit({ workspaceId: initial.workspaceId ?? undefined, sessionId: initial.id });
+    else {
+      sessionStorage.removeItem(sessionKey);
+      this.commit(blank);
+    }
 
     ctx.effect(() => sessions.subscribe(this.reconcile));
     ctx.effect(() => workspaces.subscribe(this.reconcile));
@@ -50,19 +53,20 @@ class Selection implements SelectionPort {
 
   selectWorkspace(id: string) {
     if (!this.ctx.miniWorkspaces.find(id)) throw new Error('Workspace not found');
-    if (this.state.workspaceId !== id) this.set(id, undefined);
+    if (this.state.workspaceId !== id) this.commit({ workspaceId: id, sessionId: undefined });
   }
 
   selectConversation(id: string) {
     const session = this.ctx.miniSessions.find(id);
     if (!session || !this.hasWorkspace(session.workspaceId)) throw new Error('Conversation not found');
-    if (!this.isDeleting(id)) this.set(session.workspaceId ?? undefined, id);
+    if (!this.isDeleting(id)) this.commit({ workspaceId: session.workspaceId ?? undefined, sessionId: id });
   }
 
   async removeConversations(ids: string[]) {
     const deletion = new Set(ids);
     this.deletions.add(deletion);
-    if (this.state.sessionId && this.isDeleting(this.state.sessionId)) this.clearConversation();
+    if (this.state.sessionId && this.isDeleting(this.state.sessionId))
+      this.commit(this.blankSelection(this.state.workspaceId));
     try {
       await this.ctx.miniSessions.remove(ids);
     } finally {
@@ -70,8 +74,15 @@ class Selection implements SelectionPort {
     }
   }
 
-  clearConversation() {
-    this.set(this.state.workspaceId ?? this.ctx.miniWorkspaces.getSnapshot()[0]?.id, undefined, true);
+  newConversation(workspaceId = this.state.workspaceId) {
+    // Re-entering the same blank visit renews its lifetime, not its stored selection or draft.
+    if (!this.commit(this.blankSelection(workspaceId))) this.visitChanged();
+  }
+
+  private blankSelection(id: string | undefined): SelectionState {
+    const workspaces = this.ctx.miniWorkspaces;
+    const workspace = id === undefined ? undefined : workspaces.find(id);
+    return { workspaceId: workspace?.id ?? workspaces.getSnapshot()[0]?.id, sessionId: undefined };
   }
 
   private isDeleting(id: string) {
@@ -92,21 +103,30 @@ class Selection implements SelectionPort {
 
   private reconcile = () => {
     const active = this.ctx.miniSessions.find(this.state.sessionId);
-    if (active && this.hasWorkspace(active.workspaceId)) {
-      this.set(active.workspaceId ?? undefined, active.id);
-    } else {
-      const workspace = this.state.workspaceId && this.ctx.miniWorkspaces.find(this.state.workspaceId);
-      this.set(workspace ? workspace.id : this.ctx.miniWorkspaces.getSnapshot()[0]?.id, undefined);
-    }
+    this.commit(
+      active && this.hasWorkspace(active.workspaceId)
+        ? { workspaceId: active.workspaceId ?? undefined, sessionId: active.id }
+        : this.blankSelection(this.state.workspaceId),
+    );
   };
 
-  private set(workspace: string | undefined, conversation: string | undefined, forceVisit = false) {
-    if (!forceVisit && workspace === this.state.workspaceId && conversation === this.state.sessionId) return;
-    this.state = { workspaceId: workspace, sessionId: conversation };
-    if (workspace) localStorage.setItem(workspaceKey, workspace);
-    else localStorage.removeItem(workspaceKey);
-    if (conversation) sessionStorage.setItem(sessionKey, conversation);
-    else sessionStorage.removeItem(sessionKey);
+  private commit(next: SelectionState) {
+    const previous = this.state;
+    if (previous.workspaceId === next.workspaceId && previous.sessionId === next.sessionId) return false;
+    this.state = next;
+    if (previous.workspaceId !== next.workspaceId) {
+      if (next.workspaceId) localStorage.setItem(workspaceKey, next.workspaceId);
+      else localStorage.removeItem(workspaceKey);
+    }
+    if (previous.sessionId !== next.sessionId) {
+      if (next.sessionId) sessionStorage.setItem(sessionKey, next.sessionId);
+      else sessionStorage.removeItem(sessionKey);
+    }
+    this.visitChanged();
+    return true;
+  }
+
+  private visitChanged() {
     void this.ctx.parallel('selection/changed').catch((error) => this.ctx.logger.error(error));
   }
 }
