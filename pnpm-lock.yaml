@@ -3199,9 +3199,6 @@ importers:
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../client/ui-primitives
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../client/ui-slots
       react:
         specifier: 19.3.1
         version: 19.3.1
