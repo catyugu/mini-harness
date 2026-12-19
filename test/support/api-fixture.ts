@@ -9,7 +9,7 @@ export async function expectStatus<T extends { status: number; body: unknown }>(
   status = 200,
 ) {
   const response = await reply;
-  assert.equal(response.status, status, JSON.stringify(response.body));
+  if (response.status !== status) assert.equal(response.status, status, JSON.stringify(response.body));
   return response;
 }
 
