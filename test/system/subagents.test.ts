@@ -283,7 +283,7 @@ test('child initialization distinguishes uncommitted input from uncertain public
   await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
   assert.deepEqual(sessions.descendants([parent.id]), [parent]);
   const child = expectPresent(
-    storage.list().find(({ record }) => record.ownerId === parent.id)?.record,
+    [...storage.list().values()].find(({ record }) => record.ownerId === parent.id)?.record,
     'published child',
   );
   for (let restart = 0; restart < 2; restart++) {

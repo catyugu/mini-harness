@@ -30,7 +30,6 @@ import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import {
   SessionCommitError,
-  validateOwnership,
   type SessionPersistence,
   type SessionReader,
   type SessionSnapshot,
@@ -64,7 +63,7 @@ export class SessionRegistry implements Sessions {
     const snapshots = this.snapshots();
     const workspaces = this.workspaceService();
     const known = workspaces && new Set(workspaces.list().map(({ id }) => id));
-    for (const { record } of snapshots) {
+    for (const { record } of snapshots.values()) {
       const view = this.views.get(record.id)!;
       if (record.workspaceId !== null && known && !known.has(record.workspaceId)) {
         // A concurrent workspace removal may have unpublished this generation since list().
@@ -106,12 +105,11 @@ export class SessionRegistry implements Sessions {
   }
 
   private snapshots() {
-    if (this.failure) return [...this.views.values()].map((view) => view.snapshot);
+    if (this.failure) return new Map(Array.from(this.views, ([id, view]) => [id, view.snapshot]));
     const sessions = this.persistence.list();
-    const records = validateOwnership(sessions.map(({ record }) => record));
-    for (const snapshot of sessions) this.accept(snapshot);
+    for (const snapshot of sessions.values()) this.accept(snapshot);
     for (const id of this.views.keys())
-      if (!records.has(id)) {
+      if (!sessions.has(id)) {
         this.release(id);
         this.views.delete(id);
       }
@@ -155,7 +153,7 @@ export class SessionRegistry implements Sessions {
   }
 
   list(workspaceId?: string | null) {
-    return this.snapshots()
+    return [...this.snapshots().values()]
       .filter(({ record }) => workspaceId === undefined || record.workspaceId === workspaceId)
       .map(({ record }) => ({ ...record }));
   }
@@ -636,11 +634,9 @@ export class SessionRegistry implements Sessions {
   }
 
   private ownedTree(ids: string[]) {
-    const records = new Map<string, SessionSnapshot>();
+    const records = this.snapshots();
     const children = new Map<string, string[]>();
-    for (const session of this.snapshots()) {
-      const { record } = session;
-      records.set(record.id, session);
+    for (const { record } of records.values()) {
       if (!record.ownerId) continue;
       const siblings = children.get(record.ownerId) ?? [];
       siblings.push(record.id);
@@ -683,7 +679,9 @@ export class SessionRegistry implements Sessions {
   removeWorkspaceSessions(workspaceId: string) {
     this.assertOpen();
     this.assertWritable();
-    return this.remove(this.snapshots().filter(({ record }) => record.workspaceId === workspaceId));
+    return this.remove(
+      [...this.snapshots().values()].filter(({ record }) => record.workspaceId === workspaceId),
+    );
   }
 
   private remove(records: readonly SessionSnapshot[]) {

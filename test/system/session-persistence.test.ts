@@ -347,7 +347,7 @@ test(
       using held = tryLease(join(paths.home, 'sessions.json.lock'));
       assert.ok(held);
       assert.equal(storage.stat(local.id)?.record.title, 'Local');
-      assert.equal(storage.list().length, 3);
+      assert.equal(storage.list().size, 3);
     }
     assert.deepEqual([...credentials.records('probe').keys()].sort(), ['local', 'remote', 'same']);
     assert.deepEqual(credentials.read('probe/same'), { kind: 'grant', payload: 'rotated' });

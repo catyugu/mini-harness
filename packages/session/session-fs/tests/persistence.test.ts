@@ -193,11 +193,13 @@ test('v3 rows keep their generation and unpublished resources recover without mi
   const storage = new SessionFS(paths);
   writeFileSync(catalog, JSON.stringify({ version: 2, sessions: [session] }));
   assert.throws(() => storage.list(), /Unsupported conversation catalog version/);
+  writeFileSync(catalog, JSON.stringify({ version: 3, sessions: [session, session] }));
+  assert.throws(() => storage.list(), /Duplicate conversation identity/);
   writeFileSync(catalog, JSON.stringify({ version: 3, sessions: [session], pendingCleanup: [session] }));
   assert.throws(() => storage.list(), /Invalid session cleanup journal/);
   const seed = JSON.stringify({ version: 3, sessions: [session], pendingCleanup: [pending] });
   writeFileSync(catalog, seed);
-  const [snapshot] = storage.list();
+  const [snapshot] = storage.list().values();
   assert.ok(snapshot);
   assert.deepEqual(snapshot.record, session);
   assert.deepEqual(read(storage, snapshot), [first]);

@@ -30,8 +30,8 @@ export class SessionFS implements SessionPersistence {
     this.directory = new SessionDirectory(paths.home);
   }
 
-  list(): readonly SessionSnapshot[] {
-    return [...this.directory.published.values()];
+  list() {
+    return this.directory.published;
   }
 
   stat(id: string): SessionSnapshot | undefined {
