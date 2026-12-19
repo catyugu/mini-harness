@@ -12,7 +12,7 @@ Windows sets CMD to code page 65001 and configures Python and PowerShell for UTF
 
 ## Persistent terminals
 
-1. `terminal_open` returns a conversation-local ID and revision 0. Read the prompt before sending input. `terminal_list` lists both running and exited terminals; at most eight can be retained.
+1. `terminal_open` returns a conversation-local ID and revision 0. Read the prompt before sending input. `terminal_list` lists both running and exited terminals; at most eight can be retained. With a terminal-capable shell, all five tools are available before and after opening a terminal, subject to tool policy. Without that capability, only management tools remain while the conversation owns a terminal.
 2. `terminal_send` writes raw input. Use `\r` for Enter and `\x03` to interrupt the foreground program. Each send waits for newer output. `terminal_read` with the previous revision waits for a change; without it, the current screen is returned. Each snapshot replaces the previous one. Cancelling a wait does not undo input.
 3. `terminal_close` releases the screen and process. Exited terminals keep their final screen until closed. A terminal survives a Run or browser disconnect, not session deletion, provider unload or application restart.
 
