@@ -69,10 +69,8 @@ test('settings drafts retain invalid text and rejected edits until the final rea
   model.actions.edit('limit', 'not a number');
   assert.equal(updates, 2);
   const staged = model.getSnapshot();
-  model.actions.discard();
   first();
   first();
-  model.actions.discard();
   assert.equal(model.getSnapshot(), staged);
   model.actions.edit('label', 'Still editing');
   assert.equal(updates, 3);
@@ -151,7 +149,6 @@ test('a closed form cannot publish an accepted or refused stale write into a reo
     model.actions.edit('limit', String(before + 1));
     const pending = model.actions.save();
     first();
-    model.actions.discard();
     assert.partialDeepStrictEqual(model.getSnapshot(), {
       saving: true,
       fields: { limit: { text: String(before + 1) } },

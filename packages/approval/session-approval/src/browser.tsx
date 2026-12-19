@@ -31,7 +31,6 @@ function setup(ctx: Context) {
           state,
           onSave: actions.save,
           onRestore: actions.restore,
-          onDiscard: actions.discard,
           children: (
             <>
               <ConfigField

@@ -33,7 +33,6 @@ function setup(ctx: Context) {
               if (!invalid) void actions.save();
             }}
             onRestore={actions.restore}
-            onDiscard={actions.discard}
             formatError={formatError}
             labels={{ save: t('apply'), saved: t('saved'), restore: t('restore') }}
           >

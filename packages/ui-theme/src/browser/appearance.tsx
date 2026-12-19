@@ -1,7 +1,6 @@
 import './style.css';
 import './foundation.css';
 import { Icon } from '@mini-harness/ui-primitives';
-import { useEffect } from 'react';
 import css from './settings.module.css';
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/config-editor/client';
 import { ConfigSchema } from '../shared/config.ts';
@@ -32,7 +31,6 @@ export function setup(ctx: Context) {
       },
       function Theme({ useStore, actions, t, formatError }) {
         const state = useStore((value) => value);
-        useEffect(() => actions.discard, [actions]);
         return (
           <fieldset
             className={css.appearance!}

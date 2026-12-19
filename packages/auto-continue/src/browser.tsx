@@ -41,7 +41,6 @@ function settings(ctx: Context, config: ReturnType<typeof clientConfig<typeof Co
             state={state}
             onSave={actions.save}
             onRestore={actions.restore}
-            onDiscard={actions.discard}
             formatError={formatError}
             labels={{ save: t('save'), saved: t('saved'), restore: t('restore') }}
           >

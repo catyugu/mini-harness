@@ -2,7 +2,6 @@ import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harnes
 import { ConfigSchema } from './shared.ts';
 import { messageModes } from '@mini-harness/conversation-stream';
 import { ChoiceField } from '@mini-harness/ui-primitives';
-import { useEffect } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import { en, zh } from './browser/locale.ts';
 
@@ -21,7 +20,6 @@ function registerSendingModeView(ctx: Context) {
       },
       function SendingSettings({ useStore, actions, t, formatError }) {
         const state = useStore((value) => value);
-        useEffect(() => actions.discard, [actions]);
         const options = messageModes.map((id) => ({ id, label: t(id) }));
         const selected = state.fields.messageMode.text;
         const label = t('messageMode');

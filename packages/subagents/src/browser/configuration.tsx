@@ -56,7 +56,6 @@ export function registerConfiguration(ctx: Context) {
             state={state}
             onSave={actions.save}
             onRestore={actions.restore}
-            onDiscard={actions.discard}
             formatError={formatError}
             labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
           >
