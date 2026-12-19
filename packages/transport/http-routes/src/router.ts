@@ -242,25 +242,22 @@ export class RouteRegistry implements RoutePort {
     this.admission.abort(new HttpError('unavailable', 'Application is closing'));
   }
 
+  private match(method: string | undefined, path: string) {
+    const prefix = method + ' ';
+    const literal = this.routes.get(prefix + path);
+    if (literal && !literal.pattern && active(literal)) return { route: literal };
+    for (const [key, route] of this.routes) {
+      if (!route.pattern || !key.startsWith(prefix) || !active(route)) continue;
+      const match = route.pattern.exec(path);
+      if (match) return { route, groups: match.groups };
+    }
+  }
+
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL) {
     this.admission.signal.throwIfAborted();
-    const prefix = req.method + ' ';
-    const path = url.pathname;
-    let candidate = this.routes.get(prefix + path);
-    let groups: RegExpExecArray['groups'];
-    if (!candidate || candidate.pattern || !active(candidate)) {
-      candidate = undefined;
-      for (const [key, route] of this.routes) {
-        if (!route.pattern || !key.startsWith(prefix) || !active(route)) continue;
-        const match = route.pattern.exec(path);
-        if (!match) continue;
-        candidate = route;
-        groups = match.groups;
-        break;
-      }
-    }
-    const route = candidate;
-    if (!route) return;
+    const match = this.match(req.method, url.pathname);
+    if (!match) return;
+    const { route, groups } = match;
     const provider = req.headers['x-mini-harness-provider'];
     if (provider !== undefined && provider !== route.service?.provider)
       throw new HttpError('unavailable', 'Remote service provider has changed');
