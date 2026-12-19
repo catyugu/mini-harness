@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
+import { scopeChainOf, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
 import type { NativeToolMessage, ToolCallPart } from '@mini-harness/llm';
@@ -20,13 +20,12 @@ export function presentTool(
   activity: ToolPresentationActivity,
 ) {
   const target = scopeTarget(ctx, scope);
-  const selected = rankScoped(
-    scope,
-    ctx.events.listeners('conversation/tool-display', target).map((listener) => {
-      const key = scopeOf(listener.context);
-      return { ...listener, priority: 0, ...(key ? { scope: key } : {}) };
-    }),
-  )[0];
+  const listeners = ctx.events.listeners('conversation/tool-display', target);
+  const first = listeners.reduceRight(
+    (byScope, listener) => byScope.set(scopeOf(listener.context), listener),
+    new Map<ScopeKey | undefined, (typeof listeners)[number]>(),
+  );
+  const selected = first.get(scopeChainOf(scope).find((key) => first.has(key)));
   if (!selected) return;
   try {
     const display = selected.callback.call(target, source, structuredClone(activity));

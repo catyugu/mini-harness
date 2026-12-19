@@ -30,10 +30,10 @@ export function rankScoped<T extends { scope?: ScopeKey; priority: number }>(
   key: ScopeKey | undefined,
   entries: Iterable<T>,
 ) {
-  const ancestry = [...scopeChainOf(key), undefined];
+  const depth = new Map([...scopeChainOf(key), undefined].map((scope, i) => [scope, i]));
   return [...entries]
-    .filter(({ scope }) => ancestry.includes(scope))
-    .sort((a, b) => ancestry.indexOf(a.scope) - ancestry.indexOf(b.scope) || b.priority - a.priority);
+    .filter(({ scope }) => depth.has(scope))
+    .sort((a, b) => depth.get(a.scope)! - depth.get(b.scope)! || b.priority - a.priority);
 }
 
 export function sameRank(
