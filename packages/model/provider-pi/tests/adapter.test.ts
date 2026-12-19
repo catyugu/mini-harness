@@ -526,13 +526,8 @@ test('updating one Pi connection withdraws only its selected generation', { time
 });
 
 test('abort reaches the model transport and yields a native terminal message without retrying', async (t) => {
-  let entered!: () => void, release!: () => void;
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  const hold = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const { promise: ready, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: hold, resolve: release } = Promise.withResolvers<void>();
   const mock = await createMockProvider(async () => {
     entered();
     await hold;
@@ -579,14 +574,8 @@ test(
     const credentials = new PiCredentials(runtime.ctx.harnessCredentials);
     const pi = new PiModels(credentials);
     const local = pi.create(readProviderConfiguration(paths.home));
-    let release!: () => void;
-    const hold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let entered!: () => void;
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const { promise: hold, resolve: release } = Promise.withResolvers<void>();
+    const { promise: started, resolve: entered } = Promise.withResolvers<void>();
     let check = async (_signal: AbortSignal) => {
       entered();
       await hold;
