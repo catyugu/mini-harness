@@ -177,7 +177,7 @@ async function runAgent(
     const schemas = [];
     const prompt = ctx.get('harnessPrompt');
     const metadata = [];
-    for (const tool of listed) {
+    for (const tool of [...listed].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       const { name, description, parameters, label, metadata: details } = tool;
       const schema = { name, description, parameters };
       tools.set(name, tool);

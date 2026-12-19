@@ -28,7 +28,7 @@ import type { InputPart } from '@mini-harness/input/shared';
 import type { AssistantStreamEvent } from '@mini-harness/conversation-stream';
 import type { RunExecution } from '@mini-harness/run-execution';
 import { scheduleTools, type ToolScheduler } from '@mini-harness/tool-execution';
-import type { SessionChange, Sessions } from '@mini-harness/sessions';
+import type { Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
 import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
@@ -600,38 +600,39 @@ test(
   'opted-in tools overlap, persist independently and respect serial barriers',
   { timeout: 5000 },
   async (t) => {
-    let requests = 0;
+    const schemas: string[] = [];
     const { agent, ctx, tools, record, sessions } = await fixture(t, {
-      async *stream() {
+      async *stream(request) {
+        const names = request.tools?.map(({ name }) => name).join(' ');
+        assert.equal(names, 'Serial parallel');
+        assert.equal(request.systemPrompt, names);
+        schemas.push(JSON.stringify(request.tools));
         yield {
           type: 'done',
           message:
-            requests++ === 0
+            schemas.length === 1
               ? toolsAnswer(
-                  call('before', 'serial'),
+                  call('before', 'Serial'),
                   call('one', 'parallel', { wait: true }),
                   call('two', 'parallel', { wait: false }),
-                  call('after', 'serial'),
+                  call('after', 'Serial'),
                 )
               : answer(),
         };
       },
     });
-    const log = () =>
-      sessions
-        .log(record.id)
-        .branch()
-        .flatMap((entry) => {
-          const execution = toolExecution(entry);
-          return execution ? [execution.fact] : [];
-        });
-    const started: string[] = [];
-    let release: () => void = () => {
-      throw new Error('Not started');
-    };
-    const waitForDurability = new Promise<void>((resolve) => {
-      release = resolve;
+    const list = tools.list.bind(tools);
+    t.mock.method(tools, 'list', (id?: string) => {
+      const items = list(id);
+      if (schemas.length) items.reverse();
+      Object.freeze(items);
+      return items;
     });
+    t.mock.method(ctx.harnessPrompt, 'build', async ({ tools }: { tools: { name: string }[] }) =>
+      tools.map(({ name }) => name).join(' '),
+    );
+    const started: string[] = [];
+    const { promise: waitForDurability, resolve: release } = Promise.withResolvers<void>();
     tools.register(
       defineTool({
         name: 'parallel',
@@ -648,7 +649,7 @@ test(
     );
     tools.register(
       defineTool({
-        name: 'serial',
+        name: 'Serial',
         access: 'always',
         description: 'Serial',
         parameters: Type.Object({}),
@@ -659,18 +660,21 @@ test(
       }),
     );
     const snapshots: string[][] = [];
-    const committed = ({ commit }: SessionChange) => {
-      const message = toolExecution(commit?.entry)?.fact;
-      if (!message) return;
-      snapshots.push(log().map(({ toolCallId }) => toolCallId));
-      if (message.toolCallId === 'two') release();
-    };
-    const unsubscribe = ctx.on('session/changed', committed);
-    try {
-      await agent.prompt(ctx, record, 'Run batch', () => {}, { signal: AbortSignal.timeout(3000) });
-    } finally {
-      unsubscribe();
-    }
+    t.after(
+      ctx.on('session/changed', ({ commit }) => {
+        const fact = toolExecution(commit?.entry)?.fact;
+        if (!fact) return;
+        snapshots.push(
+          sessions
+            .log(record.id)
+            .branch()
+            .flatMap((entry) => toolExecution(entry)?.fact.toolCallId ?? []),
+        );
+        if (fact.toolCallId === 'two') release();
+      }),
+    );
+    await agent.prompt(ctx, record, 'Run batch', () => {}, { signal: AbortSignal.timeout(3000) });
+    assert.deepEqual(schemas, [schemas[0], schemas[0]]);
     assert.deepEqual(started, ['before', 'one', 'two', 'after']);
     assert.deepEqual(snapshots, [
       ['before'],
