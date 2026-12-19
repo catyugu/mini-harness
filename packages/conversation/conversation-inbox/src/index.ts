@@ -51,8 +51,7 @@ export function inboxRecord<Event extends InboxEvent>(event: Event): PluginRecor
 /** Original input on either side of the durable enqueue/delivery boundary. */
 export function inputPresentation(entry: SessionEntry | undefined) {
   const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
-  if (event?.type !== 'enqueue') return transcriptMessage(entry)?.presentation;
-  return queuedPresentation(event.item);
+  return event?.type === 'enqueue' ? queuedPresentation(event.item) : transcriptMessage(entry)?.presentation;
 }
 
 function queuedPresentation(item: InboxItem) {
@@ -61,8 +60,10 @@ function queuedPresentation(item: InboxItem) {
 }
 
 export function failedSubmission(log: SessionLogReader, runId: string) {
-  return [...inboxProjection(log).failures.values()].reverse().find((failure) => failure.runId === runId)
-    ?.item;
+  let item: InboxItem | undefined;
+  for (const failure of inboxProjection(log).failures.values())
+    if (failure.runId === runId) item = failure.item;
+  return item;
 }
 
 class InboxProjection {
@@ -88,7 +89,7 @@ class InboxProjection {
           this.accepted.has(item.id)
         )
           throw new Error('Invalid queued input');
-        if (item.origin.source === 'user') this.discardFollowups();
+        if (item.origin.source === 'user') for (const id of this.followups()) this.pending.delete(id);
         this.accepted.set(item.id, Date.parse(entry.timestamp));
         this.pending.set(item.id, item);
         if (item.origin.source === 'user') this.paused = false;
@@ -97,7 +98,7 @@ class InboxProjection {
       case 'pause':
       case 'resume':
         this.paused = event.type === 'pause';
-        if (this.paused) this.discardFollowups();
+        if (this.paused) for (const id of this.followups()) this.pending.delete(id);
         break;
       case 'cancel':
         for (const id of event.ids) {
@@ -125,9 +126,9 @@ class InboxProjection {
     if (message?.messageId) this.pending.delete(message.messageId);
   }
 
-  private discardFollowups() {
+  *followups() {
     for (const { id, origin } of this.pending.values())
-      if (origin.source === 'plugin' && origin.taskId) this.pending.delete(id);
+      if (origin.source === 'plugin' && origin.taskId) yield id;
   }
 
   inputs(): InboxEntry[] {
@@ -161,10 +162,9 @@ export function recoverInbox(sessions: Sessions, id: string, position: SessionHi
       ...sessions.pluginRecords(id, transcriptNamespace, { after }),
     ].sort((left, right) => left.seq - right.seq),
   );
-  const expired = ({ origin }: InboxItem) => origin.source === 'plugin' && origin.taskId;
-  if (![...inbox.pending.values()].some(expired)) return inbox;
+  if (inbox.followups().next().done) return inbox;
   const log = sessions.log(id);
-  const ids = [...inboxProjection(log).pending.values()].filter(expired).map((item) => item.id);
+  const ids = [...inboxProjection(log).followups()];
   if (ids.length) log.append(inboxRecord({ type: 'cancel', ids }));
   return inboxProjection(log);
 }
@@ -182,7 +182,8 @@ export function replayedSubmission(log: SessionLogReader, id: string, fingerprin
 
 /** Acceptance and delivery acknowledgements live in the session log. */
 export function assertNoPendingInput(log: SessionLogReader, except?: string) {
-  if ([...inboxProjection(log).pending.keys()].some((id) => id !== except))
+  const { pending } = inboxProjection(log);
+  if (pending.size > Number(except !== undefined && pending.has(except)))
     throw new DomainError('conflict', 'Conversation has pending input');
 }
 
@@ -216,14 +217,12 @@ export class Inbox {
   }
 
   next(mode?: MessageMode) {
-    let first: InboxItem | undefined, steer: InboxItem | undefined;
+    let next: InboxItem | undefined;
     for (const item of this.state.pending.values()) {
       if (item.mode === (mode ?? 'interrupt')) return item;
-      if (mode) continue;
-      first ??= item;
-      if (item.mode === 'steer') steer ??= item;
+      if (!mode && (!next || (next.mode !== 'steer' && item.mode === 'steer'))) next = item;
     }
-    return steer ?? first;
+    return next;
   }
 
   fail(item: InboxItem, runId: string, reason: string) {
