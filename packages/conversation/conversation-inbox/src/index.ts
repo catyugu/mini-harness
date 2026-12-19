@@ -89,7 +89,7 @@ class InboxProjection {
           this.accepted.has(item.id)
         )
           throw new Error('Invalid queued input');
-        if (item.origin.source === 'user') for (const id of this.followups()) this.pending.delete(id);
+        if (item.origin.source === 'user') this.discardFollowups();
         this.accepted.set(item.id, Date.parse(entry.timestamp));
         this.pending.set(item.id, item);
         if (item.origin.source === 'user') this.paused = false;
@@ -98,7 +98,7 @@ class InboxProjection {
       case 'pause':
       case 'resume':
         this.paused = event.type === 'pause';
-        if (this.paused) for (const id of this.followups()) this.pending.delete(id);
+        if (this.paused) this.discardFollowups();
         break;
       case 'cancel':
         for (const id of event.ids) {
@@ -124,6 +124,10 @@ class InboxProjection {
     }
     const message = transcriptMessage(entry);
     if (message?.messageId) this.pending.delete(message.messageId);
+  }
+
+  private discardFollowups() {
+    for (const id of this.followups()) this.pending.delete(id);
   }
 
   *followups() {
@@ -183,8 +187,9 @@ export function replayedSubmission(log: SessionLogReader, id: string, fingerprin
 /** Acceptance and delivery acknowledgements live in the session log. */
 export function assertNoPendingInput(log: SessionLogReader, except?: string) {
   const { pending } = inboxProjection(log);
-  if (pending.size > Number(except !== undefined && pending.has(except)))
-    throw new DomainError('conflict', 'Conversation has pending input');
+  if (!pending.size) return;
+  if (pending.size === 1 && except !== undefined && pending.has(except)) return;
+  throw new DomainError('conflict', 'Conversation has pending input');
 }
 
 export class Inbox {
