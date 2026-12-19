@@ -1,3 +1,4 @@
+import { waitFor } from '@mini-harness/abort-wait';
 import { scopeComposition } from '../support/profile.ts';
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
@@ -261,12 +262,11 @@ test(
         (records) => records.some((record) => record.streams?.stdout?.includes('held-shell-ready')),
       );
       const previous = expectPresent(runs.currentRun(held), 'running shell');
-      const started = performance.now();
+      const deadline = AbortSignal.timeout(10000);
       if (mode === 'stop') assert.equal(runs.stop(held, previous.id), true);
       else
         runs.send(held, { message: 'Reply after Interrupt', origin: { source: 'user' }, mode: 'interrupt' });
-      await cancelled;
-      assert.ok(performance.now() - started < 10000);
+      await waitFor(cancelled, deadline);
       if (mode === 'interrupt') {
         const replacement = runs.currentRun(held);
         if (replacement) await replacement.result;

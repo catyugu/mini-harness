@@ -1,7 +1,7 @@
 /// <reference lib="es2024.promise" />
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { ProcessCommand } from '@mini-harness/process';
+import { timedOut, type ProcessCommand } from '@mini-harness/process';
 import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
@@ -122,18 +122,15 @@ test(
       const waiting = child.waitForExit(observer.signal);
       observer.abort();
       assert.equal(await waiting, false);
-      const start = performance.now();
       if (rootExits) child.stdin.end('exit');
       else {
         controller.abort();
         controller.abort();
       }
-      const [out, err, status, empty] = await Promise.all([
-        output.collected,
-        stderr,
-        child.finished,
-        child.waitForExit(),
-      ]);
+      const finished = Promise.all([child.finished, child.waitForExit()] as const);
+      assert.equal(await timedOut(finished, 10000), false);
+      const [status, empty] = await finished;
+      const [out, err] = await Promise.all([output.collected, stderr]);
       assert.equal(empty, true);
       assert.equal(err, '');
       if (rootExits) assert.deepEqual(status, { code: 0, signal: null });
@@ -142,16 +139,6 @@ test(
       assert.equal(out.match(/pid /g)?.length, 3);
       for (const pid of output.pids) await inactive(pid);
       verified = true;
-      console.log(
-        'Managed range cleanup (' +
-          process.platform +
-          ', direct exited=' +
-          rootExits +
-          '): ' +
-          Math.round(performance.now() - start) +
-          'ms; all 3 PIDs inactive',
-      );
-      assert.ok(performance.now() - start < 10000);
     }
 
     const immediate = new AbortController();
@@ -194,18 +181,13 @@ test(
       await output.ready;
       const [runner, target] = [...output.pids];
       assert.ok(runner && target);
-      const start = performance.now();
       process.kill(runner, 'SIGKILL');
-      await Promise.all([
-        assert.rejects(child.finished),
-        assert.rejects(child.waitForExit()),
-        output.collected,
-        released,
-      ]);
+      const failed = Promise.all([assert.rejects(child.finished), assert.rejects(child.waitForExit())]);
+      assert.equal(await timedOut(failed, 10000), false);
+      await Promise.all([output.collected, released]);
       await inactive(target);
       await inactive(runner);
       verified = true;
-      assert.ok(performance.now() - start < 10000);
       return;
     }
 
@@ -240,9 +222,8 @@ test(
         return kill(target, signal);
       });
       try {
-        const started = performance.now();
         controller.abort();
-        await assert.rejects(held.waitForExit(), denied);
+        await assert.rejects(held.waitForExit(AbortSignal.timeout(10000)), denied);
         await output.collected;
         if (operation === 'signal') {
           let released = false;
@@ -253,7 +234,6 @@ test(
           assert.equal(released, false, 'Caller failure does not release native ownership');
           assert.equal(alive(pid), true);
         }
-        assert.ok(performance.now() - started < 10000);
       } finally {
         mock.mock.restore();
         if (alive(pid)) kill(pid, 'SIGKILL');
@@ -372,9 +352,9 @@ test(
       return kill(target, signal);
     });
 
-    const started = Date.now();
+    const started = performance.now();
     await entries.update([]);
-    assert.ok(Date.now() - started >= 4500, 'Provider unload waited for the bound, not forever');
+    assert.ok(performance.now() - started >= 4500, 'Provider unload waited for the bound, not forever');
     assert.equal(
       warnings.filter((text) => text.includes('did not exit after termination')).length,
       1,
