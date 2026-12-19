@@ -99,7 +99,7 @@ async function setupSessionData(ctx: Context) {
     async submit(id, input, revision) {
       return getModel(id).model.submit(input, revision);
     },
-    subscribe: (listener) => sessions.subscribe(listener, ctx.fiber.signal),
+    subscribe: sessions.subscribe,
     async create(workspaceId, input) {
       const options: Record<string, unknown> = Object.create(null);
       ctx.emit('conversation/draft-options', workspaceId, options);

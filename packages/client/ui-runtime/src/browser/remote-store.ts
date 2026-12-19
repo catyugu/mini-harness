@@ -6,7 +6,8 @@ interface ScopedRefresh<T> {
 }
 
 export class RemoteStore<T> {
-  private readonly notifications: ReturnType<typeof createNotifier>;
+  private readonly notify;
+  readonly subscribe;
   private snapshot: T | undefined;
   private revision = -1;
   private generation = 0;
@@ -19,15 +20,13 @@ export class RemoteStore<T> {
     private readonly fetchSnapshot: () => Promise<T>,
     private readonly scoped?: ScopedRefresh<T>,
   ) {
-    this.notifications = createNotifier(signal);
+    ({ notify: this.notify, subscribe: this.subscribe } = createNotifier(signal));
   }
 
   getSnapshot = (): T => {
     if (this.snapshot === undefined) throw new Error('Remote snapshot has not loaded');
     return this.snapshot;
   };
-
-  subscribe = (listener: () => void, signal?: AbortSignal) => this.notifications.subscribe(listener, signal);
 
   sync(revision: number, reconnect: boolean, id?: string) {
     if (!reconnect && revision <= this.revision) return this.pending;
@@ -59,7 +58,7 @@ export class RemoteStore<T> {
   private publish(next: T) {
     if (JSON.stringify(this.snapshot) === JSON.stringify(next)) return;
     this.snapshot = next;
-    this.notifications.notify();
+    this.notify();
   }
 
   private schedule() {
