@@ -1,9 +1,53 @@
+import { useState, type DragEvent } from 'react';
 import css from './style.module.css';
 import type { SessionSearchResult } from '@mini-harness/session-data';
 import { Button, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { SessionSummary } from '@mini-harness/conversation-stream';
 import { terminalResult } from '@mini-harness/conversation-stream';
+
+export function useReorder(rows: readonly { id: string }[], enabled: boolean, save: (ids: string[]) => void) {
+  const [drag, setDrag] = useState<{ id: string; target?: string; side?: 'before' | 'after' }>();
+  return (id: string) => ({
+    draggable: enabled && rows.length > 1,
+    'data-dragging': drag?.id === id || undefined,
+    'data-drop-side': drag?.target === id ? drag.side : undefined,
+    onDragStart(event: DragEvent<HTMLDivElement>) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('application/x-mini-harness-row', id);
+      setDrag({ id });
+    },
+    onDragOver(event: DragEvent<HTMLDivElement>) {
+      if (!drag || drag.id === id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      const { top, height } = event.currentTarget.getBoundingClientRect();
+      const side = event.clientY < top + height / 2 ? 'before' : 'after';
+      if (drag.target !== id || drag.side !== side) setDrag({ id: drag.id, target: id, side });
+    },
+    onDragLeave(event: DragEvent<HTMLDivElement>) {
+      if (
+        drag?.target === id &&
+        !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
+      )
+        setDrag({ id: drag.id });
+    },
+    onDrop(event: DragEvent<HTMLDivElement>) {
+      if (!enabled || drag?.target !== id) return;
+      event.preventDefault();
+      setDrag(undefined);
+      const ids = rows.map((row) => row.id);
+      const from = ids.indexOf(drag.id);
+      if (from < 0) return;
+      ids.splice(from, 1);
+      const to = ids.indexOf(id) + Number(drag.side === 'after');
+      if (from === to) return;
+      ids.splice(to, 0, drag.id);
+      save(ids);
+    },
+    onDragEnd: () => setDrag(undefined),
+  });
+}
 
 function highlight(text: string, start: number, end: number) {
   return (
@@ -24,6 +68,7 @@ export interface SessionTreeOptions {
   selecting: boolean;
   query: string;
   matches: ReadonlyMap<string, SessionSearchResult>;
+  reorder(ids: string[]): void;
   toggle(id: string): void;
   select(id: string, checked: boolean): void;
   activate(id: string): void;
@@ -41,9 +86,11 @@ export function SessionTree({
   parent?: string | null;
 }) {
   const { t } = options;
+  const rows = children.get(parent) ?? [];
+  const drag = useReorder(rows, !options.selecting && !options.query, options.reorder);
   return (
     <ul className={css['session-branch']!}>
-      {children.get(parent)?.map((item) => {
+      {rows.map((item) => {
         const active = item.id === options.active;
         const open = options.expanded.has(item.id) || Boolean(options.query);
         const hit = options.matches.get(item.id);
@@ -73,7 +120,7 @@ export function SessionTree({
         const current = active ? 'page' : undefined;
         return (
           <li key={item.id} data-session-id={item.id}>
-            <div className={css['session-row']! + (active ? ` ${css.active!}` : '')}>
+            <div {...drag(item.id)} className={css['session-row']! + (active ? ` ${css.active!}` : '')}>
               {children.has(item.id) && (
                 <Button
                   size="sm"

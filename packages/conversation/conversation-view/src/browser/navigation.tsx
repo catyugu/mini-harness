@@ -9,9 +9,10 @@ import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
 import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
-import { groupSessions, sessionHierarchy, workspaceTree } from './navigation-tree.ts';
-import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
+import { groupSessions, sessionHierarchy } from './navigation-tree.ts';
+import { SessionTree, useReorder, type SessionTreeOptions } from './sessions.tsx';
 
+const orderKey = 'mini-harness-session-order';
 const collapseKey = 'mini-harness-collapsed-workspaces';
 
 function WorkspaceActions({
@@ -98,14 +99,6 @@ function WorkspaceActions({
     </div>
   );
 }
-
-interface WorkspaceBranch {
-  record: WorkspaceRecord;
-  conversations: ReturnType<typeof sessionHierarchy>;
-  children: WorkspaceBranch[];
-}
-
-type Drag = { id: string; target?: string; side?: 'before' | 'after' };
 
 function RenameSession({
   record,
@@ -270,8 +263,21 @@ export function sessionNavigation(ctx: Context) {
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
         const [matches, setMatches] = useState<ReadonlyMap<string, SessionSearchResult>>(new Map());
-        const { children, labels, parents } = useMemo(() => workspaceTree(workspaces), [workspaces]);
-        const grouped = useMemo(() => groupSessions(workspaces, sessions), [workspaces, sessions]);
+        const [order, setOrder] = useState<string[]>(() =>
+          JSON.parse(localStorage.getItem(orderKey) ?? '[]'),
+        );
+        const labels = useMemo(() => {
+          const counts = new Map<string, number>();
+          for (const { name } of workspaces) counts.set(name, (counts.get(name) ?? 0) + 1);
+          return counts;
+        }, [workspaces]);
+        const grouped = useMemo(() => {
+          const rank = new Map(order.map((id, i) => [id, i]));
+          const groups = groupSessions(workspaces, sessions);
+          for (const rows of groups.values())
+            rows.sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
+          return groups;
+        }, [workspaces, sessions, order]);
         const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
         const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
           () => new Set(JSON.parse(localStorage.getItem(collapseKey) ?? '[]')),
@@ -302,16 +308,15 @@ export function sessionNavigation(ctx: Context) {
             request.abort();
           };
         }, [query, signal, searchSessions, report]);
-        const [drag, setDrag] = useState<Drag>();
+
         const search = useRef<HTMLInputElement>(null);
         const searchToggle = useRef<HTMLButtonElement>(null);
         const initialVisit = useRef(visit);
 
-        function revealWorkspace(id: string, currentParents = parents) {
+        function revealWorkspace(id: string) {
           setCollapsed((prior) => {
             const next = new Set(prior);
-            for (let cursor: string | undefined = id; cursor; cursor = currentParents.get(cursor))
-              next.delete(cursor);
+            next.delete(id);
             return next.size === prior.size ? prior : next;
           });
         }
@@ -332,23 +337,21 @@ export function sessionNavigation(ctx: Context) {
         }, [searching]);
         const term = query.trim().toLowerCase();
         const visible: SessionSummary[] = [];
-        function branches(parent?: string): WorkspaceBranch[] {
-          return (children.get(parent) ?? []).flatMap((record) => {
-            const nameMatch =
-              !term || record.name.toLowerCase().includes(term) || record.path.toLowerCase().includes(term);
-            const conversations = sessionHierarchy(
-              grouped.get(record.id) ?? [],
-              findSession,
-              nameMatch ? '' : term,
-              matches,
-            );
-            const subfolders = branches(record.id);
-            if (!nameMatch && !conversations.visible.length && !subfolders.length) return [];
-            visible.push(...conversations.visible);
-            return [{ record, conversations, children: subfolders }];
-          });
-        }
-        const tree = branches();
+        const tree = workspaces.flatMap((record) => {
+          const nameMatch =
+            !term || record.name.toLowerCase().includes(term) || record.path.toLowerCase().includes(term);
+          const conversations = sessionHierarchy(
+            grouped.get(record.id) ?? [],
+            findSession,
+            nameMatch ? '' : term,
+            matches,
+          );
+
+          if (!nameMatch && !conversations.visible.length) return [];
+          visible.push(...conversations.visible);
+          return [{ record, conversations }];
+        });
+
         const unbound = sessionHierarchy(grouped.get(null) ?? [], findSession, term, matches);
         visible.push(...unbound.visible);
         const selected = new Set<string>();
@@ -367,6 +370,12 @@ export function sessionNavigation(ctx: Context) {
         const sessionOptions: SessionTreeOptions = {
           active: selectedLocation.sessionId,
           receipts,
+          reorder(ids) {
+            const moved = new Set(ids);
+            const next = [...ids, ...order.filter((id) => !moved.has(id) && findSession(id))];
+            localStorage.setItem(orderKey, JSON.stringify(next));
+            setOrder(next);
+          },
           expanded,
           selected,
           selecting: Boolean(selection),
@@ -392,130 +401,67 @@ export function sessionNavigation(ctx: Context) {
           t,
         };
 
-        function reorder({ id: sourceId, target: id, side }: Drag) {
-          if (!id || !side || parents.get(sourceId) !== parents.get(id) || signal.aborted) return;
-          const siblings = (children.get(parents.get(sourceId)) ?? []).map(({ id }) => id);
-          const moved = siblings.filter((id) => id !== sourceId);
-          moved.splice(moved.indexOf(id) + Number(side === 'after'), 0, sourceId);
-          if (moved.every((id, index) => id === siblings[index])) return;
-          const siblingSet = new Set(siblings);
-          let next = 0;
-          const order = workspaces.map(({ id }) => {
-            if (!siblingSet.has(id)) return id;
-            const replacement = moved[next++];
-            if (replacement === undefined) throw new Error('Invalid workspace permutation');
-            return replacement;
-          });
-          void reorderWorkspaces(order).catch(report);
-        }
-        function workspaceList(branches: WorkspaceBranch[]) {
-          return branches.map(({ record, conversations, children }) => {
-            const { id, name, path } = record;
-            const current = selectedLocation.workspaceId === id;
-            const open = !collapsed.has(id) || Boolean(term);
-            return (
-              <li key={id}>
-                <div
-                  className={
-                    css['workspace-row']! + (drag?.id === id ? ` ${css['workspace-dragging']!}` : '')
-                  }
-                  data-workspace-id={id}
-                  data-drop-side={drag?.target === id ? drag.side : undefined}
-                  draggable={!selection && !term}
-                  onDragStart={(event) => {
-                    if (
-                      event.target instanceof Element &&
-                      event.target.closest(`.${css['workspace-actions']!}, .${css['tree-button']!}`)
-                    ) {
-                      event.preventDefault();
-                      return;
-                    }
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('text/plain', id);
-                    setDrag({ id });
+        const workspaceDrag = useReorder(workspaces, !selection && !term, (ids) => {
+          if (!signal.aborted) void reorderWorkspaces(ids).catch(report);
+        });
+        const workspaceRows = tree.map(({ record, conversations }) => {
+          const { id, name, path } = record;
+          const current = selectedLocation.workspaceId === id;
+          const open = !collapsed.has(id) || Boolean(term);
+          return (
+            <li key={id}>
+              <div className={css['workspace-row']!} data-workspace-id={id} {...workspaceDrag(id)}>
+                <Button
+                  size="sm"
+                  id={'workspace-toggle-' + id}
+                  icon="triangle"
+                  className={css['tree-button']!}
+                  label={t(open ? 'collapseWorkspace' : 'expandWorkspace', { name })}
+                  aria-expanded={open}
+                  onClick={() => {
+                    const next = new Set(collapsed);
+                    if (open) next.add(id);
+                    else next.delete(id);
+                    setCollapsed(next);
                   }}
-                  onDragOver={(event) => {
-                    if (!drag || drag.id === id || parents.get(drag.id) !== parents.get(id)) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = 'move';
-                    const bounds = event.currentTarget.getBoundingClientRect();
-                    const side = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
-                    if (drag.target !== id || drag.side !== side) setDrag({ id: drag.id, target: id, side });
+                />
+                <Button
+                  size="sm"
+                  id={'workspace-name-' + id}
+                  variant="ghost"
+                  className={css['workspace-name']!}
+                  title={path}
+                  aria-current={current ? 'location' : undefined}
+                  onClick={() => {
+                    if (signal.aborted) return;
+                    revealWorkspace(id);
+                    selectWorkspace(id);
                   }}
-                  onDragLeave={(event) => {
-                    if (
-                      drag &&
-                      (!(event.relatedTarget instanceof Node) ||
-                        !event.currentTarget.contains(event.relatedTarget))
-                    )
-                      setDrag({ id: drag.id });
-                  }}
-                  onDrop={(event) => {
-                    if (drag?.target !== id) return;
-                    event.preventDefault();
-                    setDrag(undefined);
-                    reorder(drag);
-                  }}
-                  onDragEnd={() => setDrag(undefined)}
                 >
-                  <Button
-                    size="sm"
-                    id={'workspace-toggle-' + id}
-                    icon="triangle"
-                    className={css['tree-button']!}
-                    label={t(open ? 'collapseWorkspace' : 'expandWorkspace', { name })}
-                    aria-expanded={open}
-                    onClick={() => {
-                      const next = new Set(collapsed);
-                      if (open) next.add(id);
-                      else next.delete(id);
-                      setCollapsed(next);
-                    }}
-                  />
-                  <Button
-                    size="sm"
-                    id={'workspace-name-' + id}
-                    variant="ghost"
-                    className={css['workspace-name']!}
-                    title={path}
-                    aria-current={current ? 'location' : undefined}
-                    onClick={() => {
-                      if (signal.aborted) return;
-                      revealWorkspace(id);
-                      selectWorkspace(id);
-                    }}
-                  >
-                    <FileTypeIcon path={path} kind={open ? 'folder-open' : 'folder'} />
-                    <span>{name}</span>
-                    {(labels.get(name) ?? 0) > 1 && (
-                      <small>{path.split(/[/\\]/).filter(Boolean).slice(-3).join('/')}</small>
-                    )}
-                  </Button>
-                  <WorkspaceActions
-                    record={record}
-                    renameWorkspace={setWorkspaceToRename}
-                    removeWorkspace={removeWorkspace}
-                    t={t}
-                    signal={signal}
-                    report={report}
-                    create={() => {
-                      if (signal.aborted) return;
-                      revealWorkspace(id);
-                      newConversation(id);
-                    }}
-                  />
-                </div>
-                {open && (
-                  <>
-                    <SessionTree children={conversations.children} options={sessionOptions} />
-                    <ul>{workspaceList(children)}</ul>
-                  </>
-                )}
-              </li>
-            );
-          });
-        }
-
+                  <FileTypeIcon path={path} kind={open ? 'folder-open' : 'folder'} />
+                  <span>{name}</span>
+                  {(labels.get(name) ?? 0) > 1 && (
+                    <small>{path.split(/[/\\]/).filter(Boolean).slice(-3).join('/')}</small>
+                  )}
+                </Button>
+                <WorkspaceActions
+                  record={record}
+                  renameWorkspace={setWorkspaceToRename}
+                  removeWorkspace={removeWorkspace}
+                  t={t}
+                  signal={signal}
+                  report={report}
+                  create={() => {
+                    if (signal.aborted) return;
+                    revealWorkspace(id);
+                    newConversation(id);
+                  }}
+                />
+              </div>
+              {open && <SessionTree children={conversations.children} options={sessionOptions} />}
+            </li>
+          );
+        });
         return (
           <div className={css['session-navigation']!}>
             <div className={css['sidebar-caption']!}>
@@ -574,7 +520,7 @@ export function sessionNavigation(ctx: Context) {
             />
             <nav className={css.sessions!} id="sessions" aria-label={t('conversationTree')}>
               <ul>
-                {workspaceList(tree)}
+                {workspaceRows}
                 {unbound.visible.length > 0 && (
                   <li>
                     <span className={css['workspace-name']!}>{t('withoutWorkspace')}</span>

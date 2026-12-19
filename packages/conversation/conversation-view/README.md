@@ -6,3 +6,5 @@ Renders the transcript and composer from the browser services. Contribute a foot
 
 - `@catyugu/mini-harness/conversation-view/client`: the browser-safe `composerSlot` descriptor and the `MessageFooterTarget` and `MessageFooterContext` types. Contribute actions to `composerSlot.name`; the view mounts that same declaration.
 - Browser: `@catyugu/mini-harness/conversation-view/frontend/browser`.
+
+All workspaces appear side by side at the root, even for nested directories. Drag conversations within a workspace or under the same parent to reorder them with their subtrees. This browser remembers the order and puts new conversations first. Clear the search and exit bulk selection to drag.

@@ -595,6 +595,7 @@
 }
 
 .session-row {
+  position: relative;
   padding: 1px 3px;
 }
 .session-row.active {
@@ -735,13 +736,13 @@
 .workspace-row[draggable='true'] .workspace-name {
   cursor: grab;
 }
-.workspace-row.workspace-dragging .workspace-name {
+.workspace-row[data-dragging] .workspace-name {
   cursor: grabbing;
 }
-.workspace-row.workspace-dragging {
+:is(.workspace-row, .session-row)[data-dragging] {
   opacity: 0.5;
 }
-.workspace-row[data-drop-side]::after {
+:is(.workspace-row, .session-row)[data-drop-side]::after {
   content: '';
   position: absolute;
   left: 8px;
@@ -751,10 +752,10 @@
   background: var(--focus);
   pointer-events: none;
 }
-.workspace-row[data-drop-side='before']::after {
+:is(.workspace-row, .session-row)[data-drop-side='before']::after {
   top: 0;
 }
-.workspace-row[data-drop-side='after']::after {
+:is(.workspace-row, .session-row)[data-drop-side='after']::after {
   bottom: 0;
 }
 .workspace-row:has(.workspace-more[aria-expanded='true']) .workspace-actions {
