@@ -105,14 +105,23 @@ export class SessionRegistry implements Sessions {
   }
 
   private snapshots() {
-    if (this.failure) return new Map(Array.from(this.views, ([id, view]) => [id, view.snapshot]));
+    if (this.failure) {
+      const last = new Map<string, SessionSnapshot>();
+      for (const [id, view] of this.views) last.set(id, view.snapshot);
+      return last;
+    }
     const sessions = this.persistence.list();
-    for (const snapshot of sessions.values()) this.accept(snapshot);
-    for (const id of this.views.keys())
-      if (!sessions.has(id)) {
+    for (const [id, snapshot] of sessions) {
+      if (this.views.get(id)?.snapshot !== snapshot) this.accept(snapshot);
+    }
+    // Every published ID now has a view, so equal sizes rule out stale views.
+    if (this.views.size !== sessions.size) {
+      for (const id of this.views.keys()) {
+        if (sessions.has(id)) continue;
         this.release(id);
         this.views.delete(id);
       }
+    }
     return sessions;
   }
 
