@@ -12,12 +12,7 @@ import type { ModelCatalogPort } from '@mini-harness/llm';
 import type { RequestPreparation } from '@mini-harness/agent-runner';
 import { requestModel, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/model-request';
 import { DomainError } from '@mini-harness/operation-error';
-import {
-  modelContext,
-  replaceContext,
-  type ContextReplacement,
-  type SessionContext,
-} from '@mini-harness/model-context';
+import { modelContext, replaceContext, type SessionContext } from '@mini-harness/model-context';
 import { type SessionLogPort, defineProjection } from '@mini-harness/session-log';
 import type { ContextSettings } from '@mini-harness/context-management/shared';
 import {
@@ -84,7 +79,7 @@ export class ContextManagement {
     return measure(request, this.binding, () => calibration(log, request.model));
   }
 
-  private async measureContext(
+  async measureContext(
     log: SessionLogPort,
     request: Omit<LlmRequest, 'messages'>,
     entries: readonly ProjectedMessage[],
@@ -92,17 +87,6 @@ export class ContextManagement {
   ) {
     const { inputMeasurement: _, ...settings } = request;
     return this.measure(log, { ...settings, messages: await projectMessages(entries, request.signal) });
-  }
-
-  async project(
-    log: SessionLogPort,
-    request: LlmRequest | Omit<LlmRequest, 'messages'>,
-    projectMessages: ProjectMessages,
-    replacements: ContextReplacement[],
-  ) {
-    if (replacements.length) replaceContext(log, { replacements }, log.leafId);
-    else if ('messages' in request) return this.measure(log, request);
-    return this.measureContext(log, request, modelContext(log).entries, projectMessages);
   }
 
   async compact(
@@ -220,7 +204,10 @@ export class ContextManagement {
   ) {
     const replacements = prune(modelContext(log));
     let changed = replacements.length > 0;
-    let current = await this.project(log, request, projectMessages, replacements);
+    if (changed) replaceContext(log, { replacements }, log.leafId);
+    let current = changed
+      ? await this.measureContext(log, request, modelContext(log).entries, projectMessages)
+      : await this.measure(log, request);
     const pressure = () =>
       totalTokens(current.inputMeasurement) >= current.inputMeasurement.budget * settings.triggerRatio;
     if (pressure() || reason !== 'normal') {
@@ -228,7 +215,8 @@ export class ContextManagement {
       const images = offloadImages(projection, pendingInputStart(log, projection));
       if (images.length) {
         changed = true;
-        current = await this.project(log, current, projectMessages, images);
+        replaceContext(log, { replacements: images }, log.leafId);
+        current = await this.measureContext(log, current, modelContext(log).entries, projectMessages);
       }
       if (reason === 'image-limit' && !images.length)
         throw new DomainError(

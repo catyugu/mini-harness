@@ -1,5 +1,5 @@
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
-import { modelContext } from '@mini-harness/model-context';
+import { modelContext, replaceContext } from '@mini-harness/model-context';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
 import { originalToolExecution } from '@mini-harness/tool-journal';
 import type { ConversationPort } from '@mini-harness/conversation';
@@ -81,11 +81,13 @@ function setup(ctx: Context) {
             capabilities,
             entries.map(({ message }) => message),
           );
-        const request = await manager.project(
+        const replacements = prune(projection);
+        if (replacements.length) replaceContext(log, { replacements }, projection.leafId);
+        const request = await manager.measureContext(
           log,
           { ...settingsForRequest, model, signal },
+          replacements.length ? modelContext(log).entries : projection.entries,
           projectMessages,
-          prune(projection),
         );
         return manager.compact(
           log,
