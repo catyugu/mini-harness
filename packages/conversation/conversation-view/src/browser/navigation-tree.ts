@@ -1,37 +1,20 @@
+import { useState } from 'react';
 import type { SessionSummary } from '@mini-harness/conversation-stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces';
 
-function workspacePath(path: string) {
-  return /^(?:[a-z]:|\\\\)/i.test(path) ? path.replaceAll('\\', '/').toLowerCase() : path;
-}
+type NavigationList = 'collapsed-workspaces' | `workspace:${string}` | `parent:${string}` | 'unbound';
 
-export function workspaceTree(workspaces: readonly WorkspaceRecord[]) {
-  const byPath = new Map<string, string>();
-  for (const { id, path } of workspaces) {
-    const normalized = workspacePath(path);
-    if (!byPath.has(normalized)) byPath.set(normalized, id);
-  }
-  const parents = new Map<string, string>();
-  const labels = new Map<string, number>();
-  const children = new Map<string | undefined, WorkspaceRecord[]>();
-  for (const record of workspaces) {
-    const path = workspacePath(record.path);
-    let parent: string | undefined;
-    for (let end = path.length; (end = path.lastIndexOf('/', end - 1)) >= 0; ) {
-      const directory = byPath.get(path.slice(0, end + 1));
-      const ancestor = directory !== record.id && directory ? directory : byPath.get(path.slice(0, end));
-      if (ancestor && ancestor !== record.id) {
-        parents.set(record.id, (parent = ancestor));
-        break;
-      }
-      if (!end) break;
-    }
-    const group = children.get(parent) ?? [];
-    group.push(record);
-    children.set(parent, group);
-    labels.set(record.name, (labels.get(record.name) ?? 0) + 1);
-  }
-  return { parents, children, labels };
+export function useNavigationList(list: NavigationList) {
+  const key = 'mini-harness-' + list;
+  const [ids, setIds] = useState<string[]>(() => JSON.parse(localStorage.getItem(key) ?? '[]'));
+  return [
+    ids,
+    (next: string[]) => {
+      if (next.length) localStorage.setItem(key, JSON.stringify(next));
+      else localStorage.removeItem(key);
+      setIds(next);
+    },
+  ] as const;
 }
 
 export function groupSessions(workspaces: readonly WorkspaceRecord[], sessions: readonly SessionSummary[]) {

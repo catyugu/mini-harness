@@ -127,6 +127,14 @@ test('child trees preserve fork ownership and can be opened, exported and delete
   await expect(receipt('fork')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Subagents', exact: true })).toHaveCount(0);
 
+  const peers = page
+    .locator('#sessions button[id^="session-"]')
+    .filter({ hasText: /^(Child task|Fork child)$/ });
+  await expect(peers).toHaveCount(2);
+  const titles = await peers.allTextContents();
+  await peers.last().dragTo(peers.first(), { targetPosition: { x: 12, y: 3 } });
+  await expect(peers).toHaveText(titles.reverse());
+
   await page.getByRole('button', { name: 'Select conversations' }).click();
   await page.getByRole('checkbox', { name: 'Select Parent task', exact: true }).check();
   const download = page.waitForEvent('download');
