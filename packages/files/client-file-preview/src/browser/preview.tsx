@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import type { RightTabsPort } from '@mini-harness/ui-layout';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   createResourceProvider,
   type ResourceProvider,
@@ -16,7 +16,16 @@ import {
   normalizeWorkspacePath,
   workspaceFileKey,
 } from '@mini-harness/workspaces/shared';
-import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
+import {
+  MetaText,
+  Button,
+  FileTypeIcon,
+  Modal,
+  PathLabel,
+  MarkdownText,
+  useMarkdownLabels,
+  CodeBlock,
+} from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/client';
 import type { FileTreePort } from '@mini-harness/files/client';
@@ -161,20 +170,7 @@ function TextPreview({
   report(message: unknown): void;
 }) {
   const rendered = useRef<HTMLDivElement>(null);
-  const labels = useMemo(
-    () => ({
-      code: t('code'),
-      copy: t('copy'),
-      copied: t('copied'),
-      copyUnavailable: t('copyUnavailable'),
-      table: t('markdownTable'),
-    }),
-    [t],
-  );
-  const lines = content.split('\n');
-  const shown = lines.slice(0, 5000);
-  const truncated = shown.length < lines.length;
-  const body = truncated ? shown.join('\n') + '\n' + t('lineLimit') : content;
+  const labels = useMarkdownLabels(t);
   const ext = extension(nameOf(resource));
   useLayoutEffect(() => {
     if (!markdown) return;
@@ -192,11 +188,16 @@ function TextPreview({
       report,
     });
     return () => own.abort();
-  }, [markdown, report, resource, signal, body, openRelative, t, localeRevision]);
+  }, [markdown, report, resource, signal, content, openRelative, t, localeRevision]);
   return (
     <>
       <div hidden={markdown && !showSource} data-file-source>
-        <CodeBlock code={body} highlight={codeExtensions.has(ext)} lineNumbers />
+        <CodeBlock
+          code={content}
+          limit={{ lines: 5000, notice: t('lineLimit') }}
+          highlight={codeExtensions.has(ext)}
+          lineNumbers
+        />
       </div>
       {markdown && (
         <MarkdownText
@@ -249,12 +250,12 @@ function SidebarView(props: PreviewProps) {
           <FileActions {...props} copy={data.kind === 'text'} report={setActionError} />
         )}
       </header>
-      <p className={css['file-status']!} data-error role="status">
+      <MetaText className={css['file-status']!} data-error role="status">
         {actionError ? formatError(actionError) : null}
-      </p>
-      <p className={css['file-status']!} role="status">
+      </MetaText>
+      <MetaText className={css['file-status']!} role="status">
         {status}
-      </p>
+      </MetaText>
       {data?.kind === 'directory' && files && resource.kind === 'workspace' && (
         <Button
           variant="ghost"

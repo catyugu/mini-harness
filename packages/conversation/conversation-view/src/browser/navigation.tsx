@@ -9,7 +9,7 @@ import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
 import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
-import { groupSessions, sessionHierarchy, useNavigationList } from './navigation-tree.ts';
+import { sessionHierarchy, useNavigationList } from './navigation-tree.ts';
 import { SessionTree, useReorder, type SessionTreeOptions } from './sessions.tsx';
 
 function WorkspaceActions({
@@ -265,7 +265,6 @@ export function sessionNavigation(ctx: Context) {
           for (const { name } of workspaces) counts.set(name, (counts.get(name) ?? 0) + 1);
           return counts;
         }, [workspaces]);
-        const grouped = useMemo(() => groupSessions(workspaces, sessions), [workspaces, sessions]);
         const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
         const [collapsedIds, setCollapsed] = useNavigationList('collapsed-workspaces');
         const collapsed = useMemo(() => new Set(collapsedIds), [collapsedIds]);
@@ -318,28 +317,24 @@ export function sessionNavigation(ctx: Context) {
           if (searching) search.current?.focus();
         }, [searching]);
         const term = query.trim().toLowerCase();
-        const visible: SessionSummary[] = [];
-        const tree = workspaces.flatMap((record) => {
-          const nameMatch =
-            !term || record.name.toLowerCase().includes(term) || record.path.toLowerCase().includes(term);
-          const conversations = sessionHierarchy(
-            grouped.get(record.id) ?? [],
-            findSession,
-            nameMatch ? '' : term,
-            matches,
-          );
-
-          if (!nameMatch && !conversations.visible.length) return [];
-          visible.push(...conversations.visible);
-          return [{ record, conversations }];
-        });
-
-        const unbound = sessionHierarchy(grouped.get(null) ?? [], findSession, term, matches);
-        visible.push(...unbound.visible);
-        const selected = new Set<string>();
-        if (selection?.size)
-          for (const { id, workspaceId } of sessions)
-            if (selection.has(id) && grouped.has(workspaceId)) selected.add(id);
+        const grouped = useMemo(
+          () => sessionHierarchy(workspaces, sessions, findSession, term, matches),
+          [workspaces, sessions, findSession, term, matches],
+        );
+        const unbound = grouped.get(null)!.children;
+        const selected = selection && new Set<string>();
+        if (selection && selected)
+          for (const id of selection) {
+            const item = findSession(id);
+            if (item && grouped.has(item.workspaceId)) selected.add(id);
+          }
+        const orderedSelection = () => sessions.filter(({ id }) => selected?.has(id)).map(({ id }) => id);
+        function selectAll() {
+          const next = new Set(selected);
+          for (const { children } of grouped.values())
+            for (const group of children.values()) for (const { id } of group) next.add(id);
+          setSelection(next);
+        }
 
         function toggleSearch() {
           if (searching) {
@@ -354,7 +349,6 @@ export function sessionNavigation(ctx: Context) {
           receipts,
           expanded,
           selected,
-          selecting: Boolean(selection),
           query: term,
           matches,
           toggle(id) {
@@ -380,7 +374,9 @@ export function sessionNavigation(ctx: Context) {
         const workspaceDrag = useReorder(workspaces, !selection && !term, (ids) => {
           if (!signal.aborted) void reorderWorkspaces(ids).catch(report);
         });
-        const workspaceRows = tree.map(({ record, conversations }) => {
+        const workspaceRows = workspaces.map((record) => {
+          const { showAll, children } = grouped.get(record.id)!;
+          if (!showAll && !children.size) return null;
           const { id, name, path } = record;
           const current = selectedLocation.workspaceId === id;
           const open = !collapsed.has(id) || Boolean(term);
@@ -429,9 +425,7 @@ export function sessionNavigation(ctx: Context) {
                   }}
                 />
               </div>
-              {open && conversations.visible.length > 0 && (
-                <SessionTree children={conversations.children} options={sessionOptions} />
-              )}
+              {open && children.size > 0 && <SessionTree children={children} options={sessionOptions} />}
             </li>
           );
         });
@@ -494,14 +488,14 @@ export function sessionNavigation(ctx: Context) {
             <nav className={css.sessions!} id="sessions" aria-label={t('conversationTree')}>
               <ul>
                 {workspaceRows}
-                {unbound.visible.length > 0 && (
+                {unbound.size > 0 && (
                   <li>
                     <span className={css['workspace-name']!}>{t('withoutWorkspace')}</span>
-                    <SessionTree children={unbound.children} options={sessionOptions} />
+                    <SessionTree children={unbound} options={sessionOptions} />
                   </li>
                 )}
               </ul>
-              {!tree.length && !unbound.visible.length && (
+              {!unbound.size && workspaceRows.every((row) => !row) && (
                 <p className={css['workspace-empty']!}>{term ? t('noMatches') : t('addWorkspaceHint')}</p>
               )}
             </nav>
@@ -541,26 +535,26 @@ export function sessionNavigation(ctx: Context) {
             )}
             <div id="bulkActions" className={css['bulk-actions']!} hidden={!selection}>
               <span id="selectedCount" aria-live="polite">
-                {t('selectedCount', { count: selected.size })}
+                {t('selectedCount', { count: selected?.size ?? 0 })}
               </span>
               <Button
-                disabled={!visible.length}
-                onClick={() => setSelection(new Set([...selected, ...visible.map(({ id }) => id)]))}
+                disabled={!selection || !Array.from(grouped.values()).some(({ children }) => children.size)}
+                onClick={selectAll}
               >
                 {t('selectAll')}
               </Button>
               <Button
-                disabled={!selected.size}
-                onClick={() => void exportSelection([...selected], signal).catch(report)}
+                disabled={!selected?.size}
+                onClick={() => void exportSelection(orderedSelection(), signal).catch(report)}
               >
                 {t('export')}
               </Button>
               <Button
                 data-danger
-                disabled={!selected.size}
+                disabled={!selected?.size}
                 onClick={() => {
                   if (signal.aborted) return;
-                  const ids = [...selected];
+                  const ids = orderedSelection();
                   void removeSelection(ids)
                     .then((removed) => {
                       if (removed && !signal.aborted) setSelection(undefined);

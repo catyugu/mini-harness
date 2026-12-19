@@ -420,30 +420,21 @@ export function Slot<P extends object = SlotViewProps & Composition>({
     );
   }
   if (outlet.kind === 'hoc') {
-    const exact = new Set(
-      views
-        .filter((view) => view.dispatchKey !== undefined && view.dispatchKey === entryKey)
-        .map((view) => view.key),
-    );
-    const layers = views.filter((view) =>
-      view.dispatchKey === undefined ? !exact.has(view.key) : view.dispatchKey === entryKey,
-    );
-    if (!layers.length) return children;
-    // Fixed component types and entry keys preserve a dispatch's instances on unrelated ledger changes.
-    return (
-      <HocOutletBoundary>
-        {layers.reduceRight<ReactNode>(
-          (inner, view) =>
-            mount(
-              view,
-              { ...owner, children: <HocContentBoundary>{inner}</HocContentBoundary> },
-              inner,
-              false,
-            ),
-          children,
-        )}
-      </HocOutletBoundary>
-    );
+    const exact = new Set<string>();
+    for (const view of views)
+      if (view.dispatchKey !== undefined && view.dispatchKey === entryKey) exact.add(view.key);
+    let inner = children;
+    for (let i = views.length - 1; i >= 0; i--) {
+      const view = views[i]!;
+      if (view.dispatchKey === undefined ? exact.has(view.key) : view.dispatchKey !== entryKey) continue;
+      inner = mount(
+        view,
+        { ...owner, children: <HocContentBoundary>{inner}</HocContentBoundary> },
+        inner,
+        false,
+      );
+    }
+    return inner === children ? children : <HocOutletBoundary>{inner}</HocOutletBoundary>;
   }
   const items = selected.map((view) => mount(view, owner, crash));
   const failures = core.failedCells(outlet.name);

@@ -3,7 +3,7 @@ import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState 
 import type { ComposerModel } from '@mini-harness/conversation-composer/client';
 import type { Context } from '@mini-harness/cordis';
 import type { ModelSelection, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
-import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
+import { MetaText, Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
 import { modelCandidates, supportedThinking } from '@mini-harness/model-selection/shared';
 import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
 
@@ -95,7 +95,7 @@ export function registerModelControls(ctx: Context) {
             models.map(({ provider, providerName }) => [provider, providerName ?? provider]),
           );
           const provider = (id: string) => names.get(id) ?? id;
-          const sorted = models
+          const configured = models
             .filter((model) => model.configured)
             .sort(
               (a, b) =>
@@ -103,46 +103,53 @@ export function registerModelControls(ctx: Context) {
                 a.provider.localeCompare(b.provider) ||
                 a.name.localeCompare(b.name),
             );
-          return { provider, configured: new Map(sorted.map((model) => [key(model), model])) };
+          return { provider, configured };
         }, [models]);
-        let selected: ModelSummary | undefined;
-        for (const choice of modelCandidates(options.model, previous?.model, loading ? null : recent)) {
-          selected = configured.get(key(choice));
-          if (selected) break;
-        }
-        const choice = selected ?? options.model;
+        const inherited = previous?.model;
+        const requested = options.model;
+        const selected = useMemo(() => {
+          for (const { provider, id } of modelCandidates(requested, inherited, loading ? null : recent)) {
+            const model = configured.find((model) => model.provider === provider && model.id === id);
+            if (model) return model;
+          }
+        }, [configured, requested, inherited, loading, recent]);
+        const choice = selected ?? requested;
         const levels = selected?.thinkingLevels ?? [];
         const thinking = supportedThinking(levels, options.thinkingLevel, previous?.thinkingLevel);
         const pane = active === 'thinking' && !levels.length ? 'root' : active;
         const open = pane !== 'closed';
-        const { keys, groups } = useMemo(() => {
-          const keys: string[] = [];
-          const groups = new Map<string, [string, ModelSummary][]>();
-          if (pane === 'models') {
-            const terms = query.trim().toLowerCase().split(/\s+/);
-            for (const entry of configured) {
-              const [id, model] = entry;
-              if (
-                query &&
-                !terms.every((term) =>
-                  [model.name, model.id, provider(model.provider), model.provider].some((label) =>
-                    label.toLowerCase().includes(term),
-                  ),
-                )
-              )
-                continue;
-              keys.push(id);
-              const group = groups.get(model.provider);
-              if (group) group.push(entry);
-              else groups.set(model.provider, [entry]);
-            }
+        const searching = pane === 'models';
+        const catalog = useMemo(
+          () =>
+            searching
+              ? configured.map((model) => ({
+                  id: key(model),
+                  model,
+                  search: [model.name, model.id, provider(model.provider), model.provider]
+                    .join(' ')
+                    .toLowerCase(),
+                }))
+              : [],
+          [searching, configured, provider],
+        );
+        const { matches, groups } = useMemo(() => {
+          const terms = query.trim().toLowerCase().split(/\s+/);
+          const matches = query
+            ? catalog.filter(({ search }) => terms.every((term) => search.includes(term)))
+            : catalog;
+          const groups = new Map<string, typeof matches>();
+          for (const row of matches) {
+            const group = groups.get(row.model.provider);
+            if (group) group.push(row);
+            else groups.set(row.model.provider, [row]);
           }
-          return { keys, groups };
-        }, [pane, query, configured, provider]);
-        const chosen = selected && key(selected);
-        let highlighted = keys[0];
-        if (cursor && keys.includes(cursor)) highlighted = cursor;
-        else if (chosen && keys.includes(chosen)) highlighted = chosen;
+          return { matches, groups };
+        }, [query, catalog]);
+        const highlighted =
+          matches.find((row) => row.id === cursor) ??
+          matches.find((row) => row.model === selected) ??
+          matches[0];
+        const optionId = (id: string) => listId + '-' + encodeURIComponent(id);
         const label = (model: ModelSummary, placement: 'trigger' | 'menu' | 'option') =>
           renderSlot(
             'conversation.model.label',
@@ -273,9 +280,7 @@ export function registerModelControls(ctx: Context) {
                       aria-controls={listId}
                       aria-autocomplete="list"
                       aria-expanded
-                      aria-activedescendant={
-                        highlighted ? listId + '-' + encodeURIComponent(highlighted) : undefined
-                      }
+                      aria-activedescendant={highlighted && optionId(highlighted.id)}
                       placeholder={t('searchModels')}
                       value={query}
                       onChange={({ currentTarget }) => {
@@ -283,35 +288,33 @@ export function registerModelControls(ctx: Context) {
                         setCursor(undefined);
                       }}
                       onKeyDown={(event) => {
-                        if (event.nativeEvent.isComposing || !keys.length) return;
+                        if (event.nativeEvent.isComposing || !highlighted) return;
                         if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
                           event.preventDefault();
-                          const model = highlighted && configured.get(highlighted);
-                          if (model) choose(model);
+                          choose(highlighted.model);
                         } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                           event.preventDefault();
-                          const index = highlighted ? keys.indexOf(highlighted) : 0;
-                          const next =
-                            keys[(index + (event.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length];
-                          setCursor(next);
-                          if (next)
-                            document
-                              .getElementById(listId + '-' + encodeURIComponent(next))
-                              ?.scrollIntoView({ block: 'nearest' });
+                          const offset = event.key === 'ArrowDown' ? 1 : -1;
+                          const { id } =
+                            matches[
+                              (matches.indexOf(highlighted) + offset + matches.length) % matches.length
+                            ]!;
+                          setCursor(id);
+                          document.getElementById(optionId(id))?.scrollIntoView({ block: 'nearest' });
                         }
                       }}
                     />
                     <div id={listId} className={css['model-results']}>
                       {[...groups].map(([providerId, entries]) => (
                         <MenuGroup key={providerId} label={provider(providerId)}>
-                          {entries.map(([id, model]) => (
+                          {entries.map(({ id, model }) => (
                             <MenuItemButton
                               key={id}
-                              id={listId + '-' + encodeURIComponent(id)}
+                              id={optionId(id)}
                               className={css['model-option']}
                               role="menuitemradio"
                               aria-checked={model === selected}
-                              data-highlighted={id === highlighted || undefined}
+                              data-highlighted={id === highlighted?.id || undefined}
                               disabled={locked}
                               onPointerMove={() => setCursor(id)}
                               onClick={() => choose(model)}
@@ -326,8 +329,10 @@ export function registerModelControls(ctx: Context) {
                         </MenuGroup>
                       ))}
                     </div>
-                    {!keys.length && (
-                      <p role="status">{t(configured.size ? 'noMatches' : 'configureProvider')}</p>
+                    {!matches.length && (
+                      <MetaText role="status">
+                        {t(configured.length ? 'noMatches' : 'configureProvider')}
+                      </MetaText>
                     )}
                   </>
                 )}
@@ -354,7 +359,7 @@ export function registerModelControls(ctx: Context) {
                   renderSlot('conversation.model.pane', controls, { entryKey: pane.key })}
               </div>
             </Menu>
-            {notice && <p role="status">{notice}</p>}
+            {notice && <MetaText role="status">{notice}</MetaText>}
           </div>
         );
       },

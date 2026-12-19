@@ -116,14 +116,6 @@
   width: min(340px, calc(100vw - 20px));
   max-height: min(65dvh, 510px);
   box-sizing: border-box;
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--menu-surface-fill);
-  backdrop-filter: var(--menu-backdrop-filter);
-  color: var(--ink);
-  border: 0;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-popover);
   padding: 6px;
   white-space: normal;
   font-size: var(--font-meta);

@@ -34,10 +34,10 @@ export function Choices({ choose }: { choose(id: string): void }) {
 - `Menu` owns anchored presentation, keyboard navigation and focus return. Supply the open state, entries and selection. `MenuSurface` provides chrome alone. Use `SegmentedControl` for a controlled set of panels.
 - `Modal` uses the native dialog layer. Provide `open`, `onClose` and optionally `data-modal-autofocus`. `headless` replaces content without losing modality. `DisclosureRow` mounts its body only while expanded.
 - Use `ChoiceField` for a controlled settings list. For a custom trigger, spread `useListbox()` outputs `menu` on `Menu` and `trigger` on the opening button.
-- `ConfigField` and `SettingsForm` display controlled values and commands from [UI Runtime](../ui-runtime/README.md). The registration owns the draft and transaction, not the fields.
+- `ConfigField` and `SettingsForm` display controlled values and commands from [UI Runtime](../ui-runtime/README.md). The registration owns the draft and transaction, not the fields. Use `numberFieldProps` to present numeric limits and a draft value; reset controls stay with the caller.
 
 ## Rendering content
 
-`MarkdownText` renders tokens as React elements and keeps committed streaming blocks stable. Raw HTML stays literal. Executable and data links are rejected, remote images omitted, and math uses KaTeX with trust disabled. The feature supplies workspace-link behavior and owned image data. `CodeBlock` and `DiffBlock` preserve whitespace; copying code excludes visual gutters.
+`MarkdownText` renders tokens as React elements and keeps committed streaming blocks stable. Raw HTML stays literal. Executable and data links are rejected, remote images omitted, and math uses KaTeX with trust disabled. The feature supplies workspace-link behavior and owned image data. `CodeBlock` and `DiffBlock` preserve whitespace; copying code excludes visual gutters. Use `useMarkdownLabels(t)` for localized Markdown controls. A `CodeBlock` can limit displayed lines with `limit: { lines, notice }`; its copy action still uses the original text. `overlaySurface` shares the visual treatment of `MenuSurface`. A native popover using it still owns its positioning, dimensions and typography. `MetaText` gives supporting text a muted visual treatment without assigning an ARIA role.
 
 Use [Theme](../../ui-theme/README.md) tokens. Keep feature geometry local and check keyboard access, long translated labels, reduced motion and narrow screens.

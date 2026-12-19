@@ -168,17 +168,10 @@ test('Entry children follow dependency-driven activation and reactivation withou
 });
 
 test('EntryTree waits for an import and the lifecycle work it starts', async () => {
-  function deferred() {
-    let resolve!: () => void;
-    const promise = new Promise<void>((done) => {
-      resolve = done;
-    });
-    return { promise, resolve };
-  }
-  const { promise: importing, resolve: importingStarted } = deferred();
-  const { promise: allowImport, resolve: finishImport } = deferred();
-  const { promise: applying, resolve: applyingStarted } = deferred();
-  const { promise: allowApply, resolve: finishApply } = deferred();
+  const { promise: importing, resolve: importingStarted } = Promise.withResolvers<void>();
+  const { promise: allowImport, resolve: finishImport } = Promise.withResolvers<void>();
+  const { promise: applying, resolve: applyingStarted } = Promise.withResolvers<void>();
+  const { promise: allowApply, resolve: finishApply } = Promise.withResolvers<void>();
   const tree = new EntryTree(new Context(), async () => {
     importingStarted();
     await allowImport;

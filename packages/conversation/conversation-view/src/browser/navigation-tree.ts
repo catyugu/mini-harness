@@ -17,40 +17,38 @@ export function useNavigationList(list: NavigationList) {
   ] as const;
 }
 
-export function groupSessions(workspaces: readonly WorkspaceRecord[], sessions: readonly SessionSummary[]) {
-  const grouped = new Map<string | null, SessionSummary[]>();
-  grouped.set(null, []);
-  for (const { id } of workspaces) grouped.set(id, []);
-  for (const session of sessions) grouped.get(session.workspaceId)?.push(session);
-  return grouped;
-}
-
 export function sessionHierarchy(
+  workspaces: readonly WorkspaceRecord[],
   sessions: readonly SessionSummary[],
   find: (id: string) => SessionSummary | undefined,
   query: string,
-  matches?: { has(id: string): boolean },
+  matches: ReadonlyMap<string, unknown>,
 ) {
+  const group = (showAll: boolean) => ({ showAll, children: new Map<string | null, SessionSummary[]>() });
+  const grouped = new Map<string | null, ReturnType<typeof group>>([[null, group(!query)]]);
+  for (const { id, name, path } of workspaces)
+    grouped.set(
+      id,
+      group(!query || name.toLowerCase().includes(query) || path.toLowerCase().includes(query)),
+    );
   const owner = (item: SessionSummary) => {
     const parent = item.ownerId ? find(item.ownerId) : undefined;
     return parent?.workspaceId === item.workspaceId ? parent : undefined;
   };
-  let visible = sessions;
-  if (query) {
-    const included = new Set<string>();
-    for (const item of sessions)
-      if (item.title.toLowerCase().includes(query) || matches?.has(item.id))
-        for (let row: SessionSummary | undefined = item; row && !included.has(row.id); row = owner(row))
-          included.add(row.id);
-    visible = sessions.filter(({ id }) => included.has(id));
-  }
-  const children = new Map<string | null, SessionSummary[]>();
-  for (const item of visible) {
+  const included = new Set<string>();
+  if (query)
+    for (const item of sessions) {
+      if (!matches.has(item.id) && !item.title.toLowerCase().includes(query)) continue;
+      for (let row: SessionSummary | undefined = item; row && !included.has(row.id); row = owner(row))
+        included.add(row.id);
+    }
+  for (const item of sessions) {
+    const target = grouped.get(item.workspaceId);
+    if (!target || (!target.showAll && !included.has(item.id))) continue;
     const parent = owner(item)?.id ?? null;
-    const group = children.get(parent) ?? [];
-    group.push(item);
-    children.set(parent, group);
+    const siblings = target.children.get(parent);
+    if (siblings) siblings.push(item);
+    else target.children.set(parent, [item]);
   }
-
-  return { children, visible };
+  return grouped;
 }

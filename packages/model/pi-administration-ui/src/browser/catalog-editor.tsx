@@ -20,6 +20,7 @@ interface Drop {
 }
 
 interface Drag {
+  pointer: number;
   key: number;
   drop?: Drop;
 }
@@ -52,6 +53,12 @@ export function CatalogEditor({
     change({ rows: next, customized: true });
   }
 
+  function replace(index: number, ...replacement: Row[]) {
+    const next = [...rows];
+    next.splice(index, 1, ...replacement);
+    update(next);
+  }
+
   useLayoutEffect(() => {
     if (focus.current === undefined) return;
     if (focus.current === 'add') add.current?.focus();
@@ -73,41 +80,35 @@ export function CatalogEditor({
     } satisfies Drop;
   }
 
-  function dragged(event: PointerEvent) {
-    const handle = (event.target as Element).closest<HTMLElement>(`.${css['model-catalog-drag']!}`);
-    if (handle)
-      return {
-        handle,
-        key: Number(handle.closest<HTMLElement>('[data-row-key]')!.dataset.rowKey),
-      };
-  }
-
   function start(event: PointerEvent) {
-    const item = dragged(event);
-    if (!item || !event.isPrimary || event.button !== 0) return;
+    const handle = (event.target as Element).closest<HTMLElement>(`.${css['model-catalog-drag']!}`);
+    if (!handle || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
-    item.handle.setPointerCapture(event.pointerId);
-    setDrag({ key: item.key });
+    handle.setPointerCapture(event.pointerId);
+    setDrag({
+      pointer: event.pointerId,
+      key: Number(handle.closest<HTMLElement>('[data-row-key]')!.dataset.rowKey),
+    });
   }
 
   function move(event: PointerEvent) {
-    const item = dragged(event);
-    if (item?.handle.hasPointerCapture(event.pointerId)) {
-      const drop = target(event, item.key);
-      setDrag({ key: item.key, ...(drop ? { drop } : {}) });
-    }
+    if (drag?.pointer !== event.pointerId) return;
+    const drop = target(event, drag.key);
+    if (drop?.key !== drag.drop?.key || drop?.position !== drag.drop?.position)
+      setDrag({ pointer: drag.pointer, key: drag.key, ...(drop && { drop }) });
   }
 
   function end(event: PointerEvent) {
-    const item = dragged(event);
-    if (!item?.handle.hasPointerCapture(event.pointerId)) return;
-    const destination = target(event, item.key);
-    if (destination) {
-      const next = rows.filter(({ key }) => key !== item.key);
+    if (drag?.pointer !== event.pointerId) return;
+    const destination = target(event, drag.key);
+    const index = rows.findIndex(({ key }) => key === drag.key);
+    if (destination && index >= 0) {
+      const next = [...rows];
+      const [row] = next.splice(index, 1);
       next.splice(
-        next.findIndex(({ key }) => key === destination.key) + (destination.position === 'after' ? 1 : 0),
+        next.findIndex(({ key }) => key === destination.key) + Number(destination.position === 'after'),
         0,
-        rows.find(({ key }) => key === item.key)!,
+        row!,
       );
       update(next);
     }
@@ -126,7 +127,9 @@ export function CatalogEditor({
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={end}
-        onLostPointerCapture={() => setDrag(undefined)}
+        onLostPointerCapture={(event) => {
+          if (drag?.pointer === event.pointerId) setDrag(undefined);
+        }}
       >
         {rows.map((row, index) => (
           <ModelRow
@@ -134,10 +137,10 @@ export function CatalogEditor({
             t={t}
             row={row}
             drag={drag}
-            change={(model) => update(rows.map((item) => (item.key === row.key ? { ...item, model } : item)))}
+            change={(model) => replace(index, { ...row, model })}
             remove={() => {
               focus.current = (rows[index + 1] ?? rows[index - 1])?.key ?? 'add';
-              update(rows.filter((item) => item.key !== row.key));
+              replace(index);
             }}
           />
         ))}
@@ -318,13 +321,14 @@ export function DiscoveryDialog({
   const [selected, select] = useState(
     () => new Set(models.filter(({ id }) => !existing.size || existing.has(id)).map(({ id }) => id)),
   );
-  const visible = models.filter(({ id, name }) =>
-    [id, name].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())),
-  );
-  const count = visible.filter(({ id }) => selected.has(id)).length;
-  function toggle(ids: string[], checked: boolean) {
+  const term = query.trim().toLowerCase();
+  const visible = term
+    ? models.filter(({ id, name }) => id.toLowerCase().includes(term) || name.toLowerCase().includes(term))
+    : models;
+  const count = visible.reduce((n, { id }) => n + Number(selected.has(id)), 0);
+  function toggle(models: readonly ProviderModelDefinition[], checked: boolean) {
     const next = new Set(selected);
-    for (const id of ids) {
+    for (const { id } of models) {
       if (checked) next.add(id);
       else next.delete(id);
     }
@@ -353,12 +357,7 @@ export function DiscoveryDialog({
         disabled={!visible.length}
         checked={visible.length > 0 && count === visible.length}
         indeterminate={count > 0 && count < visible.length}
-        onChange={(checked) =>
-          toggle(
-            visible.map(({ id }) => id),
-            checked,
-          )
-        }
+        onChange={(checked) => toggle(visible, checked)}
       />
       <div className={css['discovery-list']!}>
         {visible.map((model) => (
@@ -367,7 +366,7 @@ export function DiscoveryDialog({
             <input
               type="checkbox"
               checked={selected.has(model.id)}
-              onChange={(event) => toggle([model.id], event.currentTarget.checked)}
+              onChange={(event) => toggle([model], event.currentTarget.checked)}
             />
           </label>
         ))}

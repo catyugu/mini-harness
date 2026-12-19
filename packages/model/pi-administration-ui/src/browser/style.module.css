@@ -50,13 +50,6 @@
   border-radius: var(--radius);
   background: var(--surface);
 }
-.provider-list > p,
-.provider-status {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-meta);
-  line-height: var(--line-ui);
-}
 .provider-editor > [role='alert'] {
   color: var(--danger);
   margin: 0;

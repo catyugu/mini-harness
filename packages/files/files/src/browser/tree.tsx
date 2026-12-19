@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import { Fragment, type ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-primitives';
+import { MetaText, Button, FileTypeIcon, Icon } from '@mini-harness/ui-primitives';
 import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 
 function EmptyAccessory() {
@@ -27,8 +27,8 @@ export function registerDirectoryRows(ctx: Context) {
         const { data, error, pending } = listings.get(path) ?? { pending: true };
         return (
           <div className={css['file-tree']!} aria-busy={pending || undefined}>
-            {error !== undefined && <p role="status">{formatError(error)}</p>}
-            {!data && error === undefined && <p role="status">{t('loadingFiles')}</p>}
+            {error !== undefined && <MetaText role="status">{formatError(error)}</MetaText>}
+            {!data && error === undefined && <MetaText role="status">{t('loadingFiles')}</MetaText>}
             {data?.map((entry) => {
               const open = expanded.has(entry.path);
               const folderKind = open ? 'folder-open' : 'folder';
@@ -57,7 +57,7 @@ export function registerDirectoryRows(ctx: Context) {
                 </Fragment>
               );
             })}
-            {data?.length === 0 && <p role="status">{t('empty')}</p>}
+            {data?.length === 0 && <MetaText role="status">{t('empty')}</MetaText>}
           </div>
         );
       }

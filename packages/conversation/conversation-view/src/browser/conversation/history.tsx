@@ -9,6 +9,7 @@ import {
   FileTypeIcon,
   Button,
   MarkdownText,
+  useMarkdownLabels,
   UserMessageBubble,
   UserTextRun,
   ReferenceChip,
@@ -292,6 +293,7 @@ export function registerHistory(ctx: Context) {
               composer,
               sessions,
             },
+            findSession: (id: string) => sessions.find(id),
             openPath(path: string) {
               if (path.startsWith('/')) return report(t('relativeLink'));
               const target = workspaceReference(sessions.find(sessionId)?.workspaceId, sessionId, path);
@@ -321,6 +323,7 @@ export function registerHistory(ctx: Context) {
         scopeId: sessionId,
         useComposer,
         useSessions,
+        findSession,
         renderSlot,
         openPath,
         report,
@@ -328,21 +331,12 @@ export function registerHistory(ctx: Context) {
         retry,
         t,
       }) {
-        const labels = useMemo(
-          () => ({
-            code: t('code'),
-            copy: t('copy'),
-            copied: t('copied'),
-            copyUnavailable: t('copyUnavailable'),
-            table: t('markdownTable'),
-          }),
-          [t],
-        );
+        const labels = useMarkdownLabels(t);
         const run = useSession((value) => value?.data?.run);
         const leafId = useSession((value) => value?.data?.leafId);
         const rows = useRows((value) => value);
         const sending = useComposer((value) => value.awaitingAcceptance);
-        const sessions = useSessions((value) => value);
+        useSessions((value) => value);
         const viewport = useRef<HTMLElement>(null);
         const messages = useRef<HTMLDivElement>(null);
         const resultEnd = useRef<HTMLSpanElement>(null);
@@ -456,7 +450,7 @@ export function registerHistory(ctx: Context) {
           );
           if (notification) {
             const sender = message.origin.senderSessionId;
-            const title = sender ? sessions.find((item) => item.id === sender)?.title : undefined;
+            const title = sender ? findSession(sender)?.title : undefined;
             return (
               <DisclosureRow
                 data-notification

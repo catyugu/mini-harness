@@ -1,7 +1,11 @@
+import surface from './browser/surface.module.css';
+
+export const overlaySurface = surface.overlay!;
+export { MetaText } from './browser/meta-text.tsx';
 export { Button } from './browser/button-view.tsx';
 export { Icon, type IconSource } from './browser/icon-view.tsx';
 export { SettingsForm } from './browser/settings-form.tsx';
-export { ConfigField } from './browser/config-field.tsx';
+export { ConfigField, numberFieldProps } from './browser/config-field.tsx';
 export { trapTab } from './browser/dialog.ts';
 export { Modal } from './browser/modal.tsx';
 export { CodeBlock, DiffBlock, type DiffPart, type CodeLabels } from './browser/code.tsx';
@@ -13,7 +17,12 @@ export { useListbox, Menu, MenuSurface, MenuItemButton, MenuGroup } from './brow
 export { StateDot, type StateDotState } from './browser/state-dot.tsx';
 export { PathLabel } from './browser/path-label.tsx';
 export { useClipboardCopy } from './browser/use-clipboard-copy.ts';
-export { MarkdownText, type MarkdownLabels, type MarkdownLinkPath } from './browser/markdown-text.tsx';
+export {
+  MarkdownText,
+  useMarkdownLabels,
+  type MarkdownLabels,
+  type MarkdownLinkPath,
+} from './browser/markdown-text.tsx';
 export { Input } from './browser/input.tsx';
 export { Checkbox } from './browser/checkbox.tsx';
 export { TextShimmer } from './browser/text-shimmer.tsx';

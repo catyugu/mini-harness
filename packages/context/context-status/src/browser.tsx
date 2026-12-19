@@ -4,7 +4,6 @@ import {
   Fragment,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -13,7 +12,13 @@ import {
 import type { Context } from '@mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation-composer/client';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
+import {
+  overlaySurface,
+  DisclosureRow,
+  MarkdownText,
+  useMarkdownLabels,
+  Button,
+} from '@mini-harness/ui-primitives';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import {
@@ -79,7 +84,13 @@ function Statistic({
       >
         {caption}
       </Button>
-      <div id={id} className={css['context-details']} popover="auto" role="dialog" aria-label={label}>
+      <div
+        id={id}
+        className={css['context-details'] + ' ' + overlaySurface}
+        popover="auto"
+        role="dialog"
+        aria-label={label}
+      >
         {children}
       </div>
     </div>
@@ -329,7 +340,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             <div
               ref={panel}
               id={popoverId}
-              className={css['context-details']}
+              className={css['context-details'] + ' ' + overlaySurface}
               popover="auto"
               role="dialog"
               aria-label={t('contextSettings')}
@@ -423,16 +434,7 @@ function setup(ctx: Context) {
       },
       function Checkpoint({ record, t }) {
         const [open, setOpen] = useState(false);
-        const labels = useMemo(
-          () => ({
-            code: t('code'),
-            copy: t('copy'),
-            copied: t('copied'),
-            copyUnavailable: t('copyUnavailable'),
-            table: t('markdownTable'),
-          }),
-          [t],
-        );
+        const labels = useMarkdownLabels(t);
         const content = record.content;
         if (typeof content !== 'string') throw new Error('Invalid checkpoint summary');
         return (

@@ -16,13 +16,14 @@ class Selection implements SelectionPort {
 
   constructor(private readonly ctx: Context) {
     const { miniSessions: sessions, miniWorkspaces: workspaces } = ctx;
-    const remembered = sessionStorage.getItem(sessionKey);
+    const remembered = sessions.find(sessionStorage.getItem(sessionKey) ?? undefined);
     const blank = this.blankSelection(this.state.workspaceId);
-    const available = sessions.getSnapshot().filter(({ workspaceId }) => this.hasWorkspace(workspaceId));
+    const all = sessions.getSnapshot();
     const initial =
-      available.find(({ id }) => id === remembered) ??
-      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === blank.workspaceId) ??
-      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === null);
+      remembered && this.hasWorkspace(remembered.workspaceId)
+        ? remembered
+        : (all.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === blank.workspaceId) ??
+          all.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === null));
     if (initial) this.commit({ workspaceId: initial.workspaceId ?? undefined, sessionId: initial.id });
     else {
       sessionStorage.removeItem(sessionKey);

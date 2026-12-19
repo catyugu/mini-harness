@@ -1,0 +1,12 @@
+@layer components {
+  .overlay {
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--menu-surface-fill);
+    backdrop-filter: var(--menu-backdrop-filter);
+    color: var(--ink);
+    border: 0;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-popover);
+  }
+}

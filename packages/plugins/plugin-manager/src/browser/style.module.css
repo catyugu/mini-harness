@@ -23,10 +23,6 @@
   }
 }
 .catalog-status {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-meta);
-  line-height: var(--line-ui);
   overflow-wrap: anywhere;
 }
 .catalog-page {

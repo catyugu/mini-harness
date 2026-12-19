@@ -1,5 +1,5 @@
 import css from './browser/style.module.css';
-import { Button, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
+import { Button, ConfigField, numberFieldProps, SettingsForm } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
 import { ToolCard, toolView } from '@mini-harness/tool-presentation/frontend/browser';
@@ -42,16 +42,10 @@ function registerSettings(ctx: Context) {
           >
             <ConfigField
               label={t('waitSeconds')}
-              name="waitSeconds"
-              type="number"
-              min={waitSeconds.minimum}
-              max={waitSeconds.maximum}
-              value={field.text}
+              {...numberFieldProps('waitSeconds', waitSeconds, field, actions.edit)}
               overridden={field.overridden}
-              invalid={field.invalid}
               resetLabel={t('restore')}
               onReset={() => actions.resetField('waitSeconds')}
-              onChange={(value) => actions.edit('waitSeconds', value)}
             />
           </SettingsForm>
         );

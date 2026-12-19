@@ -9,6 +9,18 @@ import css from './markdown-text.module.css';
 export interface MarkdownLabels extends CodeLabels {
   table: string;
 }
+export function useMarkdownLabels(t: (key: keyof CodeLabels | 'markdownTable') => string): MarkdownLabels {
+  return useMemo(
+    () => ({
+      code: t('code'),
+      copy: t('copy'),
+      copied: t('copied'),
+      copyUnavailable: t('copyUnavailable'),
+      table: t('markdownTable'),
+    }),
+    [t],
+  );
+}
 export type MarkdownLinkPath = (href: string) => string | undefined;
 
 const blockMath =

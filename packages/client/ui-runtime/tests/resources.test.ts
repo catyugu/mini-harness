@@ -41,16 +41,9 @@ test('observable callbacks dispose independently, isolate errors and stop with t
   assert.equal(errors.length, 3);
 });
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((accept) => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
 test('native Fiber keeps shared work, releases one subscription, and drains on provider unload', async () => {
   const owner = new Context();
-  const work = deferred<string>();
+  const work = Promise.withResolvers<string>();
   let requests = 0;
   let request!: AbortSignal;
   const provider = createResourceProvider(
@@ -96,7 +89,7 @@ test('native Fiber keeps shared work, releases one subscription, and drains on p
   assert.equal(request.aborted, true);
   await owner.fiber.dispose();
   const drainingOwner = new Context(),
-    cleanup = deferred<string>();
+    cleanup = Promise.withResolvers<string>();
   const draining = createResourceProvider(
     { key: (id: string) => id, load: () => cleanup.promise },
     drainingOwner.fiber,
@@ -116,12 +109,12 @@ test('native Fiber keeps shared work, releases one subscription, and drains on p
 });
 test('passive sources do not retain inactive descriptors and share active resource generations', async () => {
   const owner = new Context();
-  const requests: { id: string; signal: AbortSignal; work: ReturnType<typeof deferred<string>> }[] = [];
+  const requests: { id: string; signal: AbortSignal; work: PromiseWithResolvers<string> }[] = [];
   const provider = createResourceProvider(
     {
       key: (id: string) => id,
       load(id, signal) {
-        const work = deferred<string>();
+        const work = Promise.withResolvers<string>();
         requests.push({ id, signal, work });
         return work.promise;
       },

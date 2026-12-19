@@ -58,6 +58,7 @@ export function CodeBlock({
   code,
   lang,
   labels,
+  limit,
   lineNumbers = false,
   highlight = true,
   className,
@@ -65,11 +66,13 @@ export function CodeBlock({
   code: string;
   lang?: string;
   labels?: CodeLabels;
+  limit?: { lines: number; notice: string };
   lineNumbers?: boolean;
   highlight?: boolean;
   className?: string;
 }) {
-  const lines = code.split('\n');
+  const lines = code.split('\n', limit && limit.lines + 1);
+  if (limit && lines.length > limit.lines) lines[limit.lines] = limit.notice;
   return (
     <div className={[css.block, className].filter(Boolean).join(' ')} data-code-block>
       {labels && <CodeToolbar code={code} {...(lang ? { lang } : {})} labels={labels} />}
