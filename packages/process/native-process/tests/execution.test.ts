@@ -1,7 +1,8 @@
 /// <reference lib="es2024.promise" />
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { timedOut, type ProcessCommand } from '@mini-harness/process';
+import type { ProcessCommand } from '@mini-harness/process';
+import { waitFor } from '@mini-harness/abort-wait';
 import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
@@ -127,9 +128,10 @@ test(
         controller.abort();
         controller.abort();
       }
-      const finished = Promise.all([child.finished, child.waitForExit()] as const);
-      assert.equal(await timedOut(finished, 10000), false);
-      const [status, empty] = await finished;
+      const [status, empty] = await waitFor(
+        Promise.all([child.finished, child.waitForExit()]),
+        AbortSignal.timeout(10000),
+      );
       const [out, err] = await Promise.all([output.collected, stderr]);
       assert.equal(empty, true);
       assert.equal(err, '');
@@ -183,7 +185,7 @@ test(
       assert.ok(runner && target);
       process.kill(runner, 'SIGKILL');
       const failed = Promise.all([assert.rejects(child.finished), assert.rejects(child.waitForExit())]);
-      assert.equal(await timedOut(failed, 10000), false);
+      await waitFor(failed, AbortSignal.timeout(10000));
       await Promise.all([output.collected, released]);
       await inactive(target);
       await inactive(runner);
