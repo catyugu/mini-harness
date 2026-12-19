@@ -69,18 +69,18 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   return next;
 }
 
-const indexCommit = (entries: readonly HistoryEntry[]) => mergeTimeline(new Map(), entries);
-
 function commitActivity(
   { partial, records }: SessionActivity,
   entries: readonly HistoryEntry[],
-  committed: ReadonlyMap<string, RunHistoryEntry>,
+  committed?: ReadonlyMap<string, RunHistoryEntry>,
 ): SessionActivity {
   const only = entries.length === 1 ? entries[0] : undefined;
   if (records.length && only?.type === 'record')
     records = records.filter((record) => record.id !== only.id || record.instanceId !== only.instanceId);
-  else if (records.length && entries.some((entry) => entry.type === 'record'))
-    records = records.filter((record) => !committed.has(timelineKey(record)));
+  else if (records.length && entries.some((entry) => entry.type === 'record')) {
+    const index = committed ?? mergeTimeline(new Map(), entries);
+    records = records.filter((record) => !index.has(timelineKey(record)));
+  }
   if (partial && entries.some((entry) => entry.type === 'message' && entry.role === 'assistant'))
     partial = '';
   return { partial, records };
@@ -100,7 +100,7 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
     case 'record-update':
       return { partial, records: updateRecords(records, event) };
     case 'branch':
-      return commitActivity({ partial, records }, event.entries, indexCommit(event.entries));
+      return commitActivity({ partial, records }, event.entries);
     default:
       return { partial, records };
   }
@@ -163,7 +163,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionDelta): 
       break;
     }
     case 'branch': {
-      const committed = indexCommit(event.entries);
+      const committed = mergeTimeline(new Map(), event.entries);
       if (committed.size)
         next.timeline = [
           ...state.timeline.filter((entry) => !committed.has(timelineKey(entry))),
