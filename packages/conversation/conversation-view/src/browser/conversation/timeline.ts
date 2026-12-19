@@ -56,10 +56,12 @@ function appendRecord(turn: Turn, record: LiveRecord) {
   }
 }
 
+type Renderer = { key: string; metadata?: RecordPlacement };
+
 /** Immutable completed groups survive streaming updates; only the open tail is assembled again. */
 export function createTimeline(
   session: Observable<Readonly<SessionState> | undefined>,
-  renderers: Observable<readonly { key: string; metadata?: RecordPlacement }[]>,
+  renderers: Observable<readonly Renderer[]>,
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
@@ -73,7 +75,8 @@ export function createTimeline(
   let processed = 0;
   let last: RunHistoryEntry | undefined;
   let previous: Readonly<SessionState>['data'];
-  let definitions: readonly { key: string; metadata?: RecordPlacement }[] = [];
+  let definitions: readonly Renderer[] | undefined;
+  const standalone = new Map<string, boolean>();
   const { notify, subscribe } = createNotifier(signal);
   function accept(entry: RunHistoryEntry) {
     if (entry.type === 'termination' || !entry.runId) return;
@@ -99,7 +102,12 @@ export function createTimeline(
     const data = session.getSnapshot()?.data;
     const views = renderers.getSnapshot();
     const placementChanged = views !== definitions;
-    definitions = views;
+    if (placementChanged) {
+      definitions = views;
+      standalone.clear();
+      for (const { key, metadata } of views)
+        if (!standalone.has(key)) standalone.set(key, metadata?.placement === 'standalone');
+    }
     if (
       !placementChanged &&
       data?.timeline === previous?.timeline &&
@@ -111,8 +119,7 @@ export function createTimeline(
     )
       return rows;
     const entries = data?.timeline ?? [];
-    const count = entries.length;
-    if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
+    if (placementChanged || entries.length < processed || (processed && entries[processed - 1] !== last)) {
       prefix = [];
       turn = undefined;
       boundary = null;
@@ -133,13 +140,9 @@ export function createTimeline(
         parts: [],
       });
     }
-    function grouped(record: LiveRecord) {
-      const view =
-        views.find((view) => view.key === record.plugin + ':' + record.kind) ??
-        views.find((view) => view.key === record.plugin + ':*');
-      return view?.metadata?.placement !== 'standalone';
-    }
-    for (; processed < count; processed++) {
+    const grouped = ({ plugin, kind }: LiveRecord) =>
+      !(standalone.get(plugin + ':' + kind) ?? standalone.get(plugin + ':*'));
+    for (; processed < entries.length; processed++) {
       const entry = entries[processed]!;
       const identity = accept(entry);
       if (entry.type === 'continuation') {
@@ -167,7 +170,7 @@ export function createTimeline(
         } else current.parts.push(...parts);
       }
     }
-    last = entries[count - 1];
+    last = entries.at(-1);
     const active = turn;
     const committedBoundary = boundary;
     turn = clone(active);
@@ -218,12 +221,9 @@ export function createTimeline(
     notify();
   }
   let readers = 0;
-  let stopSession: (() => void) | undefined;
-  let stopRenderers: (() => void) | undefined;
+  const releases: (() => void)[] = [];
   function stop() {
-    stopSession?.();
-    stopRenderers?.();
-    stopSession = stopRenderers = undefined;
+    for (const release of releases.splice(0)) release();
   }
   signal.addEventListener('abort', stop, { once: true });
   return {
@@ -232,8 +232,7 @@ export function createTimeline(
       signal.throwIfAborted();
       const unsubscribe = subscribe(listener);
       if (readers++ === 0) {
-        stopSession = session.subscribe(update);
-        stopRenderers = renderers.subscribe(update);
+        for (const source of [session, renderers]) releases.push(source.subscribe(update));
         update();
       }
       let released = false;
