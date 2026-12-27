@@ -30,6 +30,7 @@ export function Choices({ choose }: { choose(id: string): void }) {
 
 ## Choosing controls
 
+- Use `Input` and `Select` for native form controls. They share sizing and focus styles. Browsers with customizable select support also apply the theme to the picker.
 - `Button` supports `primary`, `ghost`, `outline` and `toolbar`. Give icon-only actions a localized `label`. Keep native focus and form semantics. For `IconSource`, pass a symbol name or inline `path` with optional `viewBox`. Use `Icon` for actions and `FileTypeIcon` for file entities.
 - `Menu` owns anchored presentation, keyboard navigation and focus return. Supply the open state, entries and selection. `MenuSurface` provides chrome alone. Use `SegmentedControl` for a controlled set of panels.
 - `Modal` uses the native dialog layer. Provide `open`, `onClose` and optionally `data-modal-autofocus`. `headless` replaces content without losing modality. `DisclosureRow` mounts its body only while expanded.

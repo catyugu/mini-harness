@@ -1,5 +1,5 @@
 @layer components {
-  .input {
+  .control {
     width: 100%;
     min-width: 0;
     min-height: var(--control);
@@ -10,22 +10,51 @@
     color: var(--ink);
     font: var(--font-ui) / var(--line-ui) var(--font-sans);
   }
-  .input:focus {
+  .control:focus,
+  select.control:is(:open) {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
-  .input:disabled {
+  .control:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
-  .input::placeholder {
+  .control::placeholder {
     color: var(--muted);
     opacity: 1;
   }
   @media (max-width: 860px) {
-    .input {
+    .control {
       min-height: var(--control-touch);
       font-size: 16px;
+    }
+  }
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    select.control,
+    select.control::picker(select) {
+      appearance: base-select;
+    }
+    select.control::picker(select) {
+      box-sizing: border-box;
+      width: anchor-size(width);
+      margin-block: 4px;
+      padding: 4px;
+      border: none;
+      border-radius: var(--control-radius);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-popover);
+    }
+    select.control option {
+      padding: 6px 9px;
+      border-radius: 6px;
+      overflow-wrap: anywhere;
+    }
+    select.control option:checked {
+      background: var(--selected);
+    }
+    select.control option:hover {
+      background: var(--hover);
     }
   }
 }

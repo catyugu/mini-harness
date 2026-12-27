@@ -1,6 +1,6 @@
 import { useId, type ComponentProps } from 'react';
 import { Button } from './button-view.tsx';
-import { Input } from './input.tsx';
+import { Input, Select } from './input.tsx';
 import css from './config-field.module.css';
 
 export function numberFieldProps<K extends string>(
@@ -62,10 +62,9 @@ export function ConfigField({
       </div>
       {description && <small className={css.description}>{description}</small>}
       {choices ? (
-        <select
+        <Select
           id={id}
           name={input.name}
-          className={css.select}
           value={value}
           disabled={input.disabled}
           aria-invalid={invalid || undefined}
@@ -76,7 +75,7 @@ export function ConfigField({
               {choice.label}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
         <Input
           {...input}
