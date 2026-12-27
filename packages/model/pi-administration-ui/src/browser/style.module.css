@@ -152,11 +152,16 @@
   place-items: center;
   align-self: stretch;
   color: var(--muted);
+  border-radius: 6px;
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
+.model-catalog-entry[data-dragging] .model-catalog-drag {
+  cursor: grabbing;
+}
 fieldset:disabled .model-catalog-drag {
+  opacity: 0.5;
   pointer-events: none;
 }
 .model-catalog-entry[data-dragging] {
@@ -215,6 +220,10 @@ fieldset:disabled .model-catalog-drag {
   overflow-wrap: anywhere;
 }
 @media (hover: hover) {
+  .model-catalog-drag:hover {
+    color: var(--ink);
+    background: var(--hover);
+  }
   .discovery-list > label:hover {
     background: var(--hover);
   }

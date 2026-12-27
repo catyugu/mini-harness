@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { thinkingLevels } from '@mini-harness/llm';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Input, Button, Checkbox, Icon, Modal } from '@mini-harness/ui-primitives';
+import { Input, Button, Checkbox, Modal } from '@mini-harness/ui-primitives';
 import {
   maxModelTokens,
   modelDefaults,
@@ -191,7 +191,14 @@ function ModelRow({
           title={t('dragToReorder')}
           aria-label={t('dragToReorder')}
         >
-          <Icon name={{ path: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01' }} />
+          <svg width="16" height="16" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="3" r="1.25" />
+            <circle cx="11" cy="3" r="1.25" />
+            <circle cx="5" cy="8" r="1.25" />
+            <circle cx="11" cy="8" r="1.25" />
+            <circle cx="5" cy="13" r="1.25" />
+            <circle cx="11" cy="13" r="1.25" />
+          </svg>
         </span>
         <Input
           aria-label={t('modelId')}
