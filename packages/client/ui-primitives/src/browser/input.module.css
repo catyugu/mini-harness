@@ -39,11 +39,10 @@
       width: anchor-size(width);
       margin-block: 4px;
       padding: 4px;
-      border: none;
+      border: 1px solid var(--border);
       border-radius: var(--control-radius);
       background: var(--surface);
       color: var(--ink);
-      box-shadow: var(--shadow-popover);
     }
     select.control option {
       padding: 6px 9px;
