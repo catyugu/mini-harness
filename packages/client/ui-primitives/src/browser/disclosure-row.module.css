@@ -1,5 +1,7 @@
 @layer components {
   .disclosure {
+    --arrow-size: 10px;
+    --arrow-gap: 4px;
     min-width: 0;
   }
   .header {
@@ -11,7 +13,7 @@
   .trigger {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--arrow-gap);
     min-height: 24px;
     min-width: 0;
     padding: 2px 0;
@@ -49,8 +51,8 @@
   }
   .arrow {
     flex: none;
-    width: var(--icon-sm);
-    height: var(--icon-sm);
+    width: var(--arrow-size);
+    height: var(--arrow-size);
     transform: rotate(90deg);
     opacity: 0;
   }
@@ -70,7 +72,8 @@
   }
   .body {
     min-width: 0;
-    padding: 5px 0 8px 20px;
+    padding-block: 5px 8px;
+    padding-inline-start: calc(var(--arrow-size) + var(--arrow-gap));
     color: var(--muted);
     font-size: var(--font-meta);
     overflow-wrap: anywhere;
