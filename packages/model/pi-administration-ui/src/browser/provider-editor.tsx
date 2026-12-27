@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { ProviderActions } from '../browser.tsx';
-import { Input, Button, DisclosureRow, SegmentedControl } from '@mini-harness/ui-primitives';
+import { Input, Select, Button, DisclosureRow, SegmentedControl } from '@mini-harness/ui-primitives';
 import type {
   ProtocolInfo,
   ProviderInfo,
@@ -74,7 +74,7 @@ export function ProviderEditor({
             chooser={
               <label>
                 {t('provider')}
-                <select
+                <Select
                   aria-label={t('provider')}
                   value={selected?.id ?? ''}
                   autoFocus
@@ -88,7 +88,7 @@ export function ProviderEditor({
                         {name}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
             }
           />
@@ -282,7 +282,7 @@ function EditorForm({
       {custom && (
         <label>
           {t('apiProtocol')}
-          <select
+          <Select
             aria-label={t('apiProtocol')}
             value={api}
             onChange={(event) => setApi(event.currentTarget.value)}
@@ -292,7 +292,7 @@ function EditorForm({
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <CatalogEditor

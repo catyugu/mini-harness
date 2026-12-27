@@ -29,22 +29,6 @@
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto;
 }
-.provider-editor select {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--control);
-  padding: 6px 9px;
-  font: inherit;
-  border: 0.5px solid var(--border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-}
-@media (pointer: coarse) {
-  .provider-editor select {
-    min-height: var(--control-touch);
-    font-size: 16px;
-  }
-}
 .provider-list > article {
   border: 0.5px solid var(--border);
   border-radius: var(--radius);

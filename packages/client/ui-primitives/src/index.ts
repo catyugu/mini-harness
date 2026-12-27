@@ -23,7 +23,7 @@ export {
   type MarkdownLabels,
   type MarkdownLinkPath,
 } from './browser/markdown-text.tsx';
-export { Input } from './browser/input.tsx';
+export { Input, Select } from './browser/input.tsx';
 export { Checkbox } from './browser/checkbox.tsx';
 export { TextShimmer } from './browser/text-shimmer.tsx';
 export { UserMessageBubble } from './browser/user-message-bubble.tsx';
