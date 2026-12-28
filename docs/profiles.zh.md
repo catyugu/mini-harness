@@ -83,7 +83,7 @@ Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 下的私有 npm 工程。默�
 
 实例停止后，运行 `mini-harness rescue plugin add ./plugin.tgz`、`add link:./directory` 或 `add @scope/plugin`。本地路径相对于调用目录；npm 生命周期脚本默认禁用。`MINI_HARNESS_NPM_CLI` 可选择另一套已安装的 npm CLI（含其自带的参数解析器）。包可以声明 `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` 并公开导出这个 YAML 文件。CLI 为下次启动选用该组合；无此声明的包只安装。参见[模型提供方示例](../examples/model-provider/README.zh.md)。
 
-Profile 的 `dependencies` 记录已安装的包，`miniHarness.profile.bundles` 按组合顺序存储启用的包名。每个名称在启动时解析到包当前声明的导出。显式添加包会启用它（包括安装别名）；无包参数的 install 只恢复依赖，不重新启用已取消选择的组合。不保存、试运行、仅写锁文件或指定其他 npm 安装目标的操作均不启用组合。更新时保留已选包名，声明取消时才移除选择；卸载也只删除对应包名。直接 YAML 层地址和用户补丁保持独立。若 npm 成功但组合声明或资源无效，不保存部分选择。修正包后直接重新添加即可。
+Profile 的 `dependencies` 记录已安装的包，`miniHarness.profile.bundles` 按组合顺序存储启用的包名。每个名称在启动时解析到包当前声明的导出。只有 `add`、`remove` 和 `update` 会修改这份列表。用 `add` 指定包名、npm 别名、本地目录或压缩包即可启用。包括 `install` 在内的其他命令原样交给 npm，不改变选择。不保存、试运行、仅写锁文件或指定其他 npm 安装目标的操作均不启用组合。指定包名时只检查这些包，不指定时检查所有已启用的包。更新时仅在声明消失后移除选择。卸载成功后只移除指定的包名。直接 YAML 层地址和用户补丁保持独立。若 npm 成功但组合声明或资源无效，不保存部分选择。修正包后直接重新添加即可。
 
 保存 Profile、Home、组合包或命令行补丁文件会触发协调。无效保存会保留上次接受的运行图，不改写外部编辑的文件。修正后再次保存即可。未变条目保留身份。配置更新没有处理函数接手时重启受影响的激活。更改 JavaScript、依赖、清单策略、启动参数或共享浏览器库需要重启；导入映射变化后还要刷新页面。
 

@@ -21,12 +21,31 @@ export function schemaDiagnostics(schema: TSchema, value: unknown, root = ''): s
   ].join('; ');
 }
 
-// TypeBox owns validation and instance paths. Only project schema-owned labels onto the
-// path: dictionary keys are private, and ambiguous unescaped paths stop at their container.
+// References reset TypeBox's schemaPath. Expand only the shapes at this instance depth.
+function* shapesAt(root: object, candidates: Schema.XSchema[]) {
+  const base = Schema.Resolve.DefaultBase;
+  const shapes = new Set(candidates);
+  for (const shape of shapes) {
+    if (!Schema.IsSchemaObject(shape)) continue;
+    if (Schema.IsAllOf(shape)) shape.allOf.forEach((part) => shapes.add(part));
+    if (Schema.IsAnyOf(shape)) shape.anyOf.forEach((part) => shapes.add(part));
+    if (Schema.IsOneOf(shape)) shape.oneOf.forEach((part) => shapes.add(part));
+    if (Schema.IsThen(shape)) shapes.add(shape.then);
+    if (Schema.IsElse(shape)) shapes.add(shape.else);
+    if (Schema.IsRef(shape) && !Schema.IsId(shape)) {
+      const rootBase = new URL(Schema.IsId(root) ? root.$id : '.', base).href;
+      if (Schema.Resolve.Base(root, base, shape) === rootBase) {
+        const ref = Schema.Resolve.Ref({}, root, base, shape.$ref);
+        if (ref !== undefined) shapes.add(ref);
+      }
+    }
+    yield shape;
+  }
+}
+
+// Only schema-owned labels can be public. Stop at ambiguous unescaped dictionary keys.
 function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: string) {
   if (!Schema.IsSchemaObject(schema)) return { path, complete: !pointer };
-  const base = Schema.Resolve.DefaultBase;
-  const rootBase = new URL(Schema.IsId(schema) ? schema.$id : '.', base).href;
   let candidates: Schema.XSchema[] = [schema];
   while (pointer && value && typeof value === 'object') {
     const array = Array.isArray(value);
@@ -36,29 +55,12 @@ function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: 
     const [key] = keys;
     if (keys.length !== 1 || key === undefined || !Object.hasOwn(value, key)) break;
 
-    // Logical branches contribute possible shapes, not validation results.
-    const shapes = new Set(candidates);
     const next: Schema.XSchema[] = [];
-    let named = false;
-    let dynamic = false;
-    for (const shape of shapes) {
-      if (!Schema.IsSchemaObject(shape)) continue;
-      if (Schema.IsAllOf(shape)) shape.allOf.forEach((part) => shapes.add(part));
-      if (Schema.IsAnyOf(shape)) shape.anyOf.forEach((part) => shapes.add(part));
-      if (Schema.IsOneOf(shape)) shape.oneOf.forEach((part) => shapes.add(part));
-      if (Schema.IsThen(shape)) shapes.add(shape.then);
-      if (Schema.IsElse(shape)) shapes.add(shape.else);
-      if (
-        Schema.IsRef(shape) &&
-        !Schema.IsId(shape) &&
-        Schema.Resolve.Base(schema, base, shape) === rootBase
-      ) {
-        const ref = Schema.Resolve.Ref({}, schema, base, shape.$ref);
-        if (ref !== undefined) shapes.add(ref);
-      }
-
+    let label = (path ? '.' : '') + key;
+    for (const shape of shapesAt(schema, candidates)) {
       if (array) {
         const index = Number(key);
+        label = '[' + index + ']';
         if (Schema.IsPrefixItems(shape) && index < shape.prefixItems.length)
           next.push(shape.prefixItems[index]!);
         else if (Schema.IsItems(shape)) {
@@ -66,7 +68,6 @@ function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: 
           if (item !== undefined) next.push(item);
         }
       } else if (Schema.IsProperties(shape) && Object.hasOwn(shape.properties, key)) {
-        named = true;
         next.push(shape.properties[key]!);
       } else {
         const fields = Schema.IsPatternProperties(shape)
@@ -76,16 +77,12 @@ function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: 
           : [];
         if (!fields.length && Schema.IsAdditionalProperties(shape)) fields.push(shape.additionalProperties);
         const children = fields.filter(Schema.IsSchemaObject);
-        if (children.length) {
-          dynamic = true;
-          next.push(...children);
-        }
+        if (children.length) label = '[*]';
+        next.push(...children);
       }
     }
     if (!next.length) break;
-    if (array && /^\d+$/.test(key)) path += '[' + key + ']';
-    else if (named && !dynamic) path += (path ? '.' : '') + key;
-    else path += '[*]';
+    path += label;
     pointer = pointer.slice(key.length + 1);
     value = (value as Record<string, unknown>)[key];
     candidates = next;

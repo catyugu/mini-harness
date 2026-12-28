@@ -386,7 +386,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await run('add', '--no-audit', tarball, 'link:' + relative);
     const enabled = [...initial, pkg.name, packed];
     assert.deepEqual(bundles(), enabled);
-    await run('add', relative);
+    await run('add', '--user-agent', relative, relative);
     assert.deepEqual(bundles(), enabled);
     const renamed = './renamed.yml';
     writeJson(join(linked, 'package.json'), {
@@ -433,7 +433,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await run('add', relative);
     assert.deepEqual(bundles(), [...retained, pkg.name]);
     writeJson(join(linked, 'package.json'), { ...pkg, miniHarness: {} });
-    await run('list', '--depth', '0');
+    await run('update', packed);
     assert.deepEqual(bundles(), [...retained, pkg.name]);
     await run('update', pkg.name);
     assert.deepEqual(bundles(), retained);

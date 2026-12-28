@@ -4,7 +4,7 @@ import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools';
 import { executeToolCalls, scheduleTools } from '../src/index.ts';
 import toolsPlugin from '@mini-harness/tool-registry';
-import { selectTool, withTestContext } from '@mini-harness/test-support';
+import { withTestContext } from '@mini-harness/test-support';
 
 const call = (id: string, name: string) => ({ type: 'toolCall' as const, id, name, arguments: {} });
 
@@ -25,7 +25,7 @@ test('a concurrent cancellation does not hide a genuine tool failure', () =>
     const states: string[] = [];
     await executeToolCalls(
       [call('one', 'fail'), call('two', 'fail')],
-      new Map([[tool.name, selectTool(ctx.harnessTools.list(), tool.name)]]),
+      new Map(ctx.harnessTools.list().map((binding) => [binding.name, binding])),
       {
         signal: controller.signal,
         bind: () => async (result) => {
@@ -50,7 +50,7 @@ test('a fatal pipeline failure stops dispatch and drains active calls', () =>
       },
     });
     ctx.harnessTools.register(tool);
-    const tools = new Map([[tool.name, selectTool(ctx.harnessTools.list(), tool.name)]]);
+    const tools = new Map(ctx.harnessTools.list().map((binding) => [binding.name, binding]));
     const calls = Array.from({ length: 18 }, (_, index) => call(String(index), 'parallel'));
     const started: string[] = [];
     let drained = 0;

@@ -60,41 +60,37 @@ function prepareDependencies(directory: string, paths: Paths) {
   return directory;
 }
 
-export function profileBundleUpdate(
+export function updateProfileBundles(
   directory: string,
-  requested?: (name: string, spec: string) => boolean,
-  updating = false,
+  { action, names }: { action: 'add' | 'remove' | 'update'; names: readonly string[] },
 ) {
   const file = join(directory, 'package.json');
-  const read = () => JSON.parse(readFileSync(file, 'utf8'));
-  const before = new Set(Object.keys(read().dependencies ?? {}));
-  return () => {
-    const manifest = read();
-    const profile = normalizeProfileManifest(manifest.miniHarness.profile, file);
-    const dependencies: Record<string, string> = manifest.dependencies ?? {};
-    const bundles = new Set(profile.bundles);
-    for (const name of before) if (!Object.hasOwn(dependencies, name)) bundles.delete(name);
-    for (const name of Object.keys(dependencies).sort()) {
-      if (
-        name === runtimeName ||
-        (!(updating && bundles.has(name)) && !requested?.(name, dependencies[name]!))
-      )
-        continue;
-      const patch = packageBundlePath(name, file);
-      if (patch) {
-        checkProfileBundle(patch);
-        bundles.add(name);
-      } else {
-        console.warn(name + ': installed without a bundle declaration');
-        bundles.delete(name);
-      }
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  const profile = normalizeProfileManifest(manifest.miniHarness.profile, file);
+  const dependencies = manifest.dependencies ?? {};
+  const bundles = new Set(profile.bundles);
+  const targets = action === 'update' && !names.length ? Object.keys(dependencies) : names;
+  for (const name of [...new Set(targets)].sort()) {
+    if (name === runtimeName) continue;
+    if (!Object.hasOwn(dependencies, name)) {
+      if (action === 'remove') bundles.delete(name);
+      continue;
     }
-    const next = [...bundles];
-    if (!isDeepStrictEqual(next, profile.bundles)) {
-      manifest.miniHarness.profile.bundles = next;
-      writeJson(file, manifest);
+    if (action === 'remove' || (action === 'update' && !bundles.has(name))) continue;
+    const patch = packageBundlePath(name, file);
+    if (patch) {
+      checkProfileBundle(patch);
+      bundles.add(name);
+    } else {
+      console.warn(name + ': installed without a bundle declaration');
+      bundles.delete(name);
     }
-  };
+  }
+  const next = [...bundles];
+  if (!isDeepStrictEqual(next, profile.bundles)) {
+    manifest.miniHarness.profile.bundles = next;
+    writeJson(file, manifest);
+  }
 }
 
 export function initializeProfile(name: string, paths: Paths, bundles: readonly string[] = []) {

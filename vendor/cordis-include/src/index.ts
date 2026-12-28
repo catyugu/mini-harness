@@ -73,13 +73,20 @@ export function packageBundlePath(name: string, parent: string): string | undefi
   return target;
 }
 
-function bundleFile(name: string, parent: string) {
-  if (!isBundlePackage(name)) return fileURLToPath(resolveProfileModule(name, parent));
-  if (!Object.hasOwn(JSON.parse(readFileSync(parent, 'utf8')).dependencies ?? {}, name))
-    throw new Error('Bundle is not a direct Profile dependency: ' + name);
-  const file = packageBundlePath(name, parent);
-  if (!file) throw new Error('Bundle package has no declaration: ' + name);
-  return file;
+function bundleFiles(parent: string, manifest?: ProfileManifest) {
+  const pkg =
+    !manifest || manifest.bundles.some(isBundlePackage)
+      ? JSON.parse(readFileSync(parent, 'utf8'))
+      : undefined;
+  const profile = manifest ?? normalizeProfileManifest(pkg.miniHarness?.profile, parent);
+  return profile.bundles.map((name) => {
+    if (!isBundlePackage(name)) return fileURLToPath(resolveProfileModule(name, parent));
+    if (!Object.hasOwn(pkg.dependencies ?? {}, name))
+      throw new Error('Bundle is not a direct Profile dependency: ' + name);
+    const file = packageBundlePath(name, parent);
+    if (!file) throw new Error('Bundle package has no declaration: ' + name);
+    return file;
+  });
 }
 
 export const profileSchema = {
@@ -222,9 +229,7 @@ function readSources(
   const directory = dirname(file);
   const bundles =
     previous?.bundles.map(({ file }) => file) ??
-    (manifest ?? readProfileManifest(directory)).bundles.map((name) =>
-      bundleFile(name, join(virtual ? dirname(directory) : directory, 'package.json')),
-    );
+    bundleFiles(join(virtual ? dirname(directory) : directory, 'package.json'), manifest);
   const profile = previous?.profile.file ?? file;
   const home = previous?.home.file ?? join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME);
   const overlayFiles = previous?.overlays.map(({ file }) => file) ?? overlays.map((path) => resolve(path));

@@ -5,8 +5,8 @@ import {
   ensureProfile,
   hostPlacement,
   inspectProfile,
-  profileBundleUpdate,
   recreateProfile,
+  updateProfileBundles,
   type CliDeclaration,
   type CliValues,
 } from '@mini-harness/profile';
@@ -230,72 +230,59 @@ function npmCli(env: NodeJS.ProcessEnv = process.env) {
   return cli;
 }
 
+// Only these commands edit Profile selection. npm owns option parsing and package identity.
+async function pluginChange(cli: string, argv: string[]) {
+  if (!['add', 'remove', 'update'].some((command) => argv.includes(command))) return;
+  const require = createRequire(realpathSync(cli));
+  const { definitions, shorthands } = require('@npmcli/config/lib/definitions');
+  const types = Object.fromEntries(
+    Object.entries<{ type: unknown }>(definitions).map(([name, { type }]) => [name, type]),
+  );
+  const nopt = require('nopt');
+  const parse = (args: string[]) => nopt(types, shorthands, args, 0);
+  const options = parse(argv);
+  const [action, ...operands]: string[] = options.argv.remain;
+  if (action !== 'add' && action !== 'remove' && action !== 'update') return;
+  const save =
+    options.save !== false &&
+    !options.global &&
+    options.prefix === undefined &&
+    !options['package-lock-only'] &&
+    !options['dry-run'];
+  if (!save && action !== 'add') return;
+  const npa = require('npm-package-arg');
+  const names: string[] = [];
+  for (const [position, raw] of operands.entries()) {
+    const spec = npa(raw.startsWith('link:') ? 'file:' + resolve(raw.slice(5)) : raw);
+    if (action === 'add' && (spec.type === 'directory' || spec.type === 'file')) {
+      const argument = (spec.name ? spec.name + '@' : '') + 'file:' + spec.fetchSpec;
+      // An option value may equal the operand. Let npm disambiguate repeated tokens.
+      let index = argv.indexOf(raw);
+      if (index !== argv.lastIndexOf(raw))
+        index = argv.findIndex(
+          (arg, i) => arg === raw && parse(argv.slice(0, i + 1)).argv.remain[position + 1] === raw,
+        );
+      if (index >= 0) argv[index] = argument;
+      if (save && !spec.name) names.push((await require('pacote').manifest(spec)).name);
+    }
+    if (spec.name) names.push(spec.name);
+  }
+  if (save && (names.length || (action === 'update' && !operands.length))) return { action, names } as const;
+}
+
 // Let the npm writer itself own admission. Killing a wrapper must not leave a writer running.
 async function runPackageManager(directory: string, args: readonly string[]) {
   const cli = resolve(npmCli());
-  let argv = args;
-  let requested: ((name: string, spec: string) => boolean) | undefined;
-  const command = args[0] ?? '';
-  const install = ['add', 'install', 'i'];
-  const update = ['update', 'up', 'upgrade', 'udpate'];
-  let updating = false;
-  if (command.startsWith('-') || install.includes(command) || update.includes(command)) {
-    // Parse with the selected npm's own option definitions, not a second flag table.
-    const require = createRequire(realpathSync(cli));
-    const { definitions, shorthands } = require('@npmcli/config/lib/definitions');
-    const types = Object.fromEntries(
-      Object.entries<{ type: unknown }>(definitions).map(([name, { type }]) => [name, type]),
-    );
-    const options = require('nopt')(types, shorthands, [...args], 0);
-    const [verb, ...operands]: string[] = options.argv.remain;
-    const saved =
-      options.save !== false &&
-      !options.global &&
-      options.prefix === undefined &&
-      !options['package-lock-only'] &&
-      !options['dry-run'];
-    updating = saved && update.includes(verb ?? '');
-    if (install.includes(verb ?? '') && operands.length) {
-      const npa = require('npm-package-arg');
-      const local = new Map<string, string>();
-      const targets = operands.map((raw) => {
-        const spec = npa(raw.startsWith('link:') ? 'file:' + resolve(raw.slice(5)) : raw);
-        if (spec.type !== 'directory' && spec.type !== 'file') return spec;
-        const argument = (spec.name ? spec.name + '@' : '') + 'file:' + spec.fetchSpec;
-        local.set(raw, argument);
-        return spec;
-      });
-      argv = args.map((arg) => local.get(arg) ?? arg);
-      if (saved)
-        requested = (name, value) =>
-          targets.some((target) => {
-            if (target.name) return target.name === name;
-            const installed = npa.resolve(name, value, directory);
-            if (installed.type !== target.type) return false;
-            const match =
-              target.type === 'directory' || target.type === 'file'
-                ? installed.fetchSpec === target.fetchSpec ||
-                  (target.type === 'directory' && installed.fetchSpec === realpathSync(target.fetchSpec))
-                : (installed.hosted?.shortcut() ?? installed.saveSpec) ===
-                  (target.hosted?.shortcut() ?? target.saveSpec);
-            // An anonymous source selects its package name, not another alias to that source.
-            return (
-              match &&
-              JSON.parse(readFileSync(join(directory, 'node_modules', name, 'package.json'), 'utf8')).name ===
-                name
-            );
-          });
-    }
-  }
-  const reconcile = profileBundleUpdate(directory, requested, updating);
+  const argv = [...args];
+  const change = await pluginChange(cli, argv);
   process.chdir(directory);
   process.argv = [process.execPath, cli, ...argv];
   process.env.npm_config_install_links = 'false';
   process.env.npm_config_ignore_scripts ??= 'true';
   const finish = (code: number) => {
-    if (code) return;
+    if (code || !change) return;
     try {
-      reconcile();
+      updateProfileBundles(directory, change);
     } catch (error) {
       console.error(
         'npm succeeded, but bundle changes were not saved. Packages are installed, not mounted. Fix the bundle declaration or resource and add the package again.',
