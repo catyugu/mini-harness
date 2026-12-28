@@ -3,7 +3,6 @@ import {
   readProviderConfiguration,
   writeProviderConfiguration,
   fixture,
-  conversationHistory,
   sendRun,
   createMiniHarnessServer,
   type MockProvider,
@@ -131,15 +130,15 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
   assert.equal(
-    conversationHistory(app.runtime.ctx, session.id).timeline.filter(
-      (entry) => entry.type === 'message' && entry.role === 'user',
-    ).length,
+    app.runtime.ctx.harnessConversation
+      .history(session.id)
+      .timeline.filter((entry) => entry.type === 'message' && entry.role === 'user').length,
     1,
   );
   assert.ok(log.entries().filter(contextSplice).length >= 2);
-  const submitted = conversationHistory(app.runtime.ctx, session.id).timeline.find(
-    (entry) => entry.type === 'message' && entry.role === 'user',
-  );
+  const submitted = app.runtime.ctx.harnessConversation
+    .history(session.id)
+    .timeline.find((entry) => entry.type === 'message' && entry.role === 'user');
   assert.ok(
     submitted &&
       JSON.stringify(modelMessages(log)).includes('Complete the task and preserve the constraints'),
@@ -643,7 +642,7 @@ test('manual compaction preserves message identities and reports usage without m
   );
   for (let turn = 0; turn < 6; turn++)
     await sendRun(app.runtime.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
-  const before = conversationHistory(app.runtime.ctx, session.id).timeline.filter(isViewMessage);
+  const before = app.runtime.ctx.harnessConversation.history(session.id).timeline.filter(isViewMessage);
   const stats = () => request('/sessions/' + session.id + '/context');
   const { body: beforeStats } = await stats();
   assert.equal(beforeStats.steps, 6);
@@ -679,9 +678,12 @@ test('manual compaction preserves message identities and reports usage without m
   assert.match(JSON.stringify(mock.requests.at(-1)), /Image 1 offloaded/);
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /iVBORw0KGgo=/);
   assert.ok(log.entries().some((entry) => contextSplice(entry) !== undefined));
-  assert.deepEqual(conversationHistory(app.runtime.ctx, session.id).timeline.filter(isViewMessage), before);
+  assert.deepEqual(
+    app.runtime.ctx.harnessConversation.history(session.id).timeline.filter(isViewMessage),
+    before,
+  );
   assert.ok(modelMessages(log).length < before.length);
-  const projection = conversationHistory(app.runtime.ctx, session.id);
+  const projection = app.runtime.ctx.harnessConversation.history(session.id);
   assert.match(JSON.stringify(modelMessages(log)[0]), /Summary of earlier conversation/);
   const checkpoints = projection.timeline.filter(
     (entry) =>

@@ -5,20 +5,21 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 /** Report schema-owned field names and array indices, never input values or dictionary keys. */
 export function schemaDiagnostics(schema: TSchema, value: unknown, root = ''): string {
-  return [
-    ...new Set(
-      Errors(schema, value).flatMap((error) => {
-        const { path, complete } = diagnosticPath(schema, value, error.instancePath, root);
-        if (error.keyword === 'required' && complete)
-          return error.params.requiredProperties.map((key) => (path ? path + '.' : '') + key + ': required');
-        const message =
-          error.keyword === '~refine' || error.keyword === 'propertyNames'
-            ? 'constraint not satisfied'
-            : error.message;
-        return [(path || 'value') + ': ' + message];
-      }),
-    ),
-  ].join('; ');
+  const messages = new Set<string>();
+  for (const error of Errors(schema, value)) {
+    const { path, complete } = diagnosticPath(schema, value, error.instancePath, root);
+    if (error.keyword === 'required' && complete) {
+      for (const key of error.params.requiredProperties)
+        messages.add((path ? path + '.' : '') + key + ': required');
+      continue;
+    }
+    const message =
+      error.keyword === '~refine' || error.keyword === 'propertyNames'
+        ? 'constraint not satisfied'
+        : error.message;
+    messages.add((path || 'value') + ': ' + message);
+  }
+  return [...messages].join('; ');
 }
 
 // References reset TypeBox's schemaPath. Expand only the shapes at this instance depth.
@@ -54,19 +55,18 @@ function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: 
       : Object.keys(value).filter((key) => pointer === '/' + key || pointer.startsWith('/' + key + '/'));
     const [key] = keys;
     if (keys.length !== 1 || key === undefined || !Object.hasOwn(value, key)) break;
+    if (array && !/^(0|[1-9]\d*)$/.test(key)) break;
 
     const next: Schema.XSchema[] = [];
-    let label = (path ? '.' : '') + key;
+    let label = array ? '[' + key + ']' : (path ? '.' : '') + key;
     for (const shape of shapesAt(schema, candidates)) {
       if (array) {
         const index = Number(key);
-        label = '[' + index + ']';
-        if (Schema.IsPrefixItems(shape) && index < shape.prefixItems.length)
-          next.push(shape.prefixItems[index]!);
-        else if (Schema.IsItems(shape)) {
-          const item = Array.isArray(shape.items) ? shape.items[index] : shape.items;
-          if (item !== undefined) next.push(item);
-        }
+        const items = Schema.IsItems(shape) ? shape.items : undefined;
+        const item =
+          (Schema.IsPrefixItems(shape) ? shape.prefixItems[index] : undefined) ??
+          (Array.isArray(items) ? items[index] : items);
+        if (item !== undefined) next.push(item);
       } else if (Schema.IsProperties(shape) && Object.hasOwn(shape.properties, key)) {
         next.push(shape.properties[key]!);
       } else {

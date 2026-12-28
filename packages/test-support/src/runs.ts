@@ -34,10 +34,6 @@ export async function sendRun(
   }
 }
 
-export function conversationHistory(ctx: Context, id: string) {
-  return ctx.harnessConversation.history(id);
-}
-
 export function sessionTools(ctx: Context, id: string) {
   const tools = ctx.harnessProfileScopes.context(`session:${id}`).get('harnessTools');
   assert.ok(tools);

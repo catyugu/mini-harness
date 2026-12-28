@@ -1,6 +1,5 @@
 import {
   scopeComposition,
-  conversationHistory,
   sendRun,
   toolRecords,
   readEventsUntil,
@@ -156,7 +155,8 @@ export const apply = (ctx) => {
     ).reason,
     /fixture input denied/,
   );
-  const messages = conversationHistory(app.runtime.ctx, session.id)
+  const messages = app.runtime.ctx.harnessConversation
+    .history(session.id)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
   assert.deepEqual(
@@ -166,7 +166,7 @@ export const apply = (ctx) => {
 
   ctx.harnessConversation.revise(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
-    expectedLeafId: conversationHistory(app.runtime.ctx, session.id).leafId,
+    expectedLeafId: app.runtime.ctx.harnessConversation.history(session.id).leafId,
     message: 'Edited',
   });
   await ctx.harnessConversation.currentRun(session.id)?.result;
@@ -175,7 +175,7 @@ export const apply = (ctx) => {
   await assert.rejects(sendRun(ctx, session.id, 'Blocked'), /fixture input denied/);
   assert.equal(mock.requests.length, before);
   assert.doesNotMatch(
-    JSON.stringify(conversationHistory(app.runtime.ctx, session.id).timeline.filter(isViewMessage)),
+    JSON.stringify(app.runtime.ctx.harnessConversation.history(session.id).timeline.filter(isViewMessage)),
     /Blocked|lost|Manual/,
   );
 });
@@ -431,13 +431,15 @@ export const apply = (ctx) => {
   assert.equal(log.entries().filter((entry) => toolExecution(entry) !== undefined).length, 1);
   assert.match(JSON.stringify(log.entries().map(toolExecution).find(Boolean)), /private value/);
   assert.doesNotMatch(
-    JSON.stringify({ events, projection: conversationHistory(app.runtime.ctx, session.id) }),
+    JSON.stringify({ events, projection: app.runtime.ctx.harnessConversation.history(session.id) }),
     /private (value|progress)/,
   );
   assert.match(
     JSON.stringify([
       modelMessages(log).at(-1),
-      toolRecords(conversationHistory(app.runtime.ctx, session.id).timeline).map(({ content }) => content),
+      toolRecords(app.runtime.ctx.harnessConversation.history(session.id).timeline).map(
+        ({ content }) => content,
+      ),
     ]),
     /"role":"toolResult".*transformation failed.*"state":"pending".*transformation failed/,
   );

@@ -1,7 +1,6 @@
 import {
   savedInput,
   toolRecords,
-  conversationHistory,
   sendRun,
   activeRunCount,
   readEventsUntil,
@@ -589,7 +588,8 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     if (fault === 'torn') assert.deepEqual(readFileSync(file), original);
     assert.equal(await sendRun(app.runtime.ctx, session.id, 'Accepted retry'), 'Mock response');
     assert.deepEqual(
-      conversationHistory(app.runtime.ctx, session.id)
+      app.runtime.ctx.harnessConversation
+        .history(session.id)
         .timeline.filter(isViewMessage)
         .filter((message) => message.role === 'user')
         .map(({ text }) => text),
@@ -666,7 +666,8 @@ test('Stop targets only the current Run and preserves a paused Inbox across rest
   assert.deepEqual(restored.send(id, message), receipt);
   assert.deepEqual(restored.snapshot(id).inputs, []);
   assert.deepEqual(
-    conversationHistory(app.runtime.ctx, id)
+    app.runtime.ctx.harnessConversation
+      .history(id)
       .timeline.filter(isViewMessage)
       .flatMap((entry) => (entry.role === 'user' && entry.origin?.taskId ? [entry.origin.taskId] : [])),
     ['task-123'],
@@ -1233,7 +1234,7 @@ test(
     assert.equal(execution.result(id, replacement.id)?.answer, 'Resumed');
     assert.equal(calls, 1);
     assert.equal(mock.requests.length, 2);
-    const { timeline } = conversationHistory(app.runtime.ctx, id);
+    const { timeline } = app.runtime.ctx.harnessConversation.history(id);
     const interruption = timeline.find((entry) => entry.type === 'termination' && entry.id === first.id);
     assert.ok(interruption?.type === 'termination');
     assert.equal(interruption.state, 'cancelled');

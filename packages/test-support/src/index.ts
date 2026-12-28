@@ -43,7 +43,6 @@ export {
 export {
   gate,
   sendRun,
-  conversationHistory,
   sessionTools,
   sessionTool,
   toolRecords,
@@ -53,11 +52,4 @@ export {
 } from './runs.ts';
 export { MemorySessionPersistence, memorySessionPersistence } from './session-persistence.ts';
 export { selectTool } from './tools.ts';
-export {
-  type UploadFixtureFile,
-  type UploadReceipt,
-  type UploadTarget,
-  uploadClient,
-  saveFile,
-  savedInput,
-} from './uploads.ts';
+export { uploadClient, saveFile, savedInput } from './uploads.ts';

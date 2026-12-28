@@ -392,8 +392,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     writeFileSync(join(linked, patch), '[]');
     // A failed declaration can be corrected and added again without an uninstall.
     await run('add', '--no-audit', tarball, 'link:' + relative);
-    const enabled = [...initial, pkg.name, packed];
-    assert.deepEqual(bundles(), enabled);
+    assert.deepEqual(bundles(), [...initial, packed, pkg.name]);
     const renamed = './renamed.yml';
     writeJson(join(linked, 'package.json'), {
       ...pkg,
@@ -417,6 +416,10 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     assert.ok(!existsSync(join(paths.cwd, 'package.json')));
     await run('update', pkg.name);
     assert.deepEqual(bundles(), retained);
+    writeFileSync(join(directory, '.npmrc'), 'dry-run=true');
+    await run('add', relative);
+    assert.deepEqual(bundles(), retained);
+    rmSync(join(directory, '.npmrc'));
     await run('add', '--no-save', relative);
     assert.deepEqual(bundles(), retained);
     await run('add', '--package-lock-only', relative);

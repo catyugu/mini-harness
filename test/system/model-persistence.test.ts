@@ -1,5 +1,4 @@
 import {
-  conversationHistory,
   sendRun,
   sessionTool,
   expectPresent,
@@ -36,13 +35,13 @@ test('recent main model survives child overrides and a restart through the nativ
   const old = await runtime.ctx.harnessSessions.create();
   const other = await runtime.ctx.harnessSessions.create();
   await sendRun(runtime.ctx, old.id, 'First');
-  const original = conversationHistory(runtime.ctx, old.id);
+  const original = runtime.ctx.harnessConversation.history(old.id);
   await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'Choose a model', undefined, {
     model: { provider: 'local-mock', id: 'second-model' },
   });
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
-  assert.deepEqual(conversationHistory(runtime.ctx, old.id).timeline, original.timeline);
-  assert.deepEqual(conversationHistory(runtime.ctx, old.id).selection, original.selection);
+  assert.deepEqual(runtime.ctx.harnessConversation.history(old.id).timeline, original.timeline);
+  assert.deepEqual(runtime.ctx.harnessConversation.history(old.id).selection, original.selection);
   await sendRun(runtime.ctx, old.id, 'Retain the branch model');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
@@ -66,7 +65,7 @@ test('recent main model survives child overrides and a restart through the nativ
     const sessionId = child.details?.sessionId;
     assert.ok(typeof sessionId === 'string');
     await runtime.ctx.harnessConversation.currentRun(sessionId)?.result;
-    assert.deepEqual(conversationHistory(runtime.ctx, sessionId).selection?.model, {
+    assert.deepEqual(runtime.ctx.harnessConversation.history(sessionId).selection?.model, {
       provider: 'local-mock',
       id: expected,
     });

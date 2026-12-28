@@ -3,7 +3,6 @@ import {
   scopeDeclarations,
   storedProfile,
   MiniHarnessRuntime,
-  conversationHistory,
   sendRun,
   sessionTools,
   createFixturePaths,
@@ -74,7 +73,7 @@ test('plugin settings update without interrupting a running session', async (t) 
   assert.equal(Boolean(runtime.ctx.harnessConversation.currentRun(item.id)), true);
   release();
   assert.equal(await pending, 'Done');
-  const [firstMessage] = conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage);
+  const [firstMessage] = runtime.ctx.harnessConversation.history(item.id).timeline.filter(isViewMessage);
   assert.ok(firstMessage);
   await runtime.configuration.update([
     { id: 'files', disabled: true },
@@ -82,7 +81,7 @@ test('plugin settings update without interrupting a running session', async (t) 
   ]);
   await sendRun(runtime.ctx, item.id, 'After the policy changes');
   assert.equal(
-    conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0]?.id,
+    runtime.ctx.harnessConversation.history(item.id).timeline.filter(isViewMessage)[0]?.id,
     firstMessage.id,
   );
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);

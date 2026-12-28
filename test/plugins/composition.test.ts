@@ -3,7 +3,6 @@ import {
   scopeDeclarations,
   setWebRequirements,
   toolRecords,
-  conversationHistory,
   sendRun,
   sessionTool,
   sessionTools,
@@ -534,7 +533,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   );
   assert.equal((await preview(sibling.id)).body.text, 'application file');
   const lastTool = (id: string) =>
-    expectPresent(toolRecords(conversationHistory(app.runtime.ctx, id).timeline).at(-1), 'tool result')
+    expectPresent(toolRecords(app.runtime.ctx.harnessConversation.history(id).timeline).at(-1), 'tool result')
       .content;
   await sendRun(app.runtime.ctx, child.id, 'read in inherited scope');
   assert.match(JSON.stringify(lastTool(child.id).content), /scoped file/);
@@ -645,7 +644,7 @@ export const apply = (ctx) => {
     assert.deepEqual(ctx.harnessModelPreference.recent(), applicationChoice);
   }
   assert.equal(await sendRun(ctx, parent.id, 'Continue without an explicit model'), 'Scoped parent-model');
-  assert.deepEqual(conversationHistory(ctx, parent.id).selection?.model, scopedChoice);
+  assert.deepEqual(ctx.harnessConversation.history(parent.id).selection?.model, scopedChoice);
   const children = ctx.harnessSessions.list().filter(({ ownerId }) => ownerId === parent.id);
   await Promise.all(children.map(({ id }) => ctx.harnessConversation.currentRun(id)?.result));
   assert.equal(children.length, 2);
@@ -653,25 +652,25 @@ export const apply = (ctx) => {
   const explicit = children.find(({ title }) => title === 'Explicit child task');
   assert.ok(inherited);
   assert.ok(explicit);
-  assert.deepEqual(conversationHistory(ctx, inherited.id).selection?.model, scopedChoice);
-  assert.deepEqual(conversationHistory(ctx, explicit.id).selection?.model, applicationChoice);
+  assert.deepEqual(ctx.harnessConversation.history(inherited.id).selection?.model, scopedChoice);
+  assert.deepEqual(ctx.harnessConversation.history(explicit.id).selection?.model, applicationChoice);
   assert.equal(ctx.harnessConversation.info(inherited.id)?.state, 'completed');
   assert.equal(ctx.harnessConversation.info(explicit.id)?.state, 'completed');
   assert.deepEqual(
-    toolRecords(conversationHistory(ctx, parent.id).timeline).map(({ content }) => content.state),
+    toolRecords(ctx.harnessConversation.history(parent.id).timeline).map(({ content }) => content.state),
     ['finished', 'finished'],
   );
 
   // The same model ID under a scoped-only provider cannot revive a stale global grant.
   assert.equal(await sendRun(ctx, inherited.id, 'Delegate scoped'), 'Scoped parent-model');
-  const [rejected] = toolRecords(conversationHistory(ctx, inherited.id).timeline);
+  const [rejected] = toolRecords(ctx.harnessConversation.history(inherited.id).timeline);
   assert.ok(rejected);
   assert.equal(rejected.content.state, 'error');
   assert.match(JSON.stringify(rejected.content.content), /Invalid arguments for fork/);
   assert.deepEqual(ctx.harnessSessions.descendants([inherited.id]), [inherited]);
   assert.deepEqual(ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(await sendRun(ctx, sibling.id, 'Use the application model'), 'Mock response');
-  assert.deepEqual(conversationHistory(ctx, sibling.id).selection?.model, applicationChoice);
+  assert.deepEqual(ctx.harnessConversation.history(sibling.id).selection?.model, applicationChoice);
   assert.equal(mock.requests.length, 1);
 });
 

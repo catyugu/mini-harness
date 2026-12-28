@@ -230,73 +230,60 @@ function npmCli(env: NodeJS.ProcessEnv = process.env) {
   return cli;
 }
 
-// Only these commands edit Profile selection. npm owns option parsing and package identity.
-async function pluginChange(cli: string, argv: string[]) {
-  if (!['add', 'remove', 'update'].some((command) => argv.includes(command))) return;
-  const require = createRequire(realpathSync(cli));
-  const { definitions, shorthands } = require('@npmcli/config/lib/definitions');
-  const types = Object.fromEntries(
-    Object.entries<{ type: unknown }>(definitions).map(([name, { type }]) => [name, type]),
-  );
-  const nopt = require('nopt');
-  const parse = (args: string[]) => nopt(types, shorthands, args, 0);
-  const options = parse(argv);
-  const [action, ...operands]: string[] = options.argv.remain;
-  if (action !== 'add' && action !== 'remove' && action !== 'update') return;
-  const save =
-    options.save !== false &&
-    !options.global &&
-    options.prefix === undefined &&
-    !options['package-lock-only'] &&
-    !options['dry-run'];
-  if (!save && action !== 'add') return;
-  const npa = require('npm-package-arg');
-  const names: string[] = [];
-  for (const [position, raw] of operands.entries()) {
-    const spec = npa(raw.startsWith('link:') ? 'file:' + resolve(raw.slice(5)) : raw);
-    if (action === 'add' && (spec.type === 'directory' || spec.type === 'file')) {
-      const argument = (spec.name ? spec.name + '@' : '') + 'file:' + spec.fetchSpec;
-      // An option value may equal the operand. Let npm disambiguate repeated tokens.
-      let index = argv.indexOf(raw);
-      if (index !== argv.lastIndexOf(raw))
-        index = argv.findIndex(
-          (arg, i) => arg === raw && parse(argv.slice(0, i + 1)).argv.remain[position + 1] === raw,
-        );
-      if (index >= 0) argv[index] = argument;
-      if (save && !spec.name) names.push((await require('pacote').manifest(spec)).name);
-    }
-    if (spec.name) names.push(spec.name);
-  }
-  if (save && (names.length || (action === 'update' && !operands.length))) return { action, names } as const;
-}
-
-// Let the npm writer itself own admission. Killing a wrapper must not leave a writer running.
+// Keep Home admission in the npm writer until the command and Profile edit both finish.
 async function runPackageManager(directory: string, args: readonly string[]) {
-  const cli = resolve(npmCli());
-  const argv = [...args];
-  const change = await pluginChange(cli, argv);
+  const cli = realpathSync(npmCli());
+  const cwd = process.cwd();
   process.chdir(directory);
-  process.argv = [process.execPath, cli, ...argv];
+  process.argv = [process.execPath, cli, ...args];
   process.env.npm_config_install_links = 'false';
   process.env.npm_config_ignore_scripts ??= 'true';
-  const finish = (code: number) => {
-    if (code || !change) return;
-    try {
-      updateProfileBundles(directory, change);
-    } catch (error) {
-      console.error(
-        'npm succeeded, but bundle changes were not saved. Packages are installed, not mounted. Fix the bundle declaration or resource and add the package again.',
-        error instanceof Error ? error.message : error,
-      );
-      process.exitCode = 1;
+  const actions = ['add', 'remove', 'update'];
+  if (!args.some((arg) => actions.includes(arg))) {
+    await import(pathToFileURL(cli).href);
+    await once(process, 'exit');
+    return;
+  }
+
+  // Use the installed npm's command lifecycle and effective config, including .npmrc and env.
+  const require = createRequire(cli);
+  const Npm = require('../lib/npm.js');
+  const npm = new Npm();
+  try {
+    const { exec, command, args: operands } = await npm.load();
+    if (!exec) return;
+    if (!actions.includes(command)) return await npm.exec(command, operands);
+
+    const { config } = npm;
+    const save =
+      config.get('save') &&
+      !npm.global &&
+      npm.prefix === process.cwd() &&
+      !config.get('prefix', 'cli') &&
+      !config.get('package-lock-only') &&
+      !config.get('dry-run') &&
+      !config.get('usage');
+    const names: string[] = [];
+    const npa = require('npm-package-arg');
+    for (const [i, raw] of operands.entries()) {
+      const spec = npa(raw.startsWith('link:') ? 'file:' + resolve(cwd, raw.slice(5)) : raw, cwd);
+      if (command === 'add' && (spec.type === 'directory' || spec.type === 'file')) {
+        operands[i] = (spec.name ? spec.name + '@' : '') + 'file:' + spec.fetchSpec;
+        if (save && !spec.name) names.push((await require('pacote').manifest(spec)).name);
+      }
+      if (spec.name) names.push(spec.name);
     }
-  };
-  // Also handle an npm entry that exits during import. npm's own exit listener sets process.exitCode,
-  // so run after it once registered. The writer holds Home admission until its actual exit.
-  process.once('exit', finish);
-  await import(pathToFileURL(cli).href);
-  process.off('exit', finish).once('exit', finish);
-  await once(process, 'exit');
+    await npm.exec(command, operands);
+    if (!save || process.exitCode || (!names.length && (command !== 'update' || operands.length))) return;
+    try {
+      updateProfileBundles(directory, { action: command, names });
+    } catch (error) {
+      console.error('npm succeeded. Packages are installed, not mounted. Fix the bundle and add again.');
+      throw error;
+    }
+  } finally {
+    npm.unload();
+  }
 }
 
 async function main() {

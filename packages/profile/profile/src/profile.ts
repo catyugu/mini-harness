@@ -69,14 +69,12 @@ export function updateProfileBundles(
   const profile = normalizeProfileManifest(manifest.miniHarness.profile, file);
   const dependencies = manifest.dependencies ?? {};
   const bundles = new Set(profile.bundles);
-  const targets = action === 'update' && !names.length ? Object.keys(dependencies) : names;
-  for (const name of [...new Set(targets)].sort()) {
+  const targets = action === 'update' && !names.length ? bundles : new Set(names);
+  for (const name of targets) {
     if (name === runtimeName) continue;
-    if (!Object.hasOwn(dependencies, name)) {
-      if (action === 'remove') bundles.delete(name);
-      continue;
-    }
-    if (action === 'remove' || (action === 'update' && !bundles.has(name))) continue;
+    const installed = Object.hasOwn(dependencies, name);
+    if (action === 'remove' && !installed) bundles.delete(name);
+    if (!installed || action === 'remove' || (action === 'update' && !bundles.has(name))) continue;
     const patch = packageBundlePath(name, file);
     if (patch) {
       checkProfileBundle(patch);
