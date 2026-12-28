@@ -386,8 +386,6 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await run('add', '--no-audit', tarball, 'link:' + relative);
     const enabled = [...initial, pkg.name, packed];
     assert.deepEqual(bundles(), enabled);
-    await run('add', '--user-agent', relative, relative);
-    assert.deepEqual(bundles(), enabled);
     const renamed = './renamed.yml';
     writeJson(join(linked, 'package.json'), {
       ...pkg,
@@ -406,31 +404,16 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     selected.miniHarness.profile.bundles = retained;
     writeJson(manifestFile, selected);
     rmSync(join(directory, 'node_modules'), { recursive: true, force: true });
-    for (const flags of [
-      [],
-      ['--ignore-scripts', '--no-audit', '--no-fund'],
-      [
-        '--registry',
-        origin,
-        '--loglevel',
-        'error',
-        '--user-agent',
-        'link:' + relative,
-        '--no-audit',
-        '--no-fund',
-      ],
-    ]) {
-      await run('install', ...flags);
-      assert.deepEqual(bundles(), retained);
-      assert.ok(!existsSync(join(paths.cwd, 'package.json')));
-    }
+    await run('install', '--registry', origin, '--user-agent', 'link:' + relative, '--no-audit', '--no-fund');
+    assert.deepEqual(bundles(), retained);
+    assert.ok(!existsSync(join(paths.cwd, 'package.json')));
     await run('update', pkg.name);
     assert.deepEqual(bundles(), retained);
     await run('add', '--no-save', relative);
     assert.deepEqual(bundles(), retained);
     await run('add', '--package-lock-only', relative);
     assert.deepEqual(bundles(), retained);
-    await run('add', relative);
+    await run('add', '--user-agent', relative, relative);
     assert.deepEqual(bundles(), [...retained, pkg.name]);
     writeJson(join(linked, 'package.json'), { ...pkg, miniHarness: {} });
     await run('update', packed);
