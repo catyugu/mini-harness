@@ -19,16 +19,10 @@ import {
   seedInboxPause,
   sendRun,
   toolRecords,
+  sessionTool,
   sessionTools,
   gate,
 } from '../support/runs.ts';
-
-function agentTool(ctx: Context, resourceId: string, name: string) {
-  return expectPresent(
-    sessionTools(ctx, resourceId).find((tool) => tool.name === name),
-    name,
-  );
-}
 
 function finishedJson(result: Pick<ToolDisplay, 'state' | 'content'>): unknown {
   assert.equal(result.state, 'finished');
@@ -57,7 +51,7 @@ async function createParent(runtime: MiniHarnessRuntime) {
 }
 
 async function spawn(ctx: Context, ownerId: string, task: string) {
-  const result = await runTool(agentTool(ctx, ownerId, 'spawn'), task, { task, model: childModel });
+  const result = await runTool(sessionTool(ctx, ownerId, 'spawn'), task, { task, model: childModel });
   return receipt(result);
 }
 
@@ -201,11 +195,11 @@ test(
     const independent = await sessions.fork({ sessionId: fork.sessionId, entryId: sourceEntryId });
     assert.deepEqual(independent.origin, { sessionId: fork.sessionId, entryId: sourceEntryId });
     assert.deepEqual(
-      finishedJson(await runTool(agentTool(ctx, independent.id, 'list_agents'), 'list', {})),
+      finishedJson(await runTool(sessionTool(ctx, independent.id, 'list_agents'), 'list', {})),
       [],
     );
     await assert.rejects(
-      runTool(agentTool(ctx, independent.id, 'send_message'), 'cross-tree-message', {
+      runTool(sessionTool(ctx, independent.id, 'send_message'), 'cross-tree-message', {
         sessionId: fork.sessionId,
         message: 'This should not arrive',
       }),
@@ -554,14 +548,14 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
   assert.equal(queuedRun.id, cancelled.runId);
   assert.equal(queuedRun.snapshot().state, 'queued');
   assert.equal(secondRun.snapshot().state, 'queued');
-  const control = agentTool(ctx, parent.id, 'subagent_control');
+  const control = sessionTool(ctx, parent.id, 'subagent_control');
   const stopping = assert.rejects(queuedRun.result, /Stopped by the user/);
   const stopped = finishedJson(await runTool(control, 'stop-queued', { action: 'stop', ...cancelled }));
   assert.ok(stopped && typeof stopped === 'object');
   assert.partialDeepStrictEqual(stopped, cancelled);
   await stopping;
   assert.equal(execution.result(cancelled.sessionId, cancelled.runId)?.run.state, 'cancelled');
-  await runTool(agentTool(ctx, parent.id, 'send_message'), 'message-to-paused-child', {
+  await runTool(sessionTool(ctx, parent.id, 'send_message'), 'message-to-paused-child', {
     sessionId: cancelled.sessionId,
     message: 'Stay queued',
     mode: 'interrupt',
@@ -614,13 +608,15 @@ test(
     const receiverRun = expectPresent(execution.currentRun(receiver.sessionId), 'receiver run');
     await entered.promise;
 
-    const peers = finishedJson(await runTool(agentTool(ctx, receiver.sessionId, 'list_agents'), 'peers', {}));
+    const peers = finishedJson(
+      await runTool(sessionTool(ctx, receiver.sessionId, 'list_agents'), 'peers', {}),
+    );
     assert.ok(Array.isArray(peers));
     assert.deepEqual(
       new Set(peers.map(({ sessionId }) => sessionId)),
       new Set([parent.id, sender.sessionId, niece.id]),
     );
-    const senderControl = agentTool(ctx, sender.sessionId, 'subagent_control');
+    const senderControl = sessionTool(ctx, sender.sessionId, 'subagent_control');
     const status = (target: { sessionId: string; runId?: string }) =>
       runTool(senderControl, 'peer-status', { action: 'status', ...target });
     const live = finishedJson(await status({ sessionId: receiver.sessionId }));
@@ -638,7 +634,7 @@ test(
       /does not support cooperative waiting/,
     );
     await runTool(
-      agentTool(ctx, sender.sessionId, 'send_message'),
+      sessionTool(ctx, sender.sessionId, 'send_message'),
       'steer-sibling',
       {
         sessionId: receiver.sessionId,
@@ -657,7 +653,7 @@ test(
     assert.equal(steering?.origin.taskId, sender.runId);
     assert.equal(execution.result(receiver.sessionId, receiver.runId)?.run.inputEntryId, steering?.id);
 
-    const message = agentTool(ctx, niece.id, 'send_message');
+    const message = sessionTool(ctx, niece.id, 'send_message');
     await assert.rejects(
       runTool(message, 'self-message', { sessionId: niece.id, message: 'No delivery' }),
       /Choose another agent/,
@@ -680,7 +676,7 @@ test(
     const current = expectPresent(execution.currentRun(receiver.sessionId), 'follow-up run');
     assert.notEqual(current.id, receiver.runId);
     await assert.rejects(
-      runTool(agentTool(ctx, parent.id, 'subagent_control'), 'stale-stop', { action: 'stop', ...receiver }),
+      runTool(sessionTool(ctx, parent.id, 'subagent_control'), 'stale-stop', { action: 'stop', ...receiver }),
       /No matching active run/,
     );
     assert.equal(current.signal.aborted, false);
@@ -726,7 +722,7 @@ test(
     const child = await spawn(ctx, parent.id, 'Write the note');
     await entered.promise;
     const childRun = expectPresent(execution.currentRun(child.sessionId), 'running child');
-    const control = agentTool(ctx, parent.id, 'subagent_control');
+    const control = sessionTool(ctx, parent.id, 'subagent_control');
     const foreign = (sessionId: string) =>
       runTool(control, 'trajectory-foreign', { action: 'trajectory', sessionId });
     await assert.rejects(foreign(parent.id), /Only a direct child/);
@@ -923,7 +919,7 @@ test(
     assert.deepEqual(inputs(restored, parent.id), []);
     assert.deepEqual(restoredExecution.snapshot(parent.id).inputs, []);
     const historical = finishedJson(
-      await runTool(agentTool(restored, parent.id, 'subagent_control'), 'historical-status', {
+      await runTool(sessionTool(restored, parent.id, 'subagent_control'), 'historical-status', {
         action: 'status',
         ...child,
       }),

@@ -7,10 +7,11 @@ import { execFile as exec } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
+import { runTool } from '@mini-harness/tool-invocation';
 import { writeJson } from '@mini-harness/file-io';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { createFixturePaths } from '../support/mock-provider.ts';
@@ -129,7 +130,13 @@ test(
       return child;
     };
 
-    function publish(name: string, version: string, files: Record<string, string>, dependencies?: object) {
+    function publish(
+      name: string,
+      version: string,
+      files: Record<string, string>,
+      dependencies?: object,
+      patch?: string,
+    ) {
       let exports: string | Record<string, string> = './index.js';
       if (!files['index.js']) {
         exports = {};
@@ -144,12 +151,17 @@ test(
           exports['./locale/en.json'] = './locale/en.json';
         }
         if (files['icon.svg']) exports['./icon'] = './icon.svg';
+        if (patch) {
+          exports[patch] = patch;
+          exports['./unmanaged.yml'] = './unmanaged.yml';
+        }
       }
       const manifest = {
         name,
         version,
         type: 'module',
         dependencies,
+        ...(patch && { miniHarness: { bundle: { patch } } }),
         exports,
         scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('installed-by-npm', 'yes')\"" },
       };
@@ -163,11 +175,13 @@ test(
     const files = {
       'server/entry.mjs': `
 import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
-export const inject = ["harnessRoutes"];
+export const inject = ["harnessRoutes", "harnessTools"];
 import { defineConfig } from '@catyugu/mini-harness/config-schema';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
 import { label } from 'mini-setup-helper';
-export const apply = (ctx) => { contributeFrontend(ctx, 'browser', '${name}/frontend/browser'); ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
+export const apply = (ctx) => { contributeFrontend(ctx, 'browser', '${name}/frontend/browser'); ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label);
+  ctx.harnessTools.register({ name: 'installed_label', description: 'Read label', access: 'always', parameters: { type: 'object', properties: {} },
+    async execute() { return { state: 'finished', content: [{ type: 'text', text: label }] }; } }); };
 `,
       'server/standalone.mjs': `
 import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
@@ -195,41 +209,52 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
         },
         'chunks/feature.mjs': { file: 'chunks/feature.mjs', isDynamicEntry: true },
       }),
+      'unmanaged.yml': '[]',
       'private.js': 'export const privateValue = "not published";',
       'dist/browser/chunks/feature.mjs': 'export const feature = true;',
     };
     publish('mini-setup-helper', '1.0.0', {
       'index.js': 'export const label = "From dependency";',
     });
-    publish(name, '1.0.0', files, { 'mini-setup-helper': '1.0.0' });
+    const publishPlugin = (version: string, patch: string) =>
+      publish(
+        name,
+        version,
+        { ...files, [patch]: JSON.stringify([{ insert: [{ id, name }] }]) },
+        { 'mini-setup-helper': '1.0.0' },
+        './' + patch,
+      );
+    publishPlugin('1.0.0', 'first.yml');
     const directory = join(paths.home, 'profiles', 'web');
     const profileFile = join(directory, 'cordis.patch.yml');
-    const original = parse(readFileSync(profileFile, 'utf8'));
+    const original = [
+      ...parse(readFileSync(profileFile, 'utf8')),
+      { id, disabled: true, config: { greeting: 'preserved' } },
+    ];
+    writeJson(profileFile, original);
+    const manifestFile = join(directory, 'package.json');
+    const manifest = () => JSON.parse(readFileSync(manifestFile, 'utf8'));
+    const bundles = (): string[] => manifest().miniHarness.profile.bundles;
+    const initial = bundles();
     await run('add', name + '@latest', '--no-audit', '--no-fund');
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
+    assert.deepEqual(bundles(), [...initial, name + '/first.yml']);
     let lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/mini-setup-helper'].version, '1.0.0');
     assert.equal(lock.packages['node_modules/' + name].version, '1.0.0');
     assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
-    publish(name, '1.1.0', files, { 'mini-setup-helper': '1.0.0' });
+    const manual = name + '/unmanaged.yml';
+    const saved = manifest();
+    saved.miniHarness.profile.bundles.push(manual);
+    writeJson(manifestFile, saved);
+    publishPlugin('1.1.0', 'next.yml');
     await run('add', name + '@1.1.0', '--no-audit', '--no-fund', '--ignore-scripts');
     lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/' + name].version, '1.1.0');
     assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
-    writeJson(profileFile, [
-      ...original,
-      {
-        insert: [
-          {
-            id,
-            name: name,
-            disabled: true,
-            config: { greeting: 'preserved' },
-          },
-        ],
-      },
-    ]);
+    await run('add', name + '@1.1.0', '--no-audit', '--no-fund');
+    assert.deepEqual(bundles(), [...initial, name + '/next.yml', manual]);
 
     app = await createMiniHarnessServer(paths);
     const port = await app.listen(0);
@@ -253,6 +278,11 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     );
     await expectStatus(request('/settings', 'PATCH', { patches: [{ id, disabled: false }] }));
     assert.equal(await (await request('/extensions/' + id + '/label')).json(), 'From dependency');
+    const registered = app.runtime.ctx.harnessTools.list().find((tool) => tool.name === 'installed_label');
+    assert.ok(registered);
+    assert.deepEqual((await runTool(registered, 'installed', {})).content, [
+      { type: 'text', text: 'From dependency' },
+    ]);
     const bootstrap = await (await request('/bootstrap')).json();
     const entry = bootstrap.ui.find((entry: { id: string }) => entry.id === id);
     assert.deepEqual(bootstrap.settings[id].config, { greeting: 'preserved' });
@@ -291,17 +321,48 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await expectStatus(request('/extensions/' + id + '/label'), 404);
     await app.close();
     app = undefined;
+    const userPatch = readFileSync(profileFile, 'utf8');
     await run('remove', name, '--no-audit', '--no-fund');
-    // npm dependency operations do not mutate the explicit Profile composition.
-    assert.equal(
-      parse(readFileSync(profileFile, 'utf8'))
-        .flatMap((row: { insert?: { id: string; name: string }[] }) => row.insert ?? [])
-        .find((entry: { id: string }) => entry.id === id).name,
-      name,
-    );
-    const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-    assert.equal(manifest.dependencies?.[name], undefined);
+    assert.deepEqual(bundles(), [...initial, manual]);
+    assert.equal(readFileSync(profileFile, 'utf8'), userPatch);
+    assert.equal(manifest().dependencies?.[name], undefined);
     assert.ok(!existsSync(join(directory, 'node_modules', name)));
+
+    const relative = '.' + sep + 'linked plugin',
+      linked = resolve(paths.cwd, relative),
+      retained = bundles();
+    mkdirSync(linked);
+    const patch = './bundle.yml';
+    const pkg = {
+      name: 'linked-plugin',
+      version: '1.0.0',
+      exports: { [patch]: patch },
+      miniHarness: { bundle: { patch } },
+    };
+    writeJson(join(linked, 'package.json'), pkg);
+    writeFileSync(
+      join(paths.cwd, 'plain dependency.tgz'),
+      fixtureTarball({ 'package.json': JSON.stringify({ name: 'plain', version: '1.0.0' }) }),
+    );
+    assert.match((await run('add', './plain dependency.tgz')).stderr, /plain: installed without a bundle/);
+    await assert.rejects(run('add', './missing.tgz'));
+    assert.deepEqual(bundles(), retained);
+    writeFileSync(join(linked, patch), 'not a patch list');
+    await assert.rejects(
+      run('add', 'link:' + relative),
+      (error: Error & { code?: number }) => error.code === 1 && /installed, not mounted/.test(error.message),
+    );
+    assert.ok(manifest().dependencies[pkg.name]);
+    assert.deepEqual(bundles(), retained);
+    writeFileSync(join(linked, patch), '[]');
+    await run('remove', pkg.name);
+    await run('add', relative);
+    const selected = manifest();
+    assert.deepEqual(selected.miniHarness.profile.bundles, [...retained, pkg.name + '/bundle.yml']);
+    selected.miniHarness.profile.bundles = retained;
+    writeJson(manifestFile, selected);
+    await run('install');
+    assert.deepEqual(bundles(), retained);
   },
 );
 

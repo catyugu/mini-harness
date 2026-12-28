@@ -1,6 +1,34 @@
-import { Check } from 'typebox/value';
+import { Check, Errors } from 'typebox/value';
 import type { Static, TSchema, TProperties, TObject } from 'typebox';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
+
+/** Report schema-owned field names and array indices, never input values or dictionary keys. */
+export function schemaDiagnostics(schema: TSchema, value: unknown, root = ''): string {
+  return [
+    ...new Set(
+      Errors(schema, value).flatMap((error) => {
+        let path = root;
+        const input = error.instancePath.split('/');
+        let depth = 0;
+        for (const step of error.schemaPath.matchAll(
+          /\/(?:properties\/([^/]+)|(items)|((?:additional|pattern)Properties))(?=\/|$)/g,
+        )) {
+          if (step[3]) break;
+          depth++;
+          if (step[1]) path += (path ? '.' : '') + step[1];
+          else if (/^\d+$/.test(input[depth] ?? '')) path += '[' + input[depth] + ']';
+        }
+        if (error.keyword === 'required')
+          return error.params.requiredProperties.map((key) => (path ? path + '.' : '') + key + ': required');
+        const message =
+          error.keyword === '~refine' || error.keyword === 'propertyNames'
+            ? 'constraint not satisfied'
+            : error.message;
+        return [(path || 'value') + ': ' + message];
+      }),
+    ),
+  ].join('; ');
+}
 
 /**
  * Validate plugin configuration before activation. Top-level fields are private by default.
@@ -18,13 +46,9 @@ export function defineConfig<S extends TSchema>(
       vendor: 'mini-harness',
       validate(value) {
         const candidate = configDefaults(schema, structuredClone(value ?? {}));
-        if (
-          !Check(schema, candidate) ||
-          !candidate ||
-          typeof candidate !== 'object' ||
-          Array.isArray(candidate)
-        )
-          return { issues: [{ message: 'Invalid configuration' }] };
+        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate))
+          return { issues: [{ message: 'Configuration must be an object' }] };
+        if (!Check(schema, candidate)) return { issues: [{ message: schemaDiagnostics(schema, candidate) }] };
         const config = candidate as Static<S>;
         const issue = refine?.(config);
         return issue ? { issues: [{ message: issue }] } : { value: config };

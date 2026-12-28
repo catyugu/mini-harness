@@ -5,6 +5,7 @@ export {
   inspectProfile,
   ensureProfile,
   initializeProfile,
+  profileBundleUpdate,
   profileFile,
   recreateProfile,
 } from './profile.ts';

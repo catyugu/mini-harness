@@ -81,7 +81,9 @@ Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 下的私有 npm 工程。默�
 
 ## 安装与重载
 
-实例停止后，使用 `mini-harness rescue plugin add ./plugin.tgz`。安装不会自动激活插件。插入它导出的模块，再启动 Profile。先移除声明，再运行 `mini-harness rescue plugin remove <package>`。npm 生命周期脚本默认禁用。
+实例停止后，运行 `mini-harness rescue plugin add ./plugin.tgz`、`add link:./directory` 或 `add @scope/plugin`。本地路径相对于调用目录；npm 生命周期脚本默认禁用。包可以声明 `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` 并公开导出这个 YAML 文件。CLI 为下次启动选用该组合；无此声明的包只安装。参见[模型提供方示例](../examples/model-provider/README.zh.md)。
+
+升级时原位替换已选地址。卸载包或撤销声明只会移除其声明的确切地址，即使该地址曾手工添加。其他层和用户补丁不变，已取消选择的组合也不会重新选用。若 npm 成功但组合无效，原选择保持不变。对于新装的包，先移除，再添加修复版；若升级失败，先恢复原版本，再升级到修复版。
 
 保存 Profile、Home、组合包或命令行补丁文件会触发协调。无效保存会保留上次接受的运行图，不改写外部编辑的文件。修正后再次保存即可。未变条目保留身份。配置更新没有处理函数接手时重启受影响的激活。更改 JavaScript、依赖、清单策略、启动参数或共享浏览器库需要重启；导入映射变化后还要刷新页面。
 

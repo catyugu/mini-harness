@@ -27,6 +27,6 @@ npm pack
 mini-harness docs-example --from-default-profile web --dump-config
 ```
 
-按所选工程的说明安装打包文件。仅安装不会激活条目。将示例 YAML 写到 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`，替换初始的 `[]`，或向已有序列添加条目。若设置了 `MINI_HARNESS_HOME`，请相应调整根目录。执行 `mini-harness docs-example` 启动。卸载时先移除条目，再停止实例，最后卸载包。
+按示例说明安装打包文件。模型提供方自带组合声明；其他未声明组合的示例，需要将所示 YAML 添加到 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`，卸载前移除这些条目。执行 `mini-harness docs-example` 启动，卸载前先停止实例。
 
 仓库中的 `pnpm run test:examples` 会构建、打包并安装这四个工程，验证它们作为额外的本地插件如何与已安装的发行版协作。[创建插件](../docs/cookbook/creating-a-plugin.zh.md)说明如何改造成自己的工程。

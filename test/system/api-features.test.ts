@@ -53,6 +53,14 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   await request.expect(404, scope + '/files/tree');
   await request.expect(404, scope + '/skills');
   const connection = { id: 'gui-test', baseUrl: mock.url, api: 'openai-completions' };
+  const rejected = await request.expect(400, '/providers', 'PUT', {
+    ...connection,
+    key: 'gui-private-key',
+    models: [{ id: 'demo', name: 'Demo', input: ['bad-private-input'] }],
+  });
+  for (const field of ['contextWindow', 'maxTokens', 'input[0]'])
+    assert.ok(rejected.body.error.includes('models[0].' + field), rejected.body.error);
+  assert.doesNotMatch(rejected.body.error, /gui-private-key|bad-private-input/);
   const discovery = await request.expect(200, '/providers/discovery', 'POST', {
     ...connection,
     key: 'gui-private-key',

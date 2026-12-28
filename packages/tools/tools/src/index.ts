@@ -64,10 +64,13 @@ export interface ResolvedTool extends ToolDefinition {
   };
 }
 
+/** Query the current service in the calling scope, including plugin augmentations. */
+export type ServiceLookup = <K extends keyof Context & string>(name: K) => Context[K] | undefined;
+
 export interface ToolFactory {
   name: string;
-  resolve(resourceId: string, caller: Context): ToolDefinition;
-  visible?(resourceId: string, caller: Context): boolean;
+  resolve(id: string, get: ServiceLookup): ToolDefinition;
+  visible?(id: string, get: ServiceLookup): boolean;
 }
 
 export interface ToolContext {

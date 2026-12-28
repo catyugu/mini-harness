@@ -12,7 +12,7 @@ interface Navigation {
   pages: Record<string, string>;
   documents: Record<string, { hash: string; links: string[]; title?: string }>;
   definitions: Record<string, number[]>;
-  spans: { entry: string; file: string; start: number; end: number; hash: string }[];
+  spans: { entry: string; file: string; start: number; end: number; hash: string; links?: string[] }[];
 }
 
 function result(text: string, state: 'finished' | 'error' = 'finished'): ToolResult {
@@ -143,7 +143,7 @@ export async function lookup(
     if (file) {
       const source = zh ? file.replace(/\.md$/, '.zh.md') : file;
       if (
-        !/^(?:README|SECURITY)(?:\.zh)?\.md$|^docs\/.+\.md$|^examples\/.+\.(?:md|tsx?|json|css|mjs)$/.test(
+        !/^(?:README|SECURITY)(?:\.zh)?\.md$|^docs\/.+\.md$|^examples\/.+\.(?:md|tsx?|json|css|mjs|ya?ml)$/.test(
           source,
         )
       )
@@ -172,10 +172,7 @@ export async function lookup(
       output.push(span.file + ':' + content.slice(0, span.start).split('\n').length, declaration);
       links.add('modules/' + owner);
       links.add('modules/' + entry);
-      for (const token of declaration.match(/\b[A-Z]\w*/g) ?? []) {
-        const key = 'modules/' + entry + '/' + token;
-        if (key !== path && own(definitions, key)) links.add(key);
-      }
+      for (const target of span.links ?? []) links.add(target);
     }
     for (const child of children) links.add(child);
     if (links.size) output.push([...links].map(address).join('\n'));

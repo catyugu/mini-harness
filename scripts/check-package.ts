@@ -173,6 +173,7 @@ async function checkExamples(installation: InstalledPackage) {
   };
   const notesPack = await buildExample('task-notes');
   const greetingPack = await buildExample('greeting-service');
+  await npm(['test'], { cwd: join(examples, 'greeting-service') });
   const modelPack = await buildExample('model-provider');
   await compileFixture(join(examples, 'model-provider'), ['src/run.ts'], ['--noEmit']);
   const workbenchPack = await buildExample('workbench');
@@ -544,6 +545,9 @@ async function checkExamples(installation: InstalledPackage) {
       assert.match(release, /\/turn-agent\/frontend\/browser · types: \S+ · browser/);
       await read('packages/release/' + name + '@' + version + '/docs/reference/index.json', 'error');
       if (profile === 'web') {
+        const noDeclaration = '\nNo matching package-name declaration in this Profile.';
+        assert.ok(details.endsWith(noDeclaration));
+        const metadata = details.slice(0, -noDeclaration.length);
         for (const target of targets) {
           const id = 'scope-' + target;
           await ctx.harnessProfile.update([{ insert: [{ id, name: providerName + '/' + target }] }]);
@@ -555,11 +559,16 @@ async function checkExamples(installation: InstalledPackage) {
           for (const disabled of [true, false]) {
             await ctx.harnessProfile.update([{ id: 'probe', disabled }]);
             assert.ok((await read(entry)).includes(disabled ? 'disabled' : 'active'));
-            assert.equal(await read(address), details);
+            assert.equal(
+              await read(address),
+              metadata + '\nProfile declarations using this name (not proof of origin):\n' + entry,
+            );
           }
         } finally {
           await ctx.harnessProfile.remove(['probe']);
         }
+        assert.equal(await read(address), details);
+        return metadata;
       }
       return details;
     } finally {
@@ -581,7 +590,6 @@ async function checkExamples(installation: InstalledPackage) {
           },
           { id: 'greeting-route', name: greetingPack.name + '/route' },
           { id: 'greeting-service', name: greetingPack.name },
-          { id: 'example-provider', name: modelPack.name },
           { id: 'browser-panel', name: workbenchPack.name + '/host', config: { replaceComposer: true } },
           {
             id: 'workbench',
@@ -881,18 +889,13 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
     script,
     `
     import assert from 'node:assert/strict';
-    import { Context } from '@catyugu/mini-harness/cordis';
-    import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
+    import { selectTool, withTestContext } from '@catyugu/mini-harness/test-support';
     import { runTool } from '@catyugu/mini-harness/tool-invocation';
+    import registry from '@catyugu/mini-harness/tool-registry';
+    import * as documentation from '@catyugu/mini-harness/documentation';
 
-    const ctx = new Context();
-    const loader = new EntryTree(ctx, async ({ name }) => ({
-      plugin: pluginModule(await import('@catyugu/mini-harness/' + name)),
-    }));
-    try {
-      await loader.update([{ id: 'tools', name: 'tool-registry' }, { id: 'documentation', name: 'documentation' }]);
-      const [tool] = ctx.harnessTools.list();
-      assert.equal(tool.name, 'documentation');
+    await withTestContext([registry, documentation], async ctx => {
+      const tool = selectTool(ctx.harnessTools.list(), 'documentation');
       const responses = [];
       async function lookup(path) {
         const { state, content } = await runTool(tool, 'lookup', path ? { path } : {});
@@ -915,6 +918,7 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
         ['zh/services/harnessTools', 'zh/modules/tools/ToolPort'],
         ['zh/modules/tools', '@catyugu/mini-harness/tools'],
         ['zh/modules/tools/ToolPort', 'register(tool:', 'requests cancellation'],
+        ['en/modules/tools/ToolDefinition', 'en/modules/llm/ToolSchema', 'en/modules/tools/ToolContext'],
         ['en/events', 'en/events/harness/ready'],
         ['en/events/harness/ready', 'types → default'],
         ['en/slots', 'en/slots/sidebar.actions'],
@@ -942,10 +946,7 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
         if (path === 'en/slots') assert.ok(!text.includes('slots/accessory'));
       }
       process.stdout.write(JSON.stringify(responses));
-    } finally {
-      await loader.close();
-      await ctx.fiber.dispose();
-    }
+    });
   `,
   );
   const { stdout } = await execFile(process.execPath, [script, version], { cwd, timeout: 30000 });
@@ -1195,6 +1196,7 @@ async function checkPackage() {
       'settings-slot.mts': `import { settingsSection } from '${name}/settings/client'; export default { name: settingsSection, id: 'example' };`,
       'plugin-types.mts': `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+      import type { ServiceLookup } from '@catyugu/mini-harness/tools';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
       import { DEFAULT_PAGE_KEY } from '@catyugu/mini-harness/ui-layout';
@@ -1206,6 +1208,12 @@ async function checkPackage() {
         interface SlotMap { 'example.panel': { kind: 'single'; scope: 'root' } }
       }
       declare const ctx: Context;
+      declare const get: ServiceLookup;
+      get('example')?.greet('world');
+      // @ts-expect-error A factory cannot address an undeclared service.
+      get('misspelledExample');
+      // @ts-expect-error A factory receives a lookup, not the caller Context.
+      get.example;
       declare const View: FunctionComponent<SlotComponentPropsOf<'example.panel'>>;
 
       const plugin: Plugin = {

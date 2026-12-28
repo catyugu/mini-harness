@@ -2,7 +2,14 @@ import { waitFor } from '@mini-harness/abort-wait';
 import { scopeComposition } from '../support/profile.ts';
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
-import { seedInboxPause, sendRun, toolJson, toolRecords, sessionTools } from '../support/runs.ts';
+import {
+  seedInboxPause,
+  sendRun,
+  toolJson,
+  toolRecords,
+  sessionTool,
+  sessionTools,
+} from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import { pendingApproval, decideApproval } from '../support/approval.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
@@ -17,13 +24,6 @@ import { realpath } from 'node:fs/promises';
 
 type Request = Awaited<ReturnType<typeof fixture>>['request'];
 
-function tool(ctx: Context, id: string, name: string) {
-  return expectPresent(
-    sessionTools(ctx, id).find((candidate) => candidate.name === name),
-    name,
-  );
-}
-
 function terminalNames(ctx: Context, id: string) {
   return sessionTools(ctx, id)
     .map(({ name }) => name)
@@ -37,7 +37,7 @@ function workspaceRoot(ctx: Context) {
 }
 
 async function terminalResult(ctx: Context, id: string, name: string, args: Record<string, unknown> = {}) {
-  const result = await runTool(tool(ctx, id, name), name, args);
+  const result = await runTool(sessionTool(ctx, id, name), name, args);
   assert.equal(result.state, 'finished', JSON.stringify(result.content));
   const message = result.content[0];
   assert.equal(message?.type, 'text');
@@ -110,7 +110,7 @@ test('Shell preserves workspace, environment and native interpreter output', asy
     [id, root],
     [unbound, paths.cwd],
   ] as const) {
-    const result = await runTool(tool(ctx, sessionId, 'shell'), 'native-environment', {
+    const result = await runTool(sessionTool(ctx, sessionId, 'shell'), 'native-environment', {
       command: 'node -e "console.log(JSON.stringify([process.cwd(), process.env.MINI_HARNESS_TEST_ENV]))"',
     });
     assert.equal(result.state, 'finished');
@@ -118,7 +118,7 @@ test('Shell preserves workspace, environment and native interpreter output', asy
     assert.equal(await realpath(cwd), await realpath(expected));
     assert.equal(value, 'native-environment');
   }
-  const shell = tool(ctx, id, 'shell');
+  const shell = sessionTool(ctx, id, 'shell');
   if (process.platform === 'win32') {
     const name = '中文日本語.txt';
     writeFileSync(join(root, name), '');
@@ -181,13 +181,13 @@ test('independent shell calls use one task, retain output channels and do not du
   ctx.harnessApprovals.setMode(session.id, 'automatic');
   seedInboxPause(ctx.harnessSessions.log(session.id));
   const command = 'node -e "setTimeout(() => console.log(\'task-output\'), 1500)"';
-  const receipt = await runTool(tool(ctx, session.id, 'start_background'), 'background-shell', {
+  const receipt = await runTool(sessionTool(ctx, session.id, 'start_background'), 'background-shell', {
     tool: 'shell',
     arguments: { command, timeoutMs: 30000 },
   });
   const id = String(receipt.details?.workId);
   const base = '/sessions/' + session.id + '/background';
-  const control = tool(ctx, session.id, 'background_control');
+  const control = sessionTool(ctx, session.id, 'background_control');
   await runTool(control, 'wait', { action: 'wait', workId: id }, { signal: AbortSignal.timeout(35000) });
   const [{ id: workId, state, result }, ...extra] = (await request(base)).body;
   assert.deepEqual([workId, state, ...extra], [id, 'completed']);
@@ -293,7 +293,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
   const run = (value = command) =>
     runTool(
-      tool(ctx, session.id, 'shell'),
+      sessionTool(ctx, session.id, 'shell'),
       'risk',
       { command: value },
       { signal: AbortSignal.timeout(5000) },
@@ -310,7 +310,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
   assert.ok(existsSync(target));
 
-  const background = tool(ctx, session.id, 'start_background');
+  const background = sessionTool(ctx, session.id, 'start_background');
   seedInboxPause(ctx.harnessSessions.log(session.id));
   const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
   const base = '/sessions/' + session.id + '/background';
@@ -356,7 +356,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   assert.ok(existsSync(target));
   assert.equal((await run(command + ' ')).state, 'finished');
   assert.ok(!existsSync(target));
-  const open = () => runTool(tool(ctx, session.id, 'terminal_open'), 'approval-toggle-terminal', {});
+  const open = () => runTool(sessionTool(ctx, session.id, 'terminal_open'), 'approval-toggle-terminal', {});
   assert.equal((await open()).state, 'finished');
   ctx.harnessConversationPermissions.set(session.id, 'readOnly');
   assert.ok(!sessionTools(ctx, session.id).some(({ name }) => name === 'shell'));
@@ -444,7 +444,7 @@ test(
     const foreign = await terminalResult(ctx, sibling, 'terminal_open');
     assert.equal(await realpath(foreign.cwd), await realpath(paths.cwd));
     await assert.rejects(
-      runTool(tool(ctx, sibling, 'terminal_read'), 'foreign', { id: terminal.id }),
+      runTool(sessionTool(ctx, sibling, 'terminal_read'), 'foreign', { id: terminal.id }),
       /not found/,
     );
     await terminalResult(ctx, sibling, 'terminal_close', { id: foreign.id });
@@ -526,7 +526,7 @@ test(
     assert.equal(observation.status, 'timeout');
     const controller = new AbortController();
     const waiting = runTool(
-      tool(ctx, id, 'terminal_read'),
+      sessionTool(ctx, id, 'terminal_read'),
       'cancel-read',
       { id: terminal.id, revision, timeoutMs: 10000 },
       { signal: controller.signal },
@@ -551,7 +551,7 @@ test(
     const session = await ctx.harnessSessions.create();
     const child = await ctx.harnessSessions.create({ ownerId: session.id });
     const permissions = ctx.harnessConversationPermissions;
-    const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
+    const open = (id = session.id) => runTool(sessionTool(ctx, id, 'terminal_open'), 'open-terminal', {});
     const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
     const openWith = async (choice: 'once' | 'deny', id = session.id) => {
       const opening = open(id);
@@ -571,7 +571,7 @@ test(
       assert.equal((await opening).state, 'denied');
       await downgrade('normal');
       assert.deepEqual(await list(subject), []);
-      const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
+      const retry = runTool(sessionTool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
       await decideApproval(request, (await pendingApproval(request)).id, 'deny');
       assert.equal((await retry).state, 'denied');
     }
@@ -583,7 +583,7 @@ test(
       open(),
       open(),
       open(child.id),
-      runTool(tool(ctx, session.id, 'shell'), 'one-shot', { command }),
+      runTool(sessionTool(ctx, session.id, 'shell'), 'one-shot', { command }),
     ]);
     const { body: approvals }: { body: { id: string; sessionId: string; message: string }[] } =
       await waitUntil(
@@ -619,7 +619,7 @@ test(
     ctx.harnessApprovals.setMode(session.id, 'automatic');
     ctx.harnessApprovals.setMode(child.id, 'automatic');
     assert.equal((await open(child.id)).state, 'finished');
-    const stale = tool(ctx, child.id, 'terminal_open');
+    const stale = sessionTool(ctx, child.id, 'terminal_open');
     const unlisten = ctx.on('conversation/permission-changed', () => {
       throw new Error('Faulty permission observer');
     });
@@ -714,7 +714,7 @@ test(
     };
     const { output: running } = await read(terminal.id, 'both job PID markers', track, ready.revision);
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
-    const opening = tool(ctx, id, 'terminal_open');
+    const opening = sessionTool(ctx, id, 'terminal_open');
     const log = sessions.log(id);
     log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
     assert.ok(workspaceId);

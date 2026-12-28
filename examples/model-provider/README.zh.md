@@ -8,13 +8,7 @@
 mini-harness docs-example plugin add ./mini-harness-example-model-provider-1.0.0.tgz
 ```
 
-将 `~/.mini-harness/profiles/docs-example/cordis.patch.yml` 中初始的 `[]` 替换为：
-
-```yaml
-- insert:
-    - id: example-provider
-      name: mini-harness-example-model-provider
-```
+这条命令会选用包导出的[组合](cordis.patch.yml)，无需编辑 Profile 补丁。
 
 启动 `mini-harness docs-example`，选择 **Example echo** 并发送 `Hello`。[适配器](src/echo.ts)返回 `Echo: Hello`，不访问网络、不需要凭据，也不做推理。停用[提供方](src/index.ts)后，`example/echo` 会从目录消失。构建后，根出口加载 `dist/index.js`。
 
@@ -25,4 +19,4 @@ mini-harness docs-example plugin add ./mini-harness-example-model-provider-1.0.0
 - 向分组的 `config` 添加 `{ id: echo-transport, name: mini-harness-example-model-provider/transport }`。[传输实现](src/transport.ts)只对 `example/echo` 返回 `Scoped model transport`，模型目录和普通 Run 仍在使用。
 - 在分组上设置 `isolate: { harnessRunExecution: true }`，再向 `config` 添加 `{ id: echo-run, name: mini-harness-example-model-provider/run }`。[Run 实现](src/run.ts)接收输入、记录状态并返回 `Scoped echo: Hello`，完全不调用模型。
 
-移除局部条目和隔离设置即可恢复继承。移除提供方条目，执行 `mini-harness stop`，然后执行 `mini-harness docs-example plugin remove mini-harness-example-model-provider`。流式契约见[添加模型提供方](../../docs/cookbook/adding-a-model-provider.zh.md)。
+移除局部条目和隔离设置即可恢复继承。执行 `mini-harness stop`，然后执行 `mini-harness docs-example plugin remove mini-harness-example-model-provider`。流式契约见[添加模型提供方](../../docs/cookbook/adding-a-model-provider.zh.md)。

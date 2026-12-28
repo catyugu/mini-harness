@@ -53,6 +53,7 @@
     "@mini-harness/plugin-manager": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
+    "@mini-harness/test-support": "workspace:*",
     "@mini-harness/tool-presentation": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@playwright/test": "1.56.0",

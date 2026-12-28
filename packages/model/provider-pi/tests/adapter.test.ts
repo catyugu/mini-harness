@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { resolveConfig } from '@mini-harness/cordis';
+import pi from '../src/index.ts';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { PiModels } from '../src/server/pi-adapter.ts';
@@ -177,7 +179,7 @@ test('model adapter streams native messages, tool calls and metadata through the
   for (const thinkingLevels of [{ high: 5 }, { high: null }, { bad: 'bad' }, { off: '' }, null, [], false]) {
     await assert.rejects(
       adapter.saveProvider({ ...edit, models: [{ ...advanced, thinkingLevels }] }),
-      /Invalid model configuration/,
+      /providers\.local-mock\.models\[0\]\.thinkingLevels/,
     );
   }
   assert.deepEqual(
@@ -200,7 +202,7 @@ test('model adapter streams native messages, tool calls and metadata through the
       api: 'google-generative-ai',
       models: [{ ...advanced, compat: { supportsDeveloperRole: false } }],
     }),
-    /Unsupported compatibility settings/,
+    /providers\.local-mock\.models\[0\]\.compat/,
   );
   await adapter.saveProvider({
     ...edit,
@@ -262,6 +264,10 @@ test('model discovery and validation preserve credentials and working model bind
   await store.saveProvider({ id: 'openai', key: 'native-saved-key' });
   await store.discoverModels({ id: 'openai', api: 'openai-completions', baseUrl: draft.url }, t.signal);
   assert.equal(draft.discoveryAuthorizations.at(-1), undefined);
+  const validate = (models: unknown) => resolveConfig(pi.Config, { providers: { demo: { models } } });
+  assert.throws(() => validate({}), /providers\.demo\.models:.*array/i);
+  assert.throws(() => validate([null]), /providers\.demo\.models\[0\]:.*object/i);
+  assert.throws(() => validate([provider.models[0], provider.models[0]]), /models\[1\]\.id: duplicate/);
   const model = { provider: 'local-mock', id: 'mock-model' };
   const invalidProvider = readProviderConfiguration(paths.home);
   invalidProvider.apiKeyEnv = '!run-a-command';
@@ -430,8 +436,8 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.equal(expected?.contextWindow, original.contextWindow);
 
   const partial = { id: original.id, templateId: original.id };
-  await assert.rejects(store.saveProvider({ id, models: [partial] }), /Missing model display name/);
-  assert.throws(() => parseProvider({ id, models: [partial] }), /Missing model display name/);
+  await assert.rejects(store.saveProvider({ id, models: [partial] }), /models\[0\]\.name: required/);
+  assert.throws(() => parseProvider({ id, models: [partial] }), /models\[0\]\.name: required/);
   assert.deepEqual(store.definition(restoredChoice), expected);
   await store.saveProvider({ id, baseUrl: '' });
   const restored = (await store.providers()).find((provider) => provider.id === id);

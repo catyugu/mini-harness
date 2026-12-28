@@ -9,6 +9,7 @@ import {
   unlinkSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/file-io';
@@ -22,6 +23,7 @@ import {
   resolveProfileModule,
   readProfile,
   readProfileManifest,
+  checkProfileBundle,
   normalizeProfileManifest,
   PROFILE_PATCH_FILENAME,
   type ProfileManifest,
@@ -55,6 +57,57 @@ function prepareDependencies(directory: string, paths: Paths) {
   linkRuntime(paths.home);
   linkRuntime(directory);
   return directory;
+}
+
+/** Capture package-owned addresses before npm changes the installed manifests. */
+export function profileBundleUpdate(directory: string) {
+  const file = join(directory, 'package.json');
+  const read = () => JSON.parse(readFileSync(file, 'utf8'));
+  const installed = (dependencies: object, verify: boolean) => {
+    const result = new Map<string, string | undefined>();
+    for (const name of Object.keys(dependencies).sort()) {
+      if (name === runtimeName) continue;
+      const modules = join(directory, 'node_modules'),
+        root = join(modules, name);
+      const manifest = join(root, 'package.json');
+      if (!containsPath(modules, root) || !existsSync(manifest)) continue;
+      const pkg = JSON.parse(readFileSync(manifest, 'utf8')),
+        bundle = pkg.miniHarness?.bundle;
+      const patch = bundle?.patch;
+      const address =
+        typeof patch === 'string' && /^\.\/.+\.ya?ml$/.test(patch) ? name + patch.slice(1) : undefined;
+      if (verify && bundle !== undefined) {
+        if (!address || !pkg.exports) throw new Error(name + ': expected a public YAML bundle export');
+        const target = realpathSync(fileURLToPath(resolveProfileModule(address, file)));
+        if (!containsPath(realpathSync(root), target)) throw new Error('Bundle outside package: ' + address);
+        checkProfileBundle(target);
+      }
+      result.set(name, address);
+    }
+    return result;
+  };
+  const before = installed(read().dependencies ?? {}, false);
+  return () => {
+    const manifest = read(),
+      profile = normalizeProfileManifest(manifest.miniHarness.profile, file);
+    const after = installed(manifest.dependencies ?? {}, true);
+    const replacements = new Map<string, string | undefined>();
+    for (const [name, address] of before) if (address) replacements.set(address, after.get(name));
+    const bundles = new Set<string>();
+    for (const address of profile.bundles) {
+      const next = replacements.has(address) ? replacements.get(address) : address;
+      if (next) bundles.add(next);
+    }
+    for (const [name, address] of after) {
+      if (address && !before.get(name)) bundles.add(address);
+      if (!address && !before.has(name)) console.warn(name + ': installed without a bundle declaration');
+    }
+    const next = [...bundles];
+    if (!isDeepStrictEqual(next, profile.bundles)) {
+      manifest.miniHarness.profile.bundles = next;
+      writeJson(file, manifest);
+    }
+  };
 }
 
 export function initializeProfile(name: string, paths: Paths, bundles: readonly string[] = []) {

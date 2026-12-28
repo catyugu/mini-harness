@@ -1,4 +1,4 @@
-import { conversationHistory, sendRun, seedInbox, sessionTools } from '../support/runs.ts';
+import { conversationHistory, sendRun, seedInbox, sessionTool } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tool-invocation';
@@ -51,10 +51,7 @@ test('recent main model survives child overrides and a restart through the nativ
       config: { allowModelSelection: true, allowedModels: [{ provider: 'local-mock', id: 'second-model' }] },
     },
   ]);
-  const spawn = expectPresent(
-    sessionTools(runtime.ctx, old.id).find(({ name }) => name === 'spawn'),
-    'spawn tool',
-  );
+  const spawn = sessionTool(runtime.ctx, old.id, 'spawn');
   for (const [task, model, expected] of [
     ['Inherit the parent model', undefined, 'mock-model'],
     ['Choose an authorized model', 'second-model', 'second-model'],

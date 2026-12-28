@@ -39,3 +39,5 @@ The [source](src/tool.ts) at `src/tool.ts` builds to `dist/tool.js`, exported as
 `scoped_greeting` greets the owning session. The display hook shows “Greeting returned.” without changing the model result. Sibling sessions do not see the tool. To look it up from a route, [resolve the target session](../../docs/scoped-providers.md) and call `target.get('harnessTools')?.list(id)`. Passing that session’s ID to the root service does not expose `scoped_greeting`. [Add a tool](../../docs/cookbook/adding-a-tool.md) shows how to replace it with a tool that needs no session.
 
 Remove the group entry and the two Profile entries, run `mini-harness stop`, then `mini-harness docs-example plugin remove mini-harness-example-greeting-service`.
+
+Run `npm test` in the installed copy to exercise the [session factory](test.ts) with a real registry: it skips other session IDs, sees caller-scoped overrides and becomes unavailable on unload. The plugin skips child sessions.

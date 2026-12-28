@@ -1,10 +1,9 @@
-import { defineTool, type ToolResult } from '@mini-harness/tools';
+import { defineTool, type ServiceLookup, type ToolResult } from '@mini-harness/tools';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/frontend-contribution';
 import { defineConfig } from '@mini-harness/config-schema';
 import { Type, type Static } from 'typebox';
 import { createShellRunner } from './command.ts';
-import type { ApprovalService } from '@mini-harness/approval';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
 import { ConfigSchema } from '@mini-harness/terminal/shared';
@@ -30,7 +29,7 @@ function apply(ctx: Context) {
   });
   ctx.provide('harnessTerminal', { dialects: () => current.shells.info() });
   registerTerminalTools(ctx, () => current);
-  const tool = (sessionId: string, caller: Context) =>
+  const tool = (sessionId: string, get: ServiceLookup) =>
     defineTool({
       name: 'shell',
       label: 'Shell',
@@ -60,10 +59,10 @@ function apply(ctx: Context) {
         const cwd = sessions.workingDirectory(sessionId);
         const { shells, runShellCommand, timeoutMs: defaultTimeout } = current;
         const dialect = shells.select(args.shell);
-        const execution = caller.get('harnessProcess');
+        const execution = get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const approvals: ApprovalService | undefined = caller.get('harnessApprovals');
-        const request = caller.get('harnessTerminalApprovalPolicy')?.({
+        const approvals = get('harnessApprovals');
+        const request = get('harnessTerminalApprovalPolicy')?.({
           type: 'shell',
           sessionId,
           cwd,

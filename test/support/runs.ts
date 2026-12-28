@@ -4,6 +4,7 @@ import type { RunSubmission } from '@mini-harness/conversation-submission';
 import type { RunHistoryEntry, StreamEvent, SessionDelta } from '@mini-harness/conversation-stream';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/tool-presentation/shared';
 import type { SessionLogPort, PluginRecord } from '@mini-harness/session-log';
+import { selectTool } from '@mini-harness/test-support';
 import type { ToolResult } from '@mini-harness/tools';
 import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/shared';
 import type { NativeAssistantMessage, NativeUserMessage } from '@mini-harness/llm';
@@ -43,6 +44,10 @@ export function sessionTools(ctx: Context, id: string) {
   const tools = ctx.harnessProfileScopes.context(`session:${id}`).get('harnessTools');
   assert.ok(tools);
   return tools.list(id);
+}
+
+export function sessionTool(ctx: Context, id: string, name: string) {
+  return selectTool(sessionTools(ctx, id), name);
 }
 
 export function toolRecords(entries: readonly RunHistoryEntry[]) {

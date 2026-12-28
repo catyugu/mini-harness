@@ -282,6 +282,11 @@ function declared({ document }: Layer): PatchOptions[] {
   return checkPatches(document.toJS());
 }
 
+/** Validate an installed bundle without evaluating entries or requiring unrelated Profile layers. */
+export function checkProfileBundle(file: string) {
+  declared(parseLayer(readSource(file), file));
+}
+
 function flatten<T extends ProfileEntryInput>(entries: readonly T[]): T[] {
   return entries.flatMap((entry) => [
     entry,

@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/file-io';
+import { selectTool } from '@mini-harness/test-support';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
 import { initializeProfile, bootProfile } from '@mini-harness/profile';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
@@ -29,11 +30,7 @@ import { waitUntil } from '../support/api-fixture.ts';
 const launch = { interactive: false as const, shutdown() {} };
 
 function inspector(ctx: Context, resourceId: string) {
-  const tool = ctx
-    .get('harnessTools')
-    ?.list(resourceId)
-    .find(({ name }) => name === 'inspect');
-  assert.ok(tool);
+  const tool = selectTool(ctx.harnessTools.list(resourceId), 'inspect');
   return async (path: string, expected = 'finished') => {
     const {
       state,
@@ -228,8 +225,7 @@ test('Inspect checks direct installations and source grants without import or ac
   t.after(() => app.close());
   const { ctx } = app;
   ctx.provide('harnessToolPolicy', () => true);
-  const cancellable = ctx.harnessTools.list('test').find((t) => t.name === 'inspect');
-  assert.ok(cancellable);
+  const cancellable = selectTool(ctx.harnessTools.list('test'), 'inspect');
   await assert.rejects(runTool(cancellable, 'cancel', { path: 'packages' }, { signal: AbortSignal.abort() }));
   const read = inspector(ctx, 'test');
 
@@ -303,6 +299,7 @@ test('Inspect checks direct installations and source grants without import or ac
   assert.equal(await read(second, 'error'), await read('packages/profile:unknown/hidden@1.0.0', 'error'));
   assert.equal(await read('packages/' + name), await read(first));
   assert.match(await read(first), /import → types: .*import → default/);
+  assert.match(await read(first), /No matching package-name declaration/);
   assert.match(await read(first), /\/src\/\*/);
   assert.equal(await read(first + '/root/import/types'), 'export type Answer = 42;');
   assert.equal(await read(first + '/export/guide'), 'Public guide');
@@ -378,7 +375,7 @@ test('Inspect checks direct installations and source grants without import or ac
     ref: { schema: 'unavailable', editable: false },
   });
   assert.match(await read('plugins/other/config'), /disabled/);
-  assert.match(await read('plugins/waiting'), /waiting$/m);
+  assert.match(await read('plugins/waiting'), /waiting\nUnsatisfied services: late\n/);
   ctx.provide('late', true);
   await waitUntil(() => ctx.harnessLoader.get('waiting')?.error, Boolean);
   const failed = await read('plugins/waiting');

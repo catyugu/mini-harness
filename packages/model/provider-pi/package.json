@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@mini-harness/config-schema": "workspace:*",
     "@mini-harness/cosmokit": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/scopes": "workspace:*",

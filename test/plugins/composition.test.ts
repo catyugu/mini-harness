@@ -1,5 +1,5 @@
 import { scopeComposition, scopeDeclarations, setWebRequirements } from '../support/profile.ts';
-import { toolRecords, conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
+import { toolRecords, conversationHistory, sendRun, sessionTool, sessionTools } from '../support/runs.ts';
 import type { ResolvedTool } from '@mini-harness/tools';
 import { runTool } from '@mini-harness/tool-invocation';
 import { expectPresent } from '../support/required.ts';
@@ -265,10 +265,7 @@ export const apply = (ctx, config) => {
     assert.ok(!names(id).includes('scoped_greeting'));
     assert.ok(names(id).includes('read'));
   }
-  const tool = expectPresent(
-    sessionTools(app.runtime.ctx, child.id).find(({ name }) => name === 'scoped_greeting'),
-    'scoped greeting tool',
-  );
+  const tool = sessionTool(app.runtime.ctx, child.id, 'scoped_greeting');
   assert.match(JSON.stringify(await runTool(tool, 'scope', {})), new RegExp(parent.id));
   assert.equal(await sendRun(app.runtime.ctx, parent.id, 'Run scoped greeting'), 'Finished greeting');
   const saved = (await request('/sessions/' + parent.id + '/history')).body;
@@ -329,10 +326,7 @@ export const apply = (ctx) => {
   const child = await registry.create({ ownerId: parent.id });
   ctx.harnessConversationPermissions.set(parent.id, 'readOnly');
   ctx.harnessApprovals.setMode(child.id, 'automatic');
-  const original = expectPresent(
-    sessionTools(ctx, child.id).find(({ name }) => name === 'read'),
-    'inherited read tool',
-  );
+  const original = sessionTool(ctx, child.id, 'read');
   assert.ok(sessionTools(ctx, child.id).some(({ name }) => name === 'load_skill'));
   await request.configure([
     scopeComposition({
@@ -350,10 +344,7 @@ export const apply = (ctx) => {
   assert.equal(JSON.stringify(sent.tools).includes('"name":"write_like"'), false);
   assert.equal(JSON.stringify(sent.tools).includes('"name":"load_skill"'), true);
   assert.doesNotMatch(JSON.stringify(sent.tools), /"name":"(?:shell|terminal_open|write)"/);
-  const custom = expectPresent(
-    sessionTools(ctx, child.id).find(({ name }) => name === 'custom'),
-    'read-only registration',
-  );
+  const custom = sessionTool(ctx, child.id, 'custom');
   assert.match(JSON.stringify(await runTool(custom, 'read', {})), /Authorized local read/);
 });
 

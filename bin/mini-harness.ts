@@ -5,6 +5,7 @@ import {
   ensureProfile,
   hostPlacement,
   inspectProfile,
+  profileBundleUpdate,
   recreateProfile,
   type CliDeclaration,
   type CliValues,
@@ -27,6 +28,8 @@ const launcherHelp = `mini-harness — minimal native agent harness
 
 Usage:
   mini-harness <profile> [launcher-options] [plugin-options]
+  mini-harness <profile> plugin add <package | ./archive.tgz | link:./directory>
+  mini-harness <profile> plugin remove <package>
   mini-harness <profile> plugin <npm-args...>
   mini-harness status [instance-id]
   mini-harness stop [instance-id]       Omit the ID only when at most one instance is running
@@ -229,13 +232,37 @@ function npmCli(env: NodeJS.ProcessEnv = process.env) {
 // Let the npm writer itself own admission. Killing a wrapper must not leave a writer running.
 async function runPackageManager(directory: string, args: readonly string[]) {
   const cli = resolve(npmCli());
-  process.chdir(directory);
-  process.argv = [process.execPath, cli, ...args];
+  const reconcile = profileBundleUpdate(directory);
+  let argv = args;
+  if (['add', 'install', 'i'].includes(args[0] ?? '')) {
+    // npm itself resolves relative specs from the shell and installs in the Profile.
+    argv = [
+      '--prefix',
+      directory,
+      ...args.map((arg) => (arg.startsWith('link:') ? 'file:' + resolve(arg.slice(5)) : arg)),
+    ];
+  } else process.chdir(directory);
+  process.argv = [process.execPath, cli, ...argv];
   process.env.npm_config_install_links = 'false';
   process.env.npm_config_ignore_scripts ??= 'true';
+  const finish = (code: number) => {
+    if (code) return;
+    try {
+      reconcile();
+    } catch (error) {
+      console.error(
+        'npm succeeded, but bundle changes were not saved. New packages are installed, not mounted. Fix and re-add new packages; for an upgrade, restore the previous version first.',
+        error instanceof Error ? error.message : error,
+      );
+      process.exitCode = 1;
+    }
+  };
+  // Also handle an npm entry that exits during import. npm's own exit listener sets process.exitCode,
+  // so run after it once registered. The writer holds Home admission until its actual exit.
+  process.once('exit', finish);
   await import(pathToFileURL(cli).href);
-  // npm's CommonJS entry schedules its work without returning a promise.
-  await once(process, 'beforeExit');
+  process.off('exit', finish).once('exit', finish);
+  await once(process, 'exit');
 }
 
 async function main() {

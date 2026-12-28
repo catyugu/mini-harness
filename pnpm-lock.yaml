@@ -162,6 +162,9 @@ importers:
       '@mini-harness/tasks':
         specifier: workspace:*
         version: link:packages/tasks
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:packages/test-support
       '@mini-harness/tool-invocation':
         specifier: workspace:*
         version: link:packages/tools/tool-invocation
@@ -1975,6 +1978,9 @@ importers:
       '@mini-harness/abort-wait':
         specifier: workspace:*
         version: link:../../platform/abort-wait
+      '@mini-harness/config-schema':
+        specifier: workspace:*
+        version: link:../../plugins/config-schema
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
@@ -2937,6 +2943,15 @@ importers:
         specifier: workspace:*
         version: link:../terminal
 
+  packages/test-support:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../vendor/cordis
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../tools/tools
+
   packages/tool-presentation:
     dependencies:
       '@mini-harness/conversation-view':
@@ -3036,6 +3051,9 @@ importers:
         specifier: workspace:*
         version: link:../tools
     devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@mini-harness/tool-registry':
         specifier: workspace:*
         version: link:../tool-registry
@@ -3160,6 +3178,9 @@ importers:
 
   packages/transport/http-routes:
     dependencies:
+      '@mini-harness/config-schema':
+        specifier: workspace:*
+        version: link:../../plugins/config-schema
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis

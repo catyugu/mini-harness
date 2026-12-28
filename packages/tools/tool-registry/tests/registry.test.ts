@@ -5,7 +5,7 @@ import { createScopeKey, tagScope } from '@mini-harness/scopes';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from 'typebox';
-import { defineTool } from '@mini-harness/tools';
+import { defineTool, type ServiceLookup } from '@mini-harness/tools';
 
 const make = (text: string) =>
   defineTool({
@@ -45,17 +45,18 @@ test('caller layers select visible tools in order and invalidate superseded bind
   await assert.rejects(runTool(replacement, 'disposed', {}), /no longer available/);
   assert.equal(tools.list()[0]?.description, 'application');
 
-  let writable = true;
-  target.provide('harnessToolPolicy', (_, tool) => writable || tool.access === 'always');
+  target.provide('harnessToolPolicy', () => true);
   registry.register({ ...make('second'), name: 'second' });
   scoped.register({ ...make('local'), name: 'local' });
   let visible = true;
+  let lookup!: ServiceLookup;
   scoped.register({
     name: 'inspect',
-    visible: (id, caller) => visible && id === 'resource' && caller === target,
-    resolve(id, caller) {
+    visible: (id, get) => visible && id === 'resource' && !!get('harnessToolPolicy'),
+    resolve(id, get) {
+      lookup = get;
       assert.equal(id, 'resource');
-      assert.equal(caller, target);
+      assert.equal(get('harnessToolPolicy'), target.get('harnessToolPolicy'));
       return { ...make('factory'), access: 'normal' };
     },
   });
@@ -67,7 +68,9 @@ test('caller layers select visible tools in order and invalidate superseded bind
   );
   const [factory] = selected;
   assert.ok(factory);
-  writable = false;
+  target.set('harnessToolPolicy', (_, tool) => tool.access === 'always');
+  assert.equal(factory.binding.allowed(), false);
+  assert.equal(lookup('harnessToolPolicy')?.('resource', factory), false);
   assert.deepEqual(
     tools.list('resource').map((tool) => tool.name),
     ['second', 'local'],

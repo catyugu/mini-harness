@@ -27,6 +27,6 @@ Use an unused Profile name. **This command replaces the entire named Profile dir
 mini-harness docs-example --from-default-profile web --dump-config
 ```
 
-Follow the chosen README to install the tarball. Installation alone does not activate entries. Write the example YAML to `~/.mini-harness/profiles/docs-example/cordis.patch.yml`, replacing the initial `[]` or adding items to the existing sequence. Adjust the root if you set `MINI_HARNESS_HOME`. Start with `mini-harness docs-example`. For removal, delete the entries first, stop the instance, then uninstall the package.
+Follow the example README to install its tarball. The model provider declares its own bundle. For examples without one, add the shown YAML to `~/.mini-harness/profiles/docs-example/cordis.patch.yml` and remove those entries before uninstalling. Start with `mini-harness docs-example`; stop the instance before uninstalling.
 
 The repository’s `pnpm run test:examples` builds, packs and installs the four projects as extra local plugins against the installed release. [Create a plugin](../docs/cookbook/creating-a-plugin.md) explains what to change when adapting one.

@@ -206,7 +206,23 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
   if (list || (bare && found.length > 1))
     return [...found.map((item) => item.address), ...missing].join('\n') || 'No packages.';
   const [item] = found;
-  if (item) return describe(item, bare ? item.address : path, signal);
+  if (item) {
+    const target = bare ? item.address : path;
+    const text = await describe(item, target, signal);
+    if (target !== item.address || !item.address.startsWith('packages/profile:' + profile + '/')) return text;
+    const declarations = ctx.harnessProfile
+      .entries()
+      .flatMap(({ id, declaration }) =>
+        packageName(declaration.name) === item.name ? ['plugins/' + encodeURIComponent(id)] : [],
+      );
+    return [
+      text,
+      declarations.length
+        ? 'Profile declarations using this name (not proof of origin):'
+        : 'No matching package-name declaration in this Profile.',
+      ...declarations,
+    ].join('\n');
+  }
   if (bare && missing.length) return missing.join('\n');
 }
 

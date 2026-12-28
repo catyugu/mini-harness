@@ -1,11 +1,10 @@
 import { parse } from 'yaml';
 import { scopeComposition, MiniHarnessRuntime, storedProfile } from '../support/profile.ts';
-import { sendRun, sessionTools } from '../support/runs.ts';
+import { sendRun, sessionTool, sessionTools } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tool-invocation';
 import { request as httpRequest } from 'node:http';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
-import { expectPresent } from '../support/required.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -81,10 +80,7 @@ export const apply = (ctx) => {
     { insert: [{ id: 'schema', name: '../../plugins/schema/plugin.js', disabled: false }] },
   ]);
   const item = await runtime.ctx.harnessSessions.create();
-  const tool = expectPresent(
-    sessionTools(runtime.ctx, item.id).find(({ name }) => name === 'schema_value'),
-    'schema tool',
-  );
+  const tool = sessionTool(runtime.ctx, item.id, 'schema_value');
   assert.match(JSON.stringify(await runTool(tool, 'test', {})), /3:true/);
   await Promise.all([
     runTool(tool, 'set-count', { count: 7 }),
@@ -108,14 +104,7 @@ export const apply = (ctx) => {
   );
   assert.deepEqual(
     await runTool(tool, 'test', {}),
-    await runTool(
-      expectPresent(
-        sessionTools(runtime.ctx, item.id).find(({ name }) => name === 'schema_value'),
-        'registered schema tool',
-      ),
-      'test',
-      {},
-    ),
+    await runTool(sessionTool(runtime.ctx, item.id, 'schema_value'), 'test', {}),
   );
 });
 
@@ -171,10 +160,7 @@ export const apply = (ctx, config) => {
     rmSync(configurationFile, { recursive: true });
     writeFileSync(configurationFile, saved);
   }
-  const restored = expectPresent(
-    sessionTools(runtime.ctx, item.id).find(({ name }) => name === 'base_tool'),
-    'restored tool',
-  );
+  const restored = sessionTool(runtime.ctx, item.id, 'base_tool');
   assert.match(JSON.stringify(await runTool(restored, 'test', {})), /original/);
   assert.ok(sessionTools(runtime.ctx, item.id).some(({ name }) => name === 'dependent_tool'));
 });

@@ -674,6 +674,11 @@ export class Fiber {
     this._store[name] = impl
   }
 
+  /** Required services not satisfied at the last injection check, without re-evaluating providers. */
+  get missingInjections(): string[] {
+    return Object.keys(this.inject).filter(name => !this._store[name])
+  }
+
   _refresh() {
     let epoch = `${this._revision}`
     for (const name of Object.keys(this.inject)) {

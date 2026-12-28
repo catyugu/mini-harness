@@ -1,6 +1,8 @@
 import { thinkingLevels } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/operation-error';
 import { mapValues } from '@mini-harness/cosmokit';
+import { schemaDiagnostics } from '@mini-harness/config-schema';
+import { Type } from 'typebox';
 import { Check } from 'typebox/value';
 import { CompatSchemasByApi } from '@earendil-works/pi-ai/providers/compat-schema';
 import { ProviderModelSchema, type ProviderModelDefinition } from '@mini-harness/pi-administration/shared';
@@ -42,16 +44,16 @@ export function providerId(value: unknown) {
   return value;
 }
 
-export function endpoint(value: unknown) {
+export function endpoint(value: unknown, path = 'baseUrl') {
   const url = typeof value === 'string' ? URL.parse(value.trim()) : null;
   if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.hash)
-    throw invalid('Invalid API endpoint');
+    throw invalid(path + ': expected an HTTP(S) URL without credentials or a fragment');
   url.pathname = url.pathname.replace(/\/+$/, '');
   return url.href.replace(/\/$/, '');
 }
 
-export function protocol(value: unknown) {
-  if (typeof value !== 'string' || !protocols.has(value)) throw invalid('Unsupported API protocol');
+export function protocol(value: unknown, path = 'api') {
+  if (typeof value !== 'string' || !protocols.has(value)) throw invalid(path + ': Unsupported API protocol');
   return value;
 }
 
@@ -61,121 +63,100 @@ export function credential(value: unknown) {
   return value.trim();
 }
 
-function modelId(value: unknown) {
-  const id = typeof value === 'string' ? value.trim() : '';
-  if (!id || id.length > 160) throw invalid('Enter a Model ID of up to 160 characters');
+function modelId(value: string, path: string) {
+  const id = value.trim();
+  if (!id || id.length > 160) throw invalid(path + ': expected 1–160 characters');
   return id;
 }
 
-function modelName(value: unknown, id: string) {
-  if (value === undefined || value === '') return id;
-  if (typeof value !== 'string' || value.length > 160) throw invalid('Invalid display name for ' + id);
-  return value.trim() || id;
-}
+const Models = Type.Array(ProviderModelSchema);
 
-/** HTTP edits and persisted definitions share one complete metadata contract. */
-function parseModel(entry: RecordValue): ModelConfig {
-  const id = modelId(entry.id);
-  if (typeof entry.name !== 'string' || !entry.name.trim())
-    throw invalid('Missing model display name for ' + id);
-  if (Object.hasOwn(entry, 'templateId') || !Check(ProviderModelSchema, entry)) {
-    throw invalid('Invalid model configuration for ' + id);
-  }
-  return { ...entry, id, name: modelName(entry.name, id) };
-}
-
-function parseModels<T extends ModelConfig>(value: unknown, parse: (entry: RecordValue) => T): T[] {
-  if (!Array.isArray(value)) throw invalid('Invalid model catalog');
-  const models = value.map((raw) => {
-    const entry = record(raw);
-    if (!entry) throw invalid('Invalid model configuration');
-    return parse(entry);
+function parseModels(value: unknown, path: string, api?: string): ProviderModelDefinition[] {
+  if (!Check(Models, value)) throw invalid(schemaDiagnostics(Models, value, path));
+  const seen = new Set<string>();
+  return value.map((model, index) => {
+    const at = path + '[' + index + ']';
+    const id = modelId(model.id, at + '.id');
+    if (seen.has(id)) throw invalid(at + '.id: duplicate model ID');
+    seen.add(id);
+    const name = model.name.trim();
+    if (!name) throw invalid(at + '.name: expected a nonblank display name');
+    if (api !== undefined) {
+      if (Object.hasOwn(model, 'templateId')) throw invalid(at + '.templateId: not allowed on custom models');
+      validateCompatibility(model, api, at);
+    }
+    return {
+      ...model,
+      id,
+      name,
+      ...(model.templateId === undefined
+        ? {}
+        : { templateId: modelId(model.templateId, at + '.templateId') }),
+    };
   });
-  if (new Set(models.map(({ id }) => id)).size !== models.length) throw invalid('Duplicate Model ID');
-  return models;
 }
 
-export function parseCustom(id: string, value: unknown): CustomConfig {
+/** Normalize both persisted and edited definitions before replacing a working provider. */
+export function parseProvider(value: unknown): ProviderConfig {
   const entry = record(value);
-  if (!entry) throw invalid('Invalid provider configuration: ' + id);
+  if (!entry) throw invalid('providers: expected a provider object');
+  const id = providerId(entry.id);
+  const at = 'providers.' + id;
+  if (entry.enabled !== undefined && typeof entry.enabled !== 'boolean')
+    throw invalid(at + '.enabled: expected a boolean');
+  const state = { id, ...(entry.enabled === false ? { enabled: false as const } : {}) };
+  const keys = ['id', 'enabled', 'baseUrl', 'models'];
+  if (!Object.hasOwn(entry, 'api')) {
+    if (Object.keys(entry).some((key) => !keys.includes(key)))
+      throw invalid(at + ': unexpected override field');
+    return {
+      ...state,
+      ...(entry.baseUrl === undefined || entry.baseUrl === ''
+        ? {}
+        : { baseUrl: endpoint(entry.baseUrl, at + '.baseUrl') }),
+      ...(entry.models === undefined ? {} : { models: parseModels(entry.models, at + '.models') }),
+    };
+  }
+  if (Object.hasOwn(entry, 'apiKey')) throw invalid(at + '.apiKey: use a credential reference');
+  if (Object.keys(entry).some((key) => ![...keys, 'name', 'api', 'apiKeyEnv', 'headers'].includes(key)))
+    throw invalid(at + ': unexpected provider field');
+  const { apiKeyEnv, name } = entry;
   if (
-    Object.hasOwn(entry, 'apiKey') ||
-    (entry.apiKeyEnv !== undefined &&
-      (typeof entry.apiKeyEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry.apiKeyEnv)))
+    apiKeyEnv !== undefined &&
+    (typeof apiKeyEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv))
   )
-    throw invalid('Provider API keys must use a credential reference: ' + id);
+    throw invalid(at + '.apiKeyEnv: expected a credential reference');
   const headers = record(entry.headers);
   if (
     entry.headers !== undefined &&
     (!headers || Object.values(headers).some((value) => value !== null && typeof value !== 'string'))
   )
-    throw invalid('Invalid provider headers: ' + id);
-  const api = protocol(entry.api);
-  const models = parseModels(entry.models, parseModel);
-  for (const model of models) validateCompatibility(model, api);
+    throw invalid(at + '.headers: expected a mapping of strings or null');
+  if (name !== undefined && (typeof name !== 'string' || name.length > 160))
+    throw invalid(at + '.name: expected a display name of up to 160 characters');
+  const api = protocol(entry.api, at + '.api');
   return {
-    name: modelName(entry.name, id),
+    ...state,
+    name: name?.trim() || id,
     api,
-    baseUrl: endpoint(entry.baseUrl),
-    models,
-    ...(entry.apiKeyEnv === undefined ? {} : { apiKeyEnv: entry.apiKeyEnv }),
+    baseUrl: endpoint(entry.baseUrl, at + '.baseUrl'),
+    models: parseModels(entry.models, at + '.models', api),
+    ...(apiKeyEnv === undefined ? {} : { apiKeyEnv }),
     ...(headers === undefined ? {} : { headers: headers as Record<string, string | null> }),
   };
-}
-
-export function parseOverride(value: unknown): ProviderOverride {
-  const entry = record(value);
-  if (!entry) throw invalid('Invalid built-in provider override');
-  return {
-    ...(entry.baseUrl === undefined || entry.baseUrl === '' ? {} : { baseUrl: endpoint(entry.baseUrl) }),
-    ...(entry.models === undefined
-      ? {}
-      : {
-          models: parseModels(
-            entry.models,
-            ({ templateId, ...model }): ProviderModelDefinition => ({
-              ...parseModel(model),
-              ...(templateId === undefined ? {} : { templateId: modelId(templateId) }),
-            }),
-          ),
-        }),
-  };
-}
-
-/** Normalize a connection before constructing its immutable runtime generation. */
-export function parseProvider(value: unknown): ProviderConfig {
-  const configuration = record(value);
-  if (!configuration) throw invalid('Invalid provider configuration');
-  const id = providerId(configuration.id);
-  const { enabled } = configuration;
-  if (enabled !== undefined && typeof enabled !== 'boolean') throw invalid('Invalid provider enablement');
-  const state = { id, ...(enabled === false ? { enabled: false as const } : {}) };
-  if (Object.hasOwn(configuration, 'api')) {
-    if (
-      Object.keys(configuration).some(
-        (key) =>
-          !['id', 'enabled', 'name', 'api', 'baseUrl', 'models', 'apiKeyEnv', 'headers', 'apiKey'].includes(
-            key,
-          ),
-      )
-    )
-      throw invalid('Unsupported custom provider configuration field');
-    return { ...state, ...parseCustom(id, configuration) };
-  }
-  if (Object.keys(configuration).some((key) => !['id', 'enabled', 'baseUrl', 'models'].includes(key)))
-    throw invalid('Unsupported built-in provider configuration field');
-  return { ...state, ...parseOverride(configuration) };
 }
 
 export function parsePi(value: unknown): PiConfig {
   const raw = record(value);
   if (!raw || Object.keys(raw).some((key) => key !== 'providers')) throw invalid('Invalid Pi configuration');
   const providers = record(raw.providers === undefined ? {} : raw.providers);
-  if (!providers) throw invalid('Invalid Pi provider collection');
+  if (!providers) throw invalid('providers: expected a mapping');
   return {
     providers: mapValues(providers, (value, id) => {
       const item = record(value);
-      if (!item || Object.hasOwn(item, 'id')) throw invalid('Invalid provider configuration: ' + id);
+      if (!item) throw invalid('providers.' + providerId(id) + ': expected a provider object');
+      if (Object.hasOwn(item, 'id'))
+        throw invalid('providers.' + providerId(id) + '.id: already defined by the provider key');
       return parseProvider({ ...item, id });
     }),
   };
@@ -185,9 +166,10 @@ export function parsePi(value: unknown): PiConfig {
 export function resolveModel(
   model: ModelConfig,
   { id: provider, api, baseUrl }: ProviderConnection & { id: string },
+  index: number,
   baseline?: CatalogModel,
 ): CatalogModel {
-  validateCompatibility(model, baseline?.api ?? api);
+  validateCompatibility(model, baseline?.api ?? api, 'providers.' + provider + '.models[' + index + ']');
   const { thinkingLevels: levels, ...metadata } = model;
   return {
     reasoning: false,
@@ -211,11 +193,12 @@ export function resolveModel(
   };
 }
 
-function validateCompatibility(model: ModelConfig, protocol: string) {
+function validateCompatibility(model: ModelConfig, protocol: string, at: string) {
   if (model.compat === undefined) return;
   const schema = Object.hasOwn(CompatSchemasByApi, protocol)
     ? CompatSchemasByApi[protocol as keyof typeof CompatSchemasByApi]
     : undefined;
-  if (!schema || !Check({ ...schema, additionalProperties: false }, model.compat))
-    throw invalid('Unsupported compatibility settings for ' + protocol + '/' + model.id);
+  if (!schema) throw invalid(at + '.compat: unsupported by this protocol');
+  const compat = { ...schema, additionalProperties: false };
+  if (!Check(compat, model.compat)) throw invalid(schemaDiagnostics(compat, model.compat, at + '.compat'));
 }

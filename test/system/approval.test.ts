@@ -2,7 +2,7 @@ import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { toolRecords, sessionTools } from '../support/runs.ts';
+import { toolRecords, sessionTool } from '../support/runs.ts';
 import { pendingApproval, decideApproval } from '../support/approval.ts';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,14 +12,14 @@ import assert from 'node:assert/strict';
 function registerApprovalTool(ctx: Context) {
   return ctx.harnessTools.register({
     name: 'approval_fixture',
-    resolve(id, caller) {
+    resolve(id, get) {
       return {
         name: 'approval_fixture',
         access: 'normal',
         description: 'An independently provided operation',
         parameters: { type: 'object' },
         async execute(args, context) {
-          return expectPresent(caller.get('harnessApprovals'), 'approval service').request(
+          return expectPresent(get('harnessApprovals'), 'approval service').request(
             id,
             {
               key: 'fixture/' + (args.key ?? 'operation'),
@@ -37,10 +37,7 @@ function registerApprovalTool(ctx: Context) {
 }
 
 function approvalTool(ctx: Context, id: string) {
-  return expectPresent(
-    sessionTools(ctx, id).find(({ name }) => name === 'approval_fixture'),
-    'approval tool',
-  );
+  return sessionTool(ctx, id, 'approval_fixture');
 }
 
 test('Approval owns decisions, grants, expiry and cancellation without Terminal', async (t) => {

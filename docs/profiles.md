@@ -81,7 +81,9 @@ Later layers take precedence: bundles, Profile patch, Home patch, then repeated 
 
 ## Installation and reload
 
-With the instance stopped, use `mini-harness rescue plugin add ./plugin.tgz`. Installation does not activate it. Insert its exported module, then start the Profile. Remove the declaration before `mini-harness rescue plugin remove <package>`. npm lifecycle scripts are disabled by default.
+With the instance stopped, run `mini-harness rescue plugin add ./plugin.tgz`, `add link:./directory` or `add @scope/plugin`. Local paths are relative to your shell. npm lifecycle scripts are disabled by default. A package can declare `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` and publicly export that YAML file. The CLI selects it for the next start; a package without this declaration is installed only. See the [model provider](../examples/model-provider/README.md).
+
+Upgrades replace a selected address in place. Removing the package or its declaration removes only its exact declared address, even if you added that address manually. Other layers and your patches are untouched; a bundle you deselected stays deselected. If npm succeeds but the bundle is invalid, the selections stay unchanged. For new packages, remove them and re-add the corrected versions. For a failed upgrade, reinstall the previous version, then upgrade to the corrected one.
 
 Saves to Profile, Home, bundle or CLI patch files trigger reconciliation. An invalid save leaves the last accepted graph running and the edited file untouched. Correct and save again. Unchanged entries retain their identity. An unhandled configuration update restarts the affected activation. Changing JavaScript, dependencies, manifest policy, launch arguments or shared browser libraries requires a restart; reload the page after import-map changes.
 

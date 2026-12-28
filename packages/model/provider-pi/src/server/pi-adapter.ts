@@ -101,7 +101,7 @@ export class PiModels {
       return {
         ...config,
         canSetKey: true,
-        models: config.models.map((model) => resolveModel(model, config)),
+        models: config.models.map((model, i) => resolveModel(model, config, i)),
         discoveryKey,
         authStatus: async (signal) => Boolean(await discoveryKey(this.credentials.stored(id), signal)),
       };
@@ -109,11 +109,12 @@ export class PiModels {
     if (!native) throw invalid('Unknown native provider: ' + id);
     const { baseUrl, models: definitions } = config;
     const models =
-      definitions?.map(({ templateId, ...model }) => {
+      definitions?.map(({ templateId, ...model }, i) => {
         const template = templateId ? native.models.find(({ id }) => id === templateId) : undefined;
-        if (templateId && !template) throw invalid('Unknown native model template: ' + templateId);
+        if (templateId && !template)
+          throw invalid('providers.' + id + '.models[' + i + '].templateId: unknown native template');
         if (!template && !native.api) throw invalid('This built-in provider has no protocol for new models');
-        return resolveModel(model, native, template);
+        return resolveModel(model, native, i, template);
       }) ?? native.models;
     return {
       ...native,

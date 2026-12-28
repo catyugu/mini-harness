@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { runTool } from '@mini-harness/tool-invocation';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { seedInboxPause, sendRun, sessionTools } from '../support/runs.ts';
+import { seedInboxPause, sendRun, sessionTool } from '../support/runs.ts';
 import { createMiniHarnessServer, scopeComposition } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
@@ -68,10 +68,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
     const { harnessSessions, harnessTasks, harnessConversation } = app.runtime.ctx;
     assert.deepEqual(harnessTasks.list(), []);
     if (restart === 1) {
-      const control = expectPresent(
-        sessionTools(app.runtime.ctx, id).find(({ name }) => name === 'background_control'),
-        'background control',
-      );
+      const control = sessionTool(app.runtime.ctx, id, 'background_control');
       const read = fs.readSync;
       let bytes = 0;
       const spy = t.mock.method(fs, 'readSync', ((...args: [number, Buffer, number, number, number]) => {
@@ -165,10 +162,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
   const { body: output } = await request(route + '/' + workId + '/output?after=6');
   assert.equal(output.chunks.map(({ text }: { text: string }) => text).join(''), 'running');
 
-  const control = expectPresent(
-    sessionTools(ctx, id).find(({ name }) => name === 'background_control'),
-    'background control',
-  );
+  const control = sessionTool(ctx, id, 'background_control');
   const waiting = runTool(control, 'wait', { action: 'wait', workId });
   assert.deepEqual((await request(route + '/' + workId, 'DELETE')).body, { cancelled: true });
   const result = await waiting;
