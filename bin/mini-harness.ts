@@ -19,7 +19,7 @@ import {
 import { accessSync, constants, readFileSync, realpathSync } from 'node:fs';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
