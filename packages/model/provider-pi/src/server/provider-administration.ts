@@ -152,11 +152,11 @@ export class ProviderCollection implements ProviderAdministration {
 
   async saveProvider(input: unknown, signal?: AbortSignal) {
     const values = record(input);
-    if (!values) throw invalid('Invalid provider configuration');
+    if (!values) throw invalid('provider: expected an object');
     const id = providerId(values.id);
     const key = credential(values.key);
     const native = this.pi.native(id);
-    if (key && native && !native.canSetKey) throw invalid('This provider does not accept an API key');
+    if (key && native && !native.canSetKey) throw invalid('key: not supported by this provider');
     let accepted: unknown;
     await this.ctx.harnessProfile.editConfig(
       this.entryId,
@@ -164,7 +164,7 @@ export class ProviderCollection implements ProviderAdministration {
         const providers = rawProviders(raw);
         const existing = this.config.providers[id];
         if (values.create) {
-          if (typeof values.api !== 'string') throw invalid('A custom provider requires an API protocol');
+          if (typeof values.api !== 'string') throw invalid('api: required for a custom provider');
           if (native || existing) throw new DomainError('conflict', 'A provider with this ID already exists');
         } else {
           if (!native && !existing) throw new DomainError('not_found', 'Provider not found');
@@ -234,7 +234,7 @@ export class ProviderCollection implements ProviderAdministration {
 
   async removeProvider(input: unknown, signal?: AbortSignal) {
     const values = record(input);
-    if (!values) throw invalid('Invalid provider removal');
+    if (!values) throw invalid('provider: expected an object');
     const id = providerId(values.id);
     const native = this.pi.native(id);
     await this.ctx.harnessProfile.editConfig(
@@ -276,7 +276,7 @@ export class ProviderCollection implements ProviderAdministration {
 
   async discoverModels(input: unknown, signal: AbortSignal) {
     const values = record(input);
-    if (!values) throw invalid('Invalid model discovery configuration');
+    if (!values) throw invalid('connection: expected an object');
     const api = protocol(values.api);
     const baseUrl = endpoint(values.baseUrl);
     let key = credential(values.key);

@@ -38,9 +38,11 @@ export function record(value: unknown): RecordValue | undefined {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as RecordValue) : undefined;
 }
 
-export function providerId(value: unknown) {
+export function providerId(value: unknown, path = 'id') {
   if (typeof value !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value))
-    throw invalid('Invalid provider ID');
+    throw invalid(
+      path + ': expected a provider ID of 1–64 lowercase letters, digits or hyphens, starting with a letter',
+    );
   return value;
 }
 
@@ -59,7 +61,8 @@ export function protocol(value: unknown, path = 'api') {
 
 export function credential(value: unknown) {
   if (value === undefined) return '';
-  if (typeof value !== 'string' || value.length > 65536) throw invalid('Invalid credential');
+  if (typeof value !== 'string' || value.length > 65536)
+    throw invalid('key: expected a credential string of up to 65536 characters');
   return value.trim();
 }
 
@@ -105,10 +108,13 @@ export function parseProvider(value: unknown): ProviderConfig {
   if (entry.enabled !== undefined && typeof entry.enabled !== 'boolean')
     throw invalid(at + '.enabled: expected a boolean');
   const state = { id, ...(entry.enabled === false ? { enabled: false as const } : {}) };
+  const custom = Object.hasOwn(entry, 'api');
   const keys = ['id', 'enabled', 'baseUrl', 'models'];
-  if (!Object.hasOwn(entry, 'api')) {
-    if (Object.keys(entry).some((key) => !keys.includes(key)))
-      throw invalid(at + ': unexpected override field');
+  if (custom) keys.push('name', 'api', 'apiKeyEnv', 'headers');
+  if (Object.hasOwn(entry, 'apiKey')) throw invalid(at + '.apiKey: use a credential reference');
+  if (Object.keys(entry).some((key) => !keys.includes(key)))
+    throw invalid(at + ': only ' + keys.join(', ') + ' are supported');
+  if (!custom) {
     return {
       ...state,
       ...(entry.baseUrl === undefined || entry.baseUrl === ''
@@ -117,9 +123,6 @@ export function parseProvider(value: unknown): ProviderConfig {
       ...(entry.models === undefined ? {} : { models: parseModels(entry.models, at + '.models') }),
     };
   }
-  if (Object.hasOwn(entry, 'apiKey')) throw invalid(at + '.apiKey: use a credential reference');
-  if (Object.keys(entry).some((key) => ![...keys, 'name', 'api', 'apiKeyEnv', 'headers'].includes(key)))
-    throw invalid(at + ': unexpected provider field');
   const { apiKeyEnv, name } = entry;
   if (
     apiKeyEnv !== undefined &&
@@ -148,15 +151,17 @@ export function parseProvider(value: unknown): ProviderConfig {
 
 export function parsePi(value: unknown): PiConfig {
   const raw = record(value);
-  if (!raw || Object.keys(raw).some((key) => key !== 'providers')) throw invalid('Invalid Pi configuration');
+  if (!raw) throw invalid('configuration: expected an object');
+  if (Object.keys(raw).some((key) => key !== 'providers'))
+    throw invalid('configuration: only providers is supported');
   const providers = record(raw.providers === undefined ? {} : raw.providers);
   if (!providers) throw invalid('providers: expected a mapping');
   return {
     providers: mapValues(providers, (value, id) => {
+      const at = 'providers.' + providerId(id, 'providers');
       const item = record(value);
-      if (!item) throw invalid('providers.' + providerId(id) + ': expected a provider object');
-      if (Object.hasOwn(item, 'id'))
-        throw invalid('providers.' + providerId(id) + '.id: already defined by the provider key');
+      if (!item) throw invalid(at + ': expected a provider object');
+      if (Object.hasOwn(item, 'id')) throw invalid(at + '.id: already defined by the provider key');
       return parseProvider({ ...item, id });
     }),
   };

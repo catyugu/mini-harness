@@ -90,7 +90,7 @@ export class PiModels {
     const { id } = config;
     const native = this.native(id);
     if ('api' in config) {
-      if (native) throw invalid('A native provider cannot replace its protocol: ' + id);
+      if (native) throw invalid('providers.' + id + '.api: cannot replace a native provider protocol');
       const auth = envApiKeyAuth(id + ' API key', config.apiKeyEnv ? [config.apiKeyEnv] : []);
       const ctx = this.authContext();
       const discoveryKey: CatalogProvider['discoveryKey'] = async (credential, signal) => {
@@ -106,14 +106,17 @@ export class PiModels {
         authStatus: async (signal) => Boolean(await discoveryKey(this.credentials.stored(id), signal)),
       };
     }
-    if (!native) throw invalid('Unknown native provider: ' + id);
+    if (!native) throw invalid('providers.' + id + ': unknown native provider');
     const { baseUrl, models: definitions } = config;
     const models =
       definitions?.map(({ templateId, ...model }, i) => {
         const template = templateId ? native.models.find(({ id }) => id === templateId) : undefined;
         if (templateId && !template)
           throw invalid('providers.' + id + '.models[' + i + '].templateId: unknown native template');
-        if (!template && !native.api) throw invalid('This built-in provider has no protocol for new models');
+        if (!template && !native.api)
+          throw invalid(
+            'providers.' + id + '.models[' + i + '].templateId: required for this native provider',
+          );
         return resolveModel(model, native, i, template);
       }) ?? native.models;
     return {

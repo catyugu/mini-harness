@@ -45,6 +45,8 @@ retain the Shigma and DeepSeek MIT notices.
 - Child composition mounts after its owning Fiber becomes active and is released with that activation.
 - Treat config key order as immaterial, replace entries when injection
   requirements change, and report setup failures to the caller.
+- Expose unmet required injection names from the fiber's last service check
+  for Inspect, without re-evaluating provider checks.
 - Use one listener selection path for priority and scope filtering. Cancel
   dispatch to a listener whose owning activation or registration has ended.
 - Exclude YAML expressions, HMR, module interop hooks, and volatile schemas.

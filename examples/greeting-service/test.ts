@@ -19,6 +19,9 @@ await withTestContext([registry], async (ctx) => {
   assert.deepEqual((await runTool(tool, 'first', {})).content, [{ type: 'text', text: 'Hello, root' }]);
   caller.provide('exampleSuffix', '!');
   assert.deepEqual((await runTool(tool, 'second', {})).content, [{ type: 'text', text: 'Hello, root!' }]);
+  ctx.set('harnessToolPolicy', () => false);
+  assert.deepEqual(caller.harnessTools.list('root'), []);
+  assert.equal((await runTool(tool, 'denied', {})).state, 'denied');
   await provider.dispose();
   await assert.rejects(runTool(tool, 'stale', {}), /no longer available/);
 });

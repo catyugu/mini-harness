@@ -265,6 +265,15 @@ test('model discovery and validation preserve credentials and working model bind
   await store.discoverModels({ id: 'openai', api: 'openai-completions', baseUrl: draft.url }, t.signal);
   assert.equal(draft.discoveryAuthorizations.at(-1), undefined);
   const validate = (models: unknown) => resolveConfig(pi.Config, { providers: { demo: { models } } });
+  assert.throws(() => resolveConfig(pi.Config, []), /configuration: expected an object/);
+  assert.throws(
+    () => resolveConfig(pi.Config, { 'secret/value': 1 }),
+    (error) => /configuration: only providers/.test(String(error)) && !String(error).includes('secret/value'),
+  );
+  assert.throws(
+    () => resolveConfig(pi.Config, { providers: { demo: { 'secret/header': 1 } } }),
+    (error) => /providers\.demo: only/.test(String(error)) && !String(error).includes('secret/header'),
+  );
   assert.throws(() => validate({}), /providers\.demo\.models:.*array/i);
   assert.throws(() => validate([null]), /providers\.demo\.models\[0\]:.*object/i);
   assert.throws(() => validate([provider.models[0], provider.models[0]]), /models\[1\]\.id: duplicate/);

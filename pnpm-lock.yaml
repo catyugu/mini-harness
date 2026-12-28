@@ -3148,6 +3148,9 @@ importers:
         specifier: workspace:*
         version: link:../tools
     devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@mini-harness/tool-invocation':
         specifier: workspace:*
         version: link:../tool-invocation

@@ -34,7 +34,12 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
       type: 'object',
       additionalProperties: false,
       required: ['count'],
+      $defs: { row: { type: 'object', required: ['enabled'], properties: { enabled: { type: 'boolean' } } } },
       properties: {
+        rows: { type: 'array', items: { $ref: '#/$defs/row' } },
+        tuple: { type: 'array', prefixItems: [{ $ref: '#/$defs/row' }] },
+        headers: { type: 'object', additionalProperties: { type: 'array', items: { $ref: '#/$defs/row' } } },
+        records: { type: 'object', patternProperties: { '^secret/': { allOf: [{ $ref: '#/$defs/row' }] } } },
         count: { type: 'integer', minimum: 1, maximum: 10, default: 3 },
         options: {
           type: 'object',
@@ -47,13 +52,15 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
   writeFileSync(
     join(folder, 'plugin.js'),
     `
-export const inject = ["harnessProfile","harnessTools"];
+export const inject = ["harnessProfile","harnessTools","harnessRoutes"];
 
 import { defineConfig } from '@catyugu/mini-harness/config-schema';
 import { readFileSync } from 'node:fs';
-export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')), (config) => config.count === 5 ? 'Five is reserved' : undefined);
+const schema = JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8'));
+export const Config = defineConfig(schema, (config) => config.count === 5 ? 'Five is reserved' : undefined);
 
 export const apply = (ctx) => {
+    ctx.harnessRoutes.register({ method: 'POST', path: '/api/extensions/diagnostics', input: schema, output: { type: 'object' } }, () => ({}));
     const changes = [];
     let previous = ctx.fiber.effectiveConfig.count;
     ctx.on('internal/update', (candidate) => {
@@ -96,6 +103,34 @@ export const apply = (ctx) => {
     count: 7,
     options: { enabled: false },
   });
+  const bad = {
+    count: 3,
+    rows: [{}],
+    tuple: [{ enabled: 'secret/value' }],
+    headers: { 'secret/header': [{}] },
+    records: { 'secret/key': { enabled: 9 } },
+  };
+  const pathsAreSafe = (message: string) => {
+    for (const field of [
+      'rows[0].enabled',
+      'tuple[0].enabled',
+      'headers[*][0].enabled',
+      'records[*].enabled',
+    ])
+      assert.ok(message.includes(field), message);
+    assert.doesNotMatch(message, /secret\//);
+    return true;
+  };
+  await assert.rejects(runTool(tool, 'invalid-paths', bad), (error) => pathsAreSafe(String(error)));
+  const web = runtime.ctx.harnessWeb;
+  const port = await web.listen(0);
+  const response = await fetch('http://127.0.0.1:' + port + '/api/extensions/diagnostics', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + web.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(bad),
+  });
+  assert.equal(response.status, 400);
+  pathsAreSafe((await response.json()).error);
   await assert.rejects(runTool(tool, 'invalid-count', { count: 0 }), /Invalid configuration|invalid config/);
   assert.match(JSON.stringify(await runTool(tool, 'committed', {})), /7:false:7/);
   await assert.rejects(

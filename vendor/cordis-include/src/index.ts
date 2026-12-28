@@ -1,6 +1,6 @@
-import { readFileSync, watch, type FSWatcher } from 'node:fs';
+import { readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
@@ -52,6 +52,34 @@ export function resolveProfileModule(name: string, parent: string) {
     name,
     name === '@catyugu/mini-harness' || name.startsWith('@catyugu/mini-harness/') ? undefined : parent,
   );
+}
+
+/** A bare package name is the installation slot, not its current bundle export. */
+function isBundlePackage(name: string) {
+  return /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/.test(name);
+}
+
+export function packageBundlePath(name: string, parent: string): string | undefined {
+  if (!isBundlePackage(name)) throw new Error('Invalid bundle package: ' + name);
+  const root = join(dirname(parent), 'node_modules', name);
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const bundle = pkg.miniHarness?.bundle;
+  if (bundle === undefined) return;
+  const patch = bundle?.patch;
+  if (typeof patch !== 'string' || !/^\.\/.+\.ya?ml$/.test(patch) || !pkg.exports)
+    throw new Error(name + ': expected a public YAML bundle export');
+  const target = realpathSync(fileURLToPath(resolveProfileModule(name + patch.slice(1), parent)));
+  if (!target.startsWith(realpathSync(root) + sep)) throw new Error('Bundle outside package: ' + name);
+  return target;
+}
+
+function bundleFile(name: string, parent: string) {
+  if (!isBundlePackage(name)) return fileURLToPath(resolveProfileModule(name, parent));
+  if (!Object.hasOwn(JSON.parse(readFileSync(parent, 'utf8')).dependencies ?? {}, name))
+    throw new Error('Bundle is not a direct Profile dependency: ' + name);
+  const file = packageBundlePath(name, parent);
+  if (!file) throw new Error('Bundle package has no declaration: ' + name);
+  return file;
 }
 
 export const profileSchema = {
@@ -195,9 +223,7 @@ function readSources(
   const bundles =
     previous?.bundles.map(({ file }) => file) ??
     (manifest ?? readProfileManifest(directory)).bundles.map((name) =>
-      fileURLToPath(
-        resolveProfileModule(name, join(virtual ? dirname(directory) : directory, 'package.json')),
-      ),
+      bundleFile(name, join(virtual ? dirname(directory) : directory, 'package.json')),
     );
   const profile = previous?.profile.file ?? file;
   const home = previous?.home.file ?? join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME);

@@ -19,7 +19,7 @@ import {
 import { accessSync, constants, readFileSync, realpathSync } from 'node:fs';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
@@ -233,27 +233,62 @@ function npmCli(env: NodeJS.ProcessEnv = process.env) {
 // Let the npm writer itself own admission. Killing a wrapper must not leave a writer running.
 async function runPackageManager(directory: string, args: readonly string[]) {
   const cli = resolve(npmCli());
-  const reconcile = profileBundleUpdate(directory);
   let argv = args;
-  if (['add', 'install', 'i'].includes(args[0] ?? '') && args.length > 1) {
+  let requested: ((name: string, spec: string) => boolean) | undefined;
+  const command = args[0] ?? '';
+  const install = ['add', 'install', 'i'];
+  const update = ['update', 'up', 'upgrade', 'udpate'];
+  let updating = false;
+  if (command.startsWith('-') || install.includes(command) || update.includes(command)) {
     // Parse with the selected npm's own option definitions, not a second flag table.
     const require = createRequire(realpathSync(cli));
     const { definitions, shorthands } = require('@npmcli/config/lib/definitions');
     const types = Object.fromEntries(
       Object.entries<{ type: unknown }>(definitions).map(([name, { type }]) => [name, type]),
     );
-    const operands: string[] = require('nopt')(types, shorthands, [...args], 0).argv.remain.slice(1);
-    if (operands.length)
-      argv = [
-        '--prefix',
-        directory,
-        ...args.map((arg) =>
-          arg.startsWith('link:') && operands.includes(arg) ? 'file:' + resolve(arg.slice(5)) : arg,
-        ),
-      ];
+    const options = require('nopt')(types, shorthands, [...args], 0);
+    const [verb, ...operands]: string[] = options.argv.remain;
+    const saved =
+      options.save !== false &&
+      !options.global &&
+      options.prefix === undefined &&
+      !options['package-lock-only'] &&
+      !options['dry-run'];
+    updating = saved && update.includes(verb ?? '');
+    if (install.includes(verb ?? '') && operands.length) {
+      const npa = require('npm-package-arg');
+      const local = new Map<string, string>();
+      const targets = operands.map((raw) => {
+        const spec = npa(raw.startsWith('link:') ? 'file:' + resolve(raw.slice(5)) : raw);
+        if (spec.type !== 'directory' && spec.type !== 'file') return spec;
+        const argument = (spec.name ? spec.name + '@' : '') + 'file:' + spec.fetchSpec;
+        local.set(raw, argument);
+        return spec;
+      });
+      argv = args.map((arg) => local.get(arg) ?? arg);
+      if (saved)
+        requested = (name, value) =>
+          targets.some((target) => {
+            if (target.name) return target.name === name;
+            const installed = npa.resolve(name, value, directory);
+            if (installed.type !== target.type) return false;
+            const match =
+              target.type === 'directory' || target.type === 'file'
+                ? installed.fetchSpec === target.fetchSpec ||
+                  (target.type === 'directory' && installed.fetchSpec === realpathSync(target.fetchSpec))
+                : (installed.hosted?.shortcut() ?? installed.saveSpec) ===
+                  (target.hosted?.shortcut() ?? target.saveSpec);
+            // An anonymous source selects its package name, not another alias to that source.
+            return (
+              match &&
+              JSON.parse(readFileSync(join(directory, 'node_modules', name, 'package.json'), 'utf8')).name ===
+                name
+            );
+          });
+    }
   }
-  // npm 10 on Windows can mistake prefix-only install for global installation of cwd.
-  if (argv === args) process.chdir(directory);
+  const reconcile = profileBundleUpdate(directory, requested, updating);
+  process.chdir(directory);
   process.argv = [process.execPath, cli, ...argv];
   process.env.npm_config_install_links = 'false';
   process.env.npm_config_ignore_scripts ??= 'true';
@@ -263,7 +298,7 @@ async function runPackageManager(directory: string, args: readonly string[]) {
       reconcile();
     } catch (error) {
       console.error(
-        'npm succeeded, but bundle changes were not saved. New packages are installed, not mounted. Fix and re-add new packages; for an upgrade, restore the previous version first.',
+        'npm succeeded, but bundle changes were not saved. Packages are installed, not mounted. Fix the bundle declaration or resource and add the package again.',
         error instanceof Error ? error.message : error,
       );
       process.exitCode = 1;

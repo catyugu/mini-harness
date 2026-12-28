@@ -12,6 +12,7 @@ import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
 import { runTool } from '@mini-harness/tool-invocation';
+import { readProfile } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/file-io';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { createFixturePaths } from '../support/mock-provider.ts';
@@ -238,7 +239,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     const initial = bundles();
     await run('add', name + '@latest', '--no-audit', '--no-fund');
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
-    assert.deepEqual(bundles(), [...initial, name + '/first.yml']);
+    assert.deepEqual(bundles(), [...initial, name]);
     let lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/mini-setup-helper'].version, '1.0.0');
     assert.equal(lock.packages['node_modules/' + name].version, '1.0.0');
@@ -248,13 +249,13 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     saved.miniHarness.profile.bundles.push(manual);
     writeJson(manifestFile, saved);
     publishPlugin('1.1.0', 'next.yml');
-    await run('add', name + '@1.1.0', '--no-audit', '--no-fund', '--ignore-scripts');
+    await run('update', name, '--no-audit', '--no-fund', '--ignore-scripts');
     lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/' + name].version, '1.1.0');
     assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
     await run('add', name + '@1.1.0', '--no-audit', '--no-fund');
-    assert.deepEqual(bundles(), [...initial, name + '/next.yml', manual]);
+    assert.deepEqual(bundles(), [...initial, name, manual]);
 
     app = await createMiniHarnessServer(paths);
     const port = await app.listen(0);
@@ -328,9 +329,25 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     assert.equal(manifest().dependencies?.[name], undefined);
     assert.ok(!existsSync(join(directory, 'node_modules', name)));
 
+    // The alias is a separate installed slot; its bundle still resolves the package's own exports.
+    const alias = 'fixture-alias';
+    writeJson(manifestFile, {
+      ...manifest(),
+      miniHarness: { profile: { ...manifest().miniHarness.profile, bundles: initial } },
+    });
+    writeJson(profileFile, original);
+    await run('add', alias + '@npm:' + name + '@1.1.0', '--no-audit', '--no-fund');
+    assert.deepEqual(bundles(), [...initial, alias]);
+    app = await createMiniHarnessServer(paths);
+    await app.runtime.ctx.harnessProfile.update([{ id, disabled: false }]);
+    assert.ok(app.runtime.ctx.harnessTools.list().some((tool) => tool.name === 'installed_label'));
+    await app.close();
+    app = undefined;
+    await run('remove', alias);
+    assert.deepEqual(bundles(), initial);
+
     const relative = '.' + sep + 'linked plugin',
-      linked = resolve(paths.cwd, relative),
-      retained = bundles();
+      linked = resolve(paths.cwd, relative);
     mkdirSync(linked);
     const patch = './bundle.yml';
     const pkg = {
@@ -346,21 +363,49 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     );
     assert.match((await run('add', './plain dependency.tgz')).stderr, /plain: installed without a bundle/);
     await assert.rejects(run('add', './missing.tgz'));
-    assert.deepEqual(bundles(), retained);
+    assert.deepEqual(bundles(), initial);
+    const tarball = './bundle archive.tgz',
+      packed = 'packed-plugin';
+    writeFileSync(
+      join(paths.cwd, tarball),
+      fixtureTarball({
+        'package.json': JSON.stringify({ ...pkg, name: packed }),
+        'bundle.yml': '[]',
+      }),
+    );
     writeFileSync(join(linked, patch), 'not a patch list');
     await assert.rejects(
-      run('add', '--loglevel', 'error', 'link:' + relative),
+      run('--registry', origin, 'add', tarball, 'link:' + relative, '--loglevel', 'error'),
       (error: Error & { code?: number }) => error.code === 1 && /installed, not mounted/.test(error.message),
     );
     assert.ok(manifest().dependencies[pkg.name]);
-    assert.deepEqual(bundles(), retained);
+    assert.ok(manifest().dependencies[packed]);
+    assert.deepEqual(bundles(), initial);
     writeFileSync(join(linked, patch), '[]');
-    await run('remove', pkg.name);
-    await run('add', '--no-audit', relative);
+    // A failed declaration can be corrected and added again without an uninstall.
+    await run('add', '--no-audit', tarball, 'link:' + relative);
+    const enabled = [...initial, pkg.name, packed];
+    assert.deepEqual(bundles(), enabled);
+    await run('add', relative);
+    assert.deepEqual(bundles(), enabled);
+    const renamed = './renamed.yml';
+    writeJson(join(linked, 'package.json'), {
+      ...pkg,
+      exports: { [renamed]: renamed },
+      miniHarness: { bundle: { patch: renamed } },
+    });
+    writeFileSync(
+      join(linked, renamed),
+      JSON.stringify([{ insert: [{ id: 'renamed-bundle', name: pkg.name }] }]),
+    );
+    rmSync(join(linked, patch));
+    assert.ok(readProfile(profileFile).plugins.some(({ id }) => id === 'renamed-bundle'));
+
     const selected = manifest();
-    assert.deepEqual(selected.miniHarness.profile.bundles, [...retained, pkg.name + '/bundle.yml']);
+    const retained = [...initial, packed];
     selected.miniHarness.profile.bundles = retained;
     writeJson(manifestFile, selected);
+    rmSync(join(directory, 'node_modules'), { recursive: true, force: true });
     for (const flags of [
       [],
       ['--ignore-scripts', '--no-audit', '--no-fund'],
@@ -379,6 +424,21 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       assert.deepEqual(bundles(), retained);
       assert.ok(!existsSync(join(paths.cwd, 'package.json')));
     }
+    await run('update', pkg.name);
+    assert.deepEqual(bundles(), retained);
+    await run('add', '--no-save', relative);
+    assert.deepEqual(bundles(), retained);
+    await run('add', '--package-lock-only', relative);
+    assert.deepEqual(bundles(), retained);
+    await run('add', relative);
+    assert.deepEqual(bundles(), [...retained, pkg.name]);
+    writeJson(join(linked, 'package.json'), { ...pkg, miniHarness: {} });
+    await run('list', '--depth', '0');
+    assert.deepEqual(bundles(), [...retained, pkg.name]);
+    await run('update', pkg.name);
+    assert.deepEqual(bundles(), retained);
+    await run('remove', packed, pkg.name);
+    assert.deepEqual(bundles(), initial);
   },
 );
 

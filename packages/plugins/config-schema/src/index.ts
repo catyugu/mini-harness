@@ -1,4 +1,5 @@
 import { Check, Errors } from 'typebox/value';
+import * as Schema from 'typebox/schema';
 import type { Static, TSchema, TProperties, TObject } from 'typebox';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
@@ -7,18 +8,8 @@ export function schemaDiagnostics(schema: TSchema, value: unknown, root = ''): s
   return [
     ...new Set(
       Errors(schema, value).flatMap((error) => {
-        let path = root;
-        const input = error.instancePath.split('/');
-        let depth = 0;
-        for (const step of error.schemaPath.matchAll(
-          /\/(?:properties\/([^/]+)|(items)|((?:additional|pattern)Properties))(?=\/|$)/g,
-        )) {
-          if (step[3]) break;
-          depth++;
-          if (step[1]) path += (path ? '.' : '') + step[1];
-          else if (/^\d+$/.test(input[depth] ?? '')) path += '[' + input[depth] + ']';
-        }
-        if (error.keyword === 'required')
+        const { path, complete } = diagnosticPath(schema, value, error.instancePath, root);
+        if (error.keyword === 'required' && complete)
           return error.params.requiredProperties.map((key) => (path ? path + '.' : '') + key + ': required');
         const message =
           error.keyword === '~refine' || error.keyword === 'propertyNames'
@@ -28,6 +19,78 @@ export function schemaDiagnostics(schema: TSchema, value: unknown, root = ''): s
       }),
     ),
   ].join('; ');
+}
+
+// TypeBox owns validation and instance paths. Only project schema-owned labels onto the
+// path: dictionary keys are private, and ambiguous unescaped paths stop at their container.
+function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: string) {
+  if (!Schema.IsSchemaObject(schema)) return { path, complete: !pointer };
+  const base = Schema.Resolve.DefaultBase;
+  const rootBase = new URL(Schema.IsId(schema) ? schema.$id : '.', base).href;
+  let candidates: Schema.XSchema[] = [schema];
+  while (pointer && value && typeof value === 'object') {
+    const array = Array.isArray(value);
+    const keys = array
+      ? [pointer.slice(1).split('/')[0]!]
+      : Object.keys(value).filter((key) => pointer === '/' + key || pointer.startsWith('/' + key + '/'));
+    const [key] = keys;
+    if (keys.length !== 1 || key === undefined || !Object.hasOwn(value, key)) break;
+
+    // Logical branches contribute possible shapes, not validation results.
+    const shapes = new Set(candidates);
+    const next: Schema.XSchema[] = [];
+    let named = false;
+    let dynamic = false;
+    for (const shape of shapes) {
+      if (!Schema.IsSchemaObject(shape)) continue;
+      if (Schema.IsAllOf(shape)) shape.allOf.forEach((part) => shapes.add(part));
+      if (Schema.IsAnyOf(shape)) shape.anyOf.forEach((part) => shapes.add(part));
+      if (Schema.IsOneOf(shape)) shape.oneOf.forEach((part) => shapes.add(part));
+      if (Schema.IsThen(shape)) shapes.add(shape.then);
+      if (Schema.IsElse(shape)) shapes.add(shape.else);
+      if (
+        Schema.IsRef(shape) &&
+        !Schema.IsId(shape) &&
+        Schema.Resolve.Base(schema, base, shape) === rootBase
+      ) {
+        const ref = Schema.Resolve.Ref({}, schema, base, shape.$ref);
+        if (ref !== undefined) shapes.add(ref);
+      }
+
+      if (array) {
+        const index = Number(key);
+        if (Schema.IsPrefixItems(shape) && index < shape.prefixItems.length)
+          next.push(shape.prefixItems[index]!);
+        else if (Schema.IsItems(shape)) {
+          const item = Array.isArray(shape.items) ? shape.items[index] : shape.items;
+          if (item !== undefined) next.push(item);
+        }
+      } else if (Schema.IsProperties(shape) && Object.hasOwn(shape.properties, key)) {
+        named = true;
+        next.push(shape.properties[key]!);
+      } else {
+        const fields = Schema.IsPatternProperties(shape)
+          ? Object.entries(shape.patternProperties)
+              .filter(([pattern]) => new RegExp(pattern, 'u').test(key))
+              .map(([, field]) => field)
+          : [];
+        if (!fields.length && Schema.IsAdditionalProperties(shape)) fields.push(shape.additionalProperties);
+        const children = fields.filter(Schema.IsSchemaObject);
+        if (children.length) {
+          dynamic = true;
+          next.push(...children);
+        }
+      }
+    }
+    if (!next.length) break;
+    if (array && /^\d+$/.test(key)) path += '[' + key + ']';
+    else if (named && !dynamic) path += (path ? '.' : '') + key;
+    else path += '[*]';
+    pointer = pointer.slice(key.length + 1);
+    value = (value as Record<string, unknown>)[key];
+    candidates = next;
+  }
+  return { path, complete: !pointer };
 }
 
 /**
