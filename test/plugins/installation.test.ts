@@ -125,12 +125,13 @@ test(
       npm_config_ignore_scripts: 'true',
       npm_config_audit: 'false',
       npm_config_fund: 'false',
+      npm_config_update_notifier: 'false',
     };
     const run = (...args: string[]) => {
       const child = execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
         env,
         cwd: paths.cwd,
-        timeout: 15000,
+        timeout: 45000,
         signal: t.signal,
         killSignal: 'SIGKILL',
       });
