@@ -1,15 +1,12 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import {
-  browserTest as test,
-  chooseModel,
-  firstAnswerTimeout,
-  openApp,
-  patchSettings,
-} from '../support/browser.ts';
-import { expectPresent } from '../support/required.ts';
+  readProviderConfiguration,
+  writeProviderConfiguration,
+  expectPresent,
+} from '@mini-harness/test-support';
+import { browserTest as test, chooseModel, firstAnswerTimeout, openApp, patchSettings } from './app.ts';
 
 const picture = resolve('packages/app/web-app/public/icon-192.png');
 

@@ -1,8 +1,8 @@
-import { transferSizes, holdUpload } from '../support/uploads.ts';
+import { transferSizes, holdUpload } from '../system/transfers.ts';
+import { readProviderConfiguration, writeProviderConfiguration } from '@mini-harness/test-support';
 import { expect, type Locator, type Request } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import {
   browserTest as test,
   modelSearch,
@@ -14,7 +14,7 @@ import {
   openApp,
   patchSettings,
   settingsSection,
-} from '../support/browser.ts';
+} from './app.ts';
 
 test('workspace references and uploaded files preserve draft identity and preview ownership', async ({
   page,

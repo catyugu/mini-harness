@@ -1,20 +1,26 @@
-import { scopeComposition } from '../support/profile.ts';
+import {
+  scopeComposition,
+  conversationHistory,
+  sendRun,
+  toolRecords,
+  readEventsUntil,
+  expectPresent,
+  fixture,
+  waitUntil,
+  writePlugin,
+} from '@mini-harness/test-support';
+import { seedInbox } from '../system/history.ts';
 import { modelRecord } from '@mini-harness/model-journal';
 import { modelContext, modelMessages } from '@mini-harness/model-context';
 import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
-import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-stream';
-import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { defineTool } from '@mini-harness/tools';
 import type { StreamEvent } from '@mini-harness/conversation-stream';
-
-import { writePlugin } from '../support/plugin-fixture.ts';
 
 test('prompt contributions coexist, override within a session tree and are removed with their plugins', async (t) => {
   const prompts = new Map<string, string>();

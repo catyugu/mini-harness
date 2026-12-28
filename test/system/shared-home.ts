@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { historicalMessage, seedRunningRun } from './runs.ts';
+import { historicalMessage, seedRunningRun } from './history.ts';
 import { once } from 'node:events';
 import { bootProfile } from '@mini-harness/profile';
-import { savedInput } from './uploads.ts';
+import { savedInput } from '@mini-harness/test-support';
 import { getPaths } from '@mini-harness/environment';
 
 const paths = getPaths();

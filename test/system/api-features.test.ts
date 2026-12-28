@@ -1,4 +1,11 @@
-import { transferSizes, holdUpload, uploadClient } from '../support/uploads.ts';
+import { transferSizes, holdUpload } from './transfers.ts';
+import {
+  uploadClient,
+  fixture,
+  editConfiguration,
+  waitUntil,
+  fixtureProfileFile,
+} from '@mini-harness/test-support';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, existsSync, statSync, writeFileSync, readFileSync } from 'node:fs';
@@ -8,8 +15,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { runTool } from '@mini-harness/tool-invocation';
 import type { AddressInfo } from 'node:net';
 
-import { fixture, editConfiguration, waitUntil } from '../support/api-fixture.ts';
-import { fixtureProfileFile } from '../support/mock-provider.ts';
 import { parse } from 'yaml';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {

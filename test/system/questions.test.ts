@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { expectPresent } from '../support/required.ts';
-import { historicalMessage, sendRun, toolRecords, sessionTools } from '../support/runs.ts';
+import {
+  fixture,
+  waitUntil,
+  expectPresent,
+  sendRun,
+  toolRecords,
+  sessionTools,
+} from '@mini-harness/test-support';
+import { historicalMessage } from './history.ts';
 import { deliveredMessage, isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
 
 const tool = 'ask_user_question';

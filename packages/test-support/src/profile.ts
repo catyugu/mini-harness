@@ -1,12 +1,13 @@
-import { bootProfile, ensureProfile, initializeProfile, profileFile } from '@mini-harness/profile';
-import { readProfile } from '@mini-harness/cordis-include';
+import type { bootProfile } from '@mini-harness/profile';
+import { readProfile, profileDirectory, PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/file-io';
 import type { Paths } from '@mini-harness/environment';
 import type { ProfileEntry, ProfileEntryInput } from '@mini-harness/cordis-include/profile';
 import { join } from 'node:path';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 export async function startTestProfile(paths: Paths, name: string, plugins: readonly ProfileEntryInput[]) {
+  const { bootProfile, initializeProfile } = await import('@mini-harness/profile');
   const directory = initializeProfile(name, paths);
   writeJson(join(directory, 'cordis.patch.yml'), [{ insert: plugins }]);
   return bootProfile(name, paths, { interactive: false, shutdown() {} });
@@ -21,13 +22,14 @@ export function setWebRequirements(paths: Paths, services: readonly string[]) {
 }
 
 export function storedProfile(paths: Paths, name = 'web') {
-  return readProfile(profileFile(name, paths));
+  return readProfile(join(profileDirectory(name, paths), PROFILE_PATCH_FILENAME));
 }
 
 export class MiniHarnessRuntime {
   private app?: Awaited<ReturnType<typeof bootProfile>>;
   constructor(readonly paths: Paths) {}
   async start() {
+    const { bootProfile, ensureProfile } = await import('@mini-harness/profile');
     ensureProfile('web', this.paths);
     this.app = await bootProfile('web', this.paths, {
       interactive: false,
@@ -74,40 +76,4 @@ export function scopeComposition(
 
 export function scopeDeclarations(settings: { plugins: readonly ProfileEntry[] }): ProfileEntry[] {
   return settings.plugins.find(({ id }) => id === 'core:profile-scopes')?.config ?? [];
-}
-
-/** Report only the new child output, preserving the launch error even if reading the log fails. */
-export async function withStartupDiagnostics<T>(home: string, start: () => Promise<T>): Promise<T> {
-  const path = join(home, 'server.log');
-  let offset: number | undefined;
-  try {
-    offset = statSync(path, { throwIfNoEntry: false })?.size ?? 0;
-  } catch {
-    // Diagnostics are supplementary to the startup result.
-  }
-  try {
-    return await start();
-  } catch (error) {
-    try {
-      if (offset !== undefined) {
-        let log = readFileSync(path).subarray(offset).toString('utf8');
-        for (const [key, value] of Object.entries(process.env)) {
-          if (value && /token|secret|password|credential|api[_-]?key|auth/i.test(key))
-            log = log.replaceAll(value, '[redacted]');
-        }
-        log = log
-          .replace(/\b[a-f0-9]{64}\b/gi, '[redacted]')
-          .replace(/\bBearer\s+[^\s"'\\]+/gi, 'Bearer [redacted]')
-          .replace(
-            /((?:token|secret|password|credential|api[_-]?key|authorization)["']?\s*[:=]\s*["']?)[^\s"'&,}]+/gi,
-            '$1[redacted]',
-          )
-          .replace(/(https?:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1[redacted]@');
-        if (log.trim()) console.error('Detached child startup log:', log);
-      }
-    } catch {
-      // A missing or unreadable log must not replace the original exception.
-    }
-    throw error;
-  }
 }

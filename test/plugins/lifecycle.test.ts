@@ -1,15 +1,25 @@
 import { parse } from 'yaml';
-import { scopeComposition, MiniHarnessRuntime, storedProfile } from '../support/profile.ts';
-import { sendRun, sessionTool, sessionTools } from '../support/runs.ts';
+import {
+  scopeComposition,
+  MiniHarnessRuntime,
+  storedProfile,
+  sendRun,
+  sessionTool,
+  sessionTools,
+  fixture,
+  waitUntil,
+  writeClientFixture,
+  installClientFixture,
+  writePlugin,
+  createFixturePaths,
+  createMockProvider,
+} from '@mini-harness/test-support';
 import { runTool } from '@mini-harness/tool-invocation';
 import { request as httpRequest } from 'node:http';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 import { writeJson } from '@mini-harness/file-io';
 
 async function runtimeFixture(t: TestContext) {

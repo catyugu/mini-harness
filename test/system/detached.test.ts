@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, existsSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
-import { withStartupDiagnostics } from '../support/profile.ts';
+import { withStartupDiagnostics } from './startup.ts';
 
 const execute = promisify(execFile);
 

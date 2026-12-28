@@ -2,7 +2,8 @@ import { tryLease } from '@mini-harness/file-lease';
 import { bootProfile } from '@mini-harness/profile';
 import { prepareInput } from '@mini-harness/input';
 import { exportHistory } from '@mini-harness/session-jsonl';
-import { transferSizes, saveFile, uploadClient } from '../support/uploads.ts';
+import { transferSizes } from './transfers.ts';
+import { saveFile, uploadClient, fixture, waitUntil, sendRun } from '@mini-harness/test-support';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { fork } from 'node:child_process';
@@ -13,7 +14,6 @@ import {
   appendFileSync,
   symlinkSync,
   statSync,
-  copyFileSync,
   existsSync,
   readFileSync,
   renameSync,
@@ -21,15 +21,13 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { sendRun } from '../support/runs.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
   const { app, paths, request, finish, base, headers, mock } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
-    copyFileSync(
-      new URL('../support/session-persistence.js', import.meta.url),
+    writeFileSync(
       join(profile, 'memory-sessions.js'),
+      "export { memorySessionPersistence as default } from '@catyugu/mini-harness/test-support';",
     );
     const file = join(profile, 'cordis.patch.yml');
     const settings = JSON.parse(readFileSync(file, 'utf8'));
@@ -310,7 +308,7 @@ test(
     } = await fixture(t);
     const alias = join(root, 'alias');
     symlinkSync(paths.home, alias, 'junction');
-    const peer = fork(new URL('../support/shared-home.js', import.meta.url), {
+    const peer = fork(new URL('./shared-home.js', import.meta.url), {
       env: { ...process.env, MINI_HARNESS_HOME: alias },
     });
     const exited = once(peer, 'exit');

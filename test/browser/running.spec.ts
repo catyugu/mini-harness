@@ -1,4 +1,4 @@
-import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture } from '@mini-harness/test-support';
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
@@ -11,7 +11,7 @@ import {
   settingsSection,
   startIsolatedHost,
   openApp,
-} from '../support/browser.ts';
+} from './app.ts';
 
 test('approval countdown follows server timeout with clocks ahead and behind', async ({ page, launch }) => {
   const timeoutMs = 10000;

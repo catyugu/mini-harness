@@ -1,19 +1,27 @@
-import { scopeComposition, scopeDeclarations, setWebRequirements } from '../support/profile.ts';
-import { toolRecords, conversationHistory, sendRun, sessionTool, sessionTools } from '../support/runs.ts';
+import {
+  scopeComposition,
+  scopeDeclarations,
+  setWebRequirements,
+  toolRecords,
+  conversationHistory,
+  sendRun,
+  sessionTool,
+  sessionTools,
+  expectPresent,
+  writePlugin,
+  fixture,
+  readProviderConfiguration,
+} from '@mini-harness/test-support';
 import type { ResolvedTool } from '@mini-harness/tools';
 import { runTool } from '@mini-harness/tool-invocation';
-import { expectPresent } from '../support/required.ts';
 import { Context } from '@mini-harness/cordis';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { writePlugin } from '../support/plugin-fixture.ts';
 import { join } from 'node:path';
-import { fixture } from '../support/api-fixture.ts';
-import { readProviderConfiguration } from '../support/mock-provider.ts';
 
-const providerFixture = new URL('../support/scoped-providers.js', import.meta.url).href;
+const providerFixture = new URL('./scoped-providers.js', import.meta.url).href;
 
 test('configured scopes share application resource owners', async (t) => {
   const { app } = await fixture(t);

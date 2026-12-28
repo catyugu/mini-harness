@@ -1,4 +1,15 @@
-import { savedInput } from '../support/uploads.ts';
+import {
+  savedInput,
+  readProviderConfiguration,
+  writeProviderConfiguration,
+  fixture,
+  conversationHistory,
+  sendRun,
+  createMiniHarnessServer,
+  type MockProvider,
+} from '@mini-harness/test-support';
+import { checkpointFixture } from './checkpoint.ts';
+import { historicalMessage } from './history.ts';
 import { prepareInput } from '@mini-harness/input';
 import { deliveredMessage, transcriptMessage } from '@mini-harness/session-transcript';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/model-context';
@@ -9,19 +20,9 @@ import test from 'node:test';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools';
 import { validateRequestSnapshot } from '@mini-harness/llm';
-import {
-  checkpointFixture,
-  readProviderConfiguration,
-  writeProviderConfiguration,
-} from '../support/mock-provider.ts';
-import { fixture } from '../support/api-fixture.ts';
-import { historicalMessage, conversationHistory, sendRun } from '../support/runs.ts';
-import { createMiniHarnessServer } from '../support/profile.ts';
 import { isViewMessage } from '@mini-harness/conversation-stream';
 import type { SessionLogPort } from '@mini-harness/session-log';
 import type { InputTokenCounts } from '@mini-harness/llm';
-
-import type { MockProvider } from '../support/mock-provider.ts';
 
 const totalTokens = (counts: InputTokenCounts) => counts.system + counts.tools + counts.messages;
 

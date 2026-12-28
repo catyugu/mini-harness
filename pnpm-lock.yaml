@@ -1207,6 +1207,9 @@ importers:
       '@mini-harness/session-jsonl':
         specifier: workspace:*
         version: link:../../session/session-jsonl
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@mini-harness/tool-execution':
         specifier: workspace:*
         version: link:../../tools/tool-execution
@@ -1663,6 +1666,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/git-diff:
     dependencies:
@@ -1708,6 +1715,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/inspect:
     dependencies:
@@ -2012,6 +2023,9 @@ importers:
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:../../platform/environment
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/platform/abort-wait: {}
 
@@ -2639,6 +2653,10 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces/workspaces
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/settings:
     dependencies:
@@ -2903,6 +2921,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/terminal/terminal:
     dependencies:
@@ -2945,12 +2967,60 @@ importers:
 
   packages/test-support:
     dependencies:
+      '@mini-harness/content-digest':
+        specifier: workspace:*
+        version: link:../platform/content-digest
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../conversation/conversation-stream
+      '@mini-harness/conversation-submission':
+        specifier: workspace:*
+        version: link:../conversation/conversation-submission
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../vendor/cordis-include
+      '@mini-harness/environment':
+        specifier: workspace:*
+        version: link:../platform/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../platform/file-io
+      '@mini-harness/immutable-json':
+        specifier: workspace:*
+        version: link:../platform/immutable-json
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../conversation/input
+      '@mini-harness/operation-error':
+        specifier: workspace:*
+        version: link:../platform/operation-error
+      '@mini-harness/pi-administration':
+        specifier: workspace:*
+        version: link:../model/pi-administration
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../profile/profile
+      '@mini-harness/session-data':
+        specifier: workspace:*
+        version: link:../session/session-data
+      '@mini-harness/session-log':
+        specifier: workspace:*
+        version: link:../session/session-log
+      '@mini-harness/session-store':
+        specifier: workspace:*
+        version: link:../session/session-store
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:../tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools/tools
+      yaml:
+        specifier: 2.8.2
+        version: 2.8.2
 
   packages/tool-presentation:
     dependencies:

@@ -1,9 +1,9 @@
-import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture } from '@mini-harness/test-support';
 import { expect, type Locator } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from './app.ts';
 
 test('workspace previews follow relative links and restore canonical tabs', async ({ page, launch }) => {
   const guideText = [

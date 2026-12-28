@@ -17,5 +17,8 @@
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

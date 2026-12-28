@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { promisify } from 'node:util';
 import test from 'node:test';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
+import { createFixturePaths, createMockProvider } from '@mini-harness/test-support';
 
 const execute = promisify(execFile);
 

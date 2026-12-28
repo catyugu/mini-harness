@@ -1,12 +1,12 @@
 import { expect, request as playwrightRequest, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { writeJson } from '@mini-harness/file-io';
 import { waitFor } from '@mini-harness/abort-wait';
 import type { PatchOptions } from '@mini-harness/cordis-include';
-import { createFixturePaths, createMockProvider, fixtureProfileFile } from './mock-provider.ts';
+import { createFixturePaths, createTestHome, fixtureProfileFile } from '@mini-harness/test-support';
 
 function readProfile(paths: { home: string }) {
   return parse(readFileSync(fixtureProfileFile(paths.home), 'utf8')) as PatchOptions[];
@@ -151,33 +151,31 @@ export async function expectInViewport(
 }
 
 type BrowserSetup = {
-  reply?: Parameters<typeof createMockProvider>[0];
+  reply?: Parameters<typeof createTestHome>[0];
   prepare?(paths: ReturnType<typeof createFixturePaths>['paths'], root: string): void | Promise<void>;
 };
 
 async function launchBrowser({ reply, prepare }: BrowserSetup = {}) {
-  const mock = await createMockProvider(reply);
-  let directory: string | undefined;
-  let host: Awaited<ReturnType<typeof startIsolatedHost>> | undefined;
-  const close = async () => {
-    try {
-      await host?.stop();
-    } finally {
-      try {
-        await mock.close();
-      } finally {
-        if (directory) rmSync(directory, { recursive: true, force: true });
-      }
-    }
-  };
+  const home = await createTestHome(reply, resolve('dist'));
+  const { mock, paths, root } = home;
   try {
-    const { paths, root } = createFixturePaths(mock.url);
-    directory = root;
     await prepare?.(paths, root);
-    const server = (host = await startIsolatedHost(paths));
-    return { mock, paths, root, host: server, close };
+    const host = await startIsolatedHost(paths);
+    return {
+      mock,
+      paths,
+      root,
+      host,
+      async close() {
+        try {
+          await host.stop();
+        } finally {
+          await home.close();
+        }
+      },
+    };
   } catch (error) {
-    await close();
+    await home.close();
     throw error;
   }
 }

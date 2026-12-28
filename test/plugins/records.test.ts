@@ -1,11 +1,10 @@
 import { exportHistory } from '@mini-harness/session-jsonl';
-import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
+import { conversationHistory, sendRun, activeRunCount, fixture } from '@mini-harness/test-support';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fixture } from '../support/api-fixture.ts';
 test('an extension owns its authenticated routes and native branch records without starting an agent', async (t) => {
   const { app, paths, request } = await fixture(t);
   const folder = join(paths.plugins, 'records');

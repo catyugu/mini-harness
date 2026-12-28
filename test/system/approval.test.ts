@@ -1,9 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { expectPresent } from '../support/required.ts';
-import { toolRecords, sessionTool } from '../support/runs.ts';
-import { pendingApproval, decideApproval } from '../support/approval.ts';
+import { fixture, waitUntil, expectPresent, toolRecords, sessionTool } from '@mini-harness/test-support';
+import { pendingApproval, decideApproval } from './approval.ts';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';

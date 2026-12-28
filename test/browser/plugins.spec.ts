@@ -1,14 +1,8 @@
-import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture } from '@mini-harness/test-support';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  addWebProfileEntries,
-  browserTest as test,
-  settingsSection,
-  openApp,
-  patchSettings,
-} from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, settingsSection, openApp, patchSettings } from './app.ts';
 
 test('settings sections remain independent of the plugin catalog and release inactive occurrences', async ({
   page,

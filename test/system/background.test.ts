@@ -4,11 +4,18 @@ import assert from 'node:assert/strict';
 import fs, { rmSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { runTool } from '@mini-harness/tool-invocation';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { expectPresent } from '../support/required.ts';
-import { seedInboxPause, sendRun, sessionTool } from '../support/runs.ts';
-import { createMiniHarnessServer, scopeComposition } from '../support/profile.ts';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
+import {
+  fixture,
+  waitUntil,
+  expectPresent,
+  sendRun,
+  sessionTool,
+  createMiniHarnessServer,
+  scopeComposition,
+  createFixturePaths,
+  createMockProvider,
+} from '@mini-harness/test-support';
+import { seedInboxPause } from './history.ts';
 
 test('Background recovers unfinished work and delivers only missed durable reports', async (t) => {
   const mock = await createMockProvider();

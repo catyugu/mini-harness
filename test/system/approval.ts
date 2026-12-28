@@ -1,4 +1,4 @@
-import { waitUntil, type fixture } from './api-fixture.ts';
+import { waitUntil, type fixture } from '@mini-harness/test-support';
 import assert from 'node:assert/strict';
 
 type Request = Awaited<ReturnType<typeof fixture>>['request'];

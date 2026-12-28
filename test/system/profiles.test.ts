@@ -1,8 +1,14 @@
 import { Context } from '@mini-harness/cordis';
-import { startTestProfile } from '../support/profile.ts';
+import {
+  startTestProfile,
+  sendRun,
+  selectTool,
+  createFixturePaths,
+  createMockProvider,
+  waitUntil,
+} from '@mini-harness/test-support';
 import { EntryTree } from '@mini-harness/cordis-loader';
 import include from '@mini-harness/cordis-include';
-import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tool-invocation';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
@@ -21,11 +27,8 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/file-io';
-import { selectTool } from '@mini-harness/test-support';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
 import { initializeProfile, bootProfile } from '@mini-harness/profile';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
-import { waitUntil } from '../support/api-fixture.ts';
 
 const launch = { interactive: false as const, shutdown() {} };
 

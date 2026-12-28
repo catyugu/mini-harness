@@ -1,21 +1,23 @@
 import { waitFor } from '@mini-harness/abort-wait';
-import { scopeComposition } from '../support/profile.ts';
-import type { Context } from '@mini-harness/cordis';
-import { runTool } from '@mini-harness/tool-invocation';
 import {
-  seedInboxPause,
+  scopeComposition,
   sendRun,
   toolJson,
   toolRecords,
   sessionTool,
   sessionTools,
-} from '../support/runs.ts';
-import { expectPresent } from '../support/required.ts';
-import { pendingApproval, decideApproval } from '../support/approval.ts';
-import { writePlugin } from '../support/plugin-fixture.ts';
+  expectPresent,
+  writePlugin,
+  fixture,
+  waitUntil,
+  editConfiguration,
+} from '@mini-harness/test-support';
+import { seedInboxPause } from './history.ts';
+import { pendingApproval, decideApproval } from './approval.ts';
+import type { Context } from '@mini-harness/cordis';
+import { runTool } from '@mini-harness/tool-invocation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -451,7 +453,7 @@ test(
     assert.deepEqual(terminalNames(ctx, sibling), all);
 
     const scoped = `session:${id}` as const;
-    const providers = new URL('../support/scoped-providers.js', import.meta.url).href;
+    const providers = new URL('../plugins/scoped-providers.js', import.meta.url).href;
     writePlugin(
       paths.plugins,
       'pipes-only',

@@ -1,10 +1,14 @@
-import { expectPresent } from '../support/required.ts';
+import {
+  expectPresent,
+  writeClientFixture,
+  installClientFixture,
+  writePlugin,
+} from '@mini-harness/test-support';
+import { checkpointFixture } from '../system/checkpoint.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
-import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
-import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from './app.ts';
 
 interface BindingProbe {
   record: { injected: number; aborted: number };

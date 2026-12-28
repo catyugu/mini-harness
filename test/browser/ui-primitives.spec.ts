@@ -1,8 +1,8 @@
-import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture } from '@mini-harness/test-support';
 import { expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from './app.ts';
 
 test('controlled menus, tooltips and modals retain native action identity and focus', async ({
   page,

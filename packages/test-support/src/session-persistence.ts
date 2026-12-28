@@ -151,11 +151,9 @@ export class MemorySessionPersistence implements SessionPersistence {
   }
 }
 
-const plugin: Plugin.Object = {
+export const memorySessionPersistence: Plugin.Object = {
   provide: ['harnessSessionPersistence'],
   apply(ctx) {
     ctx.provide('harnessSessionPersistence', new MemorySessionPersistence());
   },
 };
-
-export default plugin;

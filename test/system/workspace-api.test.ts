@@ -1,12 +1,8 @@
-import { expectPresent } from '../support/required.ts';
+import { expectPresent, fixture, setWebRequirements, toolRecords } from '@mini-harness/test-support';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-
-import { fixture } from '../support/api-fixture.ts';
-import { setWebRequirements } from '../support/profile.ts';
-import { toolRecords } from '../support/runs.ts';
 
 test('workspace registration, session navigation and scoped tools leave an active run executing', async (t) => {
   let release: () => void = () => {

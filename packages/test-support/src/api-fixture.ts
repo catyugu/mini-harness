@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import { createMiniHarnessServer } from './profile.ts';
-import { createFixturePaths, createMockProvider } from './mock-provider.ts';
+import { createTestHome } from './mock-provider.ts';
 
 export async function expectStatus<T extends { status: number; body: unknown }>(
   reply: Promise<T>,
@@ -22,31 +21,26 @@ export async function waitUntil<T>(read: () => T | Promise<T>, accept: (value: T
   throw new Error('Timed out waiting for operation');
 }
 
+/** Start a web Profile against the local model. The test owns teardown, including failed setup. */
 export async function fixture(
-  t: TestContext,
-  reply?: Parameters<typeof createMockProvider>[0],
-  prepare?: (paths: ReturnType<typeof createFixturePaths>['paths']) => void | Promise<void>,
+  t: Pick<TestContext, 'after'>,
+  reply?: Parameters<typeof createTestHome>[0],
+  prepare?: (paths: Awaited<ReturnType<typeof createTestHome>>['paths']) => void | Promise<void>,
 ) {
-  const mock = await createMockProvider(reply);
-  let directory: string | undefined;
+  const home = await createTestHome(reply);
+  const { root, paths, mock } = home;
   let app: Awaited<ReturnType<typeof createMiniHarnessServer>> | undefined;
   t.after(async () => {
     try {
       await app?.close();
     } finally {
-      try {
-        await mock.close();
-      } finally {
-        if (directory) rmSync(directory, { recursive: true, force: true });
-      }
+      await home.close();
     }
   });
-  const { root, paths } = createFixturePaths(mock.url);
-  directory = root;
   await prepare?.(paths);
-  const server = (app = await createMiniHarnessServer(paths));
-  const base = 'http://127.0.0.1:' + (await server.listen(0));
-  const headers = { Authorization: 'Bearer ' + server.token, 'Content-Type': 'application/json' };
+  app = await createMiniHarnessServer(paths);
+  const base = 'http://127.0.0.1:' + (await app.listen(0));
+  const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
   const request = async (
     path: string,
     method = 'GET',
@@ -70,10 +64,10 @@ export async function fixture(
       expectStatus(request('/settings', 'PATCH', { patches }), status),
     expect: (status: number, ...args: Parameters<typeof request>) => expectStatus(request(...args), status),
   });
-  return { mock, paths, root, app: server, request: http, finish, base, headers };
+  return { mock, paths, root, app, request: http, finish, base, headers };
 }
 
-/** Existing integration cases edit the new versioned public configuration document. */
+/** Update a plugin using the current version of its public configuration. */
 export async function editConfiguration(
   request: Awaited<ReturnType<typeof fixture>>['request'],
   id: string,

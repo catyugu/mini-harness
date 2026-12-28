@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { browserTest as test, openApp } from '../support/browser.ts';
+import { browserTest as test, openApp } from './app.ts';
 
 test('conversation navigation searches, renames, switches and deletes visits', async ({ page, launch }) => {
   const { host } = await launch();

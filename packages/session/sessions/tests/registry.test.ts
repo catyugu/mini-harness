@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import assert from 'node:assert/strict';
-import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
+import { MemorySessionPersistence } from '@mini-harness/test-support';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionChange } from '../src/index.ts';
 import { SessionCommitError, type SessionSnapshotInput } from '@mini-harness/session-store';

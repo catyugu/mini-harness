@@ -3,14 +3,17 @@ import {
   scopeDeclarations,
   storedProfile,
   MiniHarnessRuntime,
-} from '../support/profile.ts';
-import { conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
+  conversationHistory,
+  sendRun,
+  sessionTools,
+  createFixturePaths,
+  createMockProvider,
+} from '@mini-harness/test-support';
 import { isViewMessage } from '@mini-harness/conversation-stream';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 test('plugin settings update without interrupting a running session', async (t) => {
   let entered: () => void;

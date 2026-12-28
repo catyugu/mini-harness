@@ -1,12 +1,16 @@
-import { savedInput } from '../support/uploads.ts';
-import { sendRun, readEventsUntil } from '../support/runs.ts';
+import {
+  savedInput,
+  sendRun,
+  readEventsUntil,
+  createMiniHarnessServer,
+  createMockProvider,
+  createFixturePaths,
+} from '@mini-harness/test-support';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { realpath } from 'node:fs/promises';
-import { createMiniHarnessServer } from '../support/profile.ts';
-import { createMockProvider, createFixturePaths } from '../support/mock-provider.ts';
 
 test(
   'native agent through HTTP: streaming, persistence, Skills, export and permanent delete',

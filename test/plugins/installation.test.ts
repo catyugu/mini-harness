@@ -1,6 +1,12 @@
-import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
-import { expectStatus, fixture } from '../support/api-fixture.ts';
-import { expectPresent } from '../support/required.ts';
+import {
+  writeClientFixture,
+  installClientFixture,
+  expectStatus,
+  fixture,
+  expectPresent,
+  createMiniHarnessServer,
+  createFixturePaths,
+} from '@mini-harness/test-support';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile as exec } from 'node:child_process';
@@ -14,8 +20,6 @@ import { parse } from 'yaml';
 import { runTool } from '@mini-harness/tool-invocation';
 import { readProfile } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/file-io';
-import { createMiniHarnessServer } from '../support/profile.ts';
-import { createFixturePaths } from '../support/mock-provider.ts';
 import { parseNpmPackResult } from '../../scripts/npm-pack.ts';
 
 const execFile = promisify(exec);

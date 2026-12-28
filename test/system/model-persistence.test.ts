@@ -1,18 +1,21 @@
-import { conversationHistory, sendRun, seedInbox, sessionTool } from '../support/runs.ts';
-import { expectPresent } from '../support/required.ts';
-import test from 'node:test';
-import { runTool } from '@mini-harness/tool-invocation';
-import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { writeAtomic } from '@mini-harness/file-io';
-import { MiniHarnessRuntime } from '../support/profile.ts';
 import {
+  conversationHistory,
+  sendRun,
+  sessionTool,
+  expectPresent,
+  MiniHarnessRuntime,
   createFixturePaths,
   createMockProvider,
   fixtureProfileFile,
   readProviderConfiguration,
   writeProviderConfiguration,
-} from '../support/mock-provider.ts';
+} from '@mini-harness/test-support';
+import { seedInbox } from './history.ts';
+import test from 'node:test';
+import { runTool } from '@mini-harness/tool-invocation';
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { writeAtomic } from '@mini-harness/file-io';
 
 test('recent main model survives child overrides and a restart through the native agent', async (t) => {
   const mock = await createMockProvider();

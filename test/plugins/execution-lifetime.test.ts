@@ -1,14 +1,12 @@
 import { waitFor } from '@mini-harness/abort-wait';
 import { bootProfile } from '@mini-harness/profile';
-import { historicalMessage, seedInboxPause } from '../support/runs.ts';
+import { historicalMessage, seedInboxPause } from '../system/history.ts';
+import { createFixturePaths, startTestProfile, expectPresent } from '@mini-harness/test-support';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
 import type { RecordPublisher } from '@mini-harness/record-presentation';
 import type { RunExecutionInput } from '@mini-harness/run-execution';
-import { createFixturePaths } from '../support/mock-provider.ts';
-import { startTestProfile } from '../support/profile.ts';
-import { expectPresent } from '../support/required.ts';
 
 const base = [
   { id: 'profile-scopes', name: '@catyugu/mini-harness/profile-scopes' },

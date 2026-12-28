@@ -4,7 +4,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { firstPartyReferences } from '../support/module-bindings.ts';
+import { firstPartyReferences } from '../../scripts/module-bindings.ts';
 import { marked } from 'marked';
 import {
   entryTarget,
@@ -69,7 +69,6 @@ test('module bindings express an actual contract, including examples and code fe
 
 test('workspace packages use declared public dependencies without cycles', () => {
   const graph = new Map<string, Set<string>>();
-  const support = join(root, 'test', 'support') + sep;
   for (const manifest of workspace.values()) {
     const dependencies = new Set(
       Object.keys(manifest.dependencies ?? {}).filter((name) => name.startsWith(prefix)),
@@ -87,10 +86,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
           const reason = file + ' references ' + specifier;
           if (specifier.startsWith('.')) {
             const target = resolve(dirname(file), specifier);
-            assert.ok(
-              target.startsWith(directory + sep) || (folder === 'tests' && target.startsWith(support)),
-              reason,
-            );
+            assert.ok(target.startsWith(directory + sep), reason);
             continue;
           }
           if (!specifier.startsWith(prefix)) continue;

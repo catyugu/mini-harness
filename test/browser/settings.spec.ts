@@ -6,7 +6,7 @@ import {
   settingsSection,
   openApp,
   patchSettings,
-} from '../support/browser.ts';
+} from './app.ts';
 
 test('settings and plugin configuration have distinct entries and persist changes', async ({
   page,

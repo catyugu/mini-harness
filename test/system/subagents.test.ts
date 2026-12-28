@@ -1,6 +1,18 @@
 import { syncBuiltinESMExports } from 'node:module';
 import { SessionCommitError } from '@mini-harness/session-store';
-import type { MiniHarnessRuntime } from '../support/profile.ts';
+import {
+  type MiniHarnessRuntime,
+  fixture,
+  waitUntil,
+  expectPresent,
+  activeRunCount,
+  sendRun,
+  toolRecords,
+  sessionTool,
+  sessionTools,
+  gate,
+} from '@mini-harness/test-support';
+import { historicalMessage, seedInboxPause } from './history.ts';
 import { sessionEvent } from '@mini-harness/session-event';
 import assert from 'node:assert/strict';
 import fs, { existsSync, readdirSync, writeFileSync } from 'node:fs';
@@ -11,18 +23,6 @@ import { modelMessages } from '@mini-harness/model-context';
 import type { ToolDisplay } from '@mini-harness/tool-presentation/shared';
 import { runTool } from '@mini-harness/tool-invocation';
 import type { Context } from '@mini-harness/cordis';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { expectPresent } from '../support/required.ts';
-import {
-  historicalMessage,
-  activeRunCount,
-  seedInboxPause,
-  sendRun,
-  toolRecords,
-  sessionTool,
-  sessionTools,
-  gate,
-} from '../support/runs.ts';
 
 function finishedJson(result: Pick<ToolDisplay, 'state' | 'content'>): unknown {
   assert.equal(result.state, 'finished');

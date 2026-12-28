@@ -1,5 +1,12 @@
-import { firstPartyReferences } from '../test/support/module-bindings.ts';
-import { scopeComposition } from '../test/support/profile.ts';
+import { firstPartyReferences } from './module-bindings.ts';
+import {
+  scopeComposition,
+  readEventsUntil,
+  createFixturePaths,
+  fixtureProfileFile,
+  createMockProvider,
+  readProviderConfiguration,
+} from '@mini-harness/test-support';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/package-assembly';
@@ -24,15 +31,8 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { parseNpmPackResult } from './npm-pack.ts';
-import { readEventsUntil } from '../test/support/runs.ts';
 import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation-stream';
-import {
-  createFixturePaths,
-  fixtureProfileFile,
-  createMockProvider,
-  readProviderConfiguration,
-} from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
 async function compileFixture(cwd: string, entries: string[], flags: string[] = []) {
@@ -236,10 +236,8 @@ async function checkExamples(installation: InstalledPackage) {
       ctx.provide('harnessAttachments',store);
     }} satisfies Plugin.Object;
   `,
-    'memory-sessions': (await readFile('test/support/session-persistence.ts', 'utf8')).replaceAll(
-      '@mini-harness/',
-      name + '/',
-    ),
+    'memory-sessions':
+      "export { memorySessionPersistence as default } from '@catyugu/mini-harness/test-support';",
   };
   const hostModules = [...Object.keys(providers), ...targets];
   await mkdir(providerDirectory);

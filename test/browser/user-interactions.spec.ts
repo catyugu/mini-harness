@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from './app.ts';
 
 test('mobile approvals render above the composer and retain message, attachment and question drafts', async ({
   page,

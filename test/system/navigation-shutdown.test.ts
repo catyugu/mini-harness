@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { waitFor } from '@mini-harness/abort-wait';
-import { fixture } from '../support/api-fixture.ts';
-import { setWebRequirements } from '../support/profile.ts';
+import { fixture, setWebRequirements } from '@mini-harness/test-support';
 
 test('HTTP shutdown cancels active requests and closes projection streams', { timeout: 15000 }, async (t) => {
   const { app, base, headers } = await fixture(t);

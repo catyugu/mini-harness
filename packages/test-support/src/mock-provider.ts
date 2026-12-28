@@ -1,8 +1,9 @@
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
 import { writeAtomic, writeJson } from '@mini-harness/file-io';
 import type { ProviderModelDefinition } from '@mini-harness/pi-administration/shared';
@@ -32,13 +33,6 @@ type MockAnswer =
       text?: string;
       thinking?: string | AsyncIterable<string>;
     });
-
-export const checkpointFixture = [
-  '## Goal and constraints\nContinue the original task.',
-  '## Decisions\nKeep the working approach.',
-  '## Files and diagnostics\nSee retained tool results.',
-  '## Progress and next steps\nContinue pending work.',
-].join('\n\n');
 
 export async function createMockProvider(
   reply?: (request: { messages: { role: string; content: string }[] }) => MockAnswer | Promise<MockAnswer>,
@@ -209,8 +203,20 @@ export function writeProviderConfiguration(home: string, configuration: FixtureP
   writeAtomic(file, stringify(profile));
 }
 
-export function createFixturePaths(mockUrl: string, distribution = resolve('dist')) {
+export function createFixturePaths(
+  mockUrl: string,
+  distribution = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json'))),
+) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
+  try {
+    return prepareHome(root, mockUrl, distribution);
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function prepareHome(root: string, mockUrl: string, distribution: string) {
   const cwd = join(root, 'workspace');
   mkdirSync(cwd);
   const home = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });
@@ -249,7 +255,7 @@ export function createFixturePaths(mockUrl: string, distribution = resolve('dist
       private: true,
       type: 'module',
       miniHarness: {
-        profile: parse(readFileSync(join('profiles', 'defaults', name + '.yml'), 'utf8')),
+        profile: parse(readFileSync(join(distribution, 'profiles', 'defaults', name + '.yml'), 'utf8')),
       },
     });
     writeJson(join(profile, 'cordis.patch.yml'), shared);
@@ -264,4 +270,30 @@ export function createFixturePaths(mockUrl: string, distribution = resolve('dist
     symlinkSync(distribution, join(scope, 'mini-harness'), 'junction');
   }
   return { root, paths };
+}
+
+/** Own a temporary Home and local model endpoint. Stop any hosts before closing it. */
+export async function createTestHome(
+  reply?: Parameters<typeof createMockProvider>[0],
+  distribution?: string,
+) {
+  const mock = await createMockProvider(reply);
+  try {
+    const { root, paths } = createFixturePaths(mock.url, distribution);
+    return {
+      root,
+      paths,
+      mock,
+      async close() {
+        try {
+          await mock.close();
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      },
+    };
+  } catch (error) {
+    await mock.close();
+    throw error;
+  }
 }

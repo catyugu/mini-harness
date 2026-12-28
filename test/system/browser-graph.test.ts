@@ -4,7 +4,7 @@ import { linkSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSy
 import { join } from 'node:path';
 import test from 'node:test';
 import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
-import { fixture, editConfiguration } from '../support/api-fixture.ts';
+import { fixture, editConfiguration } from '@mini-harness/test-support';
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);

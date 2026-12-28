@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 
 import { GitInspection } from '../src/server/git.ts';
 
-import { fixture } from '../../../test/support/api-fixture.ts';
+import { fixture } from '@mini-harness/test-support';
 test('Git inspection includes staged, unstaged and untracked files', async (t) => {
   const { paths, root, app } = await fixture(t);
   const access = app.runtime.ctx.harnessFileAccess;

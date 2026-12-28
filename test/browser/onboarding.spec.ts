@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
-import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
-import { browserTest as test, chooseModel, openApp } from '../support/browser.ts';
+import { readProviderConfiguration, writeProviderConfiguration } from '@mini-harness/test-support';
+import { browserTest as test, chooseModel, openApp } from './app.ts';
 
 test('create and edit a provider, reconcile its discovered catalog, and use the saved model', async ({
   page,

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fixture } from '../../../../test/support/api-fixture.ts';
+import { fixture } from '@mini-harness/test-support';
 
 test('explicit reads use native paths while searches and writes use the view', async (t) => {
   const { app, root: directory } = await fixture(t);

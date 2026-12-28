@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { Context } from '@catyugu/mini-harness/cordis';
 import registry from '@catyugu/mini-harness/tool-registry';
-import { selectTool, withTestContext } from '@catyugu/mini-harness/test-support';
+import { fixture, selectTool, sendRun, withTestContext } from '@catyugu/mini-harness/test-support';
 import { runTool } from '@catyugu/mini-harness/tool-invocation';
 import * as greetings from './src/index.ts';
 import { greetingFor } from './src/tool.ts';
@@ -24,4 +25,10 @@ await withTestContext([registry], async (ctx) => {
   assert.equal((await runTool(tool, 'denied', {})).state, 'denied');
   await provider.dispose();
   await assert.rejects(runTool(tool, 'stale', {}), /no longer available/);
+});
+
+test('a session runs against the local model in an isolated Profile', async (t) => {
+  const { app, request } = await fixture(t, () => 'Hello from the fixture');
+  const { body } = await request('/sessions', 'POST', {});
+  assert.equal(await sendRun(app.runtime.ctx, body.id, 'Say hello'), 'Hello from the fixture');
 });

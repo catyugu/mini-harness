@@ -15,8 +15,8 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { waitUntil } from '../support/api-fixture.ts';
-import { withStartupDiagnostics } from '../support/profile.ts';
+import { waitUntil } from '@mini-harness/test-support';
+import { withStartupDiagnostics } from './startup.ts';
 
 const execute = promisify(execFile);
 

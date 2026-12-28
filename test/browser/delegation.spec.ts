@@ -1,13 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import {
-  addWebProfileEntries,
-  browserTest as test,
-  chooseModel,
-  readWebProfile,
-  openApp,
-} from '../support/browser.ts';
-import { expectPresent } from '../support/required.ts';
+import { addWebProfileEntries, browserTest as test, chooseModel, readWebProfile, openApp } from './app.ts';
+import { expectPresent } from '@mini-harness/test-support';
 
 test('child trees preserve fork ownership and can be opened, exported and deleted', async ({
   page,

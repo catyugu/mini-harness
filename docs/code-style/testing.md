@@ -19,7 +19,7 @@ Give each invariant one primary owner at the lowest suitable layer. Strengthen o
 
 ## Assertions and fixtures
 
-Assert results, transitions, errors and meaningful effects against an independent expectation. Do not match implementation source, CSS class names, incidental ordering or private call counts. Reuse `test/support/` with isolated state. Type-check substantial fixtures. Keep inline source for small loading wrappers. Diagnose installation, startup, request and cleanup separately. Keep ad hoc benchmarks out of regression suites.
+Assert results, transitions, errors and meaningful effects against an independent expectation. Do not match implementation source, CSS class names, incidental ordering or private call counts. Import reusable fixtures from `@mini-harness/test-support` in the workspace or `@catyugu/mini-harness/test-support` in installed projects. Keep suite-specific code beside its tests. Type-check substantial fixtures. Keep inline source for small loading wrappers. Diagnose installation, startup, request and cleanup separately. Keep ad hoc benchmarks out of regression suites.
 
 ## Time
 

@@ -1,11 +1,8 @@
 import { exportHistory } from '@mini-harness/session-jsonl';
-import { uploadClient } from '../support/uploads.ts';
-import { readEventsUntil } from '../support/runs.ts';
+import { uploadClient, readEventsUntil, fixture, expectPresent } from '@mini-harness/test-support';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fixture } from '../support/api-fixture.ts';
-import { expectPresent } from '../support/required.ts';
 const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
 
