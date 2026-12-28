@@ -349,20 +349,36 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     assert.deepEqual(bundles(), retained);
     writeFileSync(join(linked, patch), 'not a patch list');
     await assert.rejects(
-      run('add', 'link:' + relative),
+      run('add', '--loglevel', 'error', 'link:' + relative),
       (error: Error & { code?: number }) => error.code === 1 && /installed, not mounted/.test(error.message),
     );
     assert.ok(manifest().dependencies[pkg.name]);
     assert.deepEqual(bundles(), retained);
     writeFileSync(join(linked, patch), '[]');
     await run('remove', pkg.name);
-    await run('add', relative);
+    await run('add', '--no-audit', relative);
     const selected = manifest();
     assert.deepEqual(selected.miniHarness.profile.bundles, [...retained, pkg.name + '/bundle.yml']);
     selected.miniHarness.profile.bundles = retained;
     writeJson(manifestFile, selected);
-    await run('install');
-    assert.deepEqual(bundles(), retained);
+    for (const flags of [
+      [],
+      ['--ignore-scripts', '--no-audit', '--no-fund'],
+      [
+        '--registry',
+        origin,
+        '--loglevel',
+        'error',
+        '--user-agent',
+        'link:' + relative,
+        '--no-audit',
+        '--no-fund',
+      ],
+    ]) {
+      await run('install', ...flags);
+      assert.deepEqual(bundles(), retained);
+      assert.ok(!existsSync(join(paths.cwd, 'package.json')));
+    }
   },
 );
 

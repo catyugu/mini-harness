@@ -81,7 +81,7 @@ Later layers take precedence: bundles, Profile patch, Home patch, then repeated 
 
 ## Installation and reload
 
-With the instance stopped, run `mini-harness rescue plugin add ./plugin.tgz`, `add link:./directory` or `add @scope/plugin`. Local paths are relative to your shell. npm lifecycle scripts are disabled by default. A package can declare `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` and publicly export that YAML file. The CLI selects it for the next start; a package without this declaration is installed only. See the [model provider](../examples/model-provider/README.md).
+With the instance stopped, run `mini-harness rescue plugin add ./plugin.tgz`, `add link:./directory` or `add @scope/plugin`. Local paths are relative to your shell. npm lifecycle scripts are disabled by default. `MINI_HARNESS_NPM_CLI` can select a different installed npm CLI (including its bundled argument parser). A package can declare `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` and publicly export that YAML file. The CLI selects it for the next start; a package without this declaration is installed only. See the [model provider](../examples/model-provider/README.md).
 
 Upgrades replace a selected address in place. Removing the package or its declaration removes only its exact declared address, even if you added that address manually. Other layers and your patches are untouched; a bundle you deselected stays deselected. If npm succeeds but the bundle is invalid, the selections stay unchanged. For new packages, remove them and re-add the corrected versions. For a failed upgrade, reinstall the previous version, then upgrade to the corrected one.
 

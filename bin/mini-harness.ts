@@ -16,8 +16,9 @@ import {
   isProfileName,
   profileSchema,
 } from '@mini-harness/cordis-include';
-import { accessSync, constants, readFileSync } from 'node:fs';
+import { accessSync, constants, readFileSync, realpathSync } from 'node:fs';
 import { once } from 'node:events';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -234,14 +235,25 @@ async function runPackageManager(directory: string, args: readonly string[]) {
   const cli = resolve(npmCli());
   const reconcile = profileBundleUpdate(directory);
   let argv = args;
-  if (['add', 'install', 'i'].includes(args[0] ?? '')) {
-    // npm itself resolves relative specs from the shell and installs in the Profile.
-    argv = [
-      '--prefix',
-      directory,
-      ...args.map((arg) => (arg.startsWith('link:') ? 'file:' + resolve(arg.slice(5)) : arg)),
-    ];
-  } else process.chdir(directory);
+  if (['add', 'install', 'i'].includes(args[0] ?? '') && args.length > 1) {
+    // Parse with the selected npm's own option definitions, not a second flag table.
+    const require = createRequire(realpathSync(cli));
+    const { definitions, shorthands } = require('@npmcli/config/lib/definitions');
+    const types = Object.fromEntries(
+      Object.entries<{ type: unknown }>(definitions).map(([name, { type }]) => [name, type]),
+    );
+    const operands: string[] = require('nopt')(types, shorthands, [...args], 0).argv.remain.slice(1);
+    if (operands.length)
+      argv = [
+        '--prefix',
+        directory,
+        ...args.map((arg) =>
+          arg.startsWith('link:') && operands.includes(arg) ? 'file:' + resolve(arg.slice(5)) : arg,
+        ),
+      ];
+  }
+  // npm 10 on Windows can mistake prefix-only install for global installation of cwd.
+  if (argv === args) process.chdir(directory);
   process.argv = [process.execPath, cli, ...argv];
   process.env.npm_config_install_links = 'false';
   process.env.npm_config_ignore_scripts ??= 'true';
