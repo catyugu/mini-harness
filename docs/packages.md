@@ -19,7 +19,7 @@ Browse by source directory: [profile](../packages/profile/README.md), [context](
 - [settings](../packages/settings/README.md): Versioned edits and settings views
 - [documentation](../packages/documentation/README.md): Installed guides and declarations
 - [inspect](../packages/inspect/README.md): Installed packages, Entry status and public configuration schemas
-- [test-support](../packages/test-support/README.md): Offline plugin tests with real Cordis lifetimes and tool bindings
+- [test-support](../packages/test-support/README.md): Isolated Cordis tests, temporary Profiles, local models and session tools
 
 ## Execution
 

@@ -40,4 +40,4 @@ mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0
 
 移除会话分组内的条目及两个 Profile 条目，运行 `mini-harness stop`，再执行 `mini-harness docs-example plugin remove mini-harness-example-greeting-service`。
 
-在独立安装的副本中运行 `npm test`，使用真实注册表验证[会话工厂](test.ts)：它跳过其他会话 ID，能读取调用方覆盖的服务，卸载后旧绑定失效。插件会跳过子会话。
+在独立安装的副本中运行 `npm test`，使用真实注册表验证[会话工厂](test.ts)：它跳过其他会话 ID，能读取调用方覆盖的服务，卸载后旧绑定失效。插件会跳过子会话。同一测试文件还使用安装包提供的 `fixture` 和 `sendRun`，在会话中调用本地模拟模型。

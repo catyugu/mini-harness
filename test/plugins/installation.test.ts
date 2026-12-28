@@ -61,7 +61,8 @@ test('npm pack output accepts both array and npm 12 keyed objects', () => {
 
 test(
   'Profile npm dependencies resolve ordinary modules and browser build output',
-  { timeout: 45000 },
+  // The scenario starts a new npm process for each operation and boots two Profiles.
+  { timeout: 90000 },
   async (t) => {
     const { paths, root } = createFixturePaths('http://127.0.0.1:1/v1');
     const packages = new Map<string, { version: string; bytes: Buffer; manifest: object }[]>();
@@ -122,12 +123,14 @@ test(
       npm_config_fetch_retries: '0',
       npm_config_prefer_online: 'true',
       npm_config_ignore_scripts: 'true',
+      npm_config_audit: 'false',
+      npm_config_fund: 'false',
     };
     const run = (...args: string[]) => {
       const child = execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
         env,
         cwd: paths.cwd,
-        // The test owns the deadline; npm must exit successfully, not just print success.
+        timeout: 15000,
         signal: t.signal,
         killSignal: 'SIGKILL',
       });
@@ -241,7 +244,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     const manifest = () => JSON.parse(readFileSync(manifestFile, 'utf8'));
     const bundles = (): string[] => manifest().miniHarness.profile.bundles;
     const initial = bundles();
-    await run('add', name + '@latest', '--no-audit', '--no-fund');
+    await run('add', name + '@latest');
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
     assert.deepEqual(bundles(), [...initial, name]);
     let lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
@@ -253,12 +256,12 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     saved.miniHarness.profile.bundles.push(manual);
     writeJson(manifestFile, saved);
     publishPlugin('1.1.0', 'next.yml');
-    await run('update', name, '--no-audit', '--no-fund', '--ignore-scripts');
+    await run('update', name, '--ignore-scripts');
     lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/' + name].version, '1.1.0');
     assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
-    await run('add', name + '@1.1.0', '--no-audit', '--no-fund');
+    await run('add', name + '@1.1.0');
     assert.deepEqual(bundles(), [...initial, name, manual]);
 
     app = await createMiniHarnessServer(paths);
@@ -327,7 +330,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await app.close();
     app = undefined;
     const userPatch = readFileSync(profileFile, 'utf8');
-    await run('remove', name, '--no-audit', '--no-fund');
+    await run('remove', name);
     assert.deepEqual(bundles(), [...initial, manual]);
     assert.equal(readFileSync(profileFile, 'utf8'), userPatch);
     assert.equal(manifest().dependencies?.[name], undefined);
@@ -340,7 +343,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       miniHarness: { profile: { ...manifest().miniHarness.profile, bundles: initial } },
     });
     writeJson(profileFile, original);
-    await run('add', alias + '@npm:' + name + '@1.1.0', '--no-audit', '--no-fund');
+    await run('add', alias + '@npm:' + name + '@1.1.0');
     assert.deepEqual(bundles(), [...initial, alias]);
     app = await createMiniHarnessServer(paths);
     await app.runtime.ctx.harnessProfile.update([{ id, disabled: false }]);
@@ -408,7 +411,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     selected.miniHarness.profile.bundles = retained;
     writeJson(manifestFile, selected);
     rmSync(join(directory, 'node_modules'), { recursive: true, force: true });
-    await run('install', '--registry', origin, '--user-agent', 'link:' + relative, '--no-audit', '--no-fund');
+    await run('install', '--registry', origin, '--user-agent', 'link:' + relative);
     assert.deepEqual(bundles(), retained);
     assert.ok(!existsSync(join(paths.cwd, 'package.json')));
     await run('update', pkg.name);

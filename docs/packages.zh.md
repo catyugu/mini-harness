@@ -19,7 +19,7 @@
 - [settings](../packages/settings/README.zh.md): 版本化编辑和设置视图
 - [documentation](../packages/documentation/README.zh.md): 安装版本的指南和声明
 - [inspect](../packages/inspect/README.zh.md): 已安装包、条目状态及公开配置结构
-- [test-support](../packages/test-support/README.zh.md)：用真实 Cordis 生命周期和工具绑定进行离线插件测试
+- [test-support](../packages/test-support/README.zh.md)：隔离的 Cordis 测试、临时 Profile、本地模拟模型和会话工具
 
 ## 执行
 
