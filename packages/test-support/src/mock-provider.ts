@@ -273,13 +273,10 @@ function prepareHome(root: string, mockUrl: string, distribution: string) {
 }
 
 /** Own a temporary Home and local model endpoint. Stop any hosts before closing it. */
-export async function createTestHome(
-  reply?: Parameters<typeof createMockProvider>[0],
-  distribution?: string,
-) {
+export async function createTestHome(reply?: Parameters<typeof createMockProvider>[0]) {
   const mock = await createMockProvider(reply);
   try {
-    const { root, paths } = createFixturePaths(mock.url, distribution);
+    const { root, paths } = createFixturePaths(mock.url);
     return {
       root,
       paths,

@@ -156,7 +156,7 @@ type BrowserSetup = {
 };
 
 async function launchBrowser({ reply, prepare }: BrowserSetup = {}) {
-  const home = await createTestHome(reply, resolve('dist'));
+  const home = await createTestHome(reply);
   const { mock, paths, root } = home;
   try {
     await prepare?.(paths, root);

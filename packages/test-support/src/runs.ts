@@ -13,7 +13,7 @@ export function gate() {
 }
 
 export async function sendRun(
-  { harnessConversation: execution }: Pick<Context, 'harnessConversation'>,
+  { harnessConversation: execution }: Context,
   id: string,
   message: string,
   emit?: (event: StreamEvent) => void,
@@ -34,7 +34,7 @@ export async function sendRun(
   }
 }
 
-export function conversationHistory(ctx: Pick<Context, 'harnessConversation'>, id: string) {
+export function conversationHistory(ctx: Context, id: string) {
   return ctx.harnessConversation.history(id);
 }
 
@@ -62,7 +62,7 @@ export function toolJson(result: Pick<ToolResult, 'content'>) {
   return JSON.parse(part.text);
 }
 
-export function activeRunCount(ctx: Pick<Context, 'harnessConversation' | 'harnessSessions'>) {
+export function activeRunCount(ctx: Context) {
   return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessConversation.currentRun(id)).length;
 }
 

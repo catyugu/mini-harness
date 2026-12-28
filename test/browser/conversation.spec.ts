@@ -20,7 +20,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   page,
   launch,
 }, testInfo) => {
-  const video = readFileSync(new URL('../fixtures/preview.webm', import.meta.url));
+  const video = readFileSync('test/fixtures/preview.webm');
   const { host, mock, paths } = await launch({
     prepare(paths) {
       const workspace = join(paths.home, 'default-workspace');

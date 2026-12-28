@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './test/browser',
+  testDir: './dist/test/browser',
   timeout: 90000,
   // windows-latest has four vCPUs and runs four isolated hosts plus four browser workers; a cold
   // reload or a first-time plugin asset compile can exceed the five-second default assertion window.
