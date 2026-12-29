@@ -166,15 +166,14 @@ test('launcher separates instance control from offline maintenance', { timeout: 
   }
   assert.match(await run('stop'), /stopped/);
   await assert.rejects(run('status'), { code: 1 });
-  // Killing the launcher cannot reopen admission while a real npm lifecycle script still writes.
+  // Killing the launcher cannot reopen admission while a real pnpm descendant still writes.
   const profile = join(home, 'profiles', 'web');
-  // npm's default start lifecycle runs server.js in the Profile.
   writeFileSync(
     join(profile, 'server.js'),
     `import fs from 'node:fs'; process.stdout.write('writing');
     const timer = setInterval(() => { if (fs.existsSync('release')) { fs.writeFileSync('finished', ''); clearInterval(timer); } }, 20);`,
   );
-  const maintenance = execute(process.execPath, [cli, 'web', 'plugin', '--silent', 'start'], {
+  const maintenance = execute(process.execPath, [cli, 'web', 'plugin', 'exec', 'node', 'server.js'], {
     env,
     timeout: 30000,
   });
@@ -183,7 +182,7 @@ test('launcher separates instance control from offline maintenance', { timeout: 
   try {
     await Promise.race([
       once(maintenance.child.stdout!, 'data').then(([data]) => assert.match(String(data), /writing/)),
-      ended.then(() => assert.fail('npm script did not start')),
+      ended.then(() => assert.fail('pnpm script did not start')),
     ]);
     maintenance.child.kill('SIGKILL');
     await ended;

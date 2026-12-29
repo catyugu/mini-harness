@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { json } from 'node:stream/consumers';
 import { once } from 'node:events';
-import { mkdtempSync, mkdirSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -243,16 +243,11 @@ function prepareHome(root: string, mockUrl: string, distribution: string) {
         profile: parse(readFileSync(join(distribution, 'profiles', 'defaults', name + '.yml'), 'utf8')),
       },
     });
+    writeAtomic(
+      join(profile, 'pnpm-workspace.yaml'),
+      readFileSync(join(distribution, 'profiles/workspace.yaml')),
+    );
     writeJson(join(profile, 'cordis.patch.yml'), shared);
-  }
-  // The fixture represents an already prepared local plugin environment.
-  for (const directory of [
-    paths.home,
-    ...['web', 'headless'].map((name) => join(paths.home, 'profiles', name)),
-  ]) {
-    const scope = join(directory, 'node_modules', '@catyugu');
-    mkdirSync(scope, { recursive: true });
-    symlinkSync(distribution, join(scope, 'mini-harness'), 'junction');
   }
   return { root, paths };
 }

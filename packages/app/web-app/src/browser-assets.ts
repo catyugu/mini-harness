@@ -206,7 +206,10 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
     for (const [name, provider] of providers) {
       if (manifest.name === name) {
         if (!samePath(file, provider)) throw new Error('Conflicting browser package providers: ' + name);
-      } else if (manifest.dependencies?.[name] || manifest.peerDependencies?.[name]) {
+      } else if (
+        name !== runtime.manifest.name &&
+        (manifest.dependencies?.[name] || manifest.peerDependencies?.[name])
+      ) {
         const dependency = findPackageJSON(name, pathToFileURL(file));
         if (!dependency || !samePath(realpathSync.native(dependency), provider))
           throw new Error('Browser dependency resolves to a different package: ' + name);

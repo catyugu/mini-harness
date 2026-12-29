@@ -46,14 +46,6 @@ export function profileDirectory(name: string, paths: Paths) {
   return join(paths.home, 'profiles', name);
 }
 
-/** The Profile runtime link always denotes this installation, including during read-only inspection. */
-export function resolveProfileModule(name: string, parent: string) {
-  return resolveModule(
-    name,
-    name === '@catyugu/mini-harness' || name.startsWith('@catyugu/mini-harness/') ? undefined : parent,
-  );
-}
-
 /** A bare package name is the installation slot, not its current bundle export. */
 function isBundlePackage(name: string) {
   return /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/.test(name);
@@ -68,7 +60,7 @@ export function packageBundlePath(name: string, parent: string): string | undefi
   const patch = bundle?.patch;
   if (typeof patch !== 'string' || !/^\.\/.+\.ya?ml$/.test(patch) || !pkg.exports)
     throw new Error(name + ': expected a public YAML bundle export');
-  const target = realpathSync(fileURLToPath(resolveProfileModule(name + patch.slice(1), parent)));
+  const target = realpathSync(fileURLToPath(resolveModule(name + patch.slice(1), parent)));
   if (!target.startsWith(realpathSync(root) + sep)) throw new Error('Bundle outside package: ' + name);
   return target;
 }
@@ -80,7 +72,7 @@ function bundleFiles(parent: string, manifest?: ProfileManifest) {
       : undefined;
   const profile = manifest ?? normalizeProfileManifest(pkg.miniHarness?.profile, parent);
   return profile.bundles.map((name) => {
-    if (!isBundlePackage(name)) return fileURLToPath(resolveProfileModule(name, parent));
+    if (!isBundlePackage(name)) return fileURLToPath(resolveModule(name, parent));
     if (!Object.hasOwn(pkg.dependencies ?? {}, name))
       throw new Error('Bundle is not a direct Profile dependency: ' + name);
     const file = packageBundlePath(name, parent);

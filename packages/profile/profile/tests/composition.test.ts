@@ -7,13 +7,13 @@ import { runTool } from '@mini-harness/tool-invocation';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/file-io';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
-import { initializeProfile, bootProfile } from '../src/index.ts';
+import { initializeProfile, ensureProfile, bootProfile } from '../src/index.ts';
 
 const launch = { interactive: false as const, shutdown() {} };
 
@@ -225,17 +225,23 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     [directory, 'profile'],
     [bundle, 'bundle'],
   ] as const) {
-    const installed = join(environment, 'node_modules', dependency);
+    const slot = join(environment, 'node_modules', dependency);
+    const installed = value === 'bundle' ? slot : join(root, 'linked-dependency');
     writeJson(join(installed, 'package.json'), {
       name: dependency,
       version: value === 'profile' ? '1.0.0' : '2.0.0',
       type: 'module',
-      exports: './index.js',
+      exports: './index.cjs',
     });
     writeAtomic(
-      join(installed, 'index.js'),
-      `export function apply(ctx, config) { ctx.provide(config.service, '${value}'); }`,
+      join(installed, 'index.cjs'),
+      `const { Context } = require('@catyugu/mini-harness/cordis');
+       exports.apply = (ctx, config) => {
+         if (!(ctx instanceof Context)) throw new Error('Duplicated Cordis runtime');
+         ctx.provide(config.service, '${value}');
+       }`,
     );
+    if (installed !== slot) symlinkSync(installed, slot, 'junction');
   }
   const disabledTrace = join(root, 'disabled.log');
   writeAtomic(
@@ -324,6 +330,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   assert.deepEqual(selected, ['other-runtime']);
   const manifest = join(directory, 'package.json');
   const metadata = JSON.parse(readFileSync(manifest, 'utf8'));
+  assert.deepEqual(metadata.dependencies, {});
   const boot = () => bootProfile('custom', paths, { ...launch, patches: [extra] });
   const original = readFileSync(file, 'utf8');
   for (const id of ['absent', 'disabled', 'pending']) {
@@ -338,8 +345,12 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     join(directory, 'replacement.mjs'),
     "export function apply(ctx) { ctx.provide('profileValue', 'replacement'); }",
   );
+  const untouched = readFileSync(manifest, 'utf8');
+  ensureProfile('custom', paths);
   const app = await boot();
   try {
+    assert.equal(readFileSync(manifest, 'utf8'), untouched);
+    assert.ok(!existsSync(join(paths.home, 'node_modules')));
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
     assert.equal(app.ctx.get('bundleDependency'), 'bundle');
     assert.equal(app.ctx.get('homeDependency'), 'profile');

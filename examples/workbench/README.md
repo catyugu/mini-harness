@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Use Node.js 22.19 or newer and a matching CLI. Copy this project outside the repository, run `npm install`, `npm run build` and `npm pack`, then [initialize an unused Web Profile](../README.md). **Initialization overwrites a Profile with the same name.**
+Use Node.js 22.19 or newer and a matching CLI. Copy this project outside the repository, run `pnpm install`, `pnpm run build` and `pnpm pack`, then [initialize an unused Web Profile](../README.md). **Initialization overwrites a Profile with the same name.**
 
 ```sh
 mini-harness docs-example plugin add ./mini-harness-example-workbench-1.0.0.tgz

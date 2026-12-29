@@ -75,6 +75,7 @@ test('Inspect checks direct installations and source grants without import or ac
   writeAtomic(join(local, 'large.md'), 'x'.repeat(512 * 1024 + 1));
   writeAtomic(join(root, 'private.md'), 'private');
   symlinkSync(root, join(local, 'external'), 'junction');
+  mkdirSync(join(a, 'node_modules'));
   symlinkSync(local, join(a, 'node_modules', 'linked'), 'junction');
   writeJson(manifest(foreign), { name, version: '2.0.0', exports: { './front': { browser: './front.js' } } });
   writeAtomic(join(foreign, 'README.md'), 'Foreign reference');

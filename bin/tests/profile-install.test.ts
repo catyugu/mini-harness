@@ -11,7 +11,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve, sep } from 'node:path';
-import { text } from 'node:stream/consumers';
 import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
@@ -23,7 +22,7 @@ const execFile = promisify(exec);
 
 const cli = resolve('dist/bin/mini-harness.js');
 
-/** A test registry serves synthetic packages, independent of the npm CLI used to install them. */
+/** Package tarballs served by the isolated registry. */
 function fixtureTarball(files: Record<string, string>) {
   const blocks: Buffer[] = [];
   for (const [name, source] of Object.entries(files)) {
@@ -45,8 +44,7 @@ function fixtureTarball(files: Record<string, string>) {
 }
 
 test(
-  'Profile npm dependencies resolve ordinary modules and browser build output',
-  // The scenario starts a new npm process for each operation and boots two Profiles.
+  'Profile pnpm dependencies resolve ordinary modules and browser build output',
   { timeout: 90000 },
   async (t) => {
     const { paths, root } = createFixturePaths('http://127.0.0.1:1/v1');
@@ -103,17 +101,10 @@ test(
     const env = {
       ...process.env,
       MINI_HARNESS_HOME: paths.home,
-      npm_config_registry: origin,
-      npm_config_cache: join(root, 'npm-cache'),
-      npm_config_fetch_retries: '0',
-      npm_config_prefer_online: 'true',
-      npm_config_ignore_scripts: 'true',
-      npm_config_audit: 'false',
-      npm_config_fund: 'false',
-      npm_config_update_notifier: 'false',
     };
+    const plugin = [cli, 'web', 'plugin', '--config.registry=' + origin];
     const run = (...args: string[]) => {
-      const child = execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
+      const child = execFile(process.execPath, [...plugin, ...args], {
         env,
         cwd: paths.cwd,
         timeout: 45000,
@@ -124,56 +115,23 @@ test(
       return child;
     };
 
-    function publish(
-      name: string,
-      version: string,
-      files: Record<string, string>,
-      dependencies?: object,
-      patch?: string,
-    ) {
-      let exports: string | Record<string, string> = './index.js';
-      if (!files['index.js']) {
-        exports = {};
-        if (files['server/entry.mjs']) exports['.'] = './server/entry.mjs';
-        if (files['dist/browser/manifest.json']) exports['./frontend/browser'] = './dist/browser/main.js';
-        if (files['server/standalone.mjs']) {
-          exports['./standalone'] = './server/standalone.mjs';
-          exports['./standalone/frontend/browser'] = './dist/browser/main.js';
-          exports['./standalone/locale/en.json'] = './locale/en.json';
-        }
-        if (files['locale/en.json']) {
-          exports['./locale/en.json'] = './locale/en.json';
-        }
-        if (files['icon.svg']) exports['./icon'] = './icon.svg';
-        if (patch) {
-          exports[patch] = patch;
-          exports['./unmanaged.yml'] = './unmanaged.yml';
-        }
-      }
-      const manifest = {
-        name,
-        version,
-        type: 'module',
-        dependencies,
-        ...(patch && { miniHarness: { bundle: { patch } } }),
-        exports,
-        scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('installed-by-npm', 'yes')\"" },
-      };
+    function publish(name: string, version: string, files: Record<string, string>, fields: object) {
+      const manifest = { name, version, type: 'module', ...fields };
       const bytes = fixtureTarball({ ...files, 'package.json': JSON.stringify(manifest) });
       tarballs.set('/' + name + '/-/' + version + '.tgz', bytes);
       packages.set(name, [...(packages.get(name) ?? []), { version, bytes, manifest }]);
     }
 
     const name = '@fixture/harness-plugin';
-    const id = 'npm-plugin';
+    const id = 'installed-plugin';
     const files = {
       'server/entry.mjs': `
 import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution';
 export const inject = ["harnessRoutes", "harnessTools"];
 import { defineConfig } from '@catyugu/mini-harness/config-schema';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
-import { label } from 'mini-setup-helper';
-export const apply = (ctx) => { contributeFrontend(ctx, 'browser', '${name}/frontend/browser'); ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label);
+import { label, Context } from 'mini-setup-helper';
+export const apply = (ctx) => { contributeFrontend(ctx, 'browser', '${name}/frontend/browser'); ctx.harnessRoutes.raw('GET', '/api/extensions/installed-plugin/label', () => ctx instanceof Context && label);
   ctx.harnessTools.register({ name: 'installed_label', description: 'Read label', access: 'always', parameters: { type: 'object', properties: {} },
     async execute() { return { state: 'finished', content: [{ type: 'text', text: label }] }; } }); };
 `,
@@ -207,17 +165,39 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       'private.js': 'export const privateValue = "not published";',
       'dist/browser/chunks/feature.mjs': 'export const feature = true;',
     };
-    publish('mini-setup-helper', '1.0.0', {
-      'index.js': 'export const label = "From dependency";',
-    });
-    const publishPlugin = (version: string, patch: string) =>
+    publish(
+      'mini-setup-helper',
+      '1.0.0',
+      {
+        'index.js':
+          'export const label = "From dependency", {Context} = await import("@catyugu/mini-harness/cordis");',
+      },
+      { exports: './index.js' },
+    );
+    const publishPlugin = (version: string, file: string) => {
+      const patch = './' + file;
       publish(
         name,
         version,
-        { ...files, [patch]: JSON.stringify([{ insert: [{ id, name }] }]) },
-        { 'mini-setup-helper': '1.0.0' },
-        './' + patch,
+        { ...files, [file]: JSON.stringify([{ insert: [{ id, name }] }]) },
+        {
+          dependencies: { 'mini-setup-helper': '1.0.0' },
+          miniHarness: { bundle: { patch } },
+          scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('ran-postinstall', 'yes')\"" },
+          exports: {
+            '.': './server/entry.mjs',
+            './frontend/browser': './dist/browser/main.js',
+            './standalone': './server/standalone.mjs',
+            './standalone/frontend/browser': './dist/browser/main.js',
+            './standalone/locale/en.json': './locale/en.json',
+            './locale/en.json': './locale/en.json',
+            './icon': './icon.svg',
+            './unmanaged.yml': './unmanaged.yml',
+            [patch]: patch,
+          },
+        },
       );
+    };
     publishPlugin('1.0.0', 'first.yml');
     const directory = join(paths.home, 'profiles', 'web');
     const profileFile = join(directory, 'cordis.patch.yml');
@@ -237,44 +217,56 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await run('add', name + '@latest');
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
     assert.deepEqual(bundles(), [...initial, name]);
-    let lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
-    assert.equal(lock.packages['node_modules/mini-setup-helper'].version, '1.0.0');
-    assert.equal(lock.packages['node_modules/' + name].version, '1.0.0');
-    assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
+    const locked = () => Object.keys(parse(readFileSync(join(directory, 'pnpm-lock.yaml'), 'utf8')).packages);
+    assert.ok(locked().includes('mini-setup-helper@1.0.0'));
+    assert.ok(locked().includes(name + '@1.0.0'));
+    assert.ok(!existsSync(join(directory, 'node_modules', name, 'ran-postinstall')));
     const manual = name + '/unmanaged.yml';
     const saved = manifest();
     saved.miniHarness.profile.bundles.push(manual);
     writeJson(manifestFile, saved);
     publishPlugin('1.1.0', 'next.yml');
-    await run('update', name, '--ignore-scripts');
-    lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
-    assert.equal(lock.packages['node_modules/' + name].version, '1.1.0');
-    assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
+    await run('update', name);
+    assert.ok(locked().includes(name + '@1.1.0'));
+    assert.ok(!existsSync(join(directory, 'node_modules', name, 'ran-postinstall')));
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
     await expectBundles([...initial, name, manual], 'add', name + '@1.1.0');
 
     app = await createMiniHarnessServer(paths);
-    // A package manager launched at a real terminal must still see and write to that terminal.
+    // Exercise the installed pnpm, its child, and the launcher's actual terminal.
     const probe = join(root, 'terminal.cjs');
     writeFileSync(
       probe,
       `if (![process.stdin, process.stdout, process.stderr].every(s => s.isTTY)) process.exit(2);
-      console.log('stdout-ready'); console.error('stderr-ready');`,
+      if (process.argv.at(-1) !== 'link:./untouched') process.exit(3);
+      process.stdin.on('data', input => console.error('read:' + String(input).trim()));
+      console.log('stdout-ready');`,
     );
+    const terminalEnv = { ...env, MINI_HARNESS_HOME: join(root, 'terminal-home') };
     const terminal = app.runtime.ctx.harnessProcess.startTerminal?.(
       {
         file: process.execPath,
-        args: [cli, 'web', 'plugin', '--version'],
+        args: [cli, 'web', 'plugin', 'exec', 'node', probe, '--', 'link:./untouched'],
         cwd: paths.cwd,
-        env: { ...env, MINI_HARNESS_HOME: join(root, 'terminal-home'), MINI_HARNESS_NPM_CLI: probe },
+        env: terminalEnv,
       },
       t.signal,
     );
     assert.ok(terminal);
-    const output = await text(terminal.output);
-    assert.equal((await terminal.finished).code, 0, output);
-    assert.match(output, /stdout-ready/);
-    assert.match(output, /stderr-ready/);
+    let output = '',
+      input = false,
+      interrupted = false;
+    for await (const chunk of terminal.output) {
+      output += chunk;
+      if (!input && output.includes('stdout-ready')) input = terminal.write('hello\r');
+      if (!interrupted && output.includes('read:hello')) interrupted = terminal.write('\x03');
+    }
+    assert.ok(interrupted, output);
+    assert.notEqual((await terminal.finished).code, 0);
+    await execFile(process.execPath, [cli, 'web', 'plugin', '--version'], {
+      env: terminalEnv,
+      signal: t.signal,
+    });
     const port = await app.listen(0);
     const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
     const request = (path: string, method = 'GET', body?: object) =>
@@ -317,7 +309,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await expectStatus(request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] }));
     assert.equal((await asset(entry.browser)).status, 404);
     assert.equal((await asset(entry.styles[0])).status, 404);
-    const standalone = 'npm-client';
+    const standalone = 'installed-client';
     await expectStatus(
       request('/settings', 'PATCH', {
         patches: [
@@ -375,9 +367,8 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       join(paths.cwd, 'plain dependency.tgz'),
       fixtureTarball({ 'package.json': JSON.stringify({ name: 'plain', version: '1.0.0' }) }),
     );
-    assert.match((await run('add', './plain dependency.tgz')).stderr, /plain: installed without a bundle/);
-    await assert.rejects(run('add', './missing.tgz'));
-    assert.deepEqual(bundles(), initial);
+    const plain = await run('add', 'file:./plain dependency.tgz');
+    assert.match(plain.stderr, /plain: installed without a bundle/);
     const tarball = './bundle archive.tgz',
       packed = 'packed-plugin';
     writeFileSync(
@@ -389,7 +380,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     );
     writeFileSync(join(linked, patch), 'not a patch list');
     await assert.rejects(
-      run('--registry', origin, 'add', tarball, 'link:' + relative, '--loglevel', 'error'),
+      run('add', tarball, 'link:' + relative),
       (error: Error & { code?: number }) => error.code === 1 && /[Pp]atch/.test(error.message),
     );
     assert.ok(manifest().dependencies[pkg.name]);
@@ -397,9 +388,9 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     assert.deepEqual(bundles(), initial);
     writeFileSync(join(linked, patch), '[]');
     // Already installed is not newly added: re-add must not override the Profile selection.
-    await expectBundles(initial, 'add', '--no-audit', tarball, 'link:' + relative);
+    await expectBundles(initial, 'add', tarball, 'link:' + relative);
     await run('remove', pkg.name, packed);
-    await expectBundles([...initial, pkg.name, packed], 'install', tarball, 'link:' + relative);
+    await expectBundles([...initial, pkg.name, packed], 'add', tarball, 'link:' + relative);
     const renamed = './renamed.yml';
     writeJson(join(linked, 'package.json'), {
       ...pkg,
@@ -418,26 +409,14 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     selected.miniHarness.profile.bundles = retained;
     writeJson(manifestFile, selected);
     rmSync(join(directory, 'node_modules'), { recursive: true, force: true });
-    await expectBundles(retained, 'install', '--registry', origin, '--user-agent', 'link:' + relative);
+    await expectBundles(retained, 'install', '--frozen-lockfile');
     assert.ok(!existsSync(join(paths.cwd, 'package.json')));
-    await expectBundles(retained, 'update', pkg.name);
-    await expectBundles(retained, 'add', '--user-agent', relative, relative);
+    await expectBundles(retained, 'add', 'link:' + relative);
     await run('remove', pkg.name);
-    writeFileSync(join(directory, '.npmrc'), 'dry-run=true');
-    await expectBundles(retained, 'add', relative);
-    rmSync(join(directory, '.npmrc'));
-    await run('add', '--no-save', relative);
-    assert.equal(manifest().dependencies[pkg.name], undefined);
-    assert.deepEqual(bundles(), retained);
-    rmSync(join(directory, 'node_modules', pkg.name), { recursive: true, force: true });
-    await run('add', '--package-lock-only', relative);
-    assert.ok(manifest().dependencies[pkg.name]);
-    assert.ok(!existsSync(join(directory, 'node_modules', pkg.name)));
-    assert.deepEqual(bundles(), retained);
-    await expectBundles(retained, 'install');
-    await run('remove', pkg.name);
-    await expectBundles([...retained, pkg.name], 'add', relative);
+    await expectBundles([...retained, pkg.name], 'add', 'link:' + relative);
     writeJson(join(linked, 'package.json'), { ...pkg, miniHarness: {} });
+    await assert.rejects(run('add', './missing.tgz'));
+    assert.deepEqual(bundles(), [...retained, pkg.name]);
     await expectBundles(retained, 'update', packed);
     await expectBundles(initial, 'remove', packed, pkg.name);
   },

@@ -90,6 +90,10 @@ function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: 
   return { path, complete: !pointer };
 }
 
+export interface ConfigDefinition<S extends TSchema> extends StandardSchemaV1<unknown, Static<S>> {
+  jsonSchema: S;
+}
+
 /**
  * Validate plugin configuration before activation. Top-level fields are private by default.
  * `x-public: true` exposes the entire field; editing also requires `x-editable: true`.
@@ -98,7 +102,7 @@ function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: 
 export function defineConfig<S extends TSchema>(
   schema: S,
   refine?: (config: Readonly<Static<S>>) => string | undefined,
-): StandardSchemaV1<unknown, Static<S>> & { jsonSchema: S } {
+): ConfigDefinition<S> {
   return {
     jsonSchema: schema,
     '~standard': {

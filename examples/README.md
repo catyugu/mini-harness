@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Each directory is an independent npm project. Copy one outside the checkout. The installed release contains source, not prebuilt example plugins.
+Each directory is an independent pnpm project. Copy one outside the checkout. The installed release contains source, not prebuilt example plugins.
 
 - [Greeting service](greeting-service/README.md): connect a service to a route and a session tool.
 - [Model provider](model-provider/README.md): compare a local echo model, a transport override and a replacement Run.
@@ -14,12 +14,12 @@ Each directory is an independent npm project. Copy one outside the checkout. The
 Use Node.js 22.19 or newer. In the copy, run:
 
 ```sh
-npm install
-npm run build
-npm pack
+pnpm install
+pnpm run build
+pnpm pack
 ```
 
-For an unpublished release, replace the first command with `npm install --no-save /path/to/mini-harness.tgz`. Omitting `--no-save` can replace the `peerDependencies` range with a local path that the target Profile cannot resolve. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
+For an unpublished release, replace the first command with `pnpm add -D /path/to/mini-harness.tgz`. This adds a development dependency without changing the published `peerDependencies` range. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
 
 Use an unused Profile name. **This command replaces the entire named Profile directory.** Run it once, not for each plugin you add to the same Profile.
 

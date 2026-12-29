@@ -30,6 +30,8 @@ test('launcher exports effective and default YAML without importing plugins', (t
   writeAtomic(local, "import '@catyugu/mini-harness/cordis'; export function apply() {}");
   const homePatch = join(env.MINI_HARNESS_HOME, 'cordis.patch.yml');
   writeJson(homePatch, [{ insert: [{ id: 'local', name: './local.mjs' }] }]);
+  assert.match(cli('web', '--help'), /--detached/);
+  writeAtomic(local, "import 'missing-local-dependency'; export function apply() {}");
   assert.throws(() => cli('web', '--help'), /Prepare its dependencies with the Profile plugin command/);
   assert.equal(existsSync(join(env.MINI_HARNESS_HOME, 'node_modules')), false);
   assert.equal(existsSync(join(env.MINI_HARNESS_HOME, 'profiles')), false);

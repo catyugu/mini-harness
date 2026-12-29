@@ -1,26 +1,18 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  lstatSync,
-  realpathSync,
-  symlinkSync,
-  unlinkSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, lstatSync, realpathSync } from 'node:fs';
+import { createRequire, registerHooks } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/file-io';
 import { containsPath } from '@mini-harness/path-containment';
+import { resolveModule } from '@mini-harness/module-resolution';
 import { pluginModule } from '@mini-harness/cordis-loader';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import type { Paths } from '@mini-harness/environment';
 import {
   loaderEntries,
   profileDirectory,
-  resolveProfileModule,
   readProfile,
   readProfileManifest,
   checkProfileBundle,
@@ -30,37 +22,24 @@ import {
   type ProfileManifest,
 } from '@mini-harness/cordis-include';
 
-const runtimeManifest = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json'));
-const installation = realpathSync(dirname(runtimeManifest));
-const runtimeName: string = JSON.parse(readFileSync(runtimeManifest, 'utf8')).name;
-const runtimeDependency = 'file:' + installation.replaceAll('\\', '/');
+// Plugins import the active Host's public exports, even from outside the Profile dependency tree.
+registerHooks({
+  resolve(name, context, next) {
+    if (
+      context.parentURL === import.meta.url ||
+      (name !== '@catyugu/mini-harness' && !name.startsWith('@catyugu/mini-harness/'))
+    )
+      return next(name, context);
+    const conditions = [...context.conditions];
+    // Node's CommonJS resolver retains its original parent module, not context.parentURL.
+    if (conditions.includes('require'))
+      return { url: pathToFileURL(createRequire(import.meta.url).resolve(name)).href, shortCircuit: true };
+    // Node caches default ESM resolution by parent/specifier, not by export conditions.
+    return next(name, { ...context, parentURL: import.meta.url + '#' + JSON.stringify(conditions) });
+  },
+});
 
-function linkRuntime(directory: string) {
-  const link = join(directory, 'node_modules', runtimeName);
-  const stat = lstatSync(link, { throwIfNoEntry: false });
-  if (stat) {
-    if (existsSync(link) && realpathSync(link) === installation) return;
-    if (!stat.isSymbolicLink()) throw new Error('Profile contains another runtime installation: ' + link);
-    unlinkSync(link);
-  }
-  mkdirSync(dirname(link), { recursive: true });
-  symlinkSync(installation, link, 'junction');
-}
-
-function prepareDependencies(directory: string, paths: Paths) {
-  const file = join(directory, 'package.json');
-  const manifest = JSON.parse(readFileSync(file, 'utf8'));
-  if (manifest.dependencies?.[runtimeName] !== runtimeDependency) {
-    manifest.dependencies = { ...manifest.dependencies, [runtimeName]: runtimeDependency };
-    writeJson(file, manifest);
-  }
-  // Local Home modules and Profile npm dependencies share the native ESM module identity.
-  linkRuntime(paths.home);
-  linkRuntime(directory);
-  return directory;
-}
-
-/** Reconcile the Profile's ordered selection with npm's persisted installation, not its arguments. */
+/** Reconcile the Profile's ordered selection with the persisted dependencies, not its arguments. */
 export async function manageProfilePackages(directory: string, run: (directory: string) => Promise<number>) {
   const file = join(directory, 'package.json');
   const read = () => JSON.parse(readFileSync(file, 'utf8'));
@@ -73,7 +52,7 @@ export async function manageProfilePackages(directory: string, run: (directory: 
   const bundles = new Set(profile.bundles);
   for (const name of Object.keys(before)) if (!Object.hasOwn(dependencies, name)) bundles.delete(name);
   for (const name of Object.keys(dependencies)) {
-    if (name === runtimeName || (Object.hasOwn(before, name) && !bundles.has(name))) continue;
+    if (Object.hasOwn(before, name) && !bundles.has(name)) continue;
     if (!existsSync(join(directory, 'node_modules', name, 'package.json'))) continue;
     const patch = packageBundlePath(name, file);
     if (patch) {
@@ -106,11 +85,17 @@ function createProfile(name: string, paths: Paths, profile: ProfileManifest) {
     name: 'mini-harness-profile-' + name.toLowerCase(),
     private: true,
     type: 'module',
-    dependencies: { [runtimeName]: runtimeDependency },
+    dependencies: {},
     miniHarness: { profile },
   });
   writeAtomic(join(directory, PROFILE_PATCH_FILENAME), '[]\n');
-  return prepareDependencies(directory, paths);
+  const workspace = join(directory, 'pnpm-workspace.yaml');
+  if (!lstatSync(workspace, { throwIfNoEntry: false }))
+    writeAtomic(
+      workspace,
+      readFileSync(new URL(import.meta.resolve('@catyugu/mini-harness/profiles/workspace.yaml'))),
+    );
+  return directory;
 }
 
 function templateManifest(name: string) {
@@ -132,9 +117,7 @@ function selectedManifest(name: string, paths: Paths, template?: string) {
 
 export function ensureProfile(name: string, paths: Paths) {
   const { manifest, virtual } = selectedManifest(name, paths);
-  return virtual
-    ? createProfile(name, paths, manifest)
-    : prepareDependencies(profileDirectory(name, paths), paths);
+  return virtual ? createProfile(name, paths, manifest) : profileDirectory(name, paths);
 }
 
 export function recreateProfile(name: string, template: string, paths: Paths) {
@@ -186,7 +169,7 @@ function pluginUrl({ name, moduleParent: parent }: ProfileEntry, file: string, v
     ((relative && containsPath(directory, parent)) || (target && containsPath(directory, target)))
   )
     throw new Error('Module belongs to the replaced Profile: ' + name);
-  const url = resolveProfileModule(
+  const url = resolveModule(
     name,
     virtual && parent === file ? join(dirname(directory), 'package.json') : parent,
   );

@@ -21,6 +21,7 @@ test('explicit browser module declarations never import browser code in Node and
       JSON.stringify({
         name: 'asset-fixture',
         type: 'module',
+        peerDependencies: { '@catyugu/mini-harness': '*' },
         exports: {
           '.': './paired.mjs',
           './frontend/browser': './dist/browser/paired.mjs',

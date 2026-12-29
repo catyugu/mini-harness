@@ -2,7 +2,7 @@
 
 English | [中文](profiles.zh.md)
 
-A Profile is a private npm project in `$MINI_HARNESS_HOME/profiles/<name>/`. The default Home is `~/.mini-harness`. Its `package.json` selects composition and dependencies; `cordis.patch.yml` holds user patches. The launcher links its own installation so plugins share one Cordis identity. Modules outside the managed environments must resolve matching peers themselves.
+A Profile is an independent pnpm project in `$MINI_HARNESS_HOME/profiles/<name>/` (default Home: `~/.mini-harness`). `package.json` owns dependencies and bundle order; `cordis.patch.yml` holds user patches. Plugins import the running host’s public exports without installing or linking another host. Other imports use native Node resolution. Use `import.meta.resolve` to locate a host export: Node 22.19’s `require.resolve` bypasses loader hooks.
 
 ## Select and inspect
 
@@ -81,9 +81,11 @@ Later layers take precedence: bundles, Profile patch, Home patch, then repeated 
 
 ## Installation and reload
 
-With all instances stopped, run `mini-harness rescue plugin add ./plugin.tgz`, `add link:./directory` or `add @scope/plugin`. Explicit local package paths are relative to your shell. Lifecycle scripts are disabled by default. `MINI_HARNESS_NPM_CLI` can select a different installed npm CLI. To publish a bundle, declare `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` and publicly export that YAML file. See the [model provider](../examples/model-provider/README.md).
+With all Home instances stopped and pnpm on `PATH`, run `mini-harness rescue plugin add ./plugin.tgz`, `add link:./directory` or `add @scope/plugin`. Explicit relative paths start at your shell directory; install scripts are disabled by default. Built-in startup needs no pnpm. To publish a bundle, declare `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` and publicly export that YAML file. See the [model provider](../examples/model-provider/README.md).
 
-The Profile manifest has two owners: npm writes `dependencies`; the Profile records enabled bundles in `miniHarness.profile.bundles`. After npm succeeds, newly declared direct dependencies with an installed bundle are appended in manifest order, using the dependency name (including aliases). Removed dependencies and packages that lost their bundle declaration leave the selection; other selections and direct YAML paths retain their order. Restoring dependencies or re-adding a disabled package does not enable it. Dry runs and unsaved installs do not add dependencies; a lockfile-only install does not supply a bundle. An invalid declaration leaves npm's installation in place but saves no partial selection. Fix the declaration and explicitly enable it, or remove and add the package. If the launcher is killed, npm finishes its ordinary lifecycle scripts under the maintenance lock; check the selection before restarting.
+pnpm owns `dependencies` and `pnpm-lock.yaml`; the Profile owns `miniHarness.profile.bundles`. Successful installs append new valid bundles by direct dependency name (including aliases). Removal or loss of a bundle declaration drops that selection; other entries and direct YAML keep their order. Restore and re-add preserve disabled bundles. Invalid declarations leave the installation but never save a partial selection. For interrupted maintenance, see [Host recovery](../packages/app/host/README.md).
+
+To migrate an old npm Profile once: stop the Home, back up the Profile and Home configuration, remove only the old host dependency from the manifest, and move the old lockfile and installed tree aside. Preserve patches, local plugin sources and bundle order. Copy the workspace settings from a fresh Profile, then run `mini-harness rescue plugin install` for your Profile. Migration is manual; existing workspace settings are not overwritten. Keep `packageImportMethod: clone-or-copy`: browser assets must not share hard links with the pnpm store or another Profile.
 
 Saves to Profile, Home, bundle or CLI patch files trigger reconciliation. An invalid save leaves the last accepted graph running and the edited file untouched. Correct and save again. Unchanged entries retain their identity. An unhandled configuration update restarts the affected activation. Changing JavaScript, dependencies, manifest policy, launch arguments or shared browser libraries requires a restart; reload the page after import-map changes.
 

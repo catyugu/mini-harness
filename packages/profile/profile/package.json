@@ -12,6 +12,7 @@
     "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/file-io": "workspace:*",
     "@mini-harness/environment": "workspace:*",
+    "@mini-harness/module-resolution": "workspace:*",
     "@mini-harness/path-containment": "workspace:*"
   },
   "devDependencies": {

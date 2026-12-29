@@ -1,0 +1,6 @@
+packages:
+  - .
+
+nodeLinker: hoisted
+packageImportMethod: clone-or-copy
+autoInstallPeers: false

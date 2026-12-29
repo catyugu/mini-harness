@@ -11,18 +11,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/package-assembly';
 import { execFile as exec } from 'node:child_process';
-import {
-  access,
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { buffer as consume } from 'node:stream/consumers';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -55,15 +44,11 @@ async function compileFixture(cwd: string, entries: string[], flags: string[] = 
     { cwd },
   );
 }
-const npmPath =
-  process.env.MINI_HARNESS_NPM_CLI ??
-  resolve(
-    dirname(process.execPath),
-    process.platform === 'win32'
-      ? 'node_modules/npm/bin/npm-cli.js'
-      : '../lib/node_modules/npm/bin/npm-cli.js',
-  );
-await access(npmPath);
+// npm still creates and installs the release artifact itself.
+const npmPath = resolve(
+  dirname(process.execPath),
+  process.platform === 'win32' ? 'node_modules/npm/bin/npm-cli.js' : '../lib/node_modules/npm/bin/npm-cli.js',
+);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
@@ -82,6 +67,7 @@ interface InstalledPackage {
   name: string;
   published: string;
   version: string;
+  tarball: string;
   paths: ReturnType<typeof createFixturePaths>['paths'];
   cli(...args: string[]): Promise<{ stdout: string }>;
 }
@@ -164,16 +150,22 @@ async function bundleClient(directory: string, entries: Record<string, string>) 
 
 async function checkExamples(installation: InstalledPackage) {
   const { work, installed, name, published, version, paths, cli } = installation;
-  const examples = join(installed, 'plugin-examples');
+  const examples = join(work, 'plugin-examples');
+  const pnpmPath = process.env.npm_execpath;
+  assert.ok(pnpmPath, 'Run pnpm run test:examples to use the project pnpm');
+  const pnpm = (cwd: string, ...args: string[]) =>
+    execFile(process.execPath, [pnpmPath, ...args], { cwd, timeout: 240000 });
   const buildExample = async (id: string) => {
     const directory = join(examples, id);
     await cp(join(published, 'examples', id), directory, { recursive: true });
-    await npm(['run', 'build'], { cwd: directory });
-    return packInto(directory, work);
+    await pnpm(directory, 'add', '--prefer-offline', '-D', installation.tarball);
+    await pnpm(directory, 'run', 'build');
+    const { stdout } = await pnpm(directory, 'pack', '--json', '--pack-destination', work);
+    return JSON.parse(stdout) as { name: string; filename: string };
   };
   const notesPack = await buildExample('task-notes');
   const greetingPack = await buildExample('greeting-service');
-  await npm(['test'], { cwd: join(examples, 'greeting-service') });
+  await pnpm(join(examples, 'greeting-service'), 'test');
   const modelPack = await buildExample('model-provider');
   await compileFixture(join(examples, 'model-provider'), ['src/run.ts'], ['--noEmit']);
   const workbenchPack = await buildExample('workbench');
@@ -181,8 +173,8 @@ async function checkExamples(installation: InstalledPackage) {
   // Independently published shared ESM library and consumer. Neither is a workspace package.
   const providerName = 'mini-harness-example-shared-provider';
   const consumerName = 'mini-harness-example-shared-consumer';
-  const providerDirectory = join(examples, 'shared-provider');
-  const consumerDirectory = join(examples, 'shared-consumer');
+  const providerDirectory = join(installed, 'shared-provider');
+  const consumerDirectory = join(installed, 'shared-consumer');
   const sharedSpecifier = providerName + '/library';
   const targets = ['home', 'profile'] as const;
   const providers = {
@@ -337,7 +329,7 @@ async function checkExamples(installation: InstalledPackage) {
     installed,
     '--no-save',
     join(work, providerPack.filename),
-    join(work, greetingPack.filename),
+    resolve(work, greetingPack.filename),
   );
   await writeFile(
     join(consumerDirectory, 'package.json'),
@@ -417,20 +409,14 @@ async function checkExamples(installation: InstalledPackage) {
   const web = await readJsonFile(webManifest);
   web.miniHarness.inspect = { profiles: ['headless'] };
   await writeFile(webManifest, JSON.stringify(web));
-  await cli(
-    'web',
-    'plugin',
-    'add',
-    ...plugins.map(({ filename }) => join(work, filename)),
-    '--no-audit',
-    '--no-fund',
-  );
+  await cli('web', 'plugin', 'add', ...plugins.map(({ filename }) => resolve(work, filename)));
   const profileDirectory = join(paths.home, 'profiles', 'web');
   const profileManifest = await readJsonFile(join(profileDirectory, 'package.json'));
   assert.deepEqual(profileManifest.miniHarness.inspect, web.miniHarness.inspect);
   for (const plugin of plugins) assert.ok(profileManifest.dependencies[plugin.name]);
-  assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
-  assert.equal(await realpath(join(paths.home, 'node_modules', name)), await realpath(published));
+  assert.equal(profileManifest.dependencies[name], undefined);
+  for (const dir of [profileDirectory, paths.home])
+    await assert.rejects(access(join(dir, 'node_modules', name)), { code: 'ENOENT' });
   await access(join(profileDirectory, 'node_modules', notesPack.name, 'dist/plugin.js'));
   // Exercise the relocated package through its own Profile and tool implementations.
   const require = createRequire(join(installed, 'package.json'));
@@ -482,7 +468,7 @@ async function checkExamples(installation: InstalledPackage) {
   const { runTool }: typeof import('@mini-harness/tool-invocation') = await import(
     pathToFileURL(require.resolve(name + '/tool-invocation')).href
   );
-  await cli('headless', 'plugin', 'add', join(work, providerPack.filename), '--no-audit', '--no-fund');
+  await cli('headless', 'plugin', 'add', join(work, providerPack.filename));
   const headless = join(ensureProfile('headless', paths), 'package.json');
   const config = await readJsonFile(headless);
   config.miniHarness.inspect = { profiles: ['web'] };
@@ -870,7 +856,7 @@ async function checkExamples(installation: InstalledPackage) {
     assert.equal((await get(panel.browser)).status, 404);
   });
   await writeFile(profileFile, stringify(fixturePatches));
-  await cli('web', 'plugin', 'remove', ...plugins.map(({ name }) => name), '--no-audit', '--no-fund');
+  await cli('web', 'plugin', 'remove', ...plugins.map(({ name }) => name));
   const afterRemoval = await readJsonFile(join(profileDirectory, 'package.json'));
   assert.deepEqual(afterRemoval.miniHarness.inspect, web.miniHarness.inspect);
   await inspect('web', true);
@@ -1297,7 +1283,16 @@ async function checkPackage() {
     );
     assert.match(headless.stdout, /Mock response/);
 
-    const installation = { work, installed, name, published, version: manifest.version, paths, cli };
+    const installation = {
+      work,
+      installed,
+      name,
+      published,
+      version: manifest.version,
+      tarball: join(relocatedPack, filename),
+      paths,
+      cli,
+    };
     if (withExamples) {
       // A loaded native module (the installed filesystem lease backend) stays mapped
       // until process exit on Windows. Close that process before deleting the install.

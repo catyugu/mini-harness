@@ -38,12 +38,12 @@ export function apply(ctx: Context) {
 
 ## Build, activate and call
 
-Use Node.js 22.19 or newer, the matching CLI, and an unused Profile name. **The initialization command replaces the named Profile directory.** For an unpublished build, replace the first command with `npm install --no-save /path/to/mini-harness.tgz`. Otherwise npm can rewrite `peerDependencies` to a local file path and the Profile may reject the plugin. Inside the copy, run:
+Use Node.js 22.19 or newer, the matching CLI, and an unused Profile name. **The initialization command replaces the named Profile directory.** For an unpublished build, replace the first command with `pnpm add -D /path/to/mini-harness.tgz`. Inside the copy, run:
 
 ```sh
-npm install
-npm run build
-npm pack
+pnpm install
+pnpm run build
+pnpm pack
 mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```

@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-This project connects a Cordis service to an HTTP route and a session tool. Copy the directory outside the repository. Use Node.js 22.19 or newer and a matching CLI. Run `npm install`, `npm run build` and `npm pack` in the copy. For an unpublished release, use [the local tarball command](../README.md) instead of the first command.
+This project connects a Cordis service to an HTTP route and a session tool. Copy the directory outside the repository. Use Node.js 22.19 or newer and a matching CLI. Run `pnpm install`, `pnpm run build` and `pnpm pack` in the copy. For an unpublished release, use [the local tarball command](../README.md) instead of the first command.
 
 ## Enable the route
 
@@ -40,4 +40,4 @@ The [source](src/tool.ts) at `src/tool.ts` builds to `dist/tool.js`, exported as
 
 Remove the group entry and the two Profile entries, run `mini-harness stop`, then `mini-harness docs-example plugin remove mini-harness-example-greeting-service`.
 
-Run `npm test` in the installed copy to exercise the [session factory](test.ts) with a real registry: it skips other session IDs, sees caller-scoped overrides and becomes unavailable on unload. The plugin skips child sessions. The same test file also uses `fixture` and `sendRun` from the installed package to run a session against a local model.
+Run `pnpm test` in the installed copy to exercise the [session factory](test.ts) with a real registry: it skips other session IDs, sees caller-scoped overrides and becomes unavailable on unload. The plugin skips child sessions. The same test file also uses `fixture` and `sendRun` from the installed package to run a session against a local model.
