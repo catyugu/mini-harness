@@ -13,5 +13,9 @@
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/tool-policy": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/tool-invocation": "workspace:*"
   }
 }

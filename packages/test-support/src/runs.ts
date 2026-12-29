@@ -7,11 +7,6 @@ import { selectTool } from './tools.ts';
 import type { ToolResult } from '@mini-harness/tools';
 import type { InputSource } from '@mini-harness/input/shared';
 
-export function gate() {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  return { promise, release: () => resolve() };
-}
-
 export async function sendRun(
   { harnessConversation: execution }: Context,
   id: string,

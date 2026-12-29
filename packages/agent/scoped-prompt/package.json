@@ -12,5 +12,8 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/prompt": "workspace:*",
     "@mini-harness/scopes": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

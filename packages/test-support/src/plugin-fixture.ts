@@ -1,14 +1,12 @@
-import { cpSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-export function writePlugin(directory: string, id: string, source: string, dependencies: string[] = []) {
+export function writePlugin(directory: string, id: string, source: string) {
   const folder = join(directory, id);
   mkdirSync(folder);
-  if (dependencies.length) mkdirSync(join(folder, 'node_modules'));
-  for (const name of dependencies)
-    symlinkSync(resolve('node_modules', name), join(folder, 'node_modules', name), 'junction');
-  writeFileSync(join(folder, 'plugin.js'), source);
-  return folder;
+  const name = resolve(folder, 'plugin.js');
+  writeFileSync(name, source);
+  return { id, name };
 }
 
 export function writeClientFixture(folder: string, source: string) {
@@ -44,7 +42,5 @@ export function installClientFixture(
       },
     }),
   );
-  const target = join(paths.home, 'profiles', 'web', 'node_modules', name);
-  mkdirSync(target, { recursive: true });
-  cpSync(folder, target, { recursive: true });
+  cpSync(folder, join(paths.home, 'profiles', 'web', 'node_modules', name), { recursive: true });
 }

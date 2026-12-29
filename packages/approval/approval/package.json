@@ -36,5 +36,9 @@
     "@mini-harness/session-selection": "workspace:*",
     "@mini-harness/client-sessions": "workspace:*",
     "@mini-harness/locale": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/tool-invocation": "workspace:*",
+    "@mini-harness/test-support": "workspace:*"
   }
 }

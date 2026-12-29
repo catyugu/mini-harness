@@ -17,5 +17,8 @@
     "@mini-harness/abort-wait": "workspace:*",
     "@mini-harness/environment": "workspace:*",
     "@mini-harness/conversation-submission": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

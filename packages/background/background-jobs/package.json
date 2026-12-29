@@ -20,5 +20,10 @@
     "@mini-harness/tool-invocation": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@mini-harness/conversation-inbox": "workspace:*",
+    "@mini-harness/session-event": "workspace:*",
+    "@mini-harness/test-support": "workspace:*"
   }
 }

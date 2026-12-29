@@ -24,5 +24,10 @@
     "@mini-harness/tool-display": "workspace:*",
     "@mini-harness/model-request": "workspace:*",
     "@mini-harness/model-selection": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/tools": "workspace:*",
+    "@mini-harness/tool-invocation": "workspace:*"
   }
 }

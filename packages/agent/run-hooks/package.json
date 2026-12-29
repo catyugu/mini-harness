@@ -11,5 +11,13 @@
     "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/model-journal": "workspace:*",
+    "@mini-harness/model-context": "workspace:*",
+    "@mini-harness/tool-journal": "workspace:*",
+    "@mini-harness/model-audit": "workspace:*",
+    "@mini-harness/conversation-stream": "workspace:*"
   }
 }

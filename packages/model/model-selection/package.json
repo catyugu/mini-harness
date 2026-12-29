@@ -15,5 +15,8 @@
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/cordis": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

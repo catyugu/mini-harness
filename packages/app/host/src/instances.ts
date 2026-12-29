@@ -17,6 +17,12 @@ async function admission<T>(home: string, action: (directory: string) => T | Pro
   requirePrivateDirectory(home);
   using gate = await acquireLease(join(home, '.admission.lock'), 5000);
   if (!gate) throw new Error('Home is busy with startup or offline maintenance');
+  // An npm process may still be finishing after its launcher died. It owns this lease before running.
+  const npmWriter = join(home, '.npm-writer.lock');
+  if (lstatSync(npmWriter, { throwIfNoEntry: false })) {
+    using writer = tryLease(npmWriter);
+    if (!writer) throw new Error('Home is busy with offline maintenance');
+  }
   const directory = join(home, 'instances');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   requirePrivateDirectory(directory);

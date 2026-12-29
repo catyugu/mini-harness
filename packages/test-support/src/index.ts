@@ -34,14 +34,11 @@ export { writePlugin, writeClientFixture, installClientFixture } from './plugin-
 export {
   startTestProfile,
   setWebRequirements,
-  storedProfile,
   MiniHarnessRuntime,
   createMiniHarnessServer,
   scopeComposition,
-  scopeDeclarations,
 } from './profile.ts';
 export {
-  gate,
   sendRun,
   sessionTools,
   sessionTool,

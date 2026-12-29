@@ -1,8 +1,7 @@
 import type { bootProfile } from '@mini-harness/profile';
-import { readProfile, profileDirectory, PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/file-io';
 import type { Paths } from '@mini-harness/environment';
-import type { ProfileEntry, ProfileEntryInput } from '@mini-harness/cordis-include/profile';
+import type { ProfileEntryInput } from '@mini-harness/cordis-include/profile';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
@@ -19,10 +18,6 @@ export function setWebRequirements(paths: Paths, services: readonly string[]) {
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
   manifest.miniHarness.profile.requires = { services };
   writeJson(file, manifest);
-}
-
-export function storedProfile(paths: Paths, name = 'web') {
-  return readProfile(join(profileDirectory(name, paths), PROFILE_PATCH_FILENAME));
 }
 
 export class MiniHarnessRuntime {
@@ -72,8 +67,4 @@ export function scopeComposition(
       group === null ? [] : [{ id, name: 'cordis:group', group: true, config: [], ...group }],
     ),
   };
-}
-
-export function scopeDeclarations(settings: { plugins: readonly ProfileEntry[] }): ProfileEntry[] {
-  return settings.plugins.find(({ id }) => id === 'core:profile-scopes')?.config ?? [];
 }

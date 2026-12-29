@@ -60,21 +60,21 @@ function prepareDependencies(directory: string, paths: Paths) {
   return directory;
 }
 
-export function updateProfileBundles(
-  directory: string,
-  { action, names }: { action: 'add' | 'remove' | 'update'; names: readonly string[] },
-) {
+/** Reconcile the Profile's ordered selection with npm's persisted installation, not its arguments. */
+export async function manageProfilePackages(directory: string, run: (directory: string) => Promise<number>) {
   const file = join(directory, 'package.json');
-  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  const read = () => JSON.parse(readFileSync(file, 'utf8'));
+  const before = read().dependencies ?? {};
+  const status = await run(directory);
+  if (status !== 0) return status;
+  const manifest = read();
   const profile = normalizeProfileManifest(manifest.miniHarness.profile, file);
   const dependencies = manifest.dependencies ?? {};
   const bundles = new Set(profile.bundles);
-  const targets = action === 'update' && !names.length ? bundles : new Set(names);
-  for (const name of targets) {
-    if (name === runtimeName) continue;
-    const installed = Object.hasOwn(dependencies, name);
-    if (action === 'remove' && !installed) bundles.delete(name);
-    if (!installed || action === 'remove' || (action === 'update' && !bundles.has(name))) continue;
+  for (const name of Object.keys(before)) if (!Object.hasOwn(dependencies, name)) bundles.delete(name);
+  for (const name of Object.keys(dependencies)) {
+    if (name === runtimeName || (Object.hasOwn(before, name) && !bundles.has(name))) continue;
+    if (!existsSync(join(directory, 'node_modules', name, 'package.json'))) continue;
     const patch = packageBundlePath(name, file);
     if (patch) {
       checkProfileBundle(patch);
@@ -89,6 +89,7 @@ export function updateProfileBundles(
     manifest.miniHarness.profile.bundles = next;
     writeJson(file, manifest);
   }
+  return status;
 }
 
 export function initializeProfile(name: string, paths: Paths, bundles: readonly string[] = []) {

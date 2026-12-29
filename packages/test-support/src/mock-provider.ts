@@ -1,4 +1,6 @@
-import { createServer, type Server } from 'node:http';
+import { createServer } from 'node:http';
+import { json } from 'node:stream/consumers';
+import { once } from 'node:events';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
@@ -39,7 +41,7 @@ export async function createMockProvider(
 ): Promise<MockProvider> {
   const requests: Record<string, unknown>[] = [];
   const discoveryAuthorizations: (string | undefined)[] = [];
-  const server: Server = createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/v1/models') {
       discoveryAuthorizations.push(req.headers.authorization);
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -65,29 +67,33 @@ export async function createMockProvider(
       return;
     }
     try {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(Buffer.from(chunk));
-      const request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const request = (await json(req)) as {
+        messages: { role: string; content: string | { text?: string }[] }[];
+      };
       requests.push(request);
       const id = 'chatcmpl-mini-harness-' + requests.length;
-      const item = (delta: Record<string, unknown>, finish_reason: string | null) =>
-        JSON.stringify({
-          id,
-          object: 'chat.completion.chunk',
-          created: 1,
-          model: 'mock-model',
-          choices: [{ index: 0, delta, finish_reason }],
-        });
+      const frame = (payload: Record<string, unknown>) =>
+        res.write(
+          'data: ' +
+            JSON.stringify({
+              id,
+              object: 'chat.completion.chunk',
+              created: 1,
+              model: 'mock-model',
+              ...payload,
+            }) +
+            '\n\n',
+        );
+      const chunk = (delta: Record<string, unknown>, finish_reason: string | null = null) =>
+        frame({ choices: [{ index: 0, delta, finish_reason }] });
       const answer = reply
         ? await reply({
-            messages: request.messages.map(
-              (message: { role: string; content: string | { text?: string }[] }) => ({
-                ...message,
-                content: Array.isArray(message.content)
-                  ? message.content.map((part: { text?: string }) => part.text ?? '').join('')
-                  : message.content,
-              }),
-            ),
+            messages: request.messages.map((message) => ({
+              ...message,
+              content: Array.isArray(message.content)
+                ? message.content.map((part) => part.text ?? '').join('')
+                : message.content,
+            })),
           })
         : 'Mock response';
       if (typeof answer === 'object' && 'overflow' in answer) {
@@ -106,45 +112,31 @@ export async function createMockProvider(
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
       if (typeof answer === 'string' || 'usage' in answer) {
         const text = typeof answer === 'string' ? answer : answer.text;
-        res.write('data: ' + item({ role: 'assistant', content: text.slice(0, 5) }, null) + '\n\n');
-        res.write('data: ' + item({ content: text.slice(5) }, null) + '\n\n');
-        res.write('data: ' + item({}, 'stop') + '\n\n');
-        if (typeof answer !== 'string')
-          res.write(
-            'data: ' +
-              JSON.stringify({ ...JSON.parse(item({}, null)), choices: [], usage: answer.usage }) +
-              '\n\n',
-          );
+        chunk({ role: 'assistant', content: text.slice(0, 5) });
+        chunk({ content: text.slice(5) });
+        chunk({}, 'stop');
+        if (typeof answer !== 'string') frame({ choices: [], usage: answer.usage });
       } else if (Symbol.asyncIterator in answer) {
-        res.write('data: ' + item({ role: 'assistant' }, null) + '\n\n');
-        for await (const content of answer) res.write('data: ' + item({ content }, null) + '\n\n');
-        res.write('data: ' + item({}, 'stop') + '\n\n');
+        chunk({ role: 'assistant' });
+        for await (const content of answer) chunk({ content });
+        chunk({}, 'stop');
       } else {
         const calls = 'tools' in answer ? answer.tools : [answer];
         if (answer.thinking) {
           const chunks = typeof answer.thinking === 'string' ? [answer.thinking] : answer.thinking;
-          for await (const reasoning_content of chunks)
-            res.write('data: ' + item({ role: 'assistant', reasoning_content }, null) + '\n\n');
+          for await (const reasoning_content of chunks) chunk({ role: 'assistant', reasoning_content });
         }
-        if (answer.text)
-          res.write('data: ' + item({ role: 'assistant', content: answer.text }, null) + '\n\n');
-        res.write(
-          'data: ' +
-            item(
-              {
-                role: 'assistant',
-                tool_calls: calls.map(({ tool, args, callId }, index) => ({
-                  index,
-                  id: callId ?? 'call_' + id + '_' + index,
-                  type: 'function',
-                  function: { name: tool, arguments: JSON.stringify(args) },
-                })),
-              },
-              null,
-            ) +
-            '\n\n',
-        );
-        res.write('data: ' + item({}, 'tool_calls') + '\n\n');
+        if (answer.text) chunk({ role: 'assistant', content: answer.text });
+        chunk({
+          role: 'assistant',
+          tool_calls: calls.map(({ tool, args, callId }, index) => ({
+            index,
+            id: callId ?? 'call_' + id + '_' + index,
+            type: 'function',
+            function: { name: tool, arguments: JSON.stringify(args) },
+          })),
+        });
+        chunk({}, 'tool_calls');
       }
       res.end('data: [DONE]\n\n');
     } catch (error) {
@@ -156,13 +148,7 @@ export async function createMockProvider(
       res.end(String(error));
     }
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      server.off('error', reject);
-      resolve();
-    });
-  });
+  await once(server.listen(0, '127.0.0.1'), 'listening');
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('No mock provider port');
   return {
@@ -190,8 +176,7 @@ interface FixtureProvider {
 export function readProviderConfiguration(home: string, id = 'local-mock') {
   const profile = parse(readFileSync(fixtureProfileFile(home), 'utf8'));
   const row = profile.find((entry: { id?: string }) => entry.id === 'pi');
-  const config: FixtureProvider = { id, ...row.config.providers[id] };
-  return { ...config, models: config.models.map((model) => ({ ...model, input: [...model.input] })) };
+  return { id, ...row.config.providers[id] } as FixtureProvider;
 }
 
 export function writeProviderConfiguration(home: string, configuration: FixtureProvider) {

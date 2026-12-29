@@ -1,0 +1,304 @@
+import { parse } from 'yaml';
+import assert from 'node:assert/strict';
+import { linkSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import type { BrowserBootstrap } from '../src/shared.ts';
+import { fixture } from '@mini-harness/test-support';
+
+test('explicit browser module declarations never import browser code in Node and limits external assets to the declared output', async (t) => {
+  const { app, base, paths, request } = await fixture(t, undefined, (paths) => {
+    const profile = join(paths.home, 'profiles', 'web');
+    const plugin = join(profile, 'node_modules', 'asset-fixture');
+    const output = join(plugin, 'dist/browser');
+    mkdirSync(output, { recursive: true });
+    writeFileSync(
+      join(plugin, 'paired.mjs'),
+      "import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution'; export function apply(ctx) { contributeFrontend(ctx, 'browser', 'asset-fixture/frontend/browser'); }",
+    );
+    writeFileSync(
+      join(plugin, 'package.json'),
+      JSON.stringify({
+        name: 'asset-fixture',
+        type: 'module',
+        exports: {
+          '.': './paired.mjs',
+          './frontend/browser': './dist/browser/paired.mjs',
+          './dependent': './dependent.mjs',
+          './locale/en.json': './locale.json',
+          './standalone/frontend/browser': './dist/browser/standalone.mjs',
+          './invalid': './server.mjs',
+          './invalid/frontend/browser': './dist/browser/missing.mjs',
+          './unrelated': './unrelated.mjs',
+          './browser-only/frontend/browser': './dist/browser/standalone.mjs',
+        },
+      }),
+    );
+    writeFileSync(
+      join(plugin, 'server.mjs'),
+      "import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution'; export function apply(ctx) { contributeFrontend(ctx, 'browser', 'asset-fixture/invalid/frontend/browser'); }",
+    );
+    writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
+    writeFileSync(
+      join(plugin, 'dependent.mjs'),
+      "import { contributeFrontend } from '@catyugu/mini-harness/frontend-contribution'; export function apply(ctx) { contributeFrontend(ctx, 'browser', 'frontend-dependency/frontend/browser'); }",
+    );
+    writeFileSync(
+      join(plugin, 'locale.json'),
+      JSON.stringify({ meta: { 'asset-fixture': { title: 'Asset fixture' } } }),
+    );
+    for (const [environment, origin] of [
+      [profile, 'profile'],
+      [plugin, 'nested'],
+    ] as const) {
+      const directory = join(environment, 'node_modules', 'frontend-dependency');
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({
+          name: 'frontend-dependency',
+          type: 'module',
+          exports: { './frontend/browser': { node: './private.js', browser: './browser.js' } },
+        }),
+      );
+      writeFileSync(
+        join(directory, 'browser.js'),
+        `export const origin = '${origin}'; export function apply() {}`,
+      );
+      writeFileSync(
+        join(directory, 'manifest.json'),
+        JSON.stringify({ browser: { file: 'browser.js', isEntry: true } }),
+      );
+    }
+    writeFileSync(
+      join(paths.home, 'cordis.patch.yml'),
+      JSON.stringify([{ insert: [{ id: 'home-fixture', name: 'asset-fixture', disabled: true }] }]),
+    );
+    writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
+    writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');
+    writeFileSync(
+      join(output, 'standalone.mjs'),
+      "if (!globalThis.document) throw new Error('Browser module imported by Node'); export function apply() {}",
+    );
+    writeFileSync(join(output, 'palette.css'), 'body { color: red; }');
+    writeFileSync(
+      join(output, 'manifest.json'),
+      JSON.stringify({
+        'paired.mjs': { file: 'paired.mjs', isEntry: true, css: ['palette.css'] },
+        'standalone.mjs': { file: 'standalone.mjs', isEntry: true },
+      }),
+    );
+    writeFileSync(join(output, 'private.json'), '{}');
+    writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
+    const file = join(profile, 'cordis.patch.yml');
+    writeFileSync(
+      file,
+      JSON.stringify([
+        ...parse(readFileSync(file, 'utf8')),
+        {
+          insert: [
+            {
+              id: 'standalone',
+              name: 'asset-fixture/standalone/frontend/browser',
+              runtime: 'browser',
+              config: { label: 'public' },
+            },
+            { id: 'profile-dependency', name: 'frontend-dependency/frontend/browser', runtime: 'browser' },
+            { id: 'paired', name: 'asset-fixture' },
+            { id: 'dependent', name: 'asset-fixture/dependent' },
+            { id: 'invalid-assets', name: 'asset-fixture/invalid' },
+            { id: 'metadata-free', name: './metadata-free.mjs' },
+            { id: 'unrelated', name: 'asset-fixture/unrelated' },
+            { id: 'browser-only', name: 'asset-fixture/browser-only', disabled: true },
+          ],
+        },
+      ]),
+    );
+  });
+  // Host module exports exist for installed plugins, but are never public browser assets.
+  for (const name of ['@catyugu/mini-harness/web-app', '@catyugu/mini-harness/ui-theme']) {
+    const url = new URL(import.meta.resolve(name));
+    const path = url.pathname.split('/dist/')[1];
+    assert.ok(path);
+    assert.equal((await fetch(base + '/' + path)).status, 404);
+  }
+  const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.ok(app.runtime.loader.get('invalid-assets')?.active);
+  const nested = published.ui.find(({ id }) => id === 'dependent');
+  const selected = published.ui.find(({ id }) => id === 'profile-dependency');
+  assert.ok(nested && selected);
+  assert.notEqual(nested.browser, selected.browser);
+  assert.match(await (await fetch(base + nested.browser)).text(), /origin = 'nested'/);
+  assert.match(await (await fetch(base + selected.browser)).text(), /origin = 'profile'/);
+  const catalog = (await request('/plugins')).body.find(({ id }: { id: string }) => id === 'home-fixture');
+  assert.equal(catalog?.title, 'Asset fixture');
+  assert.equal(catalog?.state, 'disabled');
+  assert.ok(app.runtime.loader.get('metadata-free')?.active);
+  assert.equal(published.errors?.['metadata-free'], undefined);
+  assert.ok(app.runtime.loader.get('unrelated')?.active);
+  assert.equal(app.runtime.loader.get('browser-only')?.active, false);
+  const rejectedHost = await request.configure([{ id: 'browser-only', disabled: false }], 400);
+  assert.match(rejectedHost.body.error, /browser-only/);
+  assert.ok(!published.ui.some(({ id }) => id === 'unrelated' || id === 'browser-only'));
+  assert.equal(app.runtime.loader.get('standalone'), undefined);
+  assert.deepEqual(published.ui.find(({ id }) => id === 'standalone')?.config, { label: 'public' });
+  await request.configure([{ id: 'standalone', disabled: true }]);
+  const { body: updated }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.ok(!updated.ui.some(({ id }) => id === 'standalone'));
+  await request.configure([{ id: 'standalone', disabled: false }]);
+  assert.ok(published.errors?.['invalid-assets']);
+  assert.equal(
+    published.ui.some(({ id }) => id === 'invalid-assets'),
+    false,
+  );
+  for (const id of ['paired', 'standalone']) {
+    const entry = published.ui.find((item) => item.id === id);
+    assert.ok(entry);
+    assert.match(entry.browser, /^\/plugin-assets\//);
+    assert.equal((await fetch(base + entry.browser)).status, 200);
+    assert.equal(entry.styles?.length, id === 'paired' ? 1 : 0);
+    if (entry.styles?.[0]) assert.equal((await fetch(base + entry.styles[0])).status, 200);
+    assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
+    assert.equal((await fetch(new URL('./private.json', base + entry.browser))).status, 404);
+    assert.equal((await fetch(new URL('./manifest.json', base + entry.browser))).status, 404);
+  }
+  const paired = published.ui.find(({ id }) => id === 'paired')!;
+  const externalRoot = join(paths.home, 'profiles', 'web', 'node_modules', 'asset-fixture');
+  const sheet = join(externalRoot, 'dist/browser', 'palette.css');
+  const css = readFileSync(sheet);
+  unlinkSync(sheet);
+  if (process.platform !== 'win32') {
+    symlinkSync(join(externalRoot, 'local.json'), sheet);
+    assert.equal((await fetch(base + paired.styles[0]!)).status, 404);
+    unlinkSync(sheet);
+  }
+  linkSync(join(externalRoot, 'local.json'), sheet);
+  assert.equal((await fetch(base + paired.styles![0])).status, 404);
+  unlinkSync(sheet);
+  writeFileSync(sheet, css);
+  assert.equal((await fetch(base + paired.styles![0])).status, 404, 'stale artifact identity');
+  await app.runtime.configuration.update([{ id: 'paired', disabled: true }]);
+  await app.runtime.configuration.update([{ id: 'paired', disabled: false }]);
+  const republished: BrowserBootstrap = (await request('/bootstrap')).body;
+  const latest = republished.ui.find(({ id }) => id === 'paired')!;
+  assert.notEqual(latest.browser, paired.browser);
+  assert.equal((await fetch(base + latest.styles![0])).status, 200);
+  const standalone = republished.ui.find(({ id }) => id === 'standalone')!;
+  await request.configure([{ id: 'standalone', disabled: true }]);
+  const unmounted = await request('/bootstrap');
+  assert.ok(!unmounted.body.ui.some(({ id }: { id: string }) => id === 'standalone'));
+  // The paired entry still owns this output tree and can import its relative chunks.
+  assert.equal((await fetch(base + standalone.browser)).status, 200);
+  await request('/settings', 'PATCH', { patches: [{ id: 'paired', disabled: true }] });
+  assert.equal((await fetch(base + standalone.browser)).status, 404);
+});
+
+function writeSharedLibrary(directory: string, version: string) {
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, 'package.json'),
+    JSON.stringify({
+      name: 'shared-fixture',
+      version,
+      type: 'module',
+      exports: {
+        './library': { browser: './library.js' },
+      },
+    }),
+  );
+  writeFileSync(join(directory, 'library.js'), 'export const state = {};');
+  writeFileSync(
+    join(directory, 'manifest.json'),
+    JSON.stringify({
+      'library.ts': { name: 'shared-fixture/library', file: 'library.js', isEntry: true },
+    }),
+  );
+}
+
+test('shared browser composition rejects conflicting package identities and missing manifests', async (t) => {
+  for (const missing of [false, true]) {
+    await assert.rejects(
+      fixture(t, undefined, (paths) => {
+        const profile = join(paths.home, 'profiles', 'web');
+        const provider = join(profile, 'node_modules', 'shared-fixture');
+        const second = join(profile, 'node_modules', 'other-shared-fixture');
+        writeSharedLibrary(provider, '1.0.0');
+        writeSharedLibrary(second, '2.0.0');
+        const file = join(profile, 'cordis.patch.yml');
+        writeFileSync(
+          file,
+          JSON.stringify([
+            ...parse(readFileSync(file, 'utf8')),
+            {
+              id: 'core:web-server',
+              config: {
+                port: 3837,
+                libraries: [
+                  'shared-fixture/library',
+                  missing ? 'not-installed/library' : 'other-shared-fixture/library',
+                ],
+              },
+            },
+          ]),
+        );
+      }),
+      missing ? /not-installed/ : /Conflicting browser package providers: shared-fixture/,
+    );
+  }
+});
+
+test('a frontend cannot resolve an incompatible installed instance of a shared dependency', async (t) => {
+  const { request, base } = await fixture(t, undefined, (paths) => {
+    const profile = join(paths.home, 'profiles', 'web');
+    const provider = join(profile, 'node_modules', 'shared-fixture');
+    const consumer = join(profile, 'node_modules', 'consumer-fixture');
+    writeSharedLibrary(provider, '1.0.0');
+    writeSharedLibrary(join(consumer, 'node_modules', 'shared-fixture'), '2.0.0');
+    writeFileSync(
+      join(consumer, 'package.json'),
+      JSON.stringify({
+        name: 'consumer-fixture',
+        type: 'module',
+        dependencies: { 'shared-fixture': '^2.0.0' },
+        exports: { './frontend/browser': './entry.js' },
+      }),
+    );
+    writeFileSync(
+      join(consumer, 'entry.js'),
+      "import { state } from 'shared-fixture/library'; export { state };",
+    );
+    writeFileSync(
+      join(consumer, 'manifest.json'),
+      JSON.stringify({ entry: { file: 'entry.js', isEntry: true } }),
+    );
+    const file = join(profile, 'cordis.patch.yml');
+    writeFileSync(
+      file,
+      JSON.stringify([
+        ...parse(readFileSync(file, 'utf8')),
+        { id: 'core:web-server', config: { port: 3837, libraries: ['shared-fixture/library'] } },
+        {
+          insert: [
+            {
+              id: 'conflicting-consumer',
+              name: 'consumer-fixture/frontend/browser',
+              runtime: 'browser',
+            },
+          ],
+        },
+      ]),
+    );
+  });
+  const { body: snapshot }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.match(
+    snapshot.errors?.['conflicting-consumer'] ?? '',
+    /Browser dependency resolves to a different package: shared-fixture/,
+  );
+  assert.ok(!snapshot.ui.some(({ id }) => id === 'conflicting-consumer'));
+  const html = await (await fetch(base)).text();
+  const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
+  assert.ok(importMap);
+  const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
+  assert.ok(imports['shared-fixture/library']);
+  assert.equal((await fetch(base + imports['shared-fixture/library'])).status, 200);
+});

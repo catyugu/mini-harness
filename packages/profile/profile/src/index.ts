@@ -7,7 +7,7 @@ export {
   initializeProfile,
   profileFile,
   recreateProfile,
-  updateProfileBundles,
+  manageProfilePackages,
 } from './profile.ts';
 
 export type CliValues = Readonly<Record<string, string | boolean | undefined>>;

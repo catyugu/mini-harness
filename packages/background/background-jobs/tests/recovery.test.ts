@@ -1,0 +1,177 @@
+import {
+  createTestHome,
+  fixture,
+  waitUntil,
+  expectPresent,
+  sendRun,
+  sessionTool,
+  createMiniHarnessServer,
+  scopeComposition,
+} from '@mini-harness/test-support';
+import { inboxRecord } from '@mini-harness/conversation-inbox';
+import { sessionEvent } from '@mini-harness/session-event';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { runTool } from '@mini-harness/tool-invocation';
+
+test('Background recovers unfinished work and delivers only missed durable reports', async (t) => {
+  const { paths, close: closeHome } = await createTestHome();
+  let app = await createMiniHarnessServer(paths);
+  t.after(async () => {
+    await app.close();
+    await closeHome();
+  });
+  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
+  const { id } = await sessions.create();
+  sessions.log(id).append(inboxRecord({ type: 'pause' }));
+  const text = 'x'.repeat(1024 * 1024);
+  sessions.log(id).append({
+    type: 'plugin-record',
+    namespace: 'background/output',
+    category: 'execution',
+    key: 'already-delivered',
+    data: {
+      cursor: text.length,
+      truncated: false,
+      chunks: [{ start: 0, end: text.length, channel: 'stdout', text }],
+    },
+  });
+  for (const [workId, state] of [
+    ['already-delivered', 'completed'],
+    ['lost', 'queued'],
+  ] as const) {
+    sessions.log(id).append({
+      type: 'plugin-record',
+      namespace: 'background/work',
+      category: 'execution',
+      key: workId,
+      data: {
+        id: workId,
+        tool: 'fixture',
+        name: 'Fixture',
+        arguments: {},
+        state,
+        createdAt: new Date().toISOString(),
+        cancellationRequested: false,
+        outputCursor: state === 'completed' ? text.length : 0,
+      },
+    });
+  }
+  execution.postEvent(id, {
+    namespace: 'background',
+    key: 'already-delivered:settled',
+    title: 'Background task finished',
+    text: 'Original delivery',
+  });
+
+  for (let restart = 0; restart < 2; restart++) {
+    await app.close();
+    app = await createMiniHarnessServer(paths);
+    const { harnessSessions, harnessTasks, harnessConversation } = app.runtime.ctx;
+    assert.deepEqual(harnessTasks.list(), []);
+    if (restart === 1) {
+      const control = sessionTool(app.runtime.ctx, id, 'background_control');
+      const read = fs.readSync;
+      let bytes = 0;
+      const spy = t.mock.method(fs, 'readSync', ((...args: [number, Buffer, number, number, number]) => {
+        const count = read(...args);
+        bytes += count;
+        return count;
+      }) as typeof read);
+      syncBuiltinESMExports();
+      try {
+        const listed = await runTool(control, 'history-list', { action: 'list' });
+        assert.match(JSON.stringify(listed.content), /already-delivered/);
+        assert.ok(bytes > 0 && bytes < text.length, 'cold history list reads summaries only');
+        const beforeOutput = bytes;
+        const output = await runTool(control, 'read-output', {
+          action: 'output',
+          workId: 'already-delivered',
+          cursor: text.length - 4,
+        });
+        assert.match(JSON.stringify(output.content), /xxxx/);
+        assert.ok(bytes >= beforeOutput + text.length, 'output request reads the selected stream');
+      } finally {
+        spy.mock.restore();
+        syncBuiltinESMExports();
+      }
+    }
+    assert.deepEqual(harnessConversation.snapshot(id).inputs, []);
+    assert.deepEqual(
+      harnessSessions.inspectLog(id, (log) =>
+        log.branch().flatMap((entry) => sessionEvent(entry)?.key ?? []),
+      ),
+      ['already-delivered:settled', 'lost:settled'],
+    );
+    const records = harnessSessions.pluginRecords<{ id: string; state: string }>(id, 'background/work');
+    assert.deepEqual(
+      records.map(({ data }) => [data.id, data.state]),
+      [
+        ['already-delivered', 'completed'],
+        ['lost', 'interrupted'],
+      ],
+    );
+  }
+});
+
+test('Background can wait and cancel independently with Subagents disabled', async (t) => {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { app, request } = await fixture(t, async ({ messages }) => {
+    if (messages.at(-1)?.role !== 'tool')
+      return {
+        tool: 'start_background',
+        args: {
+          tool: 'shell',
+          arguments: {
+            command: 'node -e "process.stdout.write(\'Still running\');setInterval(()=>{},1000)"',
+            timeoutMs: 60000,
+          },
+        },
+      };
+    await held;
+    return 'Started';
+  });
+  const ctx = app.runtime.ctx;
+  const { id } = await ctx.harnessSessions.create();
+  await app.runtime.configuration.update([
+    { id: 'subagents', disabled: true },
+    scopeComposition({
+      [`session:${id}`]: {
+        isolate: { harnessProcess: true },
+        config: [{ id: 'session-process', name: '@catyugu/mini-harness/native-process' }],
+      },
+    }),
+  ]);
+  const { harnessConversation: execution } = ctx;
+  const stopped = assert.rejects(sendRun(ctx, id, 'Start work'), /Stopped by the user/);
+  const route = '/sessions/' + id + '/background';
+  let workId: string;
+  try {
+    const [work] = await waitUntil(
+      async () => (await request(route)).body,
+      (items) => items[0]?.outputCursor > 0,
+    );
+    workId = work.id;
+    const active = expectPresent(execution.currentRun(id), 'active run');
+    assert.equal(execution.stop(id, active.id), true);
+    await stopped;
+  } finally {
+    release();
+  }
+  const { body: output } = await request(route + '/' + workId + '/output?after=6');
+  assert.equal(output.chunks.map(({ text }: { text: string }) => text).join(''), 'running');
+
+  const control = sessionTool(ctx, id, 'background_control');
+  const waiting = runTool(control, 'wait', { action: 'wait', workId });
+  assert.deepEqual((await request(route + '/' + workId, 'DELETE')).body, { cancelled: true });
+  const result = await waiting;
+  const [part] = result.content;
+  assert.ok(part?.type === 'text');
+  assert.equal(JSON.parse(part.text).state, 'cancelled');
+  assert.equal(
+    ctx.harnessConversation.hasEvent(id, { namespace: 'background', key: workId + ':settled' }),
+    true,
+  );
+});

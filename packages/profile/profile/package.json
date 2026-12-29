@@ -13,5 +13,11 @@
     "@mini-harness/file-io": "workspace:*",
     "@mini-harness/environment": "workspace:*",
     "@mini-harness/path-containment": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/tool-invocation": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/browser-profile": "workspace:*"
   }
 }

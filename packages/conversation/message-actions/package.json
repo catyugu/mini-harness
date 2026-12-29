@@ -17,5 +17,9 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/conversation-view": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/session-jsonl": "workspace:*",
+    "@mini-harness/test-support": "workspace:*"
   }
 }

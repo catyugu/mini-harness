@@ -2,8 +2,8 @@ import { globSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
-/** Discover Node suites across test/ and feature-owned tests on every OS; never ship them. */
-const tests = globSync('dist/{test,packages}/**/*.test.js').sort();
+/** Discover owner-local suites in the build on every OS. */
+const tests = globSync('dist/{packages,vendor,bin,scripts}/**/tests/**/*.test.js').sort();
 if (!tests.length) throw new Error('No Node tests found');
 // Every suite owns an isolated application home and port, so the runner process is the only
 // shared resource. Four files is the reviewed ceiling: higher values looked faster locally but

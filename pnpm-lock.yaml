@@ -51,39 +51,18 @@ importers:
       '@codemirror/view':
         specifier: 6.43.15
         version: 6.43.15
-      '@mini-harness/abort-wait':
-        specifier: workspace:*
-        version: link:packages/platform/abort-wait
-      '@mini-harness/agent':
-        specifier: workspace:*
-        version: link:packages/agent/agent
       '@mini-harness/browser-profile':
         specifier: workspace:*
         version: link:packages/profile/browser-profile
       '@mini-harness/build':
         specifier: workspace:*
         version: link:packages/tooling/build
-      '@mini-harness/config-schema':
-        specifier: workspace:*
-        version: link:packages/plugins/config-schema
-      '@mini-harness/content-digest':
-        specifier: workspace:*
-        version: link:packages/platform/content-digest
       '@mini-harness/conversation-stream':
         specifier: workspace:*
         version: link:packages/conversation/conversation-stream
-      '@mini-harness/conversation-submission':
-        specifier: workspace:*
-        version: link:packages/conversation/conversation-submission
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:vendor/cordis
       '@mini-harness/cordis-include':
         specifier: workspace:*
         version: link:vendor/cordis-include
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:vendor/cordis-loader
       '@mini-harness/environment':
         specifier: workspace:*
         version: link:packages/platform/environment
@@ -96,90 +75,18 @@ importers:
       '@mini-harness/host':
         specifier: workspace:*
         version: link:packages/app/host
-      '@mini-harness/immutable-json':
-        specifier: workspace:*
-        version: link:packages/platform/immutable-json
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:packages/conversation/input
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:packages/model/llm
-      '@mini-harness/model-audit':
-        specifier: workspace:*
-        version: link:packages/model/model-audit
-      '@mini-harness/model-context':
-        specifier: workspace:*
-        version: link:packages/model/model-context
-      '@mini-harness/model-journal':
-        specifier: workspace:*
-        version: link:packages/model/model-journal
-      '@mini-harness/operation-error':
-        specifier: workspace:*
-        version: link:packages/platform/operation-error
       '@mini-harness/package-assembly':
         specifier: workspace:*
         version: link:packages/tooling/package-assembly
-      '@mini-harness/pi-administration':
-        specifier: workspace:*
-        version: link:packages/model/pi-administration
-      '@mini-harness/plugin-manager':
-        specifier: workspace:*
-        version: link:packages/plugins/plugin-manager
       '@mini-harness/profile':
         specifier: workspace:*
         version: link:packages/profile/profile
-      '@mini-harness/provider-pi':
-        specifier: workspace:*
-        version: link:packages/model/provider-pi
-      '@mini-harness/record-presentation':
-        specifier: workspace:*
-        version: link:packages/session/record-presentation
-      '@mini-harness/run-execution':
-        specifier: workspace:*
-        version: link:packages/agent/run-execution
-      '@mini-harness/scopes':
-        specifier: workspace:*
-        version: link:packages/plugins/scopes
-      '@mini-harness/session-data':
-        specifier: workspace:*
-        version: link:packages/session/session-data
-      '@mini-harness/session-event':
-        specifier: workspace:*
-        version: link:packages/session/session-event
-      '@mini-harness/session-jsonl':
-        specifier: workspace:*
-        version: link:packages/session/session-jsonl
-      '@mini-harness/session-log':
-        specifier: workspace:*
-        version: link:packages/session/session-log
-      '@mini-harness/session-store':
-        specifier: workspace:*
-        version: link:packages/session/session-store
-      '@mini-harness/session-transcript':
-        specifier: workspace:*
-        version: link:packages/conversation/session-transcript
-      '@mini-harness/tasks':
-        specifier: workspace:*
-        version: link:packages/tasks
       '@mini-harness/test-support':
         specifier: workspace:*
         version: link:packages/test-support
       '@mini-harness/tool-invocation':
         specifier: workspace:*
         version: link:packages/tools/tool-invocation
-      '@mini-harness/tool-journal':
-        specifier: workspace:*
-        version: link:packages/tools/tool-journal
-      '@mini-harness/tool-presentation':
-        specifier: workspace:*
-        version: link:packages/tool-presentation
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:packages/tools/tools
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:packages/transport
       '@playwright/test':
         specifier: 1.56.0
         version: 1.56.0
@@ -303,6 +210,16 @@ importers:
       '@mini-harness/tool-display':
         specifier: workspace:*
         version: link:../../tools/tool-display
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../../tools/tools
 
   packages/agent/prompt:
     dependencies:
@@ -357,6 +274,25 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
+    devDependencies:
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-stream
+      '@mini-harness/model-audit':
+        specifier: workspace:*
+        version: link:../../model/model-audit
+      '@mini-harness/model-context':
+        specifier: workspace:*
+        version: link:../../model/model-context
+      '@mini-harness/model-journal':
+        specifier: workspace:*
+        version: link:../../model/model-journal
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-journal':
+        specifier: workspace:*
+        version: link:../../tools/tool-journal
 
   packages/agent/scoped-prompt:
     dependencies:
@@ -369,6 +305,10 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/agent/turn-agent:
     dependencies:
@@ -444,6 +384,10 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces/workspaces
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/app/host:
     dependencies:
@@ -459,6 +403,13 @@ importers:
       '@mini-harness/profile':
         specifier: workspace:*
         version: link:../../profile/profile
+    devDependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/app/web-app:
     dependencies:
@@ -498,6 +449,16 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/app/web-credential:
     dependencies:
@@ -555,6 +516,13 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
 
   packages/approval/approval-http:
     dependencies:
@@ -729,6 +697,13 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
 
   packages/attachments/attachment-local:
     dependencies:
@@ -924,6 +899,16 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/conversation-inbox':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-inbox
+      '@mini-harness/session-event':
+        specifier: workspace:*
+        version: link:../../session/session-event
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/client/ui-layout:
     dependencies:
@@ -954,6 +939,10 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/client/ui-runtime:
     dependencies:
@@ -1047,6 +1036,19 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-stream
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../../conversation/input
+      '@mini-harness/model-audit':
+        specifier: workspace:*
+        version: link:../../model/model-audit
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/context/context-http:
     dependencies:
@@ -1204,9 +1206,15 @@ importers:
       '@mini-harness/model-journal':
         specifier: workspace:*
         version: link:../../model/model-journal
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../../profile/profile
       '@mini-harness/session-jsonl':
         specifier: workspace:*
         version: link:../../session/session-jsonl
+      '@mini-harness/session-store':
+        specifier: workspace:*
+        version: link:../../session/session-store
       '@mini-harness/test-support':
         specifier: workspace:*
         version: link:../../test-support
@@ -1288,6 +1296,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/conversation/conversation-inbox:
     dependencies:
@@ -1441,6 +1453,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/session-jsonl':
+        specifier: workspace:*
+        version: link:../../session/session-jsonl
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/conversation/sending-mode:
     dependencies:
@@ -1740,6 +1759,22 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools/tools
+    devDependencies:
+      '@mini-harness/environment':
+        specifier: workspace:*
+        version: link:../platform/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../platform/file-io
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../profile/profile
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../tools/tool-invocation
 
   packages/locale:
     dependencies:
@@ -1782,6 +1817,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/model/model-audit:
     dependencies:
@@ -1875,6 +1914,16 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/conversation-inbox':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-inbox
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
 
   packages/model/model-request:
     dependencies:
@@ -1896,6 +1945,10 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/model/models:
     dependencies:
@@ -1950,6 +2003,13 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/model/pi-administration-ui:
     dependencies:
@@ -2097,6 +2157,13 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-stream
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/plugins/config-schema:
     dependencies:
@@ -2187,6 +2254,19 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/browser-profile':
+        specifier: workspace:*
+        version: link:../../profile/browser-profile
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
 
   packages/plugins/profile-scopes:
     dependencies:
@@ -2208,6 +2288,25 @@ importers:
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../scopes
+    devDependencies:
+      '@mini-harness/config-schema':
+        specifier: workspace:*
+        version: link:../config-schema
+      '@mini-harness/environment':
+        specifier: workspace:*
+        version: link:../../platform/environment
+      '@mini-harness/file-io':
+        specifier: workspace:*
+        version: link:../../platform/file-io
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../../profile/profile
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
 
   packages/plugins/scopes:
     dependencies:
@@ -2233,6 +2332,9 @@ importers:
         specifier: 3.1.1
         version: 3.1.1
     devDependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../../vendor/cordis-loader
@@ -2257,6 +2359,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/profile/profile:
     dependencies:
@@ -2278,6 +2384,19 @@ importers:
       '@mini-harness/path-containment':
         specifier: workspace:*
         version: link:../../platform/path-containment
+    devDependencies:
+      '@mini-harness/browser-profile':
+        specifier: workspace:*
+        version: link:../browser-profile
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
 
   packages/questions:
     dependencies:
@@ -2347,6 +2466,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../test-support
 
   packages/session/ai-session-title:
     dependencies:
@@ -2368,6 +2491,13 @@ importers:
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../sessions
+    devDependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/session/client-sessions:
     dependencies:
@@ -2500,6 +2630,19 @@ importers:
       '@mini-harness/session-store':
         specifier: workspace:*
         version: link:../session-store
+    devDependencies:
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../../conversation/input
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../../profile/profile
+      '@mini-harness/session-transcript':
+        specifier: workspace:*
+        version: link:../../conversation/session-transcript
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/session/session-http:
     dependencies:
@@ -2566,6 +2709,13 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/session-jsonl':
+        specifier: workspace:*
+        version: link:../session-jsonl
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/session/session-selection:
     dependencies:
@@ -2858,6 +3008,25 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/conversation-inbox':
+        specifier: workspace:*
+        version: link:../conversation/conversation-inbox
+      '@mini-harness/model-context':
+        specifier: workspace:*
+        version: link:../model/model-context
+      '@mini-harness/session-event':
+        specifier: workspace:*
+        version: link:../session/session-event
+      '@mini-harness/session-store':
+        specifier: workspace:*
+        version: link:../session/session-store
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../tools/tool-invocation
 
   packages/tasks:
     dependencies:
@@ -2922,9 +3091,21 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
     devDependencies:
+      '@mini-harness/abort-wait':
+        specifier: workspace:*
+        version: link:../../platform/abort-wait
+      '@mini-harness/conversation-inbox':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-inbox
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../../conversation/conversation-stream
       '@mini-harness/test-support':
         specifier: workspace:*
         version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../../tools/tool-invocation
 
   packages/terminal/terminal:
     dependencies:
@@ -3054,6 +3235,16 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/conversation-stream':
+        specifier: workspace:*
+        version: link:../conversation/conversation-stream
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../test-support
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../tools/tools
 
   packages/tooling/build:
     devDependencies:
@@ -3084,6 +3275,13 @@ importers:
       '@mini-harness/tool-policy':
         specifier: workspace:*
         version: link:../tool-policy
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@mini-harness/tool-invocation':
+        specifier: workspace:*
+        version: link:../tool-invocation
 
   packages/tools/tool-display:
     dependencies:
@@ -3263,6 +3461,10 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/transport/projection-notices:
     dependencies:
@@ -3341,6 +3543,10 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../workspaces
+    devDependencies:
+      '@mini-harness/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
 
   packages/workspaces/workspace-links: {}
 

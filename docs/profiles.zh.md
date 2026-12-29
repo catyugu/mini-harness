@@ -81,9 +81,9 @@ Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 下的私有 npm 工程。默�
 
 ## 安装与重载
 
-实例停止后，运行 `mini-harness rescue plugin add ./plugin.tgz`、`add link:./directory` 或 `add @scope/plugin`。本地路径相对于调用目录；npm 生命周期脚本默认禁用。`MINI_HARNESS_NPM_CLI` 可选择另一套已安装的 npm CLI（含其自带的参数解析器）。包可以声明 `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` 并公开导出这个 YAML 文件。CLI 为下次启动选用该组合；无此声明的包只安装。参见[模型提供方示例](../examples/model-provider/README.zh.md)。
+停止所有实例后，运行 `mini-harness rescue plugin add ./plugin.tgz`、`add link:./directory` 或 `add @scope/plugin`。显式本地包路径相对于调用目录；默认禁用生命周期脚本。`MINI_HARNESS_NPM_CLI` 可选择另一套已安装的 npm CLI。发布组合包时，声明 `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` 并公开导出这个 YAML 文件。参见[模型提供方示例](../examples/model-provider/README.zh.md)。
 
-Profile 的 `dependencies` 记录已安装的包，`miniHarness.profile.bundles` 按组合顺序存储启用的包名。每个名称在启动时解析到包当前声明的导出。只有 `add`、`remove` 和 `update` 会修改这份列表。用 `add` 指定包名、npm 别名、本地目录或压缩包即可启用。包括 `install` 在内的其他命令原样交给 npm，不改变选择。不保存、试运行、仅写锁文件或指定其他 npm 安装目标的操作均不启用组合。指定包名时只检查这些包，不指定时检查所有已启用的包。更新时仅在声明消失后移除选择。卸载成功后只移除指定的包名。直接 YAML 层地址和用户补丁保持独立。若 npm 成功但组合声明或资源无效，不保存部分选择。修正包后直接重新添加即可。
+npm 写入 Profile 清单的 `dependencies`；Profile 在 `miniHarness.profile.bundles` 中记录启用顺序。npm 成功后，按清单顺序追加新增直接依赖中实际已安装的组合包，使用依赖名（含别名）。已移除的依赖和不再声明组合的包退出选择，其他选择与直接 YAML 路径保留原有顺序。恢复依赖或再次添加已禁用的包不会将其启用。试运行和不保存的安装不会添加依赖；仅更新锁文件不会安装组合资源。若声明无效，则保留 npm 的安装，不保存部分选择。修正声明后显式启用，或先移除再添加。若启动器被强制终止，运行中的 npm 及其常规生命周期脚本会在维护锁保护下结束；重新启动前核对启用列表。
 
 保存 Profile、Home、组合包或命令行补丁文件会触发协调。无效保存会保留上次接受的运行图，不改写外部编辑的文件。修正后再次保存即可。未变条目保留身份。配置更新没有处理函数接手时重启受影响的激活。更改 JavaScript、依赖、清单策略、启动参数或共享浏览器库需要重启；导入映射变化后还要刷新页面。
 

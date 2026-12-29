@@ -6,7 +6,7 @@ import {
   hostPlacement,
   inspectProfile,
   recreateProfile,
-  updateProfileBundles,
+  manageProfilePackages,
   type CliDeclaration,
   type CliValues,
 } from '@mini-harness/profile';
@@ -16,11 +16,11 @@ import {
   isProfileName,
   profileSchema,
 } from '@mini-harness/cordis-include';
-import { accessSync, constants, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { once } from 'node:events';
-import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fork } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
 
@@ -211,79 +211,37 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
 }
 
 /** npm comes with regular Node installations; no package manager is shipped with mini-harness. */
-function npmCli(env: NodeJS.ProcessEnv = process.env) {
-  const cli =
-    env.MINI_HARNESS_NPM_CLI ??
-    resolve(
-      dirname(process.execPath),
-      process.platform === 'win32'
-        ? 'node_modules/npm/bin/npm-cli.js'
-        : '../lib/node_modules/npm/bin/npm-cli.js',
-    );
-  try {
-    accessSync(cli, constants.R_OK);
-  } catch {
-    throw new Error(
-      'npm CLI was not found alongside Node. Install Node with npm or set MINI_HARNESS_NPM_CLI.',
-    );
-  }
+function npmCli() {
+  const root = resolve(dirname(process.execPath), process.platform === 'win32' ? '.' : '../lib');
+  const cli = resolve(process.env.MINI_HARNESS_NPM_CLI ?? join(root, 'node_modules/npm/bin/npm-cli.js'));
+  if (!existsSync(cli))
+    throw new Error('npm CLI not found. Install Node with npm or set MINI_HARNESS_NPM_CLI.');
   return cli;
 }
 
-// Keep Home admission in the npm writer until the command and Profile edit both finish.
-async function runPackageManager(directory: string, args: readonly string[]) {
-  const cli = realpathSync(npmCli());
-  const cwd = process.cwd();
-  process.chdir(directory);
-  process.argv = [process.execPath, cli, ...args];
-  process.env.npm_config_install_links = 'false';
-  process.env.npm_config_ignore_scripts ??= 'true';
-  const actions = ['add', 'remove', 'update'];
-  if (!args.some((arg) => actions.includes(arg))) {
-    await import(pathToFileURL(cli).href);
-    await once(process, 'exit');
-    return;
-  }
+// Explicit local package paths belong to the caller; npm owns all other syntax.
+function packageArgument(arg: string) {
+  if (arg.startsWith('link:') || arg.startsWith('file:')) return 'file:' + resolve(arg.slice(5));
+  return /^\.{1,2}[/\\]/.test(arg) ? resolve(arg) : arg;
+}
 
-  // Use the installed npm's command lifecycle and effective config, including .npmrc and env.
-  const require = createRequire(cli);
-  const Npm = require('../lib/npm.js');
-  const npm = new Npm();
-  try {
-    const { exec, command, args: operands } = await npm.load();
-    if (!exec) return;
-    if (!actions.includes(command)) return await npm.exec(command, operands);
-
-    const { config } = npm;
-    const save =
-      config.get('save') &&
-      !npm.global &&
-      npm.prefix === process.cwd() &&
-      !config.get('prefix', 'cli') &&
-      !config.get('package-lock-only') &&
-      !config.get('dry-run') &&
-      !config.get('usage');
-    const names: string[] = [];
-    const npa = require('npm-package-arg');
-    for (const [i, raw] of operands.entries()) {
-      const spec = npa(raw.startsWith('link:') ? 'file:' + resolve(cwd, raw.slice(5)) : raw, cwd);
-      if (command === 'add' && (spec.type === 'directory' || spec.type === 'file')) {
-        operands[i] = (spec.name ? spec.name + '@' : '') + 'file:' + spec.fetchSpec;
-        if (save && !spec.name) names.push((await require('pacote').manifest(spec)).name);
-      }
-      if (spec.name) names.push(spec.name);
-    }
-    await npm.exec(command, operands);
-    if (!save || process.exitCode || (!names.length && (command !== 'update' || operands.length))) return;
-    try {
-      updateProfileBundles(directory, { action: command, names });
-    } catch (error) {
-      console.error('npm succeeded. Packages are installed, not mounted. Fix the bundle and add again.');
-      throw error;
-    }
-  } finally {
-    npm.unload();
-  }
+async function runPackageManager(directory: string, args: readonly string[], home: string): Promise<number> {
+  const separator = args.indexOf('--');
+  const argv = args.map((arg, i) => (separator < 0 || i < separator ? packageArgument(arg) : arg));
+  const npm = fork(npmCli(), argv, {
+    cwd: directory,
+    execArgv: ['--import', new URL('./npm-writer.js', import.meta.url).href],
+    env: {
+      ...process.env,
+      MINI_HARNESS_NPM_WRITER: join(home, '.npm-writer.lock'),
+      npm_config_install_links: 'false',
+      npm_config_ignore_scripts: process.env.npm_config_ignore_scripts ?? 'true',
+    },
+    stdio: 'inherit',
+  });
+  npm.once('message', () => npm.send('run'));
+  const [code] = await once(npm, 'close');
+  return code ?? 1;
 }
 
 async function main() {
@@ -305,8 +263,10 @@ async function main() {
   if (invocation.kind === 'npm') {
     const paths = getPaths();
     ensurePaths(paths);
-    await maintain(paths.home, () =>
-      runPackageManager(ensureProfile(invocation.profile, paths), invocation.args),
+    process.exitCode = await maintain(paths.home, () =>
+      manageProfilePackages(ensureProfile(invocation.profile, paths), (directory) =>
+        runPackageManager(directory, invocation.args, paths.home),
+      ),
     );
     return;
   }

@@ -13,5 +13,12 @@
     "@mini-harness/module-resolution": "workspace:*",
     "@mini-harness/path-containment": "workspace:*",
     "@mini-harness/config-schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/tool-invocation": "workspace:*",
+    "@mini-harness/file-io": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/profile": "workspace:*"
   }
 }

@@ -1025,8 +1025,12 @@ async function checkPackage() {
           ? 'resource'
           : Object.keys(entry).join('/');
       entryCounts[kind] = (entryCounts[kind] ?? 0) + 1;
-      if (typeof entry !== 'string')
+      if (typeof entry !== 'string') {
         for (const file of Object.values(entry)) assert.ok(inventory.has(file.slice(2)), key);
+      } else if (key !== './profiles/*') {
+        const path = entry.slice(2);
+        assert.ok(inventory.has(path) || normalFiles.some((file) => file.path.startsWith(path + '/')), key);
+      }
     }
     console.log('Published exports:', JSON.stringify(entryCounts));
     assert.ok(inventory.has('docs/reference/index.json'));
@@ -1161,22 +1165,13 @@ async function checkPackage() {
     );
     for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies'])
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
-    const publicExports: Record<string, string | Record<string, string>> = manifest.exports;
-    assert.equal(publicExports['./profiles/*'], './profiles/*');
+    assert.deepEqual(manifest.exports, relocatedManifest.exports);
+    assert.equal(manifest.exports['./profiles/*'], './profiles/*');
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
     for (const tool of ['vite', 'typescript']) assert.equal(manifest.dependencies[tool], undefined);
     for (const directory of ['devDependencies', 'scripts', 'packageManager']) {
       assert.equal(manifest[directory], undefined, 'Published manifest includes ' + directory);
-    }
-    for (const [specifier, target] of Object.entries(publicExports)) {
-      if (specifier === './profiles/*') continue;
-      for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
-        assert.ok(
-          files.some((file) => file.path === path.slice(2) || file.path.startsWith(path.slice(2) + '/')),
-          'Missing public export: ' + path,
-        );
-      }
     }
     for (const { path } of files.filter(({ path }) => /\.(?:js|d\.ts)$/.test(path))) {
       const emitted = await readFile(join(published, path), 'utf8');
