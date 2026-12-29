@@ -22,70 +22,48 @@ export function schemaDiagnostics(schema: TSchema, value: unknown, root = ''): s
   return [...messages].join('; ');
 }
 
-// References reset TypeBox's schemaPath. Expand only the shapes at this instance depth.
-function* shapesAt(root: object, candidates: Schema.XSchema[]) {
-  const base = Schema.Resolve.DefaultBase;
-  const shapes = new Set(candidates);
-  for (const shape of shapes) {
-    if (!Schema.IsSchemaObject(shape)) continue;
-    if (Schema.IsAllOf(shape)) shape.allOf.forEach((part) => shapes.add(part));
-    if (Schema.IsAnyOf(shape)) shape.anyOf.forEach((part) => shapes.add(part));
-    if (Schema.IsOneOf(shape)) shape.oneOf.forEach((part) => shapes.add(part));
-    if (Schema.IsThen(shape)) shapes.add(shape.then);
-    if (Schema.IsElse(shape)) shapes.add(shape.else);
-    if (Schema.IsRef(shape) && !Schema.IsId(shape)) {
-      const rootBase = new URL(Schema.IsId(root) ? root.$id : '.', base).href;
-      if (Schema.Resolve.Base(root, base, shape) === rootBase) {
-        const ref = Schema.Resolve.Ref({}, root, base, shape.$ref);
-        if (ref !== undefined) shapes.add(ref);
-      }
-    }
-    yield shape;
-  }
-}
-
-// Only schema-owned labels can be public. Stop at ambiguous unescaped dictionary keys.
+// Follow one known shape. Ambiguous keys and alternative schemas stop at the safe parent.
 function diagnosticPath(schema: TSchema, value: unknown, pointer: string, path: string) {
-  if (!Schema.IsSchemaObject(schema)) return { path, complete: !pointer };
-  let candidates: Schema.XSchema[] = [schema];
-  while (pointer && value && typeof value === 'object') {
+  let shape: Schema.XSchema | undefined = schema;
+  while (pointer && value && typeof value === 'object' && Schema.IsSchemaObject(shape)) {
+    if (Schema.IsAllOf(shape) && shape.allOf.length === 1) shape = shape.allOf[0];
+    if (Schema.IsSchemaObject(shape) && Schema.IsRef(shape)) {
+      const name: string | undefined = /^#\/\$defs\/([\w.-]+)$/.exec(shape.$ref)?.[1];
+      if (!name || !Schema.IsDefs(schema) || !Object.hasOwn(schema.$defs, name)) break;
+      shape = schema.$defs[name];
+    }
+    if (!Schema.IsSchemaObject(shape)) break;
+
     const array = Array.isArray(value);
     const keys = array
       ? [pointer.slice(1).split('/')[0]!]
       : Object.keys(value).filter((key) => pointer === '/' + key || pointer.startsWith('/' + key + '/'));
     const [key] = keys;
     if (keys.length !== 1 || key === undefined || !Object.hasOwn(value, key)) break;
-    if (array && !/^(0|[1-9]\d*)$/.test(key)) break;
-
-    const next: Schema.XSchema[] = [];
-    let label = array ? '[' + key + ']' : (path ? '.' : '') + key;
-    for (const shape of shapesAt(schema, candidates)) {
-      if (array) {
-        const index = Number(key);
-        const items = Schema.IsItems(shape) ? shape.items : undefined;
-        const item =
-          (Schema.IsPrefixItems(shape) ? shape.prefixItems[index] : undefined) ??
-          (Array.isArray(items) ? items[index] : items);
-        if (item !== undefined) next.push(item);
-      } else if (Schema.IsProperties(shape) && Object.hasOwn(shape.properties, key)) {
-        next.push(shape.properties[key]!);
-      } else {
-        const fields = Schema.IsPatternProperties(shape)
-          ? Object.entries(shape.patternProperties)
-              .filter(([pattern]) => new RegExp(pattern, 'u').test(key))
-              .map(([, field]) => field)
-          : [];
-        if (!fields.length && Schema.IsAdditionalProperties(shape)) fields.push(shape.additionalProperties);
-        const children = fields.filter(Schema.IsSchemaObject);
-        if (children.length) label = '[*]';
-        next.push(...children);
-      }
+    if (array) {
+      if (!/^(0|[1-9]\d*)$/.test(key)) break;
+      const items: Schema.XSchema | Schema.XSchema[] | undefined = Schema.IsItems(shape)
+        ? shape.items
+        : undefined;
+      shape =
+        (Schema.IsPrefixItems(shape) ? shape.prefixItems[Number(key)] : undefined) ??
+        (Array.isArray(items) ? items[Number(key)] : items);
+      path += '[' + key + ']';
+    } else if (Schema.IsProperties(shape) && Object.hasOwn(shape.properties, key)) {
+      shape = shape.properties[key];
+      path += (path ? '.' : '') + key;
+    } else {
+      const fields = Schema.IsPatternProperties(shape)
+        ? Object.entries(shape.patternProperties).filter(([pattern]) => new RegExp(pattern, 'u').test(key))
+        : [];
+      if (fields.length > 1) break;
+      shape =
+        fields[0]?.[1] ?? (Schema.IsAdditionalProperties(shape) ? shape.additionalProperties : undefined);
+      if (!Schema.IsSchemaObject(shape)) break;
+      path += '[*]';
     }
-    if (!next.length) break;
-    path += label;
     pointer = pointer.slice(key.length + 1);
     value = (value as Record<string, unknown>)[key];
-    candidates = next;
   }
   return { path, complete: !pointer };
 }

@@ -414,6 +414,15 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     rmSync(join(linked, patch));
     assert.ok(readProfile(profileFile).plugins.some(({ id }) => id === 'renamed-bundle'));
 
+    // pnpm commits the removal before validation of the remaining bundle fails.
+    writeFileSync(join(linked, renamed), 'not a patch list');
+    await assert.rejects(run('remove', packed), /[Pp]atch/);
+    assert.ok(!Object.hasOwn(manifest().dependencies, packed));
+    assert.deepEqual(bundles(), [...initial, pkg.name, packed]);
+    writeFileSync(join(linked, renamed), '[]');
+    await expectBundles([...initial, pkg.name], 'install', '--frozen-lockfile');
+    await expectBundles([...initial, pkg.name, packed], 'add', tarball);
+
     const selected = manifest();
     const retained = [...initial, packed];
     selected.miniHarness.profile.bundles = retained;

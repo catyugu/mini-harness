@@ -16,6 +16,7 @@ import {
   readProfile,
   readProfileManifest,
   checkProfileBundle,
+  isBundlePackage,
   packageBundlePath,
   normalizeProfileManifest,
   PROFILE_PATCH_FILENAME,
@@ -50,7 +51,8 @@ export async function manageProfilePackages(directory: string, run: (directory: 
   const profile = normalizeProfileManifest(manifest.miniHarness.profile, file);
   const dependencies = manifest.dependencies ?? {};
   const bundles = new Set(profile.bundles);
-  for (const name of Object.keys(before)) if (!Object.hasOwn(dependencies, name)) bundles.delete(name);
+  for (const name of bundles)
+    if (isBundlePackage(name) && !Object.hasOwn(dependencies, name)) bundles.delete(name);
   for (const name of Object.keys(dependencies)) {
     if (Object.hasOwn(before, name) && !bundles.has(name)) continue;
     if (!existsSync(join(directory, 'node_modules', name, 'package.json'))) continue;

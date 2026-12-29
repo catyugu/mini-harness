@@ -47,7 +47,7 @@ export function profileDirectory(name: string, paths: Paths) {
 }
 
 /** A bare package name is the installation slot, not its current bundle export. */
-function isBundlePackage(name: string) {
+export function isBundlePackage(name: string) {
   return /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/.test(name);
 }
 
