@@ -4,9 +4,8 @@ import { once } from 'node:events';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getPaths, ensurePaths } from '@mini-harness/environment';
 import { writeAtomic, writeJson } from '@mini-harness/file-io';
 import type { ProviderModelDefinition } from '@mini-harness/pi-administration/shared';
 
@@ -192,7 +191,7 @@ export function createFixturePaths(
   mockUrl: string,
   distribution = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json'))),
 ) {
-  const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
+  const root = mkdtempSync(resolve(tmpdir(), 'mini-harness-e2e-'));
   try {
     return prepareHome(root, mockUrl, distribution);
   } catch (error) {
@@ -202,12 +201,10 @@ export function createFixturePaths(
 }
 
 function prepareHome(root: string, mockUrl: string, distribution: string) {
-  const cwd = join(root, 'workspace');
-  mkdirSync(cwd);
-  const home = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });
-  const paths = { ...home, plugins: join(home.home, 'plugins') };
-  ensurePaths(paths);
-  mkdirSync(paths.plugins, { mode: 0o700 });
+  const home = join(root, 'home');
+  const paths = { home, cwd: join(root, 'workspace'), plugins: join(home, 'plugins') };
+  mkdirSync(paths.cwd);
+  mkdirSync(paths.plugins, { recursive: true, mode: 0o700 });
   const configuration = {
     name: 'local-mock',
     baseUrl: mockUrl,
@@ -233,6 +230,7 @@ function prepareHome(root: string, mockUrl: string, distribution: string) {
     { id: 'pi', config: { providers: { 'local-mock': configuration } } },
     { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
   ];
+  const workspace = readFileSync(join(distribution, 'profiles/workspace.yaml'));
   for (const name of ['web', 'headless']) {
     const profile = join(paths.home, 'profiles', name);
     writeJson(join(profile, 'package.json'), {
@@ -243,10 +241,7 @@ function prepareHome(root: string, mockUrl: string, distribution: string) {
         profile: parse(readFileSync(join(distribution, 'profiles', 'defaults', name + '.yml'), 'utf8')),
       },
     });
-    writeAtomic(
-      join(profile, 'pnpm-workspace.yaml'),
-      readFileSync(join(distribution, 'profiles/workspace.yaml')),
-    );
+    writeAtomic(join(profile, 'pnpm-workspace.yaml'), workspace);
     writeJson(join(profile, 'cordis.patch.yml'), shared);
   }
   return { root, paths };
@@ -256,16 +251,15 @@ function prepareHome(root: string, mockUrl: string, distribution: string) {
 export async function createTestHome(reply?: Parameters<typeof createMockProvider>[0]) {
   const mock = await createMockProvider(reply);
   try {
-    const { root, paths } = createFixturePaths(mock.url);
+    const fixture = createFixturePaths(mock.url);
     return {
-      root,
-      paths,
+      ...fixture,
       mock,
       async close() {
         try {
           await mock.close();
         } finally {
-          rmSync(root, { recursive: true, force: true });
+          rmSync(fixture.root, { recursive: true, force: true });
         }
       },
     };

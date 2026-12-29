@@ -1,19 +1,20 @@
-import { createTestHome, writeClientFixture, installClientFixture } from '@mini-harness/test-support';
+import { createFixturePaths, writeClientFixture, installClientFixture } from '@mini-harness/test-support';
 import { test, expect } from '@playwright/test';
 import { execFile } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 test('controlled menus, tooltips and modals retain native action identity and focus', async ({ page }) => {
-  const home = await createTestHome();
+  const home = createFixturePaths('http://127.0.0.1:1/v1');
   const env = { ...process.env, MINI_HARNESS_HOME: home.paths.home };
   const cli = (...args: string[]) =>
     promisify(execFile)(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {
       cwd: home.paths.cwd,
       env,
-      timeout: 45000,
+      timeout: 90000,
     });
+  let stopped: Promise<unknown> = Promise.resolve();
   try {
     const id = 'primitive-fixture';
     writeClientFixture(
@@ -67,10 +68,14 @@ export function apply(ctx) {
       patch,
       JSON.stringify([{ insert: [{ id, name: id + '/frontend/browser', runtime: 'browser' }] }]),
     );
-    const { stdout } = await cli('web', '--patch', patch, '--detached', '--port', '0', '--no-open');
-    const url = stdout.match(/http:\/\/127\.0\.0\.1:\d+\/#token=[a-f0-9]+/)?.[0];
-    if (!url) throw new Error('Missing web address: ' + stdout);
-    await page.goto(url);
+    const host = cli('web', '--patch', patch, '--port', '0', '--no-open');
+    stopped = host;
+    void stopped.catch(() => {});
+    let output = '';
+    host.child.stdout!.on('data', (data) => (output += data));
+    const address = () => output.match(/http:\/\/127\.0\.0\.1:\d+\/#token=[a-f0-9]+/)?.[0];
+    await expect.poll(address, { timeout: 20000 }).toBeDefined();
+    await page.goto(address()!);
     const area = page.getByRole('region', { name: 'Action fixture' });
     await expect(area).toBeVisible();
     const draft = page.getByRole('textbox', { name: 'Draft', exact: true });
@@ -163,7 +168,7 @@ export function apply(ctx) {
     try {
       await cli('stop');
     } finally {
-      await home.close();
+      await stopped.finally(() => rm(home.root, { recursive: true, force: true }));
     }
   }
 });

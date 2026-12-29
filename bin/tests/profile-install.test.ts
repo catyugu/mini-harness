@@ -252,8 +252,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
         const pid = Number(expectPresent(/stdout-ready (\d+)/.exec(output)?.[1], output));
         await waitUntil(() => {
           try {
-            process.kill(pid, 0);
-            return false;
+            return !process.kill(pid, 0);
           } catch (error) {
             assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
             return true;
@@ -264,7 +263,12 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       const confirm = 'Terminate batch job (Y/N)? ';
       while (interrupted && output.includes(confirm)) {
         assert.ok(terminal.write('Y\r'), output);
-        output = output.replace(confirm, '[answered batch prompt] ');
+        // ConPTY may swallow the first reply while the batch prompt starts reading.
+        const pending = (output = output.replace(confirm, '[sent batch reply] '));
+        for (const delay of [250, 500, 1000])
+          setTimeout(() => {
+            if (output === pending && terminal.write('Y\r')) t.diagnostic('Retried unanswered batch prompt');
+          }, delay).unref();
       }
     }
     assert.ok(interrupted, output);

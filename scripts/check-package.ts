@@ -68,17 +68,16 @@ interface InstalledPackage {
   paths: ReturnType<typeof createFixturePaths>['paths'];
 }
 
-function launcher(installed: string) {
-  return (home: string, ...args: string[]) =>
-    execFile(
-      process.execPath,
-      [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
-      {
-        cwd: installed,
-        env: { ...process.env, MINI_HARNESS_HOME: home },
-        timeout: 120000,
-      },
-    );
+function launcher(installed: string, home: string, ...args: string[]) {
+  return execFile(
+    process.execPath,
+    [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
+    {
+      cwd: installed,
+      env: { ...process.env, MINI_HARNESS_HOME: home },
+      timeout: 120000,
+    },
+  );
 }
 
 interface InstalledWeb {
@@ -151,7 +150,7 @@ async function bundleClient(directory: string, entries: Record<string, string>) 
 async function checkExamples({ installed, published, tarball, paths }: InstalledPackage) {
   const work = dirname(installed);
   const { name, version } = await readJsonFile(join(published, 'package.json'));
-  const cli = launcher(installed).bind(null, paths.home);
+  const cli = launcher.bind(null, installed, paths.home);
   const examples = join(work, 'plugin-examples');
   const pnpmPath = process.env.npm_execpath;
   assert.ok(pnpmPath, 'Run pnpm run test:examples to use the project pnpm');
@@ -170,7 +169,7 @@ async function checkExamples({ installed, published, tarball, paths }: Installed
     );
     await pnpm(directory, 'run', 'build');
     const { stdout } = await pnpm(directory, 'pack', '--json', '--pack-destination', work);
-    return JSON.parse(stdout) as { name: string; filename: string };
+    return JSON.parse(stdout) as { name: string; version: string; filename: string };
   };
   const notesPack = await buildExample('task-notes');
   const greetingPack = await buildExample('greeting-service');
@@ -482,8 +481,7 @@ async function checkExamples({ installed, published, tarball, paths }: Installed
   const config = await readJsonFile(headless);
   config.miniHarness.inspect = { profiles: ['web'] };
   await writeFile(headless, JSON.stringify(config));
-  const expected = await readJsonFile(join(examples, 'workbench/package.json'));
-  const address = 'packages/profile:web/' + workbenchPack.name + '@' + expected.version;
+  const address = 'packages/profile:web/' + workbenchPack.name + '@' + workbenchPack.version;
   async function inspect(profile: string, removed = false) {
     const app = await bootProfile(profile, paths, { interactive: false, shutdown() {} });
     try {
@@ -1105,7 +1103,6 @@ async function checkPackage() {
       files.map(({ path }) => path).sort(),
       normalFiles.map(({ path }) => relocate(path)).sort(),
     );
-    await mkdir(installed);
     const tarball = join(relocatedPack, filename);
     const { version: nodeTypes } = await readJsonFile(resolve('node_modules/@types/node/package.json'));
     // Use the Bedrock middleware version already selected by the workspace lockfile.
@@ -1122,11 +1119,11 @@ async function checkPackage() {
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
     async function install(directory: string, manifest: object) {
+      await mkdir(directory);
       await writeFile(join(directory, 'package.json'), JSON.stringify(manifest));
       await installDependencies(directory, '--include=dev');
     }
     const ordinary = join(work, 'ordinary');
-    await mkdir(ordinary);
     console.log('Installing ordinary and relocated archives outside the repository');
     await install(ordinary, {
       private: true,
@@ -1137,8 +1134,8 @@ async function checkPackage() {
     const published = join(installed, 'node_modules', name);
     const { root, paths } = createFixturePaths(mock.url, published);
     fixtureRoot = root;
-    const cliWithHome = launcher(installed);
-    const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
+    const cliWithHome = launcher.bind(null, installed);
+    const cli = cliWithHome.bind(null, paths.home);
     const manifest = await readJsonFile(join(published, 'package.json'));
     const decoy = join(work, 'other', 'node_modules', name);
     await mkdir(decoy, { recursive: true });
