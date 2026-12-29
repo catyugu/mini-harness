@@ -62,14 +62,10 @@ const installDependencies = (cwd: string, ...args: string[]) =>
   });
 
 interface InstalledPackage {
-  work: string;
   installed: string;
-  name: string;
   published: string;
-  version: string;
   tarball: string;
   paths: ReturnType<typeof createFixturePaths>['paths'];
-  cli(...args: string[]): Promise<{ stdout: string }>;
 }
 
 function launcher(installed: string) {
@@ -91,9 +87,13 @@ interface InstalledWeb {
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
-async function checkWeb({ cli, paths }: InstalledPackage, verify?: (web: InstalledWeb) => Promise<void>) {
+async function checkWeb(
+  cli: (...args: string[]) => Promise<{ stdout: string }>,
+  cwd: string,
+  verify?: (web: InstalledWeb) => Promise<void>,
+) {
   try {
-    const launch = await cli('web', '--cwd', paths.cwd, '--detached', '--port', '0');
+    const launch = await cli('web', '--cwd', cwd, '--detached', '--port', '0');
     assert.match(launch.stdout, /started independently/);
     const runningStatus = (await cli('status')).stdout;
     assert.match((await cli('web', '--help')).stdout, /--detached/);
@@ -148,8 +148,10 @@ async function bundleClient(directory: string, entries: Record<string, string>) 
   await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
 }
 
-async function checkExamples(installation: InstalledPackage) {
-  const { work, installed, name, published, version, paths, cli } = installation;
+async function checkExamples({ installed, published, tarball, paths }: InstalledPackage) {
+  const work = dirname(installed);
+  const { name, version } = await readJsonFile(join(published, 'package.json'));
+  const cli = launcher(installed).bind(null, paths.home);
   const examples = join(work, 'plugin-examples');
   const pnpmPath = process.env.npm_execpath;
   assert.ok(pnpmPath, 'Run pnpm run test:examples to use the project pnpm');
@@ -158,7 +160,14 @@ async function checkExamples(installation: InstalledPackage) {
   const buildExample = async (id: string) => {
     const directory = join(examples, id);
     await cp(join(published, 'examples', id), directory, { recursive: true });
-    await pnpm(directory, 'add', '--prefer-offline', '-D', installation.tarball);
+    await pnpm(
+      directory,
+      'add',
+      '--prefer-offline',
+      '-D',
+      '--config.package-import-method=clone-or-copy',
+      tarball,
+    );
     await pnpm(directory, 'run', 'build');
     const { stdout } = await pnpm(directory, 'pack', '--json', '--pack-destination', work);
     return JSON.parse(stdout) as { name: string; filename: string };
@@ -591,7 +600,7 @@ async function checkExamples(installation: InstalledPackage) {
       },
     ]),
   );
-  await checkWeb(installation, async ({ origin, token, request: get }) => {
+  await checkWeb(cli, paths.cwd, async ({ origin, token, request: get }) => {
     const write = (path: string, method: string, body: unknown) =>
       get(path, { method, body: JSON.stringify(body) });
     const configure = async (patch: unknown) => {
@@ -1097,7 +1106,7 @@ async function checkPackage() {
       normalFiles.map(({ path }) => relocate(path)).sort(),
     );
     await mkdir(installed);
-    const tarball = 'file:../relocated-pack/' + filename;
+    const tarball = join(relocatedPack, filename);
     const { version: nodeTypes } = await readJsonFile(resolve('node_modules/@types/node/package.json'));
     // Use the Bedrock middleware version already selected by the workspace lockfile.
     const pi = createRequire(import.meta.resolve('@earendil-works/pi-ai'));
@@ -1108,7 +1117,7 @@ async function checkPackage() {
       private: true,
       type: 'module',
       version: '0.0.0',
-      dependencies: { [name]: tarball },
+      dependencies: { [name]: pathToFileURL(tarball).href },
       devDependencies: { '@types/node': nodeTypes, typescript: '~5.9.3', vite: '7.3.8' },
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
@@ -1283,26 +1292,16 @@ async function checkPackage() {
     );
     assert.match(headless.stdout, /Mock response/);
 
-    const installation = {
-      work,
-      installed,
-      name,
-      published,
-      version: manifest.version,
-      tarball: join(relocatedPack, filename),
-      paths,
-      cli,
-    };
     if (withExamples) {
       // A loaded native module (the installed filesystem lease backend) stays mapped
       // until process exit on Windows. Close that process before deleting the install.
       const { stdout } = await execFile(process.execPath, [
         process.argv[1]!,
         '--installed-examples',
-        JSON.stringify(installation),
+        JSON.stringify({ installed, published, tarball, paths }),
       ]);
       process.stdout.write(stdout);
-    } else await checkWeb(installation);
+    } else await checkWeb(cli, paths.cwd);
     const output = process.env.MINI_HARNESS_PACK_OUTPUT;
     if (output) await cp(join(work, filename), output);
     console.log(filename + ' passed clean installation, CLI, browser assets and native agent smoke checks');
@@ -1315,7 +1314,5 @@ async function checkPackage() {
   }
 }
 
-if (process.argv[2] === '--installed-examples') {
-  const pkg: Omit<InstalledPackage, 'cli'> = JSON.parse(process.argv[3]!);
-  await checkExamples({ ...pkg, cli: launcher(pkg.installed).bind(null, pkg.paths.home) });
-} else await checkPackage();
+if (process.argv[2] === '--installed-examples') await checkExamples(JSON.parse(process.argv[3]!));
+else await checkPackage();

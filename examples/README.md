@@ -11,15 +11,15 @@ Each directory is an independent pnpm project. Copy one outside the checkout. Th
 
 ## Build and install
 
-Use Node.js 22.19 or newer. In the copy, run:
+Use Node.js 22.19 or newer. Use independent package files: a Host that serves browser assets rejects files hard-linked to another package or to the pnpm store. In the copy, run:
 
 ```sh
-pnpm install
+pnpm install --config.package-import-method=clone-or-copy
 pnpm run build
 pnpm pack
 ```
 
-For an unpublished release, replace the first command with `pnpm add -D /path/to/mini-harness.tgz`. This adds a development dependency without changing the published `peerDependencies` range. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
+For an unpublished release, replace the first command with `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`. This adds a development dependency without changing the published `peerDependencies` range. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
 
 Use an unused Profile name. **This command replaces the entire named Profile directory.** Run it once, not for each plugin you add to the same Profile.
 

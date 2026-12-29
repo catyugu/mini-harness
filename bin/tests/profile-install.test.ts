@@ -3,6 +3,7 @@ import {
   expectPresent,
   createMiniHarnessServer,
   createFixturePaths,
+  waitUntil,
 } from '@mini-harness/test-support';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { createServer } from 'node:http';
 import { join, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { promisify } from 'node:util';
+import { promisify, stripVTControlCharacters } from 'node:util';
 import { parse } from 'yaml';
 import { runTool } from '@mini-harness/tool-invocation';
 import { readProfile } from '@mini-harness/cordis-include';
@@ -48,38 +49,18 @@ test(
   { timeout: 90000 },
   async (t) => {
     const { paths, root } = createFixturePaths('http://127.0.0.1:1/v1');
-    const packages = new Map<string, { version: string; bytes: Buffer; manifest: object }[]>();
+    const packages = new Map<string, Record<string, object>>();
     const tarballs = new Map<string, Buffer>();
     let origin: string;
     const registry = createServer((req, res) => {
-      const path = decodeURIComponent(req.url ?? '/');
-      const versions = packages.get(path.slice(1));
-      const tarball = tarballs.get(path);
+      const name = decodeURIComponent(req.url ?? '/').slice(1);
+      const tarball = tarballs.get(name);
       if (tarball) return res.end(tarball);
-      if (!versions) {
-        res.writeHead(404);
-        return res.end();
-      }
-      res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Cache-Control', 'no-store');
-      return res.end(
-        JSON.stringify({
-          name: path.slice(1),
-          'dist-tags': { latest: expectPresent(versions.at(-1), 'published package version').version },
-          versions: Object.fromEntries(
-            versions.map(({ version, manifest, bytes }) => [
-              version,
-              {
-                ...manifest,
-                dist: {
-                  tarball: origin + path + '/-/' + version + '.tgz',
-                  integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
-                },
-              },
-            ]),
-          ),
-        }),
-      );
+      const versions = packages.get(name);
+      if (!versions) return res.writeHead(404).end();
+      const latest = Object.keys(versions).at(-1);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify({ name, 'dist-tags': { latest }, versions }));
     });
     let app: Awaited<ReturnType<typeof createMiniHarnessServer>> | undefined;
     let childClosed: Promise<void> | undefined;
@@ -104,6 +85,7 @@ test(
     };
     const plugin = [cli, 'web', 'plugin', '--config.registry=' + origin];
     const run = (...args: string[]) => {
+      t.diagnostic('pnpm ' + args.join(' '));
       const child = execFile(process.execPath, [...plugin, ...args], {
         env,
         cwd: paths.cwd,
@@ -118,8 +100,13 @@ test(
     function publish(name: string, version: string, files: Record<string, string>, fields: object) {
       const manifest = { name, version, type: 'module', ...fields };
       const bytes = fixtureTarball({ ...files, 'package.json': JSON.stringify(manifest) });
-      tarballs.set('/' + name + '/-/' + version + '.tgz', bytes);
-      packages.set(name, [...(packages.get(name) ?? []), { version, bytes, manifest }]);
+      const path = name + '/-/' + version + '.tgz';
+      const dist = {
+        tarball: origin + '/' + path,
+        integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
+      };
+      tarballs.set(path, bytes);
+      packages.set(name, { ...packages.get(name), [version]: { ...manifest, dist } });
     }
 
     const name = '@fixture/harness-plugin';
@@ -240,7 +227,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
       `if (![process.stdin, process.stdout, process.stderr].every(s => s.isTTY)) process.exit(2);
       if (process.argv.at(-1) !== 'link:./untouched') process.exit(3);
       process.stdin.on('data', input => console.error('read:' + String(input).trim()));
-      console.log('stdout-ready');`,
+      console.log('stdout-ready', process.pid);`,
     );
     const terminalEnv = { ...env, MINI_HARNESS_HOME: join(root, 'terminal-home') };
     const terminal = app.runtime.ctx.harnessProcess.startTerminal?.(
@@ -256,13 +243,30 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     let output = '',
       input = false,
       interrupted = false;
+    t.signal.addEventListener('abort', () => t.diagnostic('pnpm terminal: ' + output), { once: true });
     for await (const chunk of terminal.output) {
-      output += chunk;
+      output = stripVTControlCharacters(output + chunk);
       if (!input && output.includes('stdout-ready')) input = terminal.write('hello\r');
       if (!interrupted && output.includes('read:hello')) interrupted = terminal.write('\x03');
+      // Windows batch shims can ask the user to confirm Ctrl+C. This is not a launcher prompt.
+      const confirm = 'Terminate batch job (Y/N)?';
+      if (interrupted && output.includes(confirm)) {
+        assert.ok(terminal.write('Y\r'), output);
+        output = output.replace(confirm, '[confirmed batch termination]');
+      }
     }
     assert.ok(interrupted, output);
     assert.notEqual((await terminal.finished).code, 0);
+    const pid = Number(expectPresent(/stdout-ready (\d+)/.exec(output)?.[1], output));
+    await waitUntil(() => {
+      try {
+        process.kill(pid, 0);
+        return false;
+      } catch (error) {
+        assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
+        return true;
+      }
+    }, Boolean);
     await execFile(process.execPath, [cli, 'web', 'plugin', '--version'], {
       env: terminalEnv,
       signal: t.signal,

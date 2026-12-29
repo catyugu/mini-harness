@@ -11,15 +11,15 @@
 
 ## 构建和安装
 
-使用 Node.js 22.19 或更新版本，在副本中执行：
+使用 Node.js 22.19 或更新版本。Host 拒绝发布与其他包或 pnpm 存储共享硬链接的浏览器文件。在副本中执行：
 
 ```sh
-pnpm install
+pnpm install --config.package-import-method=clone-or-copy
 pnpm run build
 pnpm pack
 ```
 
-目标版本尚未发布时，将第一条命令替换为 `pnpm add -D /path/to/mini-harness.tgz`。这样会添加开发依赖，不会改写发布时的 `peerDependencies` 版本范围。请使用配套的 CLI。TypeScript 预设和浏览器使用的 Vite 预设都来自已安装的包。
+目标版本尚未发布时，将第一条命令替换为 `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`。这样会添加开发依赖，不会改写发布时的 `peerDependencies` 版本范围。请使用配套的 CLI。TypeScript 预设和浏览器使用的 Vite 预设都来自已安装的包。
 
 请使用未占用的 Profile 名。**下列命令会替换整个同名 Profile 目录。** 初始化一次即可，为同一 Profile 添加其他插件时不要重复执行。
 
