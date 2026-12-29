@@ -230,6 +230,8 @@ async function runPackageManager(directory: string, args: readonly string[], hom
   const argv = args.map((arg, i) => (separator < 0 || i < separator ? packageArgument(arg) : arg));
   const npm = fork(npmCli(), argv, {
     cwd: directory,
+    // Keep the lease-owning writer out of the Windows launcher's kill-on-close job.
+    detached: process.platform === 'win32',
     execArgv: ['--import', new URL('./npm-writer.js', import.meta.url).href],
     env: {
       ...process.env,

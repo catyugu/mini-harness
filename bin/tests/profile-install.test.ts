@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve, sep } from 'node:path';
+import { text } from 'node:stream/consumers';
 import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
@@ -253,6 +254,27 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     await expectBundles([...initial, name, manual], 'add', name + '@1.1.0');
 
     app = await createMiniHarnessServer(paths);
+    // A package manager launched at a real terminal must still see and write to that terminal.
+    const probe = join(root, 'terminal.cjs');
+    writeFileSync(
+      probe,
+      `if (![process.stdin, process.stdout, process.stderr].every(s => s.isTTY)) process.exit(2);
+      console.log('stdout-ready'); console.error('stderr-ready');`,
+    );
+    const terminal = app.runtime.ctx.harnessProcess.startTerminal?.(
+      {
+        file: process.execPath,
+        args: [cli, 'web', 'plugin', '--version'],
+        cwd: paths.cwd,
+        env: { ...env, MINI_HARNESS_HOME: join(root, 'terminal-home'), MINI_HARNESS_NPM_CLI: probe },
+      },
+      t.signal,
+    );
+    assert.ok(terminal);
+    const output = await text(terminal.output);
+    assert.equal((await terminal.finished).code, 0, output);
+    assert.match(output, /stdout-ready/);
+    assert.match(output, /stderr-ready/);
     const port = await app.listen(0);
     const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
     const request = (path: string, method = 'GET', body?: object) =>
