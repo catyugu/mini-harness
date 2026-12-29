@@ -247,26 +247,28 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     for await (const chunk of terminal.output) {
       output = stripVTControlCharacters(output + chunk);
       if (!input && output.includes('stdout-ready')) input = terminal.write('hello\r');
-      if (!interrupted && output.includes('read:hello')) interrupted = terminal.write('\x03');
-      // Windows batch shims can ask the user to confirm Ctrl+C. This is not a launcher prompt.
-      const confirm = 'Terminate batch job (Y/N)?';
-      if (interrupted && output.includes(confirm)) {
+      if (!interrupted && output.includes('read:hello')) {
+        interrupted = terminal.write('\x03');
+        const pid = Number(expectPresent(/stdout-ready (\d+)/.exec(output)?.[1], output));
+        await waitUntil(() => {
+          try {
+            process.kill(pid, 0);
+            return false;
+          } catch (error) {
+            assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
+            return true;
+          }
+        }, Boolean);
+      }
+      // Once the command has stopped, answer only complete native batch prompts.
+      const confirm = 'Terminate batch job (Y/N)? ';
+      while (interrupted && output.includes(confirm)) {
         assert.ok(terminal.write('Y\r'), output);
-        output = output.replace(confirm, '[confirmed batch termination]');
+        output = output.replace(confirm, '[answered batch prompt] ');
       }
     }
     assert.ok(interrupted, output);
     assert.notEqual((await terminal.finished).code, 0);
-    const pid = Number(expectPresent(/stdout-ready (\d+)/.exec(output)?.[1], output));
-    await waitUntil(() => {
-      try {
-        process.kill(pid, 0);
-        return false;
-      } catch (error) {
-        assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
-        return true;
-      }
-    }, Boolean);
     await execFile(process.execPath, [cli, 'web', 'plugin', '--version'], {
       env: terminalEnv,
       signal: t.signal,

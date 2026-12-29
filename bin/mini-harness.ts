@@ -16,7 +16,7 @@ import {
   isProfileName,
   profileSchema,
 } from '@mini-harness/cordis-include';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import spawn, { SubprocessError, type Options } from 'nano-spawn';
 import { constants } from 'node:os';
@@ -298,7 +298,8 @@ async function main() {
               .find((file) => extname(file))
           : 'pnpm';
         if (!pnpm) throw new Error(noPnpm);
-        return run(pnpm, ['--config.ignore-scripts=true', ...packageArguments(invocation.args)], { cwd });
+        const args = ['--config.ignore-scripts=true', ...packageArguments(invocation.args)];
+        return run(pnpm, args, { cwd: realpathSync.native(cwd) });
       }),
     );
     return;
