@@ -8,7 +8,7 @@ Browse by source directory: [profile](../packages/profile/README.md), [context](
 
 ## Profiles and platform
 
-- [profile](../packages/profile/profile/README.md): Profile boot and resolution
+- [profile](../packages/profile/profile/README.md): Independent pnpm Profile boot; installed host exports resolve at runtime
 - [host](../packages/app/host/README.md): Instance identity, admission and process control
 - [headless](../packages/app/headless/README.md): One-prompt CLI
 - [web-app](../packages/app/web-app/README.md): Listener, browser bootstrap and publication
@@ -19,6 +19,7 @@ Browse by source directory: [profile](../packages/profile/README.md), [context](
 - [settings](../packages/settings/README.md): Versioned edits and settings views
 - [documentation](../packages/documentation/README.md): Installed guides and declarations
 - [inspect](../packages/inspect/README.md): Installed packages, Entry status and public configuration schemas
+- [test-support](../packages/test-support/README.md): Isolated Cordis tests, temporary Profiles, local models and session tools
 
 ## Execution
 

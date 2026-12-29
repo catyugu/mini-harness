@@ -25,9 +25,16 @@
     "./run": {
       "types": "./dist/run.d.ts",
       "default": "./dist/run.js"
-    }
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "files": [
-    "dist/"
-  ]
+    "dist/",
+    "cordis.patch.yml"
+  ],
+  "miniHarness": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
 }

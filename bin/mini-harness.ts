@@ -6,6 +6,7 @@ import {
   hostPlacement,
   inspectProfile,
   recreateProfile,
+  manageProfilePackages,
   type CliDeclaration,
   type CliValues,
 } from '@mini-harness/profile';
@@ -15,10 +16,12 @@ import {
   isProfileName,
   profileSchema,
 } from '@mini-harness/cordis-include';
-import { accessSync, constants, readFileSync } from 'node:fs';
-import { once } from 'node:events';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync, realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import spawn, { SubprocessError, type Options } from 'nano-spawn';
+import { constants } from 'node:os';
+import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { getPaths, ensurePaths } from '@mini-harness/environment';
 
@@ -27,7 +30,9 @@ const launcherHelp = `mini-harness — minimal native agent harness
 
 Usage:
   mini-harness <profile> [launcher-options] [plugin-options]
-  mini-harness <profile> plugin <npm-args...>
+  mini-harness <profile> plugin add <package | ./archive.tgz | link:./directory>
+  mini-harness <profile> plugin remove <package>
+  mini-harness <profile> plugin <pnpm-args...>
   mini-harness status [instance-id]
   mini-harness stop [instance-id]       Omit the ID only when at most one instance is running
   mini-harness --help | --version | --dump-config-schema
@@ -48,7 +53,7 @@ type Selection = { profile: string; cwd: string; patches: string[]; template?: s
 type Invocation =
   | { kind: 'global'; action: 'help' | 'version' | 'schema' }
   | { kind: 'control'; operation: 'status' | 'stop'; id?: string }
-  | { kind: 'npm'; profile: string; args: string[] }
+  | { kind: 'plugin'; profile: string; args: string[] }
   | (Selection & ({ kind: 'dump'; defaults: boolean } | { kind: 'launch'; args: string[] }));
 
 const globals = new Map<string, 'help' | 'version' | 'schema'>([
@@ -88,8 +93,8 @@ function parse(argv: string[]): Invocation {
   if (!isProfileName(profile)) usage('Invalid Profile name: ' + profile);
   if (rest[0] === 'plugin') {
     const args = rest.slice(1);
-    if (!args.length) usage('Profile plugin requires npm arguments');
-    return { kind: 'npm', profile, args };
+    if (!args.length) usage('Profile plugin requires pnpm arguments');
+    return { kind: 'plugin', profile, args };
   }
   const selection: Selection = { profile, cwd: process.cwd(), patches: [] };
   const seen = new Set<string>();
@@ -206,40 +211,54 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
   return { values };
 }
 
-/** npm comes with regular Node installations; no package manager is shipped with mini-harness. */
-function npmCli(env: NodeJS.ProcessEnv = process.env) {
-  const cli =
-    env.MINI_HARNESS_NPM_CLI ??
-    resolve(
-      dirname(process.execPath),
-      process.platform === 'win32'
-        ? 'node_modules/npm/bin/npm-cli.js'
-        : '../lib/node_modules/npm/bin/npm-cli.js',
-    );
-  try {
-    accessSync(cli, constants.R_OK);
-  } catch {
-    throw new Error(
-      'npm CLI was not found alongside Node. Install Node with npm or set MINI_HARNESS_NPM_CLI.',
-    );
-  }
-  return cli;
+/** Only explicitly relative paths before -- are relative to the caller, not the Profile. */
+function packageArguments(args: string[]) {
+  const separator = args.indexOf('--');
+  return args.map((arg, i) => {
+    const path = (separator < 0 || i < separator) && /^((?:link:|file:)?)(\.{1,2}(?:[/\\].*)?)$/.exec(arg);
+    return path ? path[1] + resolve(path[2]!) : arg;
+  });
 }
 
-// Let the npm writer itself own admission. Killing a wrapper must not leave a writer running.
-async function runPackageManager(directory: string, args: readonly string[]) {
-  const cli = resolve(npmCli());
-  process.chdir(directory);
-  process.argv = [process.execPath, cli, ...args];
-  process.env.npm_config_install_links = 'false';
-  process.env.npm_config_ignore_scripts ??= 'true';
-  await import(pathToFileURL(cli).href);
-  // npm's CommonJS entry schedules its work without returning a promise.
-  await once(process, 'beforeExit');
+const windows = process.platform === 'win32';
+const noPnpm = 'pnpm not found. Install pnpm and add it to PATH.';
+
+async function run(file: string, args: string[], options: Options = {}) {
+  try {
+    await spawn(file, args, { ...options, stdio: 'inherit' });
+    return 0;
+  } catch (error) {
+    if (!(error instanceof SubprocessError)) throw error;
+    if (error.exitCode !== undefined) return error.exitCode;
+    if (error.signalName) return 128 + constants.signals[error.signalName as NodeJS.Signals];
+    if ((error.cause as NodeJS.ErrnoException)?.code === 'ENOENT' && file === 'pnpm') throw new Error(noPnpm);
+    throw error.cause ?? error;
+  }
+}
+
+function startMaintenance(argv: string[]) {
+  const env = {
+    MINI_HARNESS_OPERATION: JSON.stringify(argv),
+    MINI_HARNESS_NODE: process.execPath,
+    MINI_HARNESS_BIN: executable,
+  };
+  // A native cmd intermediary starts the lease owner outside the launcher's kill-on-close job,
+  // in the same console. Only executable paths enter cmd; user arguments never become shell source.
+  return windows
+    ? run(
+        process.env.ComSpec || 'cmd.exe',
+        ['/d', '/v:off', '/s', '/c', '""%MINI_HARNESS_NODE%" "%MINI_HARNESS_BIN%" --offline-maintenance"'],
+        { env, windowsVerbatimArguments: true },
+      )
+    : run(process.execPath, [executable, '--offline-maintenance'], { env });
 }
 
 async function main() {
-  const invocation = parse(process.argv.slice(2));
+  const worker = process.argv[2] === '--offline-maintenance';
+  const argv: string[] = worker
+    ? JSON.parse(process.env.MINI_HARNESS_OPERATION ?? 'null')
+    : process.argv.slice(2);
+  const invocation = parse(argv);
   if (invocation.kind === 'global') {
     if (invocation.action === 'help') console.log(launcherHelp);
     else if (invocation.action === 'schema') console.log(JSON.stringify(profileSchema, null, 2));
@@ -254,11 +273,34 @@ async function main() {
     process.exitCode = await controlInstance(getPaths().home, invocation.operation, invocation.id);
     return;
   }
-  if (invocation.kind === 'npm') {
+  if (invocation.kind === 'plugin') {
+    // The foreground group receives Ctrl+C together. Wait for pnpm (and the admission owner)
+    // before exiting: losing a POSIX session leader can hang up the terminal under the worker.
+    process.on('SIGINT', () => {});
+    if (!worker) {
+      process.exitCode = await startMaintenance(argv);
+      return;
+    }
+    delete process.env.MINI_HARNESS_OPERATION;
+    delete process.env.MINI_HARNESS_NODE;
+    delete process.env.MINI_HARNESS_BIN;
+    process.on('SIGTERM', () => {});
     const paths = getPaths();
     ensurePaths(paths);
-    await maintain(paths.home, () =>
-      runPackageManager(ensureProfile(invocation.profile, paths), invocation.args),
+    process.exitCode = await maintain(paths.home, () =>
+      manageProfilePackages(ensureProfile(invocation.profile, paths), (cwd) => {
+        // cmd normally searches the working directory first. Only PATH may supply the package manager.
+        const pnpm = windows
+          ? spawnSync(resolve(process.env.SystemRoot!, 'System32/where.exe'), ['$PATH:pnpm'], {
+              encoding: 'utf8',
+            })
+              .stdout?.split(/\r?\n/)
+              .find((file) => extname(file))
+          : 'pnpm';
+        if (!pnpm) throw new Error(noPnpm);
+        const args = ['--config.ignore-scripts=true', ...packageArguments(invocation.args)];
+        return run(pnpm, args, { cwd: realpathSync.native(cwd) });
+      }),
     );
     return;
   }

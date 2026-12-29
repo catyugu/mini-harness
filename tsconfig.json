@@ -24,14 +24,6 @@
     "types": ["node"],
     "declarationDir": "dist/types"
   },
-  "include": [
-    "vendor/**/*.ts",
-    "bin/**/*.ts",
-    "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "test/**/*.ts",
-    "test/**/*.tsx",
-    "scripts/**/*.ts"
-  ],
+  "include": ["vendor/**/*.ts", "bin/**/*.ts", "packages/**/*.ts", "packages/**/*.tsx", "scripts/**/*.ts"],
   "exclude": ["dist", "node_modules"]
 }

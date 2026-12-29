@@ -6,7 +6,7 @@ Run a local agent in a browser or from the command line. One npm package supplie
 
 ## Start
 
-Use Node.js 22.19 or later and npm.
+Use Node.js 22.19 or later. npm installs the harness; install pnpm on `PATH` to manage Profile plugins.
 
 ```sh
 npm install -g @catyugu/mini-harness@alpha

@@ -1,21 +1,17 @@
-import { firstPartyReferences } from '../test/support/module-bindings.ts';
-import { scopeComposition } from '../test/support/profile.ts';
+import { firstPartyReferences } from './module-bindings.ts';
+import {
+  scopeComposition,
+  readEventsUntil,
+  createFixturePaths,
+  fixtureProfileFile,
+  createMockProvider,
+  readProviderConfiguration,
+} from '@mini-harness/test-support';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/package-assembly';
 import { execFile as exec } from 'node:child_process';
-import {
-  access,
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { buffer as consume } from 'node:stream/consumers';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -24,15 +20,8 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { parseNpmPackResult } from './npm-pack.ts';
-import { readEventsUntil } from '../test/support/runs.ts';
 import type { BrowserBootstrap } from '@mini-harness/browser-profile/shared';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation-stream';
-import {
-  createFixturePaths,
-  fixtureProfileFile,
-  createMockProvider,
-  readProviderConfiguration,
-} from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
 async function compileFixture(cwd: string, entries: string[], flags: string[] = []) {
@@ -55,15 +44,11 @@ async function compileFixture(cwd: string, entries: string[], flags: string[] = 
     { cwd },
   );
 }
-const npmPath =
-  process.env.MINI_HARNESS_NPM_CLI ??
-  resolve(
-    dirname(process.execPath),
-    process.platform === 'win32'
-      ? 'node_modules/npm/bin/npm-cli.js'
-      : '../lib/node_modules/npm/bin/npm-cli.js',
-  );
-await access(npmPath);
+// npm still creates and installs the release artifact itself.
+const npmPath = resolve(
+  dirname(process.execPath),
+  process.platform === 'win32' ? 'node_modules/npm/bin/npm-cli.js' : '../lib/node_modules/npm/bin/npm-cli.js',
+);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
@@ -77,26 +62,22 @@ const installDependencies = (cwd: string, ...args: string[]) =>
   });
 
 interface InstalledPackage {
-  work: string;
   installed: string;
-  name: string;
   published: string;
-  version: string;
+  tarball: string;
   paths: ReturnType<typeof createFixturePaths>['paths'];
-  cli(...args: string[]): Promise<{ stdout: string }>;
 }
 
-function launcher(installed: string) {
-  return (home: string, ...args: string[]) =>
-    execFile(
-      process.execPath,
-      [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
-      {
-        cwd: installed,
-        env: { ...process.env, MINI_HARNESS_HOME: home },
-        timeout: 120000,
-      },
-    );
+function launcher(installed: string, home: string, ...args: string[]) {
+  return execFile(
+    process.execPath,
+    [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
+    {
+      cwd: installed,
+      env: { ...process.env, MINI_HARNESS_HOME: home },
+      timeout: 120000,
+    },
+  );
 }
 
 interface InstalledWeb {
@@ -105,9 +86,13 @@ interface InstalledWeb {
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
-async function checkWeb({ cli, paths }: InstalledPackage, verify?: (web: InstalledWeb) => Promise<void>) {
+async function checkWeb(
+  cli: (...args: string[]) => Promise<{ stdout: string }>,
+  cwd: string,
+  verify?: (web: InstalledWeb) => Promise<void>,
+) {
   try {
-    const launch = await cli('web', '--cwd', paths.cwd, '--detached', '--port', '0');
+    const launch = await cli('web', '--cwd', cwd, '--detached', '--port', '0');
     assert.match(launch.stdout, /started independently/);
     const runningStatus = (await cli('status')).stdout;
     assert.match((await cli('web', '--help')).stdout, /--detached/);
@@ -162,17 +147,33 @@ async function bundleClient(directory: string, entries: Record<string, string>) 
   await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
 }
 
-async function checkExamples(installation: InstalledPackage) {
-  const { work, installed, name, published, version, paths, cli } = installation;
-  const examples = join(installed, 'plugin-examples');
+async function checkExamples({ installed, published, tarball, paths }: InstalledPackage) {
+  const work = dirname(installed);
+  const { name, version } = await readJsonFile(join(published, 'package.json'));
+  const cli = launcher.bind(null, installed, paths.home);
+  const examples = join(work, 'plugin-examples');
+  const pnpmPath = process.env.npm_execpath;
+  assert.ok(pnpmPath, 'Run pnpm run test:examples to use the project pnpm');
+  const pnpm = (cwd: string, ...args: string[]) =>
+    execFile(process.execPath, [pnpmPath, ...args], { cwd, timeout: 240000 });
   const buildExample = async (id: string) => {
     const directory = join(examples, id);
     await cp(join(published, 'examples', id), directory, { recursive: true });
-    await npm(['run', 'build'], { cwd: directory });
-    return packInto(directory, work);
+    await pnpm(
+      directory,
+      'add',
+      '--prefer-offline',
+      '-D',
+      '--config.package-import-method=clone-or-copy',
+      tarball,
+    );
+    await pnpm(directory, 'run', 'build');
+    const { stdout } = await pnpm(directory, 'pack', '--json', '--pack-destination', work);
+    return JSON.parse(stdout) as { name: string; version: string; filename: string };
   };
   const notesPack = await buildExample('task-notes');
   const greetingPack = await buildExample('greeting-service');
+  await pnpm(join(examples, 'greeting-service'), 'test');
   const modelPack = await buildExample('model-provider');
   await compileFixture(join(examples, 'model-provider'), ['src/run.ts'], ['--noEmit']);
   const workbenchPack = await buildExample('workbench');
@@ -180,8 +181,8 @@ async function checkExamples(installation: InstalledPackage) {
   // Independently published shared ESM library and consumer. Neither is a workspace package.
   const providerName = 'mini-harness-example-shared-provider';
   const consumerName = 'mini-harness-example-shared-consumer';
-  const providerDirectory = join(examples, 'shared-provider');
-  const consumerDirectory = join(examples, 'shared-consumer');
+  const providerDirectory = join(installed, 'shared-provider');
+  const consumerDirectory = join(installed, 'shared-consumer');
   const sharedSpecifier = providerName + '/library';
   const targets = ['home', 'profile'] as const;
   const providers = {
@@ -235,10 +236,8 @@ async function checkExamples(installation: InstalledPackage) {
       ctx.provide('harnessAttachments',store);
     }} satisfies Plugin.Object;
   `,
-    'memory-sessions': (await readFile('test/support/session-persistence.ts', 'utf8')).replaceAll(
-      '@mini-harness/',
-      name + '/',
-    ),
+    'memory-sessions':
+      "export { memorySessionPersistence as default } from '@catyugu/mini-harness/test-support';",
   };
   const hostModules = [...Object.keys(providers), ...targets];
   await mkdir(providerDirectory);
@@ -338,7 +337,7 @@ async function checkExamples(installation: InstalledPackage) {
     installed,
     '--no-save',
     join(work, providerPack.filename),
-    join(work, greetingPack.filename),
+    resolve(work, greetingPack.filename),
   );
   await writeFile(
     join(consumerDirectory, 'package.json'),
@@ -418,20 +417,14 @@ async function checkExamples(installation: InstalledPackage) {
   const web = await readJsonFile(webManifest);
   web.miniHarness.inspect = { profiles: ['headless'] };
   await writeFile(webManifest, JSON.stringify(web));
-  await cli(
-    'web',
-    'plugin',
-    'add',
-    ...plugins.map(({ filename }) => join(work, filename)),
-    '--no-audit',
-    '--no-fund',
-  );
+  await cli('web', 'plugin', 'add', ...plugins.map(({ filename }) => resolve(work, filename)));
   const profileDirectory = join(paths.home, 'profiles', 'web');
   const profileManifest = await readJsonFile(join(profileDirectory, 'package.json'));
   assert.deepEqual(profileManifest.miniHarness.inspect, web.miniHarness.inspect);
   for (const plugin of plugins) assert.ok(profileManifest.dependencies[plugin.name]);
-  assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
-  assert.equal(await realpath(join(paths.home, 'node_modules', name)), await realpath(published));
+  assert.equal(profileManifest.dependencies[name], undefined);
+  for (const dir of [profileDirectory, paths.home])
+    await assert.rejects(access(join(dir, 'node_modules', name)), { code: 'ENOENT' });
   await access(join(profileDirectory, 'node_modules', notesPack.name, 'dist/plugin.js'));
   // Exercise the relocated package through its own Profile and tool implementations.
   const require = createRequire(join(installed, 'package.json'));
@@ -483,13 +476,12 @@ async function checkExamples(installation: InstalledPackage) {
   const { runTool }: typeof import('@mini-harness/tool-invocation') = await import(
     pathToFileURL(require.resolve(name + '/tool-invocation')).href
   );
-  await cli('headless', 'plugin', 'add', join(work, providerPack.filename), '--no-audit', '--no-fund');
+  await cli('headless', 'plugin', 'add', join(work, providerPack.filename));
   const headless = join(ensureProfile('headless', paths), 'package.json');
   const config = await readJsonFile(headless);
   config.miniHarness.inspect = { profiles: ['web'] };
   await writeFile(headless, JSON.stringify(config));
-  const expected = await readJsonFile(join(examples, 'workbench/package.json'));
-  const address = 'packages/profile:web/' + workbenchPack.name + '@' + expected.version;
+  const address = 'packages/profile:web/' + workbenchPack.name + '@' + workbenchPack.version;
   async function inspect(profile: string, removed = false) {
     const app = await bootProfile(profile, paths, { interactive: false, shutdown() {} });
     try {
@@ -544,6 +536,9 @@ async function checkExamples(installation: InstalledPackage) {
       assert.match(release, /\/turn-agent\/frontend\/browser · types: \S+ · browser/);
       await read('packages/release/' + name + '@' + version + '/docs/reference/index.json', 'error');
       if (profile === 'web') {
+        const noDeclaration = '\nNo matching package-name declaration in this Profile.';
+        assert.ok(details.endsWith(noDeclaration));
+        const metadata = details.slice(0, -noDeclaration.length);
         for (const target of targets) {
           const id = 'scope-' + target;
           await ctx.harnessProfile.update([{ insert: [{ id, name: providerName + '/' + target }] }]);
@@ -555,11 +550,16 @@ async function checkExamples(installation: InstalledPackage) {
           for (const disabled of [true, false]) {
             await ctx.harnessProfile.update([{ id: 'probe', disabled }]);
             assert.ok((await read(entry)).includes(disabled ? 'disabled' : 'active'));
-            assert.equal(await read(address), details);
+            assert.equal(
+              await read(address),
+              metadata + '\nProfile declarations using this name (not proof of origin):\n' + entry,
+            );
           }
         } finally {
           await ctx.harnessProfile.remove(['probe']);
         }
+        assert.equal(await read(address), details);
+        return metadata;
       }
       return details;
     } finally {
@@ -581,7 +581,6 @@ async function checkExamples(installation: InstalledPackage) {
           },
           { id: 'greeting-route', name: greetingPack.name + '/route' },
           { id: 'greeting-service', name: greetingPack.name },
-          { id: 'example-provider', name: modelPack.name },
           { id: 'browser-panel', name: workbenchPack.name + '/host', config: { replaceComposer: true } },
           {
             id: 'workbench',
@@ -599,7 +598,7 @@ async function checkExamples(installation: InstalledPackage) {
       },
     ]),
   );
-  await checkWeb(installation, async ({ origin, token, request: get }) => {
+  await checkWeb(cli, paths.cwd, async ({ origin, token, request: get }) => {
     const write = (path: string, method: string, body: unknown) =>
       get(path, { method, body: JSON.stringify(body) });
     const configure = async (patch: unknown) => {
@@ -864,7 +863,7 @@ async function checkExamples(installation: InstalledPackage) {
     assert.equal((await get(panel.browser)).status, 404);
   });
   await writeFile(profileFile, stringify(fixturePatches));
-  await cli('web', 'plugin', 'remove', ...plugins.map(({ name }) => name), '--no-audit', '--no-fund');
+  await cli('web', 'plugin', 'remove', ...plugins.map(({ name }) => name));
   const afterRemoval = await readJsonFile(join(profileDirectory, 'package.json'));
   assert.deepEqual(afterRemoval.miniHarness.inspect, web.miniHarness.inspect);
   await inspect('web', true);
@@ -881,18 +880,13 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
     script,
     `
     import assert from 'node:assert/strict';
-    import { Context } from '@catyugu/mini-harness/cordis';
-    import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
+    import { selectTool, withTestContext } from '@catyugu/mini-harness/test-support';
     import { runTool } from '@catyugu/mini-harness/tool-invocation';
+    import registry from '@catyugu/mini-harness/tool-registry';
+    import * as documentation from '@catyugu/mini-harness/documentation';
 
-    const ctx = new Context();
-    const loader = new EntryTree(ctx, async ({ name }) => ({
-      plugin: pluginModule(await import('@catyugu/mini-harness/' + name)),
-    }));
-    try {
-      await loader.update([{ id: 'tools', name: 'tool-registry' }, { id: 'documentation', name: 'documentation' }]);
-      const [tool] = ctx.harnessTools.list();
-      assert.equal(tool.name, 'documentation');
+    await withTestContext([registry, documentation], async ctx => {
+      const tool = selectTool(ctx.harnessTools.list(), 'documentation');
       const responses = [];
       async function lookup(path) {
         const { state, content } = await runTool(tool, 'lookup', path ? { path } : {});
@@ -915,6 +909,7 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
         ['zh/services/harnessTools', 'zh/modules/tools/ToolPort'],
         ['zh/modules/tools', '@catyugu/mini-harness/tools'],
         ['zh/modules/tools/ToolPort', 'register(tool:', 'requests cancellation'],
+        ['en/modules/tools/ToolDefinition', 'en/modules/llm/ToolSchema', 'en/modules/tools/ToolContext'],
         ['en/events', 'en/events/harness/ready'],
         ['en/events/harness/ready', 'types → default'],
         ['en/slots', 'en/slots/sidebar.actions'],
@@ -942,10 +937,7 @@ async function checkDocumentation(directory: string, cwd: string, version: strin
         if (path === 'en/slots') assert.ok(!text.includes('slots/accessory'));
       }
       process.stdout.write(JSON.stringify(responses));
-    } finally {
-      await loader.close();
-      await ctx.fiber.dispose();
-    }
+    });
   `,
   );
   const { stdout } = await execFile(process.execPath, [script, version], { cwd, timeout: 30000 });
@@ -1026,8 +1018,12 @@ async function checkPackage() {
           ? 'resource'
           : Object.keys(entry).join('/');
       entryCounts[kind] = (entryCounts[kind] ?? 0) + 1;
-      if (typeof entry !== 'string')
+      if (typeof entry !== 'string') {
         for (const file of Object.values(entry)) assert.ok(inventory.has(file.slice(2)), key);
+      } else if (key !== './profiles/*') {
+        const path = entry.slice(2);
+        assert.ok(inventory.has(path) || normalFiles.some((file) => file.path.startsWith(path + '/')), key);
+      }
     }
     console.log('Published exports:', JSON.stringify(entryCounts));
     assert.ok(inventory.has('docs/reference/index.json'));
@@ -1107,8 +1103,7 @@ async function checkPackage() {
       files.map(({ path }) => path).sort(),
       normalFiles.map(({ path }) => relocate(path)).sort(),
     );
-    await mkdir(installed);
-    const tarball = 'file:../relocated-pack/' + filename;
+    const tarball = join(relocatedPack, filename);
     const { version: nodeTypes } = await readJsonFile(resolve('node_modules/@types/node/package.json'));
     // Use the Bedrock middleware version already selected by the workspace lockfile.
     const pi = createRequire(import.meta.resolve('@earendil-works/pi-ai'));
@@ -1119,16 +1114,16 @@ async function checkPackage() {
       private: true,
       type: 'module',
       version: '0.0.0',
-      dependencies: { [name]: tarball },
+      dependencies: { [name]: pathToFileURL(tarball).href },
       devDependencies: { '@types/node': nodeTypes, typescript: '~5.9.3', vite: '7.3.8' },
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
     async function install(directory: string, manifest: object) {
+      await mkdir(directory);
       await writeFile(join(directory, 'package.json'), JSON.stringify(manifest));
       await installDependencies(directory, '--include=dev');
     }
     const ordinary = join(work, 'ordinary');
-    await mkdir(ordinary);
     console.log('Installing ordinary and relocated archives outside the repository');
     await install(ordinary, {
       private: true,
@@ -1139,8 +1134,8 @@ async function checkPackage() {
     const published = join(installed, 'node_modules', name);
     const { root, paths } = createFixturePaths(mock.url, published);
     fixtureRoot = root;
-    const cliWithHome = launcher(installed);
-    const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
+    const cliWithHome = launcher.bind(null, installed);
+    const cli = cliWithHome.bind(null, paths.home);
     const manifest = await readJsonFile(join(published, 'package.json'));
     const decoy = join(work, 'other', 'node_modules', name);
     await mkdir(decoy, { recursive: true });
@@ -1162,22 +1157,13 @@ async function checkPackage() {
     );
     for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies'])
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
-    const publicExports: Record<string, string | Record<string, string>> = manifest.exports;
-    assert.equal(publicExports['./profiles/*'], './profiles/*');
+    assert.deepEqual(manifest.exports, relocatedManifest.exports);
+    assert.equal(manifest.exports['./profiles/*'], './profiles/*');
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
     for (const tool of ['vite', 'typescript']) assert.equal(manifest.dependencies[tool], undefined);
     for (const directory of ['devDependencies', 'scripts', 'packageManager']) {
       assert.equal(manifest[directory], undefined, 'Published manifest includes ' + directory);
-    }
-    for (const [specifier, target] of Object.entries(publicExports)) {
-      if (specifier === './profiles/*') continue;
-      for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
-        assert.ok(
-          files.some((file) => file.path === path.slice(2) || file.path.startsWith(path.slice(2) + '/')),
-          'Missing public export: ' + path,
-        );
-      }
     }
     for (const { path } of files.filter(({ path }) => /\.(?:js|d\.ts)$/.test(path))) {
       const emitted = await readFile(join(published, path), 'utf8');
@@ -1195,6 +1181,7 @@ async function checkPackage() {
       'settings-slot.mts': `import { settingsSection } from '${name}/settings/client'; export default { name: settingsSection, id: 'example' };`,
       'plugin-types.mts': `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+      import type { ServiceLookup } from '@catyugu/mini-harness/tools';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
       import { DEFAULT_PAGE_KEY } from '@catyugu/mini-harness/ui-layout';
@@ -1206,6 +1193,12 @@ async function checkPackage() {
         interface SlotMap { 'example.panel': { kind: 'single'; scope: 'root' } }
       }
       declare const ctx: Context;
+      declare const get: ServiceLookup;
+      get('example')?.greet('world');
+      // @ts-expect-error A factory cannot address an undeclared service.
+      get('misspelledExample');
+      // @ts-expect-error A factory receives a lookup, not the caller Context.
+      get.example;
       declare const View: FunctionComponent<SlotComponentPropsOf<'example.panel'>>;
 
       const plugin: Plugin = {
@@ -1296,17 +1289,16 @@ async function checkPackage() {
     );
     assert.match(headless.stdout, /Mock response/);
 
-    const installation = { work, installed, name, published, version: manifest.version, paths, cli };
     if (withExamples) {
       // A loaded native module (the installed filesystem lease backend) stays mapped
       // until process exit on Windows. Close that process before deleting the install.
       const { stdout } = await execFile(process.execPath, [
         process.argv[1]!,
         '--installed-examples',
-        JSON.stringify(installation),
+        JSON.stringify({ installed, published, tarball, paths }),
       ]);
       process.stdout.write(stdout);
-    } else await checkWeb(installation);
+    } else await checkWeb(cli, paths.cwd);
     const output = process.env.MINI_HARNESS_PACK_OUTPUT;
     if (output) await cp(join(work, filename), output);
     console.log(filename + ' passed clean installation, CLI, browser assets and native agent smoke checks');
@@ -1319,7 +1311,5 @@ async function checkPackage() {
   }
 }
 
-if (process.argv[2] === '--installed-examples') {
-  const pkg: Omit<InstalledPackage, 'cli'> = JSON.parse(process.argv[3]!);
-  await checkExamples({ ...pkg, cli: launcher(pkg.installed).bind(null, pkg.paths.home) });
-} else await checkPackage();
+if (process.argv[2] === '--installed-examples') await checkExamples(JSON.parse(process.argv[3]!));
+else await checkPackage();

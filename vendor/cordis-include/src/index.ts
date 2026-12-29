@@ -1,6 +1,6 @@
-import { readFileSync, watch, type FSWatcher } from 'node:fs';
+import { readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
@@ -46,12 +46,39 @@ export function profileDirectory(name: string, paths: Paths) {
   return join(paths.home, 'profiles', name);
 }
 
-/** The Profile runtime link always denotes this installation, including during read-only inspection. */
-export function resolveProfileModule(name: string, parent: string) {
-  return resolveModule(
-    name,
-    name === '@catyugu/mini-harness' || name.startsWith('@catyugu/mini-harness/') ? undefined : parent,
-  );
+/** A bare package name is the installation slot, not its current bundle export. */
+export function isBundlePackage(name: string) {
+  return /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/.test(name);
+}
+
+export function packageBundlePath(name: string, parent: string): string | undefined {
+  if (!isBundlePackage(name)) throw new Error('Invalid bundle package: ' + name);
+  const root = join(dirname(parent), 'node_modules', name);
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const bundle = pkg.miniHarness?.bundle;
+  if (bundle === undefined) return;
+  const patch = bundle?.patch;
+  if (typeof patch !== 'string' || !/^\.\/.+\.ya?ml$/.test(patch) || !pkg.exports)
+    throw new Error(name + ': expected a public YAML bundle export');
+  const target = realpathSync(fileURLToPath(resolveModule(name + patch.slice(1), parent)));
+  if (!target.startsWith(realpathSync(root) + sep)) throw new Error('Bundle outside package: ' + name);
+  return target;
+}
+
+function bundleFiles(parent: string, manifest?: ProfileManifest) {
+  const pkg =
+    !manifest || manifest.bundles.some(isBundlePackage)
+      ? JSON.parse(readFileSync(parent, 'utf8'))
+      : undefined;
+  const profile = manifest ?? normalizeProfileManifest(pkg.miniHarness?.profile, parent);
+  return profile.bundles.map((name) => {
+    if (!isBundlePackage(name)) return fileURLToPath(resolveModule(name, parent));
+    if (!Object.hasOwn(pkg.dependencies ?? {}, name))
+      throw new Error('Bundle is not a direct Profile dependency: ' + name);
+    const file = packageBundlePath(name, parent);
+    if (!file) throw new Error('Bundle package has no declaration: ' + name);
+    return file;
+  });
 }
 
 export const profileSchema = {
@@ -194,11 +221,7 @@ function readSources(
   const directory = dirname(file);
   const bundles =
     previous?.bundles.map(({ file }) => file) ??
-    (manifest ?? readProfileManifest(directory)).bundles.map((name) =>
-      fileURLToPath(
-        resolveProfileModule(name, join(virtual ? dirname(directory) : directory, 'package.json')),
-      ),
-    );
+    bundleFiles(join(virtual ? dirname(directory) : directory, 'package.json'), manifest);
   const profile = previous?.profile.file ?? file;
   const home = previous?.home.file ?? join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME);
   const overlayFiles = previous?.overlays.map(({ file }) => file) ?? overlays.map((path) => resolve(path));
@@ -280,6 +303,11 @@ function parseLayers(sources: ProfileSources): Layers {
 
 function declared({ document }: Layer): PatchOptions[] {
   return checkPatches(document.toJS());
+}
+
+/** Validate an installed bundle without evaluating entries or requiring unrelated Profile layers. */
+export function checkProfileBundle(file: string) {
+  declared(parseLayer(readSource(file), file));
 }
 
 function flatten<T extends ProfileEntryInput>(entries: readonly T[]): T[] {

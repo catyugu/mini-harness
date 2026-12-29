@@ -6,7 +6,7 @@
 
 ## 从可运行的工程开始
 
-把[问候服务](../../examples/greeting-service/README.zh.md)复制到空目录，按说明构建并安装到临时 Web Profile。`npm run build` 编译 Host 和声明文件。安装前先用 `npm pack --dry-run` 检查内容。安装依赖不会自动激活插件；还要在 Profile 补丁中声明模块，再用 `mini-harness docs-example --dump-config` 查看组合。
+把[问候服务](../../examples/greeting-service/README.zh.md)复制到空目录，按说明构建并安装到临时 Web Profile。`pnpm run build` 编译 Host 和声明文件。安装前先用 `pnpm pack --dry-run` 检查内容。安装依赖不会自动激活插件；还要在 Profile 补丁中声明模块，再用 `mini-harness docs-example --dump-config` 查看组合。
 
 ## 声明服务和消费者
 

@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Each directory is an independent npm project. Copy one outside the checkout. The installed release contains source, not prebuilt example plugins.
+Each directory is an independent pnpm project. Copy one outside the checkout. The installed release contains source, not prebuilt example plugins.
 
 - [Greeting service](greeting-service/README.md): connect a service to a route and a session tool.
 - [Model provider](model-provider/README.md): compare a local echo model, a transport override and a replacement Run.
@@ -11,15 +11,15 @@ Each directory is an independent npm project. Copy one outside the checkout. The
 
 ## Build and install
 
-Use Node.js 22.19 or newer. In the copy, run:
+Use Node.js 22.19 or newer. Use independent package files: a Host that serves browser assets rejects files hard-linked to another package or to the pnpm store. In the copy, run:
 
 ```sh
-npm install
-npm run build
-npm pack
+pnpm install --config.package-import-method=clone-or-copy
+pnpm run build
+pnpm pack
 ```
 
-For an unpublished release, replace the first command with `npm install --no-save /path/to/mini-harness.tgz`. Omitting `--no-save` can replace the `peerDependencies` range with a local path that the target Profile cannot resolve. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
+For an unpublished release, replace the first command with `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`. This adds a development dependency without changing the published `peerDependencies` range. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
 
 Use an unused Profile name. **This command replaces the entire named Profile directory.** Run it once, not for each plugin you add to the same Profile.
 
@@ -27,6 +27,6 @@ Use an unused Profile name. **This command replaces the entire named Profile dir
 mini-harness docs-example --from-default-profile web --dump-config
 ```
 
-Follow the chosen README to install the tarball. Installation alone does not activate entries. Write the example YAML to `~/.mini-harness/profiles/docs-example/cordis.patch.yml`, replacing the initial `[]` or adding items to the existing sequence. Adjust the root if you set `MINI_HARNESS_HOME`. Start with `mini-harness docs-example`. For removal, delete the entries first, stop the instance, then uninstall the package.
+Follow the example README to install its tarball. The model provider declares its own bundle. For examples without one, add the shown YAML to `~/.mini-harness/profiles/docs-example/cordis.patch.yml` and remove those entries before uninstalling. Start with `mini-harness docs-example`; stop the instance before uninstalling.
 
 The repository’s `pnpm run test:examples` builds, packs and installs the four projects as extra local plugins against the installed release. [Create a plugin](../docs/cookbook/creating-a-plugin.md) explains what to change when adapting one.

@@ -1,8 +1,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ProcessCommand } from '@mini-harness/process';
-import { startTestProfile } from '../../../../test/support/profile.ts';
-import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
+import { startTestProfile, createFixturePaths } from '@mini-harness/test-support';
 import { createShellRunner } from '../src/command.ts';
 import { decodeOutput } from '../src/encoding.ts';
 import { Readable } from 'node:stream';

@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-使用 Node.js 22.19 或更新版本和配套 CLI。将工程复制到仓库外，执行 `npm install`、`npm run build` 和 `npm pack`，再[初始化未使用的 Web Profile](../README.zh.md)。**初始化会覆盖同名 Profile。**
+使用 Node.js 22.19 或更新版本和配套 CLI。将工程复制到仓库外，执行 `pnpm install --config.package-import-method=clone-or-copy`、`pnpm run build` 和 `pnpm pack`，再[初始化未使用的 Web Profile](../README.zh.md)。**初始化会覆盖同名 Profile。**
 
 ```sh
 mini-harness docs-example plugin add ./mini-harness-example-workbench-1.0.0.tgz

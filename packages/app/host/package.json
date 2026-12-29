@@ -11,5 +11,9 @@
     "@mini-harness/environment": "workspace:*",
     "@mini-harness/file-lease": "workspace:*",
     "@mini-harness/local-secret": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/abort-wait": "workspace:*"
   }
 }

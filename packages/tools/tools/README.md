@@ -10,7 +10,7 @@ A registration belongs to the caller’s service, scope and Fiber. Passing a pro
 
 The synchronous disposer returned by `register` may run inside the tool itself. It removes the definition and requests cancellation, including background calls. Dispose the provider Fiber to wait for outstanding work before releasing resources. Give independently disposable resources their own provider Fiber.
 
-Replace `list({ resourceId: id })` with `list(id)`. Always pass the ID for session calls. The ID identifies a resource; it neither switches services nor grants access. The caller’s Cordis `Context` determines the registry, visible contributions, factory dependencies and `harnessToolPolicy`. An invisible factory yields to the next layer. A policy denial never does. Discovery and execution both require a policy that admits the tool.
+Call `list(id)` for session tools. The ID identifies a resource, not its scope or permissions. Factories receive the ID and a typed `get(name)` for current caller-scoped services; use the registering plugin’s injections for its own dependencies. An invisible factory yields to the next layer. A policy denial never does. Both discovery and execution check `harnessToolPolicy`.
 
 Use `list()` only for standalone static tools. It neither instantiates factories nor checks resource policy. `access: 'normal'` requires Normal mode; `access: 'always'` permits both modes. Recheck `context.assertAllowed()` after asynchronous preparation and before a new side effect.
 

@@ -15,5 +15,13 @@
     "@mini-harness/cordis-loader": "workspace:*",
     "@mini-harness/operation-error": "workspace:*",
     "@mini-harness/scopes": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/tool-invocation": "workspace:*",
+    "@mini-harness/profile": "workspace:*",
+    "@mini-harness/file-io": "workspace:*",
+    "@mini-harness/environment": "workspace:*",
+    "@mini-harness/config-schema": "workspace:*"
   }
 }

@@ -6,20 +6,13 @@ Test observable contracts and failure modes. Keep the smallest suite that can de
 
 ## Ownership
 
-| Location                   | Contract                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| `packages/<name>/tests/`   | Behavior owned by one package; relative imports stay within it                             |
-| `test/framework/`          | Cordis and framework integration                                                           |
-| `test/plugins/`            | Contributions, scopes, lifecycle and composition                                           |
-| `test/system/`             | Multiple packages, application, HTTP and restart persistence                               |
-| `test/browser/`            | User-visible interaction, rendering and responsive workflows                               |
-| `scripts/check-package.ts` | Ordinary and relocated installations, installed consumers and separate `--examples` checks |
+Tests belong to the contract owner, including integration tests that boot a whole application. Keep feature and framework tests under their package’s `tests/`, CLI invocations in `bin/tests/`, and repository checks in `scripts/tests/`. The Web app owns end-to-end workflows that require its assembled UI. The repository discovers and runs these suites; it does not own their fixtures. `scripts/check-package.ts` verifies ordinary and relocated installations, installed consumers and the separate `--examples` check.
 
 Give each invariant one primary owner at the lowest suitable layer. Strengthen or replace an existing case before adding another. Cross-layer tests must cover different observable behavior. Shared focus or layout behavior belongs in one browser test, not every feature. Keep example projects outside the ordinary Node and Playwright suites.
 
 ## Assertions and fixtures
 
-Assert results, transitions, errors and meaningful effects against an independent expectation. Do not match implementation source, CSS class names, incidental ordering or private call counts. Reuse `test/support/` with isolated state. Type-check substantial fixtures. Keep inline source for small loading wrappers. Diagnose installation, startup, request and cleanup separately. Keep ad hoc benchmarks out of regression suites.
+Assert results, transitions, errors and meaningful effects against an independent expectation. Do not match implementation source, CSS class names, incidental ordering or private call counts. Import reusable fixtures from `@mini-harness/test-support` in the workspace or `@catyugu/mini-harness/test-support` in installed projects. Keep suite-specific code beside its tests. Type-check substantial fixtures. Keep inline source for small loading wrappers. Diagnose installation, startup, request and cleanup separately. Keep ad hoc benchmarks out of regression suites.
 
 ## Time
 

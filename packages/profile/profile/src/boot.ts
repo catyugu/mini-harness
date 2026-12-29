@@ -4,7 +4,7 @@ import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
 import { resolve } from 'node:path';
 import type { Paths } from '@mini-harness/environment';
 import type { LaunchOptions } from './index.ts';
-import { resolveProfileModule } from '@mini-harness/cordis-include';
+import { resolveModule } from '@mini-harness/module-resolution';
 import { profileFile, hostPlacement } from './profile.ts';
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
@@ -15,7 +15,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
   if (runtime.interactive) Object.freeze(runtime.values);
   // Direct Loader callers can supply non-Profile entries without a filesystem anchor.
   const loader = new EntryTree(ctx, async ({ name, moduleParent = file }) => {
-    const url = resolveProfileModule(name, moduleParent);
+    const url = resolveModule(name, moduleParent);
     const namespace = await import(url);
     return {
       url,

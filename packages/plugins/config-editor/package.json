@@ -21,5 +21,9 @@
     "@mini-harness/cosmokit": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/browser-profile": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/conversation-stream": "workspace:*"
   }
 }

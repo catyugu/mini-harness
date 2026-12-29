@@ -11,5 +11,8 @@
   },
   "dependencies": {
     "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

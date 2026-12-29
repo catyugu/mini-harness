@@ -2,7 +2,7 @@
 
 English | [中文](profiles.zh.md)
 
-A Profile is a private npm project in `$MINI_HARNESS_HOME/profiles/<name>/`. The default Home is `~/.mini-harness`. Its `package.json` selects composition and dependencies; `cordis.patch.yml` holds user patches. The launcher links its own installation so plugins share one Cordis identity. Modules outside the managed environments must resolve matching peers themselves.
+A Profile is an independent pnpm project in `$MINI_HARNESS_HOME/profiles/<name>/` (default Home: `~/.mini-harness`). `package.json` owns dependencies and bundle order; `cordis.patch.yml` holds user patches. Plugins import the running host’s public exports without installing or linking another host. Other imports use native Node resolution. Use `import.meta.resolve` to locate a host export: Node 22.19’s `require.resolve` bypasses loader hooks.
 
 ## Select and inspect
 
@@ -81,7 +81,11 @@ Later layers take precedence: bundles, Profile patch, Home patch, then repeated 
 
 ## Installation and reload
 
-With the instance stopped, use `mini-harness rescue plugin add ./plugin.tgz`. Installation does not activate it. Insert its exported module, then start the Profile. Remove the declaration before `mini-harness rescue plugin remove <package>`. npm lifecycle scripts are disabled by default.
+With all Home instances stopped and pnpm on `PATH`, run `mini-harness rescue plugin add ./plugin.tgz`, `add link:./directory` or `add @scope/plugin`. Explicit relative paths start at your shell directory; install scripts are disabled by default. Built-in startup needs no pnpm. To publish a bundle, declare `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` and publicly export that YAML file. See the [model provider](../examples/model-provider/README.md).
+
+pnpm owns `dependencies` and `pnpm-lock.yaml`; the Profile owns `miniHarness.profile.bundles`. Successful installs append new valid bundles by direct dependency name (including aliases). Removal or loss of a bundle declaration drops that selection; other entries and direct YAML keep their order. Restore and re-add preserve disabled bundles. Invalid declarations leave the installation but never save a partial selection. For interrupted maintenance, see [Host recovery](../packages/app/host/README.md).
+
+To migrate an old npm Profile once: stop the Home, back up the Profile and Home configuration, remove only the old host dependency from the manifest, and move the old lockfile and installed tree aside. Preserve patches, local plugin sources and bundle order. Copy the workspace settings from a fresh Profile, then run `mini-harness rescue plugin install` for your Profile. Migration is manual; existing workspace settings are not overwritten. Keep `packageImportMethod: clone-or-copy`: browser assets must not share hard links with the pnpm store or another Profile.
 
 Saves to Profile, Home, bundle or CLI patch files trigger reconciliation. An invalid save leaves the last accepted graph running and the edited file untouched. Correct and save again. Unchanged entries retain their identity. An unhandled configuration update restarts the affected activation. Changing JavaScript, dependencies, manifest policy, launch arguments or shared browser libraries requires a restart; reload the page after import-map changes.
 

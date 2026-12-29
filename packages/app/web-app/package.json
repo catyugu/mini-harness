@@ -28,5 +28,10 @@
   },
   "files": [
     "public"
-  ]
+  ],
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/file-io": "workspace:*",
+    "@mini-harness/abort-wait": "workspace:*"
+  }
 }

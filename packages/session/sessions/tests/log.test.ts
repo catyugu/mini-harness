@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
-import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
+import { MemorySessionPersistence } from '@mini-harness/test-support';
 import {
   type SessionHistoryPosition,
   type SessionLogReader,

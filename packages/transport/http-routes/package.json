@@ -9,8 +9,12 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "@mini-harness/config-schema": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

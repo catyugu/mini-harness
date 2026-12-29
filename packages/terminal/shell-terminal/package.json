@@ -29,5 +29,12 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/config-editor": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/conversation-inbox": "workspace:*",
+    "@mini-harness/abort-wait": "workspace:*",
+    "@mini-harness/tool-invocation": "workspace:*",
+    "@mini-harness/conversation-stream": "workspace:*"
   }
 }

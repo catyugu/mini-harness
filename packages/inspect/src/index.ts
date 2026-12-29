@@ -71,6 +71,12 @@ function plugins(ctx: Context, key: string) {
     const label = slot || name === 'cordis:group' ? name : 'local module';
     rows.push([address, label, runtime, status].join(' · '));
     if (key === address) {
+      if (status === 'waiting') {
+        const missing = entry?.fiber?.missingInjections;
+        rows.push(
+          missing?.length ? 'Unsatisfied services: ' + missing.join(', ') : 'Waiting reason unknown.',
+        );
+      }
       rows.push(address + '/config');
       if (slot) rows.push('Package candidates (not instance IDs):', 'packages/' + slot);
       else if (!declaration.group)

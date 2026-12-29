@@ -38,12 +38,12 @@ export function apply(ctx: Context) {
 
 ## 构建、启用和调用
 
-使用 Node.js 22.19 或更新版本、配套的 CLI 和未使用过的 Profile 名。**初始化命令会覆盖同名 Profile 目录。** 若使用未发布的版本，请将第一条命令替换为 `npm install --no-save /path/to/mini-harness.tgz`。否则 npm 可能把 `peerDependencies` 改成本地文件路径，导致 Profile 拒绝安装插件。在副本中运行：
+使用 Node.js 22.19 或更新版本、配套的 CLI 和未使用过的 Profile 名。**初始化命令会覆盖同名 Profile 目录。** 若使用未发布的版本，请将第一条命令替换为 `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`。在副本中运行：
 
 ```sh
-npm install
-npm run build
-npm pack
+pnpm install --config.package-import-method=clone-or-copy
+pnpm run build
+pnpm pack
 mini-harness docs-example --from-default-profile web --dump-config
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
@@ -62,4 +62,6 @@ mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0
 
 仅当两种权限模式都安全时才用 `access: 'always'`。写操作需要 `access: 'normal'`。异步准备结束后，先调用 `context.assertAllowed()` 再产生副作用。将 `context.signal` 传给可取消的 I/O。移除工具会拒绝后续调用并请求取消在途操作，但不会回滚已完成的操作。只有彼此独立的调用才应允许并发。
 
-需要会话服务时，注册 `ToolFactory`，在 `visible` 和 `resolve` 中从 `caller` 取得服务，不要沿用注册插件的上下文。关于工厂解析和释放，请看[工具契约](../../packages/tools/tools/README.zh.md)。在 `documentation` 中先打开 `services/harnessTools`，再打开 `modules/tools`，查看已安装版本的 `ToolPort.register` 声明。可以把[原来的会话工具](../../examples/greeting-service/src/tool.ts)与上面的替代实现对照阅读。
+按会话提供工具时使用 `ToolFactory`。注册插件自身必需的服务仍从注入的上下文获取；只有调用方覆盖和可选服务才用工厂的 `get`。例如，用 `ctx.harnessSessions.get(id)?.ownerId !== null` 跳过子会话。用 `get` 查询可选的 `harnessApprovals`；需要审批的操作在服务缺失时应拒绝执行，而不是跳过审批。参见[会话工厂](../../examples/greeting-service/src/tool.ts)及其[独立测试](../../examples/greeting-service/test.ts)。
+
+在 `documentation` 中打开 `services/harnessTools`，再沿 `modules/tools/ToolPort` 查看注册与选择契约。继续查看 `ToolFactory` 或 `ToolDefinition`；后者链接到参数的 `ToolSchema` 与执行时的 `ToolContext`。

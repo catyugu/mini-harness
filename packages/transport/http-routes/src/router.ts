@@ -14,6 +14,7 @@ import {
   type Remote,
 } from '@mini-harness/transport/shared';
 import { Check } from 'typebox/value';
+import { schemaDiagnostics } from '@mini-harness/config-schema';
 
 function eventStream(res: ServerResponse) {
   function start() {
@@ -121,7 +122,7 @@ export class RouteRegistry implements RoutePort {
         throw new HttpError('invalid_input', 'Expected a request object');
       const input = { ...fields, ...request.params };
       if (!Check<E['input']>(contract.input, input))
-        throw new HttpError('invalid_input', 'Invalid request: ' + contract.path);
+        throw new HttpError('invalid_input', schemaDiagnostics(contract.input, input));
       const wire = eventStream(request.response);
       const output = await handler(input, {
         ...request,

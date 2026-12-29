@@ -22,6 +22,6 @@ Restrict access to `~/.mini-harness` or the selected `MINI_HARNESS_HOME`, especi
 
 ## Plugins and forwarding
 
-Local [Profile](docs/profiles.md) YAML may execute `!!js` expressions. CLI help can import selected modules even without activation. npm lifecycle scripts are disabled by default for Profile package operations. Installing a package does not activate it. HTTP settings accept data only. Keep published browser assets free of secrets and mark public fields explicitly.
+Local [Profile](docs/profiles.md) YAML may execute `!!js` expressions. CLI help can import selected modules even without activation. Dependency lifecycle scripts are disabled by default for Profile package operations. Installing a package does not activate it. HTTP settings accept data only. Keep published browser assets free of secrets and mark public fields explicitly.
 
 A trusted gateway owns viewer authentication, authorization, pairing and listener lifetime. Forwarded Origin and Host checks do not implement a read-only viewer. Enforce that restriction at the gateway. Shutdown is local only.

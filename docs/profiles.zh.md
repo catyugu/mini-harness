@@ -2,7 +2,7 @@
 
 [English](profiles.md) | 中文
 
-Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 下的私有 npm 工程。默认 Home 是 `~/.mini-harness`。`package.json` 选择组合和依赖，`cordis.patch.yml` 存储用户补丁。启动器链接自身安装，确保插件共享同一份 Cordis。受管环境之外的模块需要自行解析到相同的对等依赖。
+Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 中的独立 pnpm 工程（默认 Home 为 `~/.mini-harness`）。`package.json` 声明依赖和组合顺序；`cordis.patch.yml` 保存用户补丁。插件直接导入当前宿主的公开导出，不需要再安装或链接一份宿主；其他导入沿用 Node 原生解析。宿主导出路径请用 `import.meta.resolve` 查询：Node 22.19 的 `require.resolve` 不经过加载钩子。
 
 ## 选择与检查
 
@@ -81,7 +81,11 @@ Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 下的私有 npm 工程。默�
 
 ## 安装与重载
 
-实例停止后，使用 `mini-harness rescue plugin add ./plugin.tgz`。安装不会自动激活插件。插入它导出的模块，再启动 Profile。先移除声明，再运行 `mini-harness rescue plugin remove <package>`。npm 生命周期脚本默认禁用。
+停止该 Home 的所有实例，确认 `PATH` 中有 pnpm，再运行 `mini-harness rescue plugin add ./plugin.tgz`、`add link:./directory` 或 `add @scope/plugin`。显式相对路径以调用目录为起点；默认禁用安装脚本。仅启动内置插件不需要 pnpm。发布组合包时，声明 `"miniHarness": {"bundle": {"patch": "./cordis.patch.yml"}}` 并公开导出这个 YAML 文件。参见[模型提供方示例](../examples/model-provider/README.zh.md)。
+
+pnpm 管理 `dependencies` 和 `pnpm-lock.yaml`；Profile 管理 `miniHarness.profile.bundles`。安装成功后，新增的有效组合按直接依赖名（包括别名）追加；移除依赖或不再声明组合，只移除对应的选择。其余条目和直接 YAML 路径保持原序；恢复依赖或重新添加已禁用的组合都不会启用它。声明无效时保留安装结果，但不写入部分选择。维护中断时，参见[宿主恢复说明](../packages/app/host/README.zh.md)。
+
+旧 npm Profile 只需手动迁移一次：停止该 Home，备份 Profile 和 Home 配置，从清单中仅移除旧宿主依赖，将旧锁文件和安装目录移至备份位置。保留用户补丁、本地插件源码及组合顺序。从新 Profile 复制工作区配置，再对目标 Profile 运行 `mini-harness rescue plugin install`。需要手动迁移，已有工作区设置不会被覆盖。请保留 `packageImportMethod: clone-or-copy`：浏览器资源不能与 pnpm 存储或其他 Profile 共享硬链接。
 
 保存 Profile、Home、组合包或命令行补丁文件会触发协调。无效保存会保留上次接受的运行图，不改写外部编辑的文件。修正后再次保存即可。未变条目保留身份。配置更新没有处理函数接手时重启受影响的激活。更改 JavaScript、依赖、清单策略、启动参数或共享浏览器库需要重启；导入映射变化后还要刷新页面。
 

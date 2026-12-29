@@ -1,23 +1,26 @@
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { resolveConfig } from '@mini-harness/cordis';
+import pi from '../src/index.ts';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { PiModels } from '../src/server/pi-adapter.ts';
 import { PiCredentials } from '../src/server/credentials.ts';
 import { Provider } from '../src/server/provider.ts';
 import type { Paths } from '@mini-harness/environment';
-import { MiniHarnessRuntime } from '../../../../test/support/profile.ts';
-import type { ModelChoice, LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 import {
+  MiniHarnessRuntime,
   createFixturePaths,
+  createTestHome,
   createMockProvider,
   fixtureProfileFile,
   readProviderConfiguration,
   writeProviderConfiguration,
-} from '../../../../test/support/mock-provider.ts';
+} from '@mini-harness/test-support';
+import type { ModelChoice, LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 import { parseProvider, type PiConfig } from '../src/server/provider-settings.ts';
 
 async function fixtureModels(paths: Paths) {
@@ -63,18 +66,24 @@ async function fixtureModels(paths: Paths) {
   };
 }
 
+async function fixtureAdapter(t: TestContext, reply?: Parameters<typeof createMockProvider>[0]) {
+  const home = await createTestHome(reply);
+  let adapter: Awaited<ReturnType<typeof fixtureModels>> | undefined;
+  t.after(async () => {
+    try {
+      await adapter?.close();
+    } finally {
+      await home.close();
+    }
+  });
+  adapter = await fixtureModels(home.paths);
+  return { adapter, mock: home.mock, paths: home.paths };
+}
+
 test('model adapter streams native messages, tool calls and metadata through the HTTP provider', async (t) => {
-  const mock = await createMockProvider(({ messages }) =>
+  const { adapter, mock } = await fixtureAdapter(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Tool complete' : { tool: 'inspect', args: { path: 'note.txt' } },
   );
-  const { root, paths } = createFixturePaths(mock.url);
-  const adapter = await fixtureModels(paths);
-  t.after(async () => {
-    await adapter.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-
   const choice = { provider: 'local-mock', id: 'mock-model' };
   const connection = { api: 'openai-completions', baseUrl: mock.url, key: 'test-only-key' };
   const discovered = await adapter.discoverModels(connection, t.signal);
@@ -177,7 +186,7 @@ test('model adapter streams native messages, tool calls and metadata through the
   for (const thinkingLevels of [{ high: 5 }, { high: null }, { bad: 'bad' }, { off: '' }, null, [], false]) {
     await assert.rejects(
       adapter.saveProvider({ ...edit, models: [{ ...advanced, thinkingLevels }] }),
-      /Invalid model configuration/,
+      /providers\.local-mock\.models\[0\]\.thinkingLevels/,
     );
   }
   assert.deepEqual(
@@ -200,7 +209,7 @@ test('model adapter streams native messages, tool calls and metadata through the
       api: 'google-generative-ai',
       models: [{ ...advanced, compat: { supportsDeveloperRole: false } }],
     }),
-    /Unsupported compatibility settings/,
+    /providers\.local-mock\.models\[0\]\.compat/,
   );
   await adapter.saveProvider({
     ...edit,
@@ -225,17 +234,9 @@ test('model adapter streams native messages, tool calls and metadata through the
 });
 
 test('model discovery and validation preserve credentials and working model bindings', async (t) => {
-  const mock = await createMockProvider();
+  const { adapter: store, mock, paths } = await fixtureAdapter(t);
   const draft = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const store = await fixtureModels(paths);
-  t.after(async () => {
-    await store.close();
-    await mock.close();
-    await draft.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-
+  t.after(() => draft.close());
   const provider = (await store.providers()).find(({ id }) => id === 'local-mock');
   assert.ok(provider);
   const connection = { id: provider.id, api: provider.api, baseUrl: provider.baseUrl, key: '' };
@@ -262,6 +263,19 @@ test('model discovery and validation preserve credentials and working model bind
   await store.saveProvider({ id: 'openai', key: 'native-saved-key' });
   await store.discoverModels({ id: 'openai', api: 'openai-completions', baseUrl: draft.url }, t.signal);
   assert.equal(draft.discoveryAuthorizations.at(-1), undefined);
+  const validate = (models: unknown) => resolveConfig(pi.Config, { providers: { demo: { models } } });
+  assert.throws(() => resolveConfig(pi.Config, []), /configuration: expected an object/);
+  assert.throws(
+    () => resolveConfig(pi.Config, { 'secret/value': 1 }),
+    (error) => /configuration: only providers/.test(String(error)) && !String(error).includes('secret/value'),
+  );
+  assert.throws(
+    () => resolveConfig(pi.Config, { providers: { demo: { 'secret/header': 1 } } }),
+    (error) => /providers\.demo: only/.test(String(error)) && !String(error).includes('secret/header'),
+  );
+  assert.throws(() => validate({}), /providers\.demo\.models:.*array/i);
+  assert.throws(() => validate([null]), /providers\.demo\.models\[0\]:.*object/i);
+  assert.throws(() => validate([provider.models[0], provider.models[0]]), /models\[1\]\.id: duplicate/);
   const model = { provider: 'local-mock', id: 'mock-model' };
   const invalidProvider = readProviderConfiguration(paths.home);
   invalidProvider.apiKeyEnv = '!run-a-command';
@@ -287,15 +301,7 @@ test('model discovery and validation preserve credentials and working model bind
 });
 
 test('credential updates serialize across providers and survive adapter replacement without leaking keys', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const adapter = await fixtureModels(paths);
-  t.after(async () => {
-    await adapter.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-
+  const { adapter, mock, paths } = await fixtureAdapter(t);
   await Promise.all([
     adapter.saveProvider({ id: 'openai', key: 'first-secret', baseUrl: mock.url }),
     adapter.saveProvider({ id: 'anthropic', key: 'second-secret', baseUrl: mock.url }),
@@ -345,15 +351,7 @@ test('credential updates serialize across providers and survive adapter replacem
 });
 
 test('built-in edits retain native routing and credentials, including after restoring the catalog', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const store = await fixtureModels(paths);
-  t.after(async () => {
-    await store.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-
+  const { adapter: store, mock } = await fixtureAdapter(t);
   const id = 'groq';
   const defaults = store.defaultModels(id);
   const [first, second] = defaults;
@@ -430,8 +428,8 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.equal(expected?.contextWindow, original.contextWindow);
 
   const partial = { id: original.id, templateId: original.id };
-  await assert.rejects(store.saveProvider({ id, models: [partial] }), /Missing model display name/);
-  assert.throws(() => parseProvider({ id, models: [partial] }), /Missing model display name/);
+  await assert.rejects(store.saveProvider({ id, models: [partial] }), /models\[0\]\.name: required/);
+  assert.throws(() => parseProvider({ id, models: [partial] }), /models\[0\]\.name: required/);
   assert.deepEqual(store.definition(restoredChoice), expected);
   await store.saveProvider({ id, baseUrl: '' });
   const restored = (await store.providers()).find((provider) => provider.id === id);
@@ -528,20 +526,12 @@ test('updating one Pi connection withdraws only its selected generation', { time
 test('abort reaches the model transport and yields a native terminal message without retrying', async (t) => {
   const { promise: ready, resolve: entered } = Promise.withResolvers<void>();
   const { promise: hold, resolve: release } = Promise.withResolvers<void>();
-  const mock = await createMockProvider(async () => {
+  t.after(() => release());
+  const { adapter, mock } = await fixtureAdapter(t, async () => {
     entered();
     await hold;
     return 'Late response';
   });
-  const { root, paths } = createFixturePaths(mock.url);
-  const adapter = await fixtureModels(paths);
-  t.after(async () => {
-    release();
-    await adapter.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-
   const controller = new AbortController();
   const pending = (async () => {
     const events: LlmEvent[] = [];

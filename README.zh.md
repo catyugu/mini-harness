@@ -6,7 +6,7 @@
 
 ## 启动
 
-使用 Node.js 22.19 或更新版本和 npm。
+使用 Node.js 22.19 或更新版本。通过 npm 安装宿主；管理 Profile 插件还需要 `PATH` 中能找到 pnpm。
 
 ```sh
 npm install -g @catyugu/mini-harness@alpha

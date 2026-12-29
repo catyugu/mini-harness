@@ -14,7 +14,7 @@ import type {
   NativeAssistantMessage,
   ToolCallPart,
 } from '@mini-harness/llm';
-import { expectPresent } from '../../../../test/support/required.ts';
+import { expectPresent, startTestProfile, createFixturePaths } from '@mini-harness/test-support';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
@@ -29,9 +29,7 @@ import type { AssistantStreamEvent } from '@mini-harness/conversation-stream';
 import type { RunExecution } from '@mini-harness/run-execution';
 import { scheduleTools, type ToolScheduler } from '@mini-harness/tool-execution';
 import type { Sessions } from '@mini-harness/sessions';
-import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
-import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
 
 const model = { provider: 'fixture', id: 'native' };
 const answer = (text = 'Done'): NativeAssistantMessage => ({

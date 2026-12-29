@@ -40,5 +40,8 @@
     "typebox": "1.3.27",
     "@mini-harness/config-editor": "workspace:*",
     "@mini-harness/locale": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

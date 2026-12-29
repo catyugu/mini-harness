@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readLocalSecret, requirePrivateDirectory, writeLocalSecret } from '@mini-harness/local-secret';
 import { acquireLease, tryLease } from '@mini-harness/file-lease';
@@ -12,11 +12,16 @@ function checkId(id: string) {
   return id;
 }
 
-// Only admission creates/removes generation records. Offline maintenance keeps this lease through npm.
+// Only admission creates/removes generation records. Offline maintenance keeps this lease until the operation finishes.
 async function admission<T>(home: string, action: (directory: string) => T | Promise<T>) {
   requirePrivateDirectory(home);
   using gate = await acquireLease(join(home, '.admission.lock'), 5000);
   if (!gate) throw new Error('Home is busy with startup or offline maintenance');
+  const pending = join(home, '.maintenance.pending');
+  if (lstatSync(pending, { throwIfNoEntry: false }))
+    throw new Error(
+      'Interrupted offline maintenance. Verify no writer is running before removing ' + pending,
+    );
   const directory = join(home, 'instances');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   requirePrivateDirectory(directory);
@@ -62,9 +67,16 @@ function requireOffline(directory: string) {
 }
 
 export function maintain<T>(home: string, action: () => T | Promise<T>) {
-  return admission(home, (directory) => {
+  return admission(home, async (directory) => {
     requireOffline(directory);
-    return action();
+    // Fail closed if even the independent maintenance owner is terminated during a write.
+    const pending = join(home, '.maintenance.pending');
+    writeFileSync(pending, String(process.pid), { flag: 'wx', mode: 0o600 });
+    try {
+      return await action();
+    } finally {
+      rmSync(pending);
+    }
   });
 }
 

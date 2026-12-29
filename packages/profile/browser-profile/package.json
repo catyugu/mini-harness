@@ -17,5 +17,8 @@
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

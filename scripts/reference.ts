@@ -10,6 +10,7 @@ interface Span {
   start: number;
   end: number;
   hash: string;
+  links?: string[];
 }
 
 type Export = string | { types: string; browser?: string; default?: string; node?: string };
@@ -114,6 +115,8 @@ export function writeReference(directory: string, packageRoots: ReadonlyMap<stri
     ['./ui-slots/SlotFactoryMap', 'factories'],
   ]);
   const canonical = new Map<ts.Symbol, string>();
+  const original = (symbol: ts.Symbol) =>
+    checker.getMergedSymbol(symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol);
   const directories = new Set(packageRoots.values());
   function declaringPackage(file: string) {
     for (let dir = dirname(resolve(file)); dir.startsWith(root + sep); dir = dirname(dir))
@@ -141,20 +144,18 @@ export function writeReference(directory: string, packageRoots: ReadonlyMap<stri
         activations.push(entry.slice(2));
     }
     for (const item of items) {
-      const symbol = checker.getMergedSymbol(
-        item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item,
-      );
+      const symbol = original(item);
       if (!symbol.declarations?.length) throw new Error(entry + ': unresolved ' + item.name);
       const local = symbol.declarations.filter((node) => inside(node.getSourceFile()));
       const owner = packageRoots.get(entry);
+      const address = 'modules/' + entry.slice(2) + '/' + item.name;
+      const previous = canonical.get(symbol);
       if (owner) {
         if (!local.some((node) => declaringPackage(node.getSourceFile().fileName) === owner))
           throw new Error(entry + ': forwards ' + item.name + ' from another package');
-        const address = entry + '/' + item.name;
-        const previous = canonical.get(symbol);
         if (previous && previous !== address) throw new Error(address + ': already published at ' + previous);
-        canonical.set(symbol, address);
       }
+      if (!previous) canonical.set(symbol, address);
       // A declaration merge can span packages. Index the original registry symbol,
       // not an interface that happens to have the same spelling in a source file.
       const group = registries.get(entry + '/' + item.name);
@@ -167,13 +168,25 @@ export function writeReference(directory: string, packageRoots: ReadonlyMap<stri
             addMembers(node, group, owner);
         }
       const declarations = local.length ? local : (item.declarations ?? []);
-      const address = 'modules/' + entry.slice(2) + '/' + item.name;
       if (!declarations.length || definitions[address] || Object.hasOwn(modules, address.slice(8)))
         throw new Error(entry + ': missing or ambiguous export ' + item.name);
       definitions[address] = [...new Set(declarations.map((node) => index(node, entry)))];
     }
   }
 
+  for (const [node, id] of identities) {
+    const links = new Set<string>();
+    function visit(child: ts.Node) {
+      if (ts.isIdentifier(child)) {
+        const symbol = checker.getSymbolAtLocation(child);
+        const path = symbol && canonical.get(original(symbol));
+        if (path && !definitions[path]?.includes(id)) links.add(path);
+      }
+      ts.forEachChild(child, visit);
+    }
+    visit(node);
+    if (links.size) spans[id]!.links = [...links];
+  }
   const pages: Record<string, string> = Object.create(null);
   const files = globSync(['README.md', 'SECURITY.md', 'docs/**/*.md', 'examples/**/*'], {
     cwd: root,
@@ -183,7 +196,7 @@ export function writeReference(directory: string, packageRoots: ReadonlyMap<stri
     .sort();
   for (const file of files) {
     if (file.endsWith('.zh.md')) continue;
-    if (!/\.(?:md|tsx?|json|mjs|css)$/.test(file)) continue;
+    if (!/\.(?:md|tsx?|json|mjs|css|ya?ml)$/.test(file)) continue;
     if (file.endsWith('.md') && !existsSync(join(root, file.replace(/\.md$/, '.zh.md'))))
       throw new Error('Missing translation: ' + file);
     const path =

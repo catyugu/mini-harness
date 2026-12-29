@@ -13,5 +13,8 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/frontend-contribution": "workspace:*",
     "@mini-harness/workspaces": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/test-support": "workspace:*"
   }
 }

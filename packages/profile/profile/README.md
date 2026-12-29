@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-A Profile is a named Cordis composition, its npm environment and manifest policy. The Profile package locates and initializes it, resolves modules and owns boot and close. Include composes and persists YAML; the Loader activates entries. Profile does not depend on Host.
+A Profile is a named Cordis composition, its pnpm environment and manifest policy. The Profile package locates and initializes it, resolves modules and owns boot and close. Include composes and persists YAML; the Loader activates entries. Profile does not depend on Host.
 
 The CLI inspects effective declarations and imports selected Host modules to collect options before activation. See [Profiles](../../../docs/profiles.md) for resolution, required capabilities and visible switches.
 

@@ -6,7 +6,7 @@ A plugin is a Cordis module. The same release exports serve built-in and externa
 
 ## Start with a working package
 
-Copy [Greeting service](../../examples/greeting-service/README.md) to an empty directory. Follow its build and installation steps with a disposable Web Profile. `npm run build` compiles the Host and declarations. Inspect `npm pack --dry-run` before installing. A dependency is not an active plugin: declare the module in the Profile patch and inspect the composition with `mini-harness docs-example --dump-config`.
+Copy [Greeting service](../../examples/greeting-service/README.md) to an empty directory. Follow its build and installation steps with a disposable Web Profile. `pnpm run build` compiles the Host and declarations. Inspect `pnpm pack --dry-run` before installing. A dependency is not an active plugin: declare the module in the Profile patch and inspect the composition with `mini-harness docs-example --dump-config`.
 
 ## Declare a service and consumer
 

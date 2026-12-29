@@ -13,12 +13,12 @@ function setup(ctx: Context) {
   for (const [name, bind] of Object.entries(fileTools)) {
     ctx.harnessTools.register({
       name,
-      resolve(id, caller) {
+      resolve(id, get) {
         const cwd = sessions.workingDirectory(id);
         return bind({
           cwd,
           access() {
-            const files = caller.get('harnessFileAccess');
+            const files = get('harnessFileAccess');
             if (!files) throw new DomainError('unavailable', 'File access is unavailable');
             return { view: fileView(files, cwd), explicit: explicitFileReader(files, cwd) };
           },

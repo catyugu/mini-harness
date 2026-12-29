@@ -11,7 +11,8 @@
     "typescript": "~5.9.3"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc --noEmit --strict --target ES2022 --module NodeNext --allowImportingTsExtensions test.ts && node --experimental-strip-types test.ts"
   },
   "exports": {
     ".": {

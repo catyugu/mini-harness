@@ -9,6 +9,7 @@ export interface WorkspaceManifest {
   exports?: Record<string, WorkspaceEntry>;
   files?: string[];
   dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
 }
 
 export function readManifest(file: string): WorkspaceManifest {

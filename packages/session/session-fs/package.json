@@ -19,5 +19,11 @@
     "@mini-harness/session-jsonl": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/session-store": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/session-transcript": "workspace:*",
+    "@mini-harness/profile": "workspace:*",
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/input": "workspace:*"
   }
 }

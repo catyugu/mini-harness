@@ -1,7 +1,7 @@
 import { ScopedLayers, scopeOf } from '@mini-harness/scopes';
 import { toolNamePattern } from '@mini-harness/llm';
 import { Service, type Fiber, type Plugin } from '@mini-harness/cordis';
-import type { ToolDefinition, ResolvedTool, ToolPort, ToolFactory } from '@mini-harness/tools';
+import type { ToolDefinition, ResolvedTool, ToolPort, ToolFactory, ServiceLookup } from '@mini-harness/tools';
 
 function assertAccess(tool: ToolDefinition) {
   if (tool.access !== 'normal' && tool.access !== 'always')
@@ -41,6 +41,7 @@ class ToolRegistry implements ToolPort {
 
   list(resourceId?: string) {
     const caller = Service.caller(this);
+    const get: ServiceLookup = (name) => caller.get(name);
     const chain = () => this.tools.chain(scopeOf(caller));
     const select = (name: string, layers = chain()) => {
       for (const layer of layers) {
@@ -48,7 +49,7 @@ class ToolRegistry implements ToolPort {
         if (!entry || entry.signal.aborted) continue;
         const { definition } = entry;
         if (!('resolve' in definition)) return entry;
-        if (resourceId !== undefined && definition.visible?.(resourceId, caller) !== false) return entry;
+        if (resourceId !== undefined && definition.visible?.(resourceId, get) !== false) return entry;
       }
     };
 
@@ -61,12 +62,11 @@ class ToolRegistry implements ToolPort {
       let tool = selected.definition;
       if ('resolve' in tool) {
         if (resourceId === undefined) continue;
-        tool = tool.resolve(resourceId, caller);
+        tool = tool.resolve(resourceId, get);
         assertAccess(tool);
       }
       if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
-      const allowed = () =>
-        resourceId === undefined || caller.get('harnessToolPolicy')?.(resourceId, tool) === true;
+      const allowed = () => resourceId === undefined || get('harnessToolPolicy')?.(resourceId, tool) === true;
       if (!allowed()) continue;
       available.push({
         ...tool,

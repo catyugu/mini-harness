@@ -1,5 +1,12 @@
 import { exportHistory } from '@mini-harness/session-jsonl';
-import { savedInput, uploadClient } from '../../../../test/support/uploads.ts';
+import {
+  savedInput,
+  uploadClient,
+  fixture,
+  sendRun,
+  expectPresent,
+  createMiniHarnessServer,
+} from '@mini-harness/test-support';
 import {
   deliveredMessage,
   messageRecord,
@@ -13,10 +20,6 @@ import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm';
 import { modelContext, replaceContext, modelMessages } from '@mini-harness/model-context';
 import { acceptToolResult, recordToolExecution, toolExecution } from '@mini-harness/tool-journal';
-import { fixture } from '../../../../test/support/api-fixture.ts';
-import { sendRun } from '../../../../test/support/runs.ts';
-import { expectPresent } from '../../../../test/support/required.ts';
-import { createMiniHarnessServer } from '../../../../test/support/profile.ts';
 
 const user = (content: string) => ({
   role: 'user' as const,

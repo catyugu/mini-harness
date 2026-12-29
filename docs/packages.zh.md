@@ -8,7 +8,7 @@
 
 ## Profile 与平台
 
-- [profile](../packages/profile/profile/README.zh.md): Profile 启动与解析
+- [profile](../packages/profile/profile/README.zh.md): 独立 pnpm Profile 启动，运行时解析宿主公开导出
 - [host](../packages/app/host/README.zh.md): 实例身份、启动准入和进程控制
 - [headless](../packages/app/headless/README.zh.md): 单次提示命令行
 - [web-app](../packages/app/web-app/README.zh.md): 监听、浏览器引导和发布
@@ -19,6 +19,7 @@
 - [settings](../packages/settings/README.zh.md): 版本化编辑和设置视图
 - [documentation](../packages/documentation/README.zh.md): 安装版本的指南和声明
 - [inspect](../packages/inspect/README.zh.md): 已安装包、条目状态及公开配置结构
+- [test-support](../packages/test-support/README.zh.md)：隔离的 Cordis 测试、临时 Profile、本地模拟模型和会话工具
 
 ## 执行
 
