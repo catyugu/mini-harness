@@ -113,28 +113,32 @@ export function WorkspacePicker({
   );
 }
 
-export function RenameWorkspace({
-  record,
+export function RenameDialog({
+  initial,
+  title,
+  label,
   save,
   close,
   t,
   formatError,
 }: Copy & {
-  record: WorkspaceRecord;
-  save(id: string, name: string): Promise<void>;
+  initial: string;
+  title: string;
+  label: string;
+  save(name: string): Promise<void>;
   close(): void;
 }) {
-  const [name, setName] = useState(record.name);
+  const [name, setName] = useState(initial);
   const { saving, status, setStatus, submit } = useDialogTask();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     input.current?.select();
   }, []);
-  const disabled = saving || !name.trim() || name.trim() === record.name;
+  const disabled = saving || !name.trim() || name.trim() === initial;
   return (
     <Modal
       open
-      title={t('renameWorkspace')}
+      title={title}
       closeLabel={t('close')}
       onClose={close}
       className={css['workspace-rename-dialog']!}
@@ -144,7 +148,7 @@ export function RenameWorkspace({
         onKeyDown={keepComposing}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!disabled) void submit(() => save(record.id, name.trim()), close);
+          if (!disabled) void submit(() => save(name.trim()), close);
         }}
       >
         <Input
@@ -153,7 +157,7 @@ export function RenameWorkspace({
           required
           maxLength={140}
           autoComplete="off"
-          aria-label={t('workspaceName')}
+          aria-label={label}
           value={name}
           onChange={({ currentTarget }) => {
             setName(currentTarget.value);

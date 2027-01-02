@@ -7,7 +7,7 @@ export function createReceipts(ctx: Context) {
   function read() {
     try {
       const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
-      if (stored && typeof stored === 'object')
+      if (stored && typeof stored === 'object' && !Array.isArray(stored))
         return new Map(
           Object.entries(stored).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
         );
@@ -25,18 +25,25 @@ export function createReceipts(ctx: Context) {
     }
   };
   window.addEventListener('storage', changed, { signal: ctx.fiber.signal });
+  function save(next: Map<string, string>) {
+    values = next;
+    try {
+      localStorage.setItem(key, JSON.stringify(Object.fromEntries(values)));
+    } catch (error) {
+      ctx.logger.warn(error);
+    }
+    notify();
+  }
   return {
     getSnapshot: (): ReadonlyMap<string, string> => values,
     subscribe,
+    retain(live: ReadonlyMap<string, unknown>) {
+      const current = read();
+      if ([...current.keys()].some((id) => !live.has(id)))
+        save(new Map([...current].filter(([id]) => live.has(id))));
+    },
     mark(id: string, result: string) {
-      if (values.get(id) === result) return;
-      values = new Map(values).set(id, result);
-      try {
-        localStorage.setItem(key, JSON.stringify(Object.fromEntries(values)));
-      } catch (error) {
-        ctx.logger.warn(error);
-      }
-      notify();
+      if (values.get(id) !== result) save(new Map([...values, ...read()]).set(id, result));
     },
   };
 }

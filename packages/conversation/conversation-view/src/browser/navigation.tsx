@@ -1,15 +1,14 @@
-import { useDialogTask, keepComposing } from './dialog-task.ts';
 import css from './style.module.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/session-data';
-import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation-stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { ClientSessions } from '@mini-harness/client-sessions/client';
-import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
-import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
-import { sessionHierarchy, useNavigationList } from './navigation-tree.ts';
+import { Button, Icon, FileTypeIcon, Menu, Input } from '@mini-harness/ui-primitives';
+import { WorkspacePicker, RenameDialog } from './workspace/dialogs.tsx';
+import { pruneNavigation, sessionHierarchy, useNavigationList } from './navigation-tree.ts';
 import { SessionTree, useReorder, type SessionTreeOptions } from './sessions.tsx';
 
 function WorkspaceActions({
@@ -97,53 +96,6 @@ function WorkspaceActions({
   );
 }
 
-function RenameSession({
-  record,
-  save,
-  close,
-  t,
-  formatError,
-}: Pick<PropsLocale<'conversation'>, 't' | 'formatError'> & {
-  record: SessionSummary;
-  save(id: string, title: string): Promise<void>;
-  close(): void;
-}) {
-  const [title, setTitle] = useState(record.title);
-  const { saving, status, submit } = useDialogTask();
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    input.current?.select();
-  }, []);
-  return (
-    <Modal open title={t('renameConversation')} closeLabel={t('close')} onClose={close}>
-      <form
-        className={css['workspace-form']!}
-        onKeyDown={keepComposing}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit(() => save(record.id, title), close);
-        }}
-      >
-        <label>
-          <span>{t('title')}</span>
-          <Input
-            ref={input}
-            name="title"
-            required
-            maxLength={140}
-            value={title}
-            onChange={({ currentTarget }) => setTitle(currentTarget.value)}
-          />
-        </label>
-        <p role="status">{status === undefined ? '' : formatError(status)}</p>
-        <Button type="submit" variant="primary" disabled={saving}>
-          {t('rename')}
-        </Button>
-      </form>
-    </Modal>
-  );
-}
-
 export function sessionNavigation(ctx: Context) {
   const {
     miniSelection: state,
@@ -206,22 +158,24 @@ export function sessionNavigation(ctx: Context) {
             state.selectConversation(id);
             openNavigation();
           },
-          async remove(item: SessionSummary) {
-            if (
-              await miniDialogs.confirm(t('deleteConversationConfirm', { name: item.title }), {
-                title: t('deleteConversation'),
-                signal,
-              })
-            )
-              await state.removeConversations([item.id]);
-          },
           reorder: (order: string[]) => workspaceStore.reorder(order),
           exportSelection: (ids: string[], signal: AbortSignal) => exportSessions(sessionStore, ids, signal),
-          async removeSelection(ids: string[]) {
+          async removeSelection(ids: string[], name?: string) {
+            const selection = new Set(ids);
+            const cascaded = sessionStore.getSnapshot().filter((row) => {
+              if (selection.has(row.id)) return false;
+              for (let p = row.ownerId; p; p = sessionStore.find(p)?.ownerId ?? null)
+                if (selection.has(p)) return true;
+              return false;
+            }).length;
             const confirmed = await miniDialogs.confirm(
-              t('deleteConversationsConfirm', { count: ids.length }),
+              t('deleteConversationsConfirm', {
+                count: ids.length,
+                cascaded,
+                name: name ? ' (' + name + ')' : '',
+              }),
               {
-                title: t('deleteConversations'),
+                title: t(name ? 'deleteConversation' : 'deleteConversations'),
                 signal,
               },
             );
@@ -247,7 +201,6 @@ export function sessionNavigation(ctx: Context) {
         createWorkspace,
         removeWorkspace,
         activate,
-        remove,
         reorder: reorderWorkspaces,
         exportSelection,
         removeSelection,
@@ -272,10 +225,8 @@ export function sessionNavigation(ctx: Context) {
         const [searching, setSearching] = useState(false);
         const [query, setQuery] = useState('');
         const [workspaceToAdd, setWorkspaceToAdd] = useState<string>();
-        const [workspaceToRename, setWorkspaceToRename] = useState<WorkspaceRecord>();
-        const [sessionToRename, setSessionToRename] = useState<SessionSummary>();
+        const [renaming, rename] = useState<WorkspaceRecord | SessionSummary>();
         useEffect(() => {
-          setMatches(new Map());
           if (query.trim().length < 2) return;
           const request = new AbortController();
           const lifetime = AbortSignal.any([signal, request.signal]);
@@ -317,28 +268,26 @@ export function sessionNavigation(ctx: Context) {
           if (searching) search.current?.focus();
         }, [searching]);
         const term = query.trim().toLowerCase();
-        const grouped = useMemo(
+        useEffect(() => pruneNavigation(workspaces, sessions), [workspaces, sessions]);
+        const { grouped, eligible } = useMemo(
           () => sessionHierarchy(workspaces, sessions, findSession, term, matches),
           [workspaces, sessions, findSession, term, matches],
         );
         const unbound = grouped.get(null)!.children;
-        const selected = selection && new Set<string>();
-        if (selection && selected)
-          for (const id of selection) {
-            const item = findSession(id);
-            if (item && grouped.has(item.workspaceId)) selected.add(id);
-          }
-        const orderedSelection = () => sessions.filter(({ id }) => selected?.has(id)).map(({ id }) => id);
-        function selectAll() {
-          const next = new Set(selected);
-          for (const { children } of grouped.values())
-            for (const group of children.values()) for (const { id } of group) next.add(id);
-          setSelection(next);
+        const selected = new Set([...eligible].filter((id) => selection?.has(id)));
+        useEffect(() => {
+          if (selection && selection.size !== selected.size) setSelection(selected);
+        }, [selection, eligible]);
+
+        function searchFor(text: string) {
+          setQuery(text);
+          setMatches(new Map());
+          if (selection) setSelection(new Set());
         }
 
         function toggleSearch() {
           if (searching) {
-            setQuery('');
+            searchFor('');
             searchToggle.current?.focus();
           }
           setSearching(!searching);
@@ -348,7 +297,8 @@ export function sessionNavigation(ctx: Context) {
           active: selectedLocation.sessionId,
           receipts,
           expanded,
-          selected,
+          selected: selection && selected,
+          eligible,
           query: term,
           matches,
           toggle(id) {
@@ -364,9 +314,9 @@ export function sessionNavigation(ctx: Context) {
             setSelection(next);
           },
           activate,
-          rename: setSessionToRename,
+          rename,
           remove: (item) => {
-            if (!signal.aborted) void remove(item).catch(report);
+            if (!signal.aborted) void removeSelection([item.id], item.title).catch(report);
           },
           t,
         };
@@ -413,7 +363,7 @@ export function sessionNavigation(ctx: Context) {
                 </Button>
                 <WorkspaceActions
                   record={record}
-                  renameWorkspace={setWorkspaceToRename}
+                  renameWorkspace={rename}
                   removeWorkspace={removeWorkspace}
                   t={t}
                   signal={signal}
@@ -477,7 +427,7 @@ export function sessionNavigation(ctx: Context) {
               aria-label={t('searchConversations')}
               hidden={!searching}
               value={query}
-              onChange={({ currentTarget }) => setQuery(currentTarget.value)}
+              onChange={({ currentTarget }) => searchFor(currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.preventDefault();
@@ -513,48 +463,37 @@ export function sessionNavigation(ctx: Context) {
                 }}
               />
             )}
-            {workspaceToRename && (
-              <RenameWorkspace
-                key={workspaceToRename.id}
-                record={workspaceToRename}
-                save={saveWorkspace}
-                close={() => setWorkspaceToRename(undefined)}
+            {renaming && (
+              <RenameDialog
+                key={renaming.id}
+                initial={'name' in renaming ? renaming.name : renaming.title}
+                title={t('name' in renaming ? 'renameWorkspace' : 'renameConversation')}
+                label={t('name' in renaming ? 'workspaceName' : 'title')}
+                save={(value) => ('name' in renaming ? saveWorkspace : saveSession)(renaming.id, value)}
                 t={t}
                 formatError={formatError}
-              />
-            )}
-            {sessionToRename && (
-              <RenameSession
-                key={sessionToRename.id}
-                record={sessionToRename}
-                save={saveSession}
-                close={() => setSessionToRename(undefined)}
-                t={t}
-                formatError={formatError}
+                close={() => rename(undefined)}
               />
             )}
             <div id="bulkActions" className={css['bulk-actions']!} hidden={!selection}>
               <span id="selectedCount" aria-live="polite">
-                {t('selectedCount', { count: selected?.size ?? 0 })}
+                {t('selectedCount', { count: selected.size })}
               </span>
-              <Button
-                disabled={!selection || !Array.from(grouped.values()).some(({ children }) => children.size)}
-                onClick={selectAll}
-              >
+              <Button disabled={!selection || !eligible.size} onClick={() => setSelection(eligible)}>
                 {t('selectAll')}
               </Button>
               <Button
-                disabled={!selected?.size}
-                onClick={() => void exportSelection(orderedSelection(), signal).catch(report)}
+                disabled={!selected.size}
+                onClick={() => void exportSelection([...selected], signal).catch(report)}
               >
                 {t('export')}
               </Button>
               <Button
                 data-danger
-                disabled={!selected?.size}
+                disabled={!selected.size}
                 onClick={() => {
                   if (signal.aborted) return;
-                  const ids = orderedSelection();
+                  const ids = [...selected];
                   void removeSelection(ids)
                     .then((removed) => {
                       if (removed && !signal.aborted) setSelection(undefined);

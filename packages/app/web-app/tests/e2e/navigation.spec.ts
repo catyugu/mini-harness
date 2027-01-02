@@ -3,6 +3,11 @@ import { browserTest as test, openApp } from './app.ts';
 
 test('conversation navigation searches, renames, switches and deletes visits', async ({ page, launch }) => {
   const { host } = await launch();
+  await page.addInitScript(() => {
+    localStorage.setItem('mini-harness-collapsed-workspaces', '{');
+    localStorage.setItem('mini-harness-parent:deleted', '[false]');
+    localStorage.setItem('unrelated-plugin', 'retained');
+  });
   await openApp(page, host);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const assistant = page.locator('[data-message-role=assistant]');
@@ -20,6 +25,7 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   await send.click();
   await expect(assistant).toHaveText('Mock response');
 
+  await page.getByRole('button', { name: 'Renamed chat', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   const drawer = page.getByRole('dialog', { name: 'Conversations' });
@@ -30,13 +36,36 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   await expect(search).toBeFocused();
   await search.fill('violet-sparrow');
   await expect(results).toHaveText(['Renamed chat']);
+  await drawer.getByRole('button', { name: 'Select conversations' }).click();
+  const all = drawer.getByRole('button', { name: 'Select all', exact: true });
+  await all.click();
+  await expect(drawer.getByRole('checkbox', { name: 'Select Renamed chat' })).toBeChecked();
+  await search.fill('Another');
+  await expect(drawer.getByText('0 selected')).toBeVisible();
+  await all.click();
+  const included = (await drawer
+    .getByRole('checkbox', { name: 'Select Another conversation' })
+    .getAttribute('id'))!.slice('select-'.length);
+  const exported = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/sessions/export');
+  await drawer.getByRole('button', { name: 'Export', exact: true }).click();
+  expect((await exported).postDataJSON()).toEqual({ ids: [included] });
+  await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+  const deletion = page.getByRole('dialog', { name: 'Delete conversations' });
+  await expect(deletion).toContainText('1 selected');
+  await deletion.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer.getByText('1 selected')).toBeVisible();
+  const target = '**/api/sessions/delete';
+  await page.route(target, (route) => route.fulfill({ status: 409, json: { error: 'Busy' } }), { times: 1 });
+  await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+  const deleting = page.waitForRequest(target);
+  await deletion.getByRole('button', { name: 'Delete', exact: true }).click();
+  expect((await deleting).postDataJSON()).toEqual({ ids: [included] });
+  await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
   await search.press('Escape');
   await expect(search).toBeHidden();
   await expect(searchToggle).toBeFocused();
-  await drawer.getByRole('button', { name: 'Select conversations' }).click();
-  await drawer.getByRole('checkbox', { name: 'Select Renamed chat', exact: true }).check();
-  await expect(drawer.getByText('1 selected')).toBeVisible();
-  await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Another conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Toggle navigation' }).click();
   const statistics = page.locator('#contextStatus');
   const composerBounds = () =>
     page.locator('#composer').evaluate((node) => {
@@ -105,6 +134,16 @@ test('conversation navigation searches, renames, switches and deletes visits', a
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
   expect(titlesAtDeletion).toEqual(['Another conversation', 'New conversation']);
+  await page.reload();
+  await expect(page.locator('#sessions [data-session-id]')).toHaveCount(0);
+  await expect(prompt).toBeEnabled();
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('mini-harness-collapsed-workspaces'),
+      localStorage.getItem('mini-harness-parent:deleted'),
+      localStorage.getItem('unrelated-plugin'),
+    ]),
+  ).toEqual([null, null, 'retained']);
   expect(missingResources).toEqual([]);
   await expect(prompt).toBeEnabled();
 });
