@@ -6,10 +6,10 @@ This project connects a Cordis service to an HTTP route and a session tool. Copy
 
 ## Enable the route
 
-Use an unused Profile name. **Initialization replaces the named Profile directory.**
+Use an unused Profile name.
 
 ```sh
-mini-harness docs-example --from-default-profile web --dump-config
+mini-harness docs-example --from-default-profile web --init-only
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 

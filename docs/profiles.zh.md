@@ -8,15 +8,15 @@ Profile 是 `$MINI_HARNESS_HOME/profiles/<name>/` 中的独立 pnpm 工程（默
 
 必须指定名称。首次启动 `web` 或 `headless` 会建立对应模板和空补丁。普通帮助与配置输出不会初始化 Profile。先写启动器选项，再写插件选项，也可用 `--` 显式分隔。帮助命令可导入受信任模块以读取命令行声明；输出配置不会挂载模块或应用模式默认值。
 
-| 命令                                                           | 效果                                       |
-| -------------------------------------------------------------- | ------------------------------------------ |
-| `mini-harness web --dump-config`                               | 查看组合后的声明                           |
-| `mini-harness web --dump-default-config`                       | 仅查看组合包                               |
-| `mini-harness --dump-config-schema`                            | 输出补丁列表模式                           |
-| `mini-harness rescue --from-default-profile web --dump-config` | 用 Web 模板**替换**指定 Profile 并输出结果 |
-| `mini-harness rescue --patch ./extra.yml --no-open`            | 仅此次启动增加一个临时层                   |
+| 命令                                                           | 效果                     |
+| -------------------------------------------------------------- | ------------------------ |
+| `mini-harness web --dump-config`                               | 查看组合后的声明         |
+| `mini-harness web --dump-default-config`                       | 仅查看组合包             |
+| `mini-harness --dump-config-schema`                            | 输出补丁列表模式         |
+| `mini-harness rescue --from-default-profile web --dump-config` | 只读预览 Web 模板        |
+| `mini-harness rescue --patch ./extra.yml --no-open`            | 仅此次启动增加一个临时层 |
 
-**试验请使用未占用的名称。** 即使同时要求输出配置，`--from-default-profile` 也会替换所选目录，包括补丁和已安装的依赖。目录外的共享凭据及领域数据不变。多个实例可以共用 Profile 和 Home。替换模板或管理插件包前，先停止该 Home 下的所有实例。只读检查不要求停机。
+`--from-default-profile web --init-only` 仅新建目录，不启动宿主。只有 `--replace-profile web` 会删除已有 Profile（包括补丁和依赖），然后启动实例。多个实例可以共用 Profile 和 Home。替换模板或管理插件包前，先停止该 Home 下的所有实例。只读检查不要求停机。
 
 ## 必需项和开关
 

@@ -24,7 +24,7 @@ Open the printed URL. It includes a private credential; do not share it. A new l
 
 Run `mini-harness web --port 0` twice to open independent instances with different free ports. They can use the same Profile alongside Headless. A fixed port in use blocks only the new listener. Each session can have one writer: close its owner before continuing it elsewhere. Use the same `MINI_HARNESS_HOME` for control. If verification fails, check Home ownership and retry after startup or shutdown. Do not delete live control files or leases.
 
-Closing the terminal does not stop a detached instance. **Stop all instances with their original CLI before upgrading**: this version cannot control an older process. Stop all instances in the Home before plugin package operations, template replacement or uninstall. Repeat the install command to update or run `npm uninstall -g @catyugu/mini-harness` to remove the package. npm leaves your Home intact. **Do not use `--from-default-profile` to inspect a Profile. It replaces the named directory**, including patches and dependencies. Use `mini-harness web --dump-config` for plain inspection.
+Closing the terminal does not stop a detached instance. **Stop all instances with their original CLI before upgrading**: this version cannot control an older process. Stop all instances in the Home before plugin package operations, template replacement or uninstall. Repeat the install command to update or run `npm uninstall -g @catyugu/mini-harness` to remove the package. npm leaves your Home intact. Inspect a Profile with `mini-harness web --dump-config`; only explicit `--replace-profile` replaces its directory.
 
 ## First conversation
 

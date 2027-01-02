@@ -106,7 +106,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   mkdirSync(rescue, { recursive: true });
   writeFileSync(join(rescue, 'package.json'), '{"old":true}');
   writeFileSync(join(rescue, 'cordis.patch.yml'), 'old invalid patch');
-  const next = await launch('rescue', '--from-default-profile', 'web', ...patch);
+  const next = await launch('rescue', '--replace-profile', 'web', ...patch);
   assert.match((await command('stop', firstId)).stdout, /not running/);
   assert.match((await command('status')).stdout, /Profile rescue/);
   assert.deepEqual(readFileSync(marker, 'utf8').trim().split('\n'), [pid, next.pid]);

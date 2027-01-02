@@ -5,7 +5,7 @@ import {
   ensureProfile,
   hostPlacement,
   inspectProfile,
-  recreateProfile,
+  createTemplateProfile,
   manageProfilePackages,
   type CliDeclaration,
   type CliValues,
@@ -38,7 +38,9 @@ Usage:
   mini-harness --help | --version | --dump-config-schema
 
 Launcher options:
-  --from-default-profile <name>    Replace the selected Profile with a shipped template
+  --from-default-profile <name>    Create a new Profile from a template, or preview it with a dump
+  --init-only                      Create the Profile without starting it (requires --from-default-profile)
+  --replace-profile <name>         Replace the selected Profile with a template and start it
   --patch <path>                   Apply an extra YAML overlay (repeatable)
   --dump-config                    Print the composed configuration without mounting
   --dump-default-config            Print configuration without user or extra overlays
@@ -54,7 +56,12 @@ type Invocation =
   | { kind: 'global'; action: 'help' | 'version' | 'schema' }
   | { kind: 'control'; operation: 'status' | 'stop'; id?: string }
   | { kind: 'plugin'; profile: string; args: string[] }
-  | (Selection & ({ kind: 'dump'; defaults: boolean } | { kind: 'launch'; args: string[] }));
+  | (Selection &
+      (
+        | { kind: 'dump'; defaults: boolean }
+        | { kind: 'init'; template: string }
+        | { kind: 'launch'; args: string[]; replace: boolean }
+      ));
 
 const globals = new Map<string, 'help' | 'version' | 'schema'>([
   ['--help', 'help'],
@@ -67,6 +74,8 @@ const launcherOptions = new Set([
   'cwd',
   'patch',
   'from-default-profile',
+  'replace-profile',
+  'init-only',
   'dump-config',
   'dump-default-config',
 ]);
@@ -110,6 +119,7 @@ function parse(argv: string[]): Invocation {
     if (!launcherOptions.has(option)) break;
     if (option !== 'patch' && seen.has(option)) usage('Repeated option: ' + flag);
     seen.add(option);
+    if (option === 'init-only') continue;
     if (option === 'dump-config' || option === 'dump-default-config') {
       if (defaults !== undefined) usage('Specify one dump mode');
       defaults = option === 'dump-default-config';
@@ -119,24 +129,36 @@ function parse(argv: string[]): Invocation {
     if (!value || value.startsWith('-')) usage(flag + ' requires a value');
     if (option === 'cwd') selection.cwd = resolve(value);
     else if (option === 'patch') selection.patches.push(resolve(value));
-    else selection.template = value;
+    else {
+      if (selection.template !== undefined) usage('Specify one Profile template');
+      selection.template = value;
+    }
   }
   const args = rest.slice(i);
+  const replace = seen.has('replace-profile');
+  if (seen.has('init-only')) {
+    if (replace || !selection.template || defaults !== undefined || args.length || selection.patches.length)
+      usage('--init-only requires --from-default-profile without dump, patches or plugin arguments');
+    return { ...selection, kind: 'init', template: selection.template };
+  }
   if (defaults !== undefined) {
-    if (args.length || (defaults && selection.patches.length))
+    if (replace || args.length || (defaults && selection.patches.length))
       usage('Conflicting dump options or application arguments');
     return { ...selection, kind: 'dump', defaults };
   }
-  return { ...selection, kind: 'launch', args };
+  return { ...selection, kind: 'launch', args, replace };
 }
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-async function preflight(selection: Selection & { args: string[] }, paths: ReturnType<typeof getPaths>) {
+async function preflight(
+  selection: Extract<Invocation, { kind: 'launch' }>,
+  paths: ReturnType<typeof getPaths>,
+) {
   const { profile, patches, template, args } = selection;
-  const inspected = inspectProfile(profile, paths, patches, false, template);
+  const inspected = inspectProfile(profile, paths, patches, false, template, selection.replace);
   const options: Record<string, CliDeclaration['options'][string]> = {
     help: { type: 'boolean', short: 'h', description: 'Show help' },
   };
@@ -307,18 +329,14 @@ async function main() {
   const { profile, cwd, patches, template } = invocation;
   const paths = getPaths(cwd);
   if (invocation.kind === 'dump') {
-    const dump = () =>
-      exportProfile(inspectProfile(profile, paths, patches, invocation.defaults, template).settings);
-    if (template === undefined) process.stdout.write(dump());
-    else {
-      dump();
-      ensurePaths(paths);
-      await maintain(paths.home, () => {
-        const output = dump();
-        recreateProfile(profile, template, paths);
-        process.stdout.write(output);
-      });
-    }
+    process.stdout.write(
+      exportProfile(inspectProfile(profile, paths, patches, invocation.defaults, template).settings),
+    );
+    return;
+  }
+  if (invocation.kind === 'init') {
+    ensurePaths(paths);
+    await maintain(paths.home, () => createTemplateProfile(profile, invocation.template, paths));
     return;
   }
   const detachedId = process.env.MINI_HARNESS_DETACHED_INSTANCE;
@@ -336,9 +354,8 @@ async function main() {
       profile,
       patches,
       ...(detachedId === undefined ? {} : { detachedId }),
-      ...(template === undefined ? {} : { template }),
     },
-    async () => {
+    async (requireOffline) => {
       const result = await preflight(invocation, paths);
       if ('help' in result) {
         console.log(result.help);
@@ -347,23 +364,29 @@ async function main() {
       if (detachedId !== undefined && !result.values.detached)
         throw new Error('Profile CLI changed during startup');
       detach = !!result.values.detached && detachedId === undefined;
-      if (!detach) return result.values;
+      if (detach) return;
+      if (invocation.replace) requireOffline();
+      if (template === undefined) ensureProfile(profile, paths);
+      else createTemplateProfile(profile, template, paths, invocation.replace);
+      return result.values;
     },
   );
-  if (detach)
+  if (detach) {
+    const selector = invocation.replace ? '--replace-profile' : '--from-default-profile';
     await detachProfile(
       [
         executable,
         profile,
         '--cwd',
         paths.cwd,
-        ...(template === undefined ? [] : ['--from-default-profile', template]),
+        ...(template === undefined ? [] : [selector, template]),
         ...patches.flatMap((patch) => ['--patch', patch]),
         '--',
         ...invocation.args,
       ],
       paths,
     );
+  }
 }
 
 main().catch((error) => {

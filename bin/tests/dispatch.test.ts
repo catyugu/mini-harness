@@ -97,7 +97,9 @@ test('launcher separates instance control from offline maintenance', { timeout: 
   assert.match(status, /^mini-harness is running \(Profile web, PID \d+\), Instance [a-f0-9-]{36} at \S+\n$/);
   await assert.rejects(run('status', '../bad-id'), /Invalid instance ID/);
   await assert.rejects(run('web', 'plugin', 'list'), /Offline maintenance/);
-  await assert.rejects(run('web', '--from-default-profile', 'web', '--dump-config'), /Offline maintenance/);
+  for (const mode of ['--dump-default-config', '--dump-config'])
+    assert.match(await run('web', '--from-default-profile', 'web', mode), /core:web-server/);
+  await assert.rejects(run('web', '--replace-profile', 'web'), /Offline maintenance/);
   const port = new URL(status.split(' at ')[1]!).port;
   for (let i = 0; i < 2; i++)
     await assert.rejects(
