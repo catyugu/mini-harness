@@ -130,7 +130,17 @@ test('child trees preserve fork ownership and can be opened, exported and delete
   await expect(peers).toHaveText(titles.reverse());
 
   await page.getByRole('button', { name: 'Select conversations' }).click();
-  await page.getByRole('checkbox', { name: 'Select Parent task', exact: true }).check();
+  await page.getByRole('button', { name: 'Search workspaces and conversations' }).click();
+  const search = page.getByRole('searchbox');
+  await search.fill('Fork child completed');
+  const parent = page.getByRole('checkbox', { name: 'Select Parent task', exact: true });
+  await expect(parent).toBeDisabled();
+  await page.getByRole('button', { name: 'Select all', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Select Fork child', exact: true })).toBeChecked();
+  await expect(parent).not.toBeChecked();
+  await search.press('Escape');
+  await parent.check();
+  await page.getByRole('checkbox', { name: 'Select Child task', exact: true }).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const exported = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
@@ -142,6 +152,9 @@ test('child trees preserve fork ownership and can be opened, exported and delete
     await route.continue();
   });
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Delete conversations' })).toContainText(
+    'Permanently delete the selected conversations and their child conversations?',
+  );
   await page
     .getByRole('dialog', { name: 'Delete conversations' })
     .getByRole('button', { name: 'Delete', exact: true })

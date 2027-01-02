@@ -41,6 +41,7 @@
     "@mini-harness/tool-execution": "workspace:*",
     "@mini-harness/test-support": "workspace:*",
     "@mini-harness/profile": "workspace:*",
-    "@mini-harness/session-store": "workspace:*"
+    "@mini-harness/session-store": "workspace:*",
+    "@mini-harness/tool-presentation": "workspace:*"
   }
 }

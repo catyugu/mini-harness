@@ -5,8 +5,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 test('a trusted gateway can forward plugin routes without an additional host allowlist', async (t) => {
-  const { app } = await fixture(t);
-  const ctx = app.runtime.ctx;
+  const { ctx } = await fixture(t);
   const release = ctx.harnessRoutes.raw('POST', '/api/extension/ping', async ({ body }) => ({
     received: await body(),
   }));

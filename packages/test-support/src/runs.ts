@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import type { Context } from '@mini-harness/cordis';
 import type { RunSubmission } from '@mini-harness/conversation-submission';
-import type { RunHistoryEntry, StreamEvent, SessionDelta } from '@mini-harness/conversation-stream';
-import { toolRecordOwner, type ToolDisplay } from '@mini-harness/tool-presentation/shared';
+import type { StreamEvent, SessionDelta } from '@mini-harness/conversation-stream';
 import { selectTool } from './tools.ts';
-import type { ToolResult } from '@mini-harness/tools';
 import type { InputSource } from '@mini-harness/input/shared';
 
 export async function sendRun(
@@ -37,20 +35,6 @@ export function sessionTools(ctx: Context, id: string) {
 
 export function sessionTool(ctx: Context, id: string, name: string) {
   return selectTool(sessionTools(ctx, id), name);
-}
-
-export function toolRecords(entries: readonly RunHistoryEntry[]) {
-  return entries.flatMap((entry) =>
-    entry.type === 'record' && entry.plugin === toolRecordOwner
-      ? [{ ...entry, content: entry.content as ToolDisplay }]
-      : [],
-  );
-}
-
-export function toolJson(result: Pick<ToolResult, 'content'>) {
-  const part = result.content[0];
-  if (part?.type !== 'text') throw new Error('Expected JSON tool output');
-  return JSON.parse(part.text);
 }
 
 export function activeRunCount(ctx: Context) {

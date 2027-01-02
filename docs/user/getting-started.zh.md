@@ -11,7 +11,7 @@ npm install -g @catyugu/mini-harness@alpha
 mini-harness web --detached
 ```
 
-打开输出的网址。网址含私人凭据，请勿分享。重新启动后旧链接失效。每个 `~/.mini-harness` 或 `MINI_HARNESS_HOME` 指定的目录只能由一个实例占用。请在 `PATH` 已包含所需工具的环境执行以下命令：
+打开当前实例输出的私人网址。每个实例有自己的凭据，停止时失效。多个实例可以共用同一个 Home（`~/.mini-harness` 或 `MINI_HARNESS_HOME`）；请勿分享网址或未经脱敏的 status 输出。请在 `PATH` 已包含所需工具的环境执行以下命令：
 
 | 命令                                          | 效果                                                                           |
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -24,7 +24,7 @@ mini-harness web --detached
 
 运行两次 `mini-harness web --port 0`，两个实例会各选一个空闲端口。它们可以使用同一个 Profile，也能与 Headless 同时运行。指定的固定端口已占用时，只有新监听失败。同一会话只能有一个写入方；在别处继续前先关闭原写入方。控制实例时请使用相同的 `MINI_HARNESS_HOME`。核验失败时，检查 Home 所有权，等待启动或关停结束后重试，切勿删除活动实例的控制文件或租约。
 
-关闭终端不会停止独立运行的实例。**升级前先用原版本命令停止所有实例**，新版无法控制旧进程。管理插件包、替换模板或卸载前，也请停止该 Home 的全部实例。更新时重复安装命令，卸载用 `npm uninstall -g @catyugu/mini-harness`。npm 不会移除 Home。**查看 Profile 时不要使用 `--from-default-profile`，它会替换指定目录**，包括补丁和依赖。只想检查时用 `mini-harness web --dump-config`。
+关闭终端不会停止独立运行的实例。**升级前先用原版本命令停止所有实例**，新版无法控制旧进程。管理插件包、替换模板或卸载前，也请停止该 Home 的全部实例。更新时重复安装命令，卸载用 `npm uninstall -g @catyugu/mini-harness`。npm 不会移除 Home。若旧 Profile 由 npm 管理，请[将其依赖迁移到 pnpm](../profiles.zh.md)，不要替换 Profile 或用户补丁。用 `mini-harness web --dump-config` 只读查看 Profile；只有显式的 `--replace-profile` 会替换目录。
 
 ## 第一次对话
 

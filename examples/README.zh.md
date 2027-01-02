@@ -21,10 +21,10 @@ pnpm pack
 
 目标版本尚未发布时，将第一条命令替换为 `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`。这样会添加开发依赖，不会改写发布时的 `peerDependencies` 版本范围。请使用配套的 CLI。TypeScript 预设和浏览器使用的 Vite 预设都来自已安装的包。
 
-请使用未占用的 Profile 名。**下列命令会替换整个同名 Profile 目录。** 初始化一次即可，为同一 Profile 添加其他插件时不要重复执行。
+请使用未占用的 Profile 名。初始化一次即可，为同一 Profile 添加其他插件时不要重复执行。
 
 ```sh
-mini-harness docs-example --from-default-profile web --dump-config
+mini-harness docs-example --from-default-profile web --init-only
 ```
 
 按示例说明安装打包文件。模型提供方自带组合声明；其他未声明组合的示例，需要将所示 YAML 添加到 `~/.mini-harness/profiles/docs-example/cordis.patch.yml`，卸载前移除这些条目。执行 `mini-harness docs-example` 启动，卸载前先停止实例。

@@ -231,6 +231,33 @@ export function apply(ctx) {
     await page.evaluate(() => window.dispatchEvent(new Event('restore-composer')));
     await expect(prompt).toHaveText('Draft during streaming');
     expect(await prompt.evaluate((node, original) => node === original, originalEditor)).toBe(true);
+    for (const navigate of [false, true]) {
+      const release = Promise.withResolvers<void>();
+      await page.route(
+        '**/api/sessions/delete',
+        async (route) => {
+          await release.promise;
+          await route.fulfill({ status: 409, json: { error: 'Conversation is busy' } });
+        },
+        { times: 1 },
+      );
+      await page.getByRole('button', { name: 'Keep working', exact: true }).hover();
+      await page.getByRole('button', { name: 'Delete Keep working', exact: true }).click();
+      await page
+        .getByRole('dialog', { name: 'Delete conversation' })
+        .getByRole('button', { name: 'Delete', exact: true })
+        .click();
+      await expect(page.locator('#viewTitle')).toHaveText('New conversation');
+      if (navigate) await page.getByRole('button', { name: 'Second conversation', exact: true }).click();
+      const response = page.waitForResponse(
+        (r) => r.url().endsWith('/api/sessions/delete') && r.status() === 409,
+      );
+      release.resolve();
+      await response;
+      await expect(page.locator('#viewTitle')).toHaveText(navigate ? 'Second conversation' : 'Keep working');
+      if (navigate) await page.getByRole('button', { name: 'Keep working', exact: true }).click();
+      await expect(prompt).toHaveText('Draft during streaming');
+    }
     await prompt.fill('');
     finish();
     await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');

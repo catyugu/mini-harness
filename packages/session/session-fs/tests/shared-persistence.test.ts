@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
-  const { app, paths, request, finish, base, headers, mock } = await fixture(t, undefined, (paths) => {
+  const { ctx, paths, request, finish, base, headers, mock } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     writeFileSync(
       join(profile, 'memory-sessions.js'),
@@ -38,7 +38,6 @@ test('the web Profile runs end to end with a replacement session backend', async
     );
     writeJson(file, settings);
   });
-  const ctx = app.runtime.ctx;
   const sessions = ctx.harnessSessions;
   const id = (await sessions.create()).id;
   const child = await sessions.create({ ownerId: id });
@@ -76,7 +75,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   assert.ok(JSON.stringify(mock.requests.at(-1)).includes(attachment));
   const download = (session: string) =>
     uploads.request('/sessions/' + session + '/attachments/' + attachment);
-  await app.runtime.configuration.update([{ id: 'attachment-input', disabled: true }]);
+  await ctx.harnessProfile.update([{ id: 'attachment-input', disabled: true }]);
   await sendRun(ctx, id, 'A different branch without a file');
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /Read-only attachments/);
   assert.ok(!JSON.stringify(mock.requests.at(-1)).includes(attachment));
@@ -103,14 +102,14 @@ test('the web Profile runs end to end with a replacement session backend', async
     }),
     parentEntries,
   );
-  await app.runtime.configuration.update([{ id: 'attachment-history', disabled: true }]);
+  await ctx.harnessProfile.update([{ id: 'attachment-history', disabled: true }]);
   assert.equal((await download(id)).status, 404);
   assert.deepEqual(
     (await request('/sessions/export', 'POST', { ids: [id] })).body.attachments,
     exported.body.attachments,
     'export reads durable originals without attachment history or uploads',
   );
-  await app.runtime.configuration.update([{ id: 'attachments', disabled: true }]);
+  await ctx.harnessProfile.update([{ id: 'attachments', disabled: true }]);
   assert.equal(ctx.get('harnessAttachments'), undefined);
   await request.expect(503, '/sessions/export', 'POST', { ids: [id] });
   await sendRun(ctx, child.id, 'Plain text without attachment plugins');
@@ -124,7 +123,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     deleted: [id, child.id],
   });
   assert.deepEqual(sessions.list(), [branch]);
-  await app.runtime.configuration.update([
+  await ctx.harnessProfile.update([
     { id: 'attachments', disabled: false },
     { id: 'attachment-history', disabled: false },
   ]);
@@ -219,8 +218,8 @@ test('corrupt history stays isolated and export rejects a replaced healthy log',
 });
 
 test('rejected branch selections leave the writer available to another Host', async (t) => {
-  const { app, paths, request } = await fixture(t);
-  const { harnessSessions: sessions, harnessSessionPersistence: storage } = app.runtime.ctx;
+  const { ctx, paths, request } = await fixture(t);
+  const { harnessSessions: sessions, harnessSessionPersistence: storage } = ctx;
   const peer = await bootProfile('headless', paths, { interactive: false, shutdown() {} });
   try {
     const other = peer.ctx.harnessSessionPersistence;

@@ -20,7 +20,7 @@ export function expectPresent<T>(value: T | null | undefined, description: strin
   return value;
 }
 
-export { expectStatus, waitUntil, fixture, editConfiguration } from './api-fixture.ts';
+export { expectStatus, waitUntil, fixture, profileFixture, editConfiguration } from './api-fixture.ts';
 export {
   type MockProvider,
   createTestHome,
@@ -38,15 +38,7 @@ export {
   createMiniHarnessServer,
   scopeComposition,
 } from './profile.ts';
-export {
-  sendRun,
-  sessionTools,
-  sessionTool,
-  toolRecords,
-  toolJson,
-  activeRunCount,
-  readEventsUntil,
-} from './runs.ts';
+export { sendRun, sessionTools, sessionTool, activeRunCount, readEventsUntil } from './runs.ts';
 export { MemorySessionPersistence, memorySessionPersistence } from './session-persistence.ts';
 export { selectTool } from './tools.ts';
 export { uploadClient, saveFile, savedInput } from './uploads.ts';

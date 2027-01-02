@@ -86,6 +86,7 @@ export class SessionRegistry implements Sessions {
   private accept(snapshot: SessionSnapshot) {
     const { record, generation } = snapshot;
     const view = this.views.get(record.id);
+    if (view?.snapshot === snapshot) return view;
     if (view?.snapshot.generation === generation) {
       view.snapshot = snapshot;
       return view;
@@ -106,14 +107,10 @@ export class SessionRegistry implements Sessions {
 
   private snapshots() {
     if (this.failure) {
-      const last = new Map<string, SessionSnapshot>();
-      for (const [id, view] of this.views) last.set(id, view.snapshot);
-      return last;
+      return new Map(Array.from(this.views, ([id, view]) => [id, view.snapshot] as const));
     }
     const sessions = this.persistence.list();
-    for (const [id, snapshot] of sessions) {
-      if (this.views.get(id)?.snapshot !== snapshot) this.accept(snapshot);
-    }
+    for (const snapshot of sessions.values()) this.accept(snapshot);
     // Every published ID now has a view, so equal sizes rule out stale views.
     if (this.views.size !== sessions.size) {
       for (const id of this.views.keys()) {
@@ -136,9 +133,7 @@ export class SessionRegistry implements Sessions {
 
   registerResources(resources: SessionResources) {
     this.resources.add(resources);
-    return () => {
-      this.resources.delete(resources);
-    };
+    return () => this.resources.delete(resources);
   }
 
   private busy(id: string) {
@@ -162,10 +157,9 @@ export class SessionRegistry implements Sessions {
   }
 
   list(workspaceId?: string | null) {
-    const views = this.snapshots().values();
-    if (workspaceId === undefined) return Array.from(views, ({ record }) => ({ ...record }));
     const result: SessionRecord[] = [];
-    for (const { record } of views) if (record.workspaceId === workspaceId) result.push({ ...record });
+    for (const { record } of this.snapshots().values())
+      if (workspaceId === undefined || record.workspaceId === workspaceId) result.push({ ...record });
     return result;
   }
 
@@ -178,17 +172,14 @@ export class SessionRegistry implements Sessions {
     return this.ctx.get('harnessWorkspaces');
   }
 
-  private parent(record: SessionRecord): ScopeAddress | undefined {
-    if (record.ownerId) return `session:${record.ownerId}`;
-    if (record.workspaceId) return `workspace:${record.workspaceId}`;
-  }
-
   scopeDescriptor(id: string) {
     const view = this.view(id);
     if (!view) return;
     const key = scopeParentOf(this.scopeFor(view))!;
-    const parent = this.parent(view.snapshot.record);
-    return parent === undefined ? { key } : { key, parent };
+    const { ownerId, workspaceId } = view.snapshot.record;
+    if (ownerId) return { key, parent: `session:${ownerId}` as const };
+    if (workspaceId) return { key, parent: `workspace:${workspaceId}` as const };
+    return { key };
   }
 
   runScope(id: string): ScopeKey | undefined {
@@ -263,9 +254,14 @@ export class SessionRegistry implements Sessions {
     { ownerId = null, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
     id: string = randomUUID(),
+    source?: SessionRecord,
   ) {
     this.assertOpen();
     this.assertWritable();
+    if (source) {
+      if (title === undefined) title = `Branch · ${source.title}`.slice(0, 140);
+      workspaceId = source.workspaceId;
+    }
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
     const parent = ownerId === null ? undefined : this.available(ownerId).snapshot;
@@ -324,12 +320,7 @@ export class SessionRegistry implements Sessions {
         if (this.get(id)) return this.assertAvailable(id);
       }
       const source = origin === null ? undefined : this.available(origin.sessionId).snapshot;
-      let creation = input;
-      if (source) {
-        const { title = `Branch · ${source.record.title}`.slice(0, 140) } = input;
-        creation = { ...input, title, workspaceId: source.record.workspaceId };
-      }
-      const { session, owner } = this.newSession(creation, origin, id);
+      const { session, owner } = this.newSession(input, origin, id, source?.record);
       const initialRecords = initial?.prepare(session) ?? [];
       const history = new SessionHistory(session);
       if (origin !== null) {
@@ -648,16 +639,17 @@ export class SessionRegistry implements Sessions {
     const records = this.snapshots();
     if (!Array.isArray(ids) || ids.some((id) => !records.has(id)))
       throw new DomainError('invalid_input', 'Unknown conversation');
-    const children = new Map<string, string[]>();
-    for (const { record } of records.values()) {
-      if (!record.ownerId) continue;
-      const siblings = children.get(record.ownerId);
-      if (siblings) siblings.push(record.id);
-      else children.set(record.ownerId, [record.id]);
+    const children = new Map<string, SessionSnapshot[]>();
+    for (const snapshot of records.values()) {
+      const owner = snapshot.record.ownerId;
+      if (!owner) continue;
+      const siblings = children.get(owner);
+      if (siblings) siblings.push(snapshot);
+      else children.set(owner, [snapshot]);
     }
-    const selected = new Set(ids);
-    for (const id of selected) for (const child of children.get(id) ?? []) selected.add(child);
-    return [...selected].map((id) => records.get(id)!);
+    const selected = new Set(ids.map((id) => records.get(id)!));
+    for (const { record } of selected) for (const child of children.get(record.id) ?? []) selected.add(child);
+    return [...selected];
   }
 
   descendants(ids: string[]) {
@@ -706,9 +698,9 @@ export class SessionRegistry implements Sessions {
     const ids = records.map(({ record }) => record.id);
     if (ids.some((id) => this.deleting.has(id)))
       throw new DomainError('conflict', 'Conversation is being deleted');
+    Object.freeze(ids);
     for (const id of ids) this.deleting.add(id);
     try {
-      Object.freeze(ids);
       const settled = await Promise.allSettled(
         [...this.resources].map(async (participant) => participant.drain(ids)),
       );
@@ -747,14 +739,14 @@ export class SessionRegistry implements Sessions {
     return this.transactResources(() => this.recover());
   }
 
-  private async forget(ids: readonly string[]) {
+  private forget = async (ids: readonly string[]) => {
     await this.forgetScopes?.(ids.map<ScopeAddress>((id) => `session:${id}`));
-  }
+  };
 
   private async recover() {
     this.assertWritable();
     try {
-      await this.persistence.recover((ids) => this.forget(ids));
+      await this.persistence.recover(this.forget);
     } catch (cause) {
       this.rejectMutation(cause);
     }

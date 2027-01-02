@@ -6,10 +6,10 @@
 
 ## 启用路由
 
-请使用未占用的 Profile 名。**初始化会覆盖同名 Profile 目录。**
+请使用未占用的 Profile 名。
 
 ```sh
-mini-harness docs-example --from-default-profile web --dump-config
+mini-harness docs-example --from-default-profile web --init-only
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 

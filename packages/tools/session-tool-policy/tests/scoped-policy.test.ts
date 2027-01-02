@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('read-only tool declarations follow the same policy for every plugin', async (t) => {
-  const { app, mock, paths, request } = await fixture(t);
+  const { ctx, mock, paths, request } = await fixture(t);
   const replacementEntry = writePlugin(
     paths.plugins,
     'replacement',
@@ -26,7 +26,6 @@ export const apply = (ctx) => {
     };
 `,
   );
-  const { ctx } = app.runtime;
   const registry = ctx.harnessSessions;
   const parent = await registry.create();
   const child = await registry.create({ ownerId: parent.id });
@@ -43,7 +42,7 @@ export const apply = (ctx) => {
   ]);
   await ctx.harnessProfileScopes.resolve(`session:${child.id}`);
   await assert.rejects(runTool(original, 'old', { path: 'README.md' }), /no longer available/);
-  await sendRun(app.runtime.ctx, child.id, 'Continue');
+  await sendRun(ctx, child.id, 'Continue');
   const sent = expectPresent(mock.requests.at(-1), 'request with tools');
   assert.equal(JSON.stringify(sent.tools).includes('"name":"read"'), true);
   assert.equal(JSON.stringify(sent.tools).includes('"name":"custom"'), true);
@@ -55,7 +54,7 @@ export const apply = (ctx) => {
 });
 
 test('explicit Profile composition can replace the default tool policy without a provider whitelist', async (t) => {
-  const { app, mock, paths, request } = await fixture(t);
+  const { ctx, mock, paths, request } = await fixture(t);
   const denyToolsEntry = writePlugin(
     paths.plugins,
     'deny-tools',
@@ -66,7 +65,7 @@ export function apply(ctx) {
 }
 `,
   );
-  const root = app.runtime.ctx;
+  const root = ctx;
   const session = await root.harnessSessions.create();
   const advertised = async () => {
     await sendRun(root, session.id, 'Inspect available tools');

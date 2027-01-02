@@ -1,7 +1,6 @@
 import {
-  createTestHome,
+  profileFixture,
   fixtureProfileFile,
-  MiniHarnessRuntime,
   sendRun,
   sessionTool,
   sessionTools,
@@ -15,24 +14,14 @@ import { readProfile } from '@mini-harness/cordis-include';
 import { parse } from 'yaml';
 
 import { runTool } from '@mini-harness/tool-invocation';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/file-io';
 
-async function runtimeFixture(t: TestContext) {
-  const { paths, close: closeHome } = await createTestHome();
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await closeHome();
-  });
-  return { paths, runtime };
-}
-
 test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
-  const { paths, runtime } = await runtimeFixture(t);
+  const { paths, runtime } = await profileFixture(t);
   const folder = join(paths.plugins, 'schema');
   writeJson(join(folder, 'schema.json'), {
     type: 'object',
@@ -153,7 +142,7 @@ export const apply = (ctx) => {
 });
 
 test('dependent plugins restart in order and partial setup or persistence failures restore their resources', async (t) => {
-  const { paths, runtime } = await runtimeFixture(t);
+  const { paths, runtime } = await profileFixture(t);
   const log = join(paths.plugins, 'lifecycle.log');
   for (const id of ['base', 'dependent']) {
     const folder = join(paths.plugins, id);
@@ -210,7 +199,7 @@ export const apply = (ctx, config) => {
 });
 
 test('cyclic services stay waiting without activating either plugin', async (t) => {
-  const { paths, runtime } = await runtimeFixture(t);
+  const { paths, runtime } = await profileFixture(t);
   for (const [id, dependency] of [
     ['first', 'second'],
     ['second', 'first'],
@@ -234,7 +223,7 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
 });
 
 test('disabled malformed plugins remain valid while actual activation failures reject startup and edits', async (t) => {
-  const { paths, runtime: restored } = await runtimeFixture(t);
+  const { paths, runtime: restored } = await profileFixture(t);
   const folder = join(paths.plugins, 'fails-to-start');
   mkdirSync(folder);
   writeFileSync(join(folder, 'plugin.js'), "export default () => { throw new Error('Startup failed'); };");

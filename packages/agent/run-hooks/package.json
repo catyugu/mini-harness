@@ -18,6 +18,7 @@
     "@mini-harness/model-context": "workspace:*",
     "@mini-harness/tool-journal": "workspace:*",
     "@mini-harness/model-audit": "workspace:*",
-    "@mini-harness/conversation-stream": "workspace:*"
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/tool-presentation": "workspace:*"
   }
 }

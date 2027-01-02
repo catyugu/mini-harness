@@ -1,4 +1,4 @@
-import { useNavigationList } from './navigation-tree.ts';
+import { orderList, useNavigationList } from './navigation-tree.ts';
 import { useMemo, useState, type DragEvent } from 'react';
 import css from './style.module.css';
 import type { SessionSearchResult } from '@mini-harness/session-data';
@@ -66,6 +66,7 @@ export interface SessionTreeOptions {
   receipts: ReadonlyMap<string, string>;
   expanded: ReadonlySet<string>;
   selected: ReadonlySet<string> | undefined;
+  eligible: ReadonlySet<string>;
   query: string;
   matches: ReadonlyMap<string, SessionSearchResult>;
   toggle(id: string): void;
@@ -87,19 +88,12 @@ export function SessionTree({
   const { t } = options;
   const siblings = children.get(parent) ?? [];
   const workspace = siblings[0]?.workspaceId;
-  const [order, save] = useNavigationList(
-    parent ? `parent:${parent}` : workspace ? `workspace:${workspace}` : 'unbound',
-  );
-  const rank = useMemo(() => {
-    if (!order.length) return;
-    const result = new Map<string, number>();
-    order.forEach((id, i) => result.set(id, i));
-    return result;
-  }, [order]);
-  const rows = useMemo(
-    () => (rank ? [...siblings].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1)) : siblings),
-    [siblings, rank],
-  );
+  const [order, save] = useNavigationList(orderList(workspace, parent));
+  const rows = useMemo(() => {
+    if (!order.length) return siblings;
+    const rank = new Map(order.map((id, index) => [id, index]));
+    return [...siblings].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
+  }, [siblings, order]);
   const drag = useReorder(rows, !options.selected && !options.query, save);
   return (
     <ul className={css['session-branch']!}>
@@ -151,6 +145,7 @@ export function SessionTree({
                     name="selected-sessions"
                     id={'select-' + item.id}
                     checked={options.selected.has(item.id)}
+                    disabled={!options.eligible.has(item.id)}
                     aria-label={t('selectItem', { name: item.title })}
                     onChange={({ currentTarget }) => options.select(item.id, currentTarget.checked)}
                   />

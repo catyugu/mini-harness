@@ -8,15 +8,15 @@ A Profile is an independent pnpm project in `$MINI_HARNESS_HOME/profiles/<name>/
 
 Specify a name. A first start of `web` or `headless` creates its template and empty patch. Plain help and dumps do not initialize a Profile. Put launcher options before plugin options or use `--` to hand off explicitly. Help can import trusted modules for their CLI declarations; a configuration dump does not mount them or apply schema defaults.
 
-| Command                                                        | Effect                                                                  |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `mini-harness web --dump-config`                               | Inspect composed declarations                                           |
-| `mini-harness web --dump-default-config`                       | Inspect only bundles                                                    |
-| `mini-harness --dump-config-schema`                            | Print the patch list schema                                             |
-| `mini-harness rescue --from-default-profile web --dump-config` | **Replace** the named Profile with the Web template and show the result |
-| `mini-harness rescue --patch ./extra.yml --no-open`            | Add a temporary layer for this launch                                   |
+| Command                                                        | Effect                                   |
+| -------------------------------------------------------------- | ---------------------------------------- |
+| `mini-harness web --dump-config`                               | Inspect composed declarations            |
+| `mini-harness web --dump-default-config`                       | Inspect only bundles                     |
+| `mini-harness --dump-config-schema`                            | Print the patch list schema              |
+| `mini-harness rescue --from-default-profile web --dump-config` | Preview the Web template without writing |
+| `mini-harness rescue --patch ./extra.yml --no-open`            | Add a temporary layer for this launch    |
 
-**Use an unused name for experiments.** `--from-default-profile` replaces the selected directory, including patches and installed dependencies, even with a dump. Shared credentials and domain data outside it survive. Multiple instances may share a Profile and Home. Stop all instances in that Home before replacing a template or managing plugin packages. Read-only inspection can run while they are active.
+`--from-default-profile web --init-only` creates a new directory without starting a Host. Only `--replace-profile web` removes an existing Profile, including its patches and dependencies, then starts the instance. Multiple instances may share a Profile and Home. Stop all instances in that Home before replacing a template or managing plugin packages. Read-only inspection can run while they are active.
 
 ## Requirements and switches
 

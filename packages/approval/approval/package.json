@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@mini-harness/tool-invocation": "workspace:*",
-    "@mini-harness/test-support": "workspace:*"
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/tool-presentation": "workspace:*"
   }
 }

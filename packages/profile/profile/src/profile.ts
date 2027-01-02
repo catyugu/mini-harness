@@ -77,13 +77,18 @@ export function initializeProfile(name: string, paths: Paths, bundles: readonly 
   return createProfile(name, paths, normalizeProfileManifest({ bundles: [...bundles] }, name));
 }
 
-function createProfile(name: string, paths: Paths, profile: ProfileManifest) {
+function createProfile(name: string, paths: Paths, profile: ProfileManifest, replace = false) {
   const directory = profileDirectory(name, paths);
-  const manifest = join(directory, 'package.json');
-  if (existsSync(manifest) || existsSync(join(directory, PROFILE_PATCH_FILENAME)))
-    throw new Error('Profile already exists: ' + name);
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
-  writeJson(manifest, {
+  const parent = dirname(directory);
+  mkdirSync(parent, { recursive: true, mode: 0o700 });
+  if (!lstatSync(parent).isDirectory()) throw new Error('Invalid Profile directory: ' + parent);
+  const existing = lstatSync(directory, { throwIfNoEntry: false });
+  if (existing) {
+    if (!replace || !existing.isDirectory()) throw new Error('Profile already exists: ' + name);
+    rmSync(directory, { recursive: true });
+  }
+  mkdirSync(directory, { mode: 0o700 });
+  writeJson(join(directory, 'package.json'), {
     name: 'mini-harness-profile-' + name.toLowerCase(),
     private: true,
     type: 'module',
@@ -91,12 +96,10 @@ function createProfile(name: string, paths: Paths, profile: ProfileManifest) {
     miniHarness: { profile },
   });
   writeAtomic(join(directory, PROFILE_PATCH_FILENAME), '[]\n');
-  const workspace = join(directory, 'pnpm-workspace.yaml');
-  if (!lstatSync(workspace, { throwIfNoEntry: false }))
-    writeAtomic(
-      workspace,
-      readFileSync(new URL(import.meta.resolve('@catyugu/mini-harness/profiles/workspace.yaml'))),
-    );
+  writeAtomic(
+    join(directory, 'pnpm-workspace.yaml'),
+    readFileSync(new URL(import.meta.resolve('@catyugu/mini-harness/profiles/workspace.yaml'))),
+  );
   return directory;
 }
 
@@ -122,10 +125,8 @@ export function ensureProfile(name: string, paths: Paths) {
   return virtual ? createProfile(name, paths, manifest) : profileDirectory(name, paths);
 }
 
-export function recreateProfile(name: string, template: string, paths: Paths) {
-  const manifest = templateManifest(template);
-  rmSync(profileDirectory(name, paths), { recursive: true, force: true });
-  return createProfile(name, paths, manifest);
+export function createTemplateProfile(name: string, template: string, paths: Paths, replace = false) {
+  return createProfile(name, paths, templateManifest(template), replace);
 }
 
 export function profileFile(name: string, paths: Paths) {
@@ -140,12 +141,13 @@ export function inspectProfile(
   patches: readonly string[],
   defaults = false,
   template?: string,
+  replace = false,
 ) {
   const file = profileFile(name, paths);
   const candidate = selectedManifest(name, paths, template);
   const directory = dirname(file);
   if (
-    template !== undefined &&
+    replace &&
     patches.some(
       (patch) =>
         containsPath(directory, patch) ||

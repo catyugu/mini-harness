@@ -59,9 +59,8 @@ function assertPaired(log: SessionLogPort, mock: MockProvider) {
 }
 
 test('provider input usage calibrates requests without audit or compounding previous estimates', async (t) => {
-  const { app, request } = await fixture(t, () => withUsage('Done', 1600));
-  await app.runtime.configuration.update([{ id: 'model-audit', disabled: true }]);
-  const ctx = app.runtime.ctx;
+  const { ctx, request } = await fixture(t, () => withUsage('Done', 1600));
+  await ctx.harnessProfile.update([{ id: 'model-audit', disabled: true }]);
   const { body: session } = await request('/sessions', 'POST', {});
   for (const text of ['First', 'Second', 'Third']) await sendRun(ctx, session.id, text);
   const log = ctx.harnessSessions.log(session.id);
@@ -82,7 +81,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
   let calls = 0;
   let checkpoints = 0;
   let input = 0;
-  const { app, mock, request } = await fixture(t, ({ messages }) => {
+  const { ctx, mock, request } = await fixture(t, ({ messages }) => {
     const report = (text: string) => {
       const count = Math.max(
         100,
@@ -104,7 +103,6 @@ test('a single user turn supports repeated token-budget compaction while tools e
       };
     return report('Long task completed');
   });
-  const ctx = app.runtime.ctx;
   t.after(
     ctx.harnessTools.register(
       defineTool({
@@ -138,13 +136,13 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
   assert.equal(
-    app.runtime.ctx.harnessConversation
+    ctx.harnessConversation
       .history(session.id)
       .timeline.filter((entry) => entry.type === 'message' && entry.role === 'user').length,
     1,
   );
   assert.ok(log.entries().filter(contextSplice).length >= 2);
-  const submitted = app.runtime.ctx.harnessConversation
+  const submitted = ctx.harnessConversation
     .history(session.id)
     .timeline.find((entry) => entry.type === 'message' && entry.role === 'user');
   assert.ok(
@@ -256,8 +254,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
 });
 
 test('model projection keeps attachment paths with their message until its content is replaced', async (t) => {
-  const { app, mock } = await fixture(t);
-  const ctx = app.runtime.ctx;
+  const { ctx, mock } = await fixture(t);
   const session = await ctx.harnessSessions.create();
   const log = ctx.harnessSessions.log(session.id);
   const message = { role: 'user', timestamp: 1, content: [{ type: 'text', text: 'Identical' }] } as const;
@@ -304,7 +301,7 @@ test('context overflow repairs the current request and leaves raw tool results r
   let restored = '';
   let entryId = '';
   const payload = 'diagnostics'.padEnd(7971, '.') + '🌍'.repeat(4015);
-  const { app, request } = await fixture(t, ({ messages }) => {
+  const { ctx, request } = await fixture(t, ({ messages }) => {
     const last = messages.at(-1);
     if (summary(last?.content)) return checkpointFixture;
     if (last?.content === 'Trigger a probe') return { tool: 'probe', args: {}, callId: 'first-probe' };
@@ -329,7 +326,6 @@ test('context overflow repairs the current request and leaves raw tool results r
     }
     return 'Done';
   });
-  const ctx = app.runtime.ctx;
   t.after(
     ctx.harnessTools.register(
       defineTool({
@@ -373,7 +369,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   let hold = true;
-  const { app, request, paths } = await fixture(t, async ({ messages }) => {
+  const { app, ctx, request, paths } = await fixture(t, async ({ messages }) => {
     if (!summary(messages.at(-1)?.content)) return 'Answer to the task';
     if (hold) {
       entered.resolve();
@@ -381,13 +377,12 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
     }
     return 'Continue the earlier task.';
   });
-  const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   const path = '/sessions/' + session.id;
   await request.expect(400, path + '/context', 'PUT', { settings: { ...settings, targetRatio: 0.85 } });
   await request.expect(400, path + '/context', 'PUT', { settings: { autoCompact: false } });
   await request.expect(200, path + '/context', 'PUT', { settings: { ...settings, autoCompact: false } });
-  await app.runtime.configuration.update([{ id: 'context-management', config: { triggerRatio: 0.9 } }]);
+  await ctx.harnessProfile.update([{ id: 'context-management', config: { triggerRatio: 0.9 } }]);
   const { body: configured } = await request(path + '/context');
   assert.equal(configured.customized, true);
   assert.deepEqual(configured.settings, { ...settings, autoCompact: false });
@@ -571,7 +566,7 @@ test('request recovery offloads historical images and preserves pending input an
 test('unloading Context Management during a manual checkpoint releases the lane and preserves the branch', async (t) => {
   const { promise: entered, resolve: started } = Promise.withResolvers<void>();
   const { promise: hold, resolve: release } = Promise.withResolvers<void>();
-  const { app, request } = await fixture(t, async ({ messages }) => {
+  const { ctx, request } = await fixture(t, async ({ messages }) => {
     if (summary(messages.at(-1)?.content)) {
       started();
       await hold;
@@ -579,7 +574,6 @@ test('unloading Context Management during a manual checkpoint releases the lane 
     }
     return 'Finished';
   });
-  const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   await sendRun(ctx, session.id, 'First analysis. '.repeat(150));
   await sendRun(ctx, session.id, 'Next request. '.repeat(100));

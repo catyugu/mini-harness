@@ -38,13 +38,13 @@ export function apply(ctx: Context) {
 
 ## 构建、启用和调用
 
-使用 Node.js 22.19 或更新版本、配套的 CLI 和未使用过的 Profile 名。**初始化命令会覆盖同名 Profile 目录。** 若使用未发布的版本，请将第一条命令替换为 `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`。在副本中运行：
+使用 Node.js 22.19 或更新版本、配套的 CLI 和未使用过的 Profile 名。若使用未发布的版本，请将第一条命令替换为 `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`。在副本中运行：
 
 ```sh
 pnpm install --config.package-import-method=clone-or-copy
 pnpm run build
 pnpm pack
-mini-harness docs-example --from-default-profile web --dump-config
+mini-harness docs-example --from-default-profile web --init-only
 mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 

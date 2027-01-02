@@ -1,10 +1,10 @@
-import { scopeComposition, toolRecords, sendRun, writePlugin, fixture } from '@mini-harness/test-support';
+import { scopeComposition, sendRun, writePlugin, fixture } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('scoped models support inheritance without expanding global subagent authorization', async (t) => {
-  const { app, paths, request, mock } = await fixture(t);
-  const ctx = app.runtime.ctx;
+  const { ctx, paths, request, mock } = await fixture(t);
   const scopedChoice = { provider: 'scoped-only', id: 'parent-model' };
   const applicationChoice = ctx.harnessModelPreference.recent();
   assert.ok(applicationChoice);

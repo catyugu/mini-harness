@@ -1,10 +1,4 @@
-import {
-  createTestHome,
-  savedInput,
-  sendRun,
-  readEventsUntil,
-  createMiniHarnessServer,
-} from '@mini-harness/test-support';
+import { profileFixture, savedInput, sendRun, readEventsUntil } from '@mini-harness/test-support';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,11 +11,7 @@ test(
   { timeout: 60000 },
   async (t) => {
     let lastInput = '';
-    const {
-      mock,
-      paths,
-      close: closeHome,
-    } = await createTestHome(({ messages }) => {
+    const { mock, paths, runtime } = await profileFixture(t, ({ messages }) => {
       lastInput = messages.at(-1)?.content ?? '';
       if (lastInput === 'Check invalid search arguments')
         return {
@@ -39,7 +29,6 @@ test(
         return { tool: 'read', args: { path: join(reference, 'references', 'checklist.txt') } };
       return 'Mock response';
     });
-    t.after(closeHome);
     const skillDir = join(paths.home, 'skills', 'verification');
     mkdirSync(join(skillDir, 'references'), { recursive: true });
     writeFileSync(join(skillDir, 'references', 'checklist.txt'), 'Verification reference contents');
@@ -48,11 +37,7 @@ test(
       '---\nname: verification\ndescription: Verify the test harness on request.\n---\n\n# Verification\n\nMention the verification skill after reading references/checklist.txt.\n',
     );
 
-    let app = await createMiniHarnessServer(paths);
-    let open = true;
-    t.after(async () => {
-      if (open) await app.close();
-    });
+    let app = await runtime.start();
     const port = await app.listen(0);
     const base = 'http://127.0.0.1:' + port;
     const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
@@ -172,9 +157,7 @@ test(
     assert.match(lastInput, /Verification reference contents/);
 
     await app.close();
-    open = false;
-    app = await createMiniHarnessServer(paths);
-    open = true;
+    app = await runtime.start();
     writeFileSync(
       join(skillDir, 'SKILL.md'),
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',

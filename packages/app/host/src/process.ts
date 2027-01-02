@@ -165,16 +165,7 @@ export async function detachProfile(argv: readonly string[], paths: Paths) {
 }
 
 function describe(status: InstanceStatus) {
-  return (
-    'mini-harness is ' +
-    status.phase +
-    ' (Profile ' +
-    status.profile +
-    ', PID ' +
-    status.pid +
-    '), Instance ' +
-    status.id
-  );
+  return `mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid}), Instance ${status.id}`;
 }
 
 export async function controlInstance(home: string, operation: Operation, id?: string) {
@@ -190,7 +181,7 @@ export async function controlInstance(home: string, operation: Operation, id?: s
   }
   if (controls.length !== 1)
     throw new Error(
-      'Specify an instance ID with mini-harness stop <instance-id>:\n' +
+      'Multiple instances are running. Specify an instance ID with mini-harness stop <instance-id>:\n' +
         controls.map(({ id }) => id).join('\n'),
     );
   const target = controls[0]!;

@@ -21,10 +21,10 @@ pnpm pack
 
 For an unpublished release, replace the first command with `pnpm add -D --config.package-import-method=clone-or-copy /path/to/mini-harness.tgz`. This adds a development dependency without changing the published `peerDependencies` range. Use the matching CLI. The TypeScript preset and, for browser code, the Vite preset come from the installed package.
 
-Use an unused Profile name. **This command replaces the entire named Profile directory.** Run it once, not for each plugin you add to the same Profile.
+Use an unused Profile name. Run it once, not for each plugin you add to the same Profile.
 
 ```sh
-mini-harness docs-example --from-default-profile web --dump-config
+mini-harness docs-example --from-default-profile web --init-only
 ```
 
 Follow the example README to install its tarball. The model provider declares its own bundle. For examples without one, add the shown YAML to `~/.mini-harness/profiles/docs-example/cordis.patch.yml` and remove those entries before uninstalling. Start with `mini-harness docs-example`; stop the instance before uninstalling.

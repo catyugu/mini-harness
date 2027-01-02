@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('Web runs with an independent model contribution and no Pi model store', async (t) => {
-  const { app, paths, request } = await fixture(t);
+  const { ctx, paths, request } = await fixture(t);
   const independentModelEntry = writePlugin(
     paths.plugins,
     'independent-model',
@@ -34,16 +34,16 @@ export function apply(ctx) {
       insert: [{ ...independentModelEntry, id: 'core:fixture-model', disabled: false }],
     },
   ]);
-  assert.equal(app.runtime.ctx.get('harnessProviderAdministration'), undefined);
+  assert.equal(ctx.get('harnessProviderAdministration'), undefined);
   const models = await request.expect(200, '/models');
   assert.equal(Object.hasOwn(models.body, 'providers'), false);
   assert.equal(Object.hasOwn(models.body, 'protocols'), false);
   await request.expect(404, '/providers');
   await request.expect(404, '/providers', 'PUT', { id: 'missing' });
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
-  const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: null });
+  const session = await ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(
-    await sendRun(app.runtime.ctx, session.id, 'Use a dynamic model', undefined, {
+    await sendRun(ctx, session.id, 'Use a dynamic model', undefined, {
       model: { provider: 'local-fixture', id: 'dynamic' },
     }),
     'Independent response',
@@ -51,10 +51,9 @@ export function apply(ctx) {
 });
 
 test('model contributions select matching capabilities and transport, and reject equal-ranked conflicts', async (t) => {
-  const { app, paths, request } = await fixture(t);
-  const model = app.runtime.ctx.harnessModelPreference.recent();
+  const { ctx, paths, request } = await fixture(t);
+  const model = ctx.harnessModelPreference.recent();
   assert.ok(model);
-  const ctx = app.runtime.ctx;
   let catalogChanges = 0;
   t.after(
     ctx.on('models/catalog-changed', () => {

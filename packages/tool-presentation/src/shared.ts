@@ -1,3 +1,4 @@
+import type { SessionDisplayRecord } from '@mini-harness/record-presentation';
 import type { NativeToolMessage, ToolResultState } from '@mini-harness/llm';
 
 export interface ToolProjection {
@@ -22,6 +23,13 @@ export interface ToolDisplay {
 }
 
 export const toolRecordOwner = 'tool-presentation';
+
+export function toolRecords(entries: readonly (SessionDisplayRecord | { type: string; plugin?: never })[]) {
+  return entries.filter(
+    (e): e is SessionDisplayRecord & { content: ToolDisplay } =>
+      e.type === 'record' && e.plugin === toolRecordOwner,
+  );
+}
 
 export function toolRecordId(runId: string, callId: string) {
   return toolRecordOwner + ':' + JSON.stringify([runId, callId]);

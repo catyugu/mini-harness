@@ -7,7 +7,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 test('input contributions run at delivery in stable order and keep the submitted text', async (t) => {
-  const { app, paths, mock, request } = await fixture(t, ({ messages }) => {
+  const { ctx, paths, mock, request } = await fixture(t, ({ messages }) => {
     const text = messages.at(-1)?.content;
     appendFileSync(join(paths.home, 'inputs.log'), 'model ' + text + '\n');
     return 'Done';
@@ -43,7 +43,6 @@ export const apply = (ctx) => {
     { insert: [{ ...inputZEntry, disabled: false }] },
     { insert: [{ ...inputAEntry, disabled: false }] },
   ]);
-  const { ctx } = app.runtime;
   const registry = ctx.harnessSessions;
   const session = await registry.create();
   const log = registry.log(session.id);
@@ -69,7 +68,7 @@ export const apply = (ctx) => {
     ).reason,
     /fixture input denied/,
   );
-  const messages = app.runtime.ctx.harnessConversation
+  const messages = ctx.harnessConversation
     .history(session.id)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
@@ -80,7 +79,7 @@ export const apply = (ctx) => {
 
   ctx.harnessConversation.revise(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
-    expectedLeafId: app.runtime.ctx.harnessConversation.history(session.id).leafId,
+    expectedLeafId: ctx.harnessConversation.history(session.id).leafId,
     message: 'Edited',
   });
   await ctx.harnessConversation.currentRun(session.id)?.result;
@@ -89,7 +88,7 @@ export const apply = (ctx) => {
   await assert.rejects(sendRun(ctx, session.id, 'Blocked'), /fixture input denied/);
   assert.equal(mock.requests.length, before);
   assert.doesNotMatch(
-    JSON.stringify(app.runtime.ctx.harnessConversation.history(session.id).timeline.filter(isViewMessage)),
+    JSON.stringify(ctx.harnessConversation.history(session.id).timeline.filter(isViewMessage)),
     /Blocked|lost|Manual/,
   );
 });

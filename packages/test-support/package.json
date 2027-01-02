@@ -22,7 +22,6 @@
     "@mini-harness/session-data": "workspace:*",
     "@mini-harness/session-log": "workspace:*",
     "@mini-harness/session-store": "workspace:*",
-    "@mini-harness/tool-presentation": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "yaml": "2.8.2"
   }

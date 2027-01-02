@@ -4,9 +4,9 @@ import { waitFor } from '@mini-harness/abort-wait';
 import { fixture } from '@mini-harness/test-support';
 
 test('HTTP shutdown cancels active requests and closes projection streams', { timeout: 15000 }, async (t) => {
-  const { app, base, headers } = await fixture(t);
+  const { app, ctx, base, headers } = await fixture(t);
   const entered = Promise.withResolvers<void>();
-  const release = app.runtime.ctx.harnessRoutes.raw('GET', '/api/fixture-pending', async ({ signal }) => {
+  const release = ctx.harnessRoutes.raw('GET', '/api/fixture-pending', async ({ signal }) => {
     const cancelled = new Promise<void>((resolve) =>
       signal.addEventListener('abort', () => resolve(), { once: true }),
     );

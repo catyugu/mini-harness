@@ -1,14 +1,14 @@
-import { bootProfile, ensureProfile, recreateProfile, type CliValues } from '@mini-harness/profile';
+import { bootProfile, type CliValues } from '@mini-harness/profile';
 import type { Paths } from '@mini-harness/environment';
 import { randomUUID } from 'node:crypto';
 import { register } from './process.ts';
 
 export async function serve(
   paths: Paths,
-  selection: { profile: string; patches: readonly string[]; template?: string; detachedId?: string },
-  validate: () => Promise<CliValues | undefined>,
+  selection: { profile: string; patches: readonly string[]; detachedId?: string },
+  prepare: (requireOffline: () => void) => Promise<CliValues | undefined>,
 ) {
-  const { profile, patches, template, detachedId } = selection;
+  const { profile, patches, detachedId } = selection;
   const id = detachedId ?? randomUUID();
   const controller = new AbortController();
   let phase: 'starting' | 'running' | 'stopping' = 'starting';
@@ -34,16 +34,7 @@ export async function serve(
       },
       shutdown,
     },
-    async (requireOffline) => {
-      const values = await validate();
-      if (!values) return;
-      if (template === undefined) ensureProfile(profile, paths);
-      else {
-        requireOffline();
-        recreateProfile(profile, template, paths);
-      }
-      return values;
-    },
+    prepare,
   );
   if (!registration) return;
   const { close: closeRegistration } = registration;

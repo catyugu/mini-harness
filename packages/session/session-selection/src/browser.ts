@@ -66,12 +66,17 @@ class Selection implements SelectionPort {
   async removeConversations(ids: string[]) {
     const deletion = new Set(ids);
     this.deletions.add(deletion);
-    if (this.state.sessionId && this.isDeleting(this.state.sessionId))
-      this.commit(this.blankSelection(this.state.workspaceId));
+    const previous = this.state;
+    const releasing = previous.sessionId && this.isDeleting(previous.sessionId);
+    if (releasing) this.commit(this.blankSelection(previous.workspaceId));
+    const blank = this.current.signal;
     try {
       await this.ctx.miniSessions.remove(ids);
     } finally {
       this.deletions.delete(deletion);
+      // A successful deletion has already removed the record from the authoritative catalog.
+      if (releasing && !blank.aborted && this.ctx.miniSessions.find(previous.sessionId))
+        this.selectConversation(previous.sessionId!);
     }
   }
 

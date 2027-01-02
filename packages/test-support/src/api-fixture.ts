@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
-import { createMiniHarnessServer } from './profile.ts';
+import { MiniHarnessRuntime } from './profile.ts';
 import { createTestHome } from './mock-provider.ts';
 
 export async function expectStatus<T extends { status: number; body: unknown }>(
@@ -21,24 +21,32 @@ export async function waitUntil<T>(read: () => T | Promise<T>, accept: (value: T
   throw new Error('Timed out waiting for operation');
 }
 
+/** Own a fresh Home and an initially stopped Profile, including cleanup after failed startup. */
+export async function profileFixture(
+  t: Pick<TestContext, 'after'>,
+  reply?: Parameters<typeof createTestHome>[0],
+) {
+  const home = await createTestHome(reply);
+  const runtime = new MiniHarnessRuntime(home.paths);
+  t.after(async () => {
+    try {
+      await runtime.stop();
+    } finally {
+      await home.close();
+    }
+  });
+  return { ...home, runtime };
+}
+
 /** Start a web Profile against the local model. The test owns teardown, including failed setup. */
 export async function fixture(
   t: Pick<TestContext, 'after'>,
   reply?: Parameters<typeof createTestHome>[0],
   prepare?: (paths: Awaited<ReturnType<typeof createTestHome>>['paths']) => void | Promise<void>,
 ) {
-  const home = await createTestHome(reply);
-  const { root, paths, mock } = home;
-  let app: Awaited<ReturnType<typeof createMiniHarnessServer>> | undefined;
-  t.after(async () => {
-    try {
-      await app?.close();
-    } finally {
-      await home.close();
-    }
-  });
+  const { root, paths, mock, runtime } = await profileFixture(t, reply);
   await prepare?.(paths);
-  app = await createMiniHarnessServer(paths);
+  const app = await runtime.start();
   const base = 'http://127.0.0.1:' + (await app.listen(0));
   const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
   const request = async (
@@ -64,7 +72,7 @@ export async function fixture(
       expectStatus(request('/settings', 'PATCH', { patches }), status),
     expect: (status: number, ...args: Parameters<typeof request>) => expectStatus(request(...args), status),
   });
-  return { mock, paths, root, app, request: http, finish, base, headers };
+  return { mock, paths, root, app, ctx: app.runtime.ctx, request: http, finish, base, headers };
 }
 
 /** Update a plugin using the current version of its public configuration. */

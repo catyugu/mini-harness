@@ -1,8 +1,7 @@
 import {
-  createTestHome,
+  profileFixture,
   sendRun,
   sessionTool,
-  MiniHarnessRuntime,
   fixtureProfileFile,
   readProviderConfiguration,
   writeProviderConfiguration,
@@ -15,18 +14,13 @@ import assert from 'node:assert/strict';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 
 test('recent main model survives child overrides and a restart through the native agent', async (t) => {
-  const { mock, paths, close: closeHome } = await createTestHome();
+  const { mock, paths, runtime } = await profileFixture(t);
   const config = readProviderConfiguration(paths.home);
   config.models.push({
     ...config.models[0]!,
     id: 'second-model',
   });
   writeProviderConfiguration(paths.home, config);
-  let runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await closeHome();
-  });
   await runtime.start();
   const old = await runtime.ctx.harnessSessions.create();
   const other = await runtime.ctx.harnessSessions.create();
@@ -97,7 +91,6 @@ test('recent main model survives child overrides and a restart through the nativ
   await sendRun(runtime.ctx, other.id, 'Other conversation');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
   await runtime.stop();
-  runtime = new MiniHarnessRuntime(paths);
   await runtime.start();
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, old.id, 'After restart');
@@ -115,16 +108,11 @@ test('recent main model survives child overrides and a restart through the nativ
 });
 
 test('a failed recent-model write does not delay accepted input or terminate execution', async (t) => {
-  const { mock, paths, close: closeHome } = await createTestHome();
+  const { mock, paths, runtime } = await profileFixture(t);
   const catalog = readProviderConfiguration(paths.home);
   const models = catalog.models;
   models.push({ ...models[0]!, id: 'second-model' });
   writeProviderConfiguration(paths.home, catalog);
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await closeHome();
-  });
   await runtime.start();
   const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversation: execution } = context;

@@ -11,7 +11,7 @@ test('unbound conversations use the startup directory and read committed uploads
   const bytes = Buffer.from('workspace-free attachment');
   const attachmentId = createHash('sha256').update(bytes).digest('hex');
   let path = '';
-  const { request, finish, mock, app, paths, base, headers } = await fixture(t, ({ messages }) => {
+  const { request, finish, mock, ctx, paths, base, headers } = await fixture(t, ({ messages }) => {
     if (messages.at(-1)?.role === 'tool') return 'Read complete';
     const prompt = messages
       .filter(({ role }) => role === 'user')
@@ -33,7 +33,7 @@ test('unbound conversations use the startup directory and read committed uploads
   const note = await uploads.put(draftId, target, { name: 'note.txt', mimeType: 'text/plain', bytes }, 0);
   const same = await uploads.put(draftId, target, { name: 'copy.txt', mimeType: 'text/plain', bytes }, 1);
   assert.deepEqual(transfers(), []);
-  assert.equal(app.runtime.ctx.harnessAttachments.stat(attachmentId)?.size, bytes.length);
+  assert.equal(ctx.harnessAttachments.stat(attachmentId)?.size, bytes.length);
   let selector = await uploads.reference(draftId);
   const messageId = 'streaming-fixture';
   const runs = (id: string) => '/sessions/' + id + '/runs';
@@ -100,7 +100,7 @@ test('unbound conversations use the startup directory and read committed uploads
     404,
   );
   const lost = new AbortController();
-  const detach = app.runtime.ctx.on('session/changed', ({ id, commit }) => {
+  const detach = ctx.on('session/changed', ({ id, commit }) => {
     if (
       id === session.id &&
       commit?.entry.type === 'plugin-record' &&
@@ -152,7 +152,7 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /workspace-free attachment/);
 
-  const { harnessSessions: sessions, harnessProfileScopes } = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessProfileScopes } = ctx;
   const caller = await harnessProfileScopes.resolve(`session:${session.id}`);
   const write = caller
     .get('harnessTools')
@@ -195,13 +195,13 @@ test('unbound conversations use the startup directory and read committed uploads
   );
   const survivor = await uploads.put(
     survivorDraft,
-    { workspaceId: app.runtime.ctx.harnessWorkspaces.defaultId! },
+    { workspaceId: ctx.harnessWorkspaces.defaultId! },
     { name: 'survivor.txt', mimeType: 'text/plain', bytes },
     0,
   );
   assert.equal(survivor.file.id, attachmentId);
   await request.expect(200, '/sessions/delete', 'POST', { ids: [sibling.id] });
-  assert.equal(app.runtime.ctx.harnessAttachments.stat(pending.file.id)?.size, pending.file.size);
+  assert.equal(ctx.harnessAttachments.stat(pending.file.id)?.size, pending.file.size);
   assert.deepEqual(await waitUntil(transfers, (sizes) => !sizes.length), []);
   assert.equal((await uploads.request(uploads.path(survivorDraft))).status, 200);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');

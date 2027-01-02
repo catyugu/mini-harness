@@ -52,11 +52,13 @@ async function setupSessionData(ctx: Context) {
     }
     return entry;
   }
+  const receipts = createReceipts(ctx);
+  receipts.retain(byId);
   sessions.subscribe(() => {
     byId = index();
+    receipts.retain(byId);
     for (const id of models.keys()) if (!byId.has(id)) release(id);
   });
-  const receipts = createReceipts(ctx);
   const absent = { getSnapshot: () => undefined, subscribe: () => () => {} };
   const service: ClientSessions = {
     receipts,
@@ -116,7 +118,7 @@ async function setupSessionData(ctx: Context) {
     },
     async remove(ids) {
       const { deleted } = await remoteCall(ctx, sessionEndpoints.delete, { ids });
-      await sessions.refreshIds(deleted);
+      sessions.accept([], deleted);
     },
     search(query, signal) {
       return remoteCall(ctx, conversationEndpoints.search, { q: query }, signal);

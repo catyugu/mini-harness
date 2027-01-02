@@ -7,8 +7,8 @@ import { createHash } from 'node:crypto';
 import { parse } from 'yaml';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
-  const { app, paths, request, mock, finish, base, headers } = await fixture(t);
-  const workspaces = app.runtime.ctx.harnessWorkspaces;
+  const { ctx, paths, request, mock, finish, base, headers } = await fixture(t);
+  const workspaces = ctx.harnessWorkspaces;
   const defaultId = workspaces.defaultId!;
   const scope = '/workspaces/' + defaultId;
   const defaultPath = workspaces.get(defaultId).path;
@@ -17,7 +17,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     400,
   );
   assert.equal(
-    app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.allowedModels,
+    ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'subagents')?.config?.allowedModels,
     undefined,
   );
   writeFileSync(join(defaultPath, 'note.md'), 'workspace note');
@@ -168,7 +168,6 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     'Content search must not depend on title',
   );
   assert.deepEqual((await request('/sessions/search?q=unmatched-phrase')).body, []);
-  const ctx = app.runtime.ctx;
   const failObserver = ctx.on(
     'models/catalog-changed',
     () => {

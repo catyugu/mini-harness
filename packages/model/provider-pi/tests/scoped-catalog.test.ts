@@ -8,8 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('scoped Pi collections override only explicit provider identities and retain shared credentials', async (t) => {
-  const { app, paths } = await fixture(t);
-  const ctx = app.runtime.ctx;
+  const { ctx, paths } = await fixture(t);
   const workspace = ctx.harnessWorkspaces.defaultId!;
   const parent = await ctx.harnessSessions.create({ workspaceId: workspace });
   const child = await ctx.harnessSessions.create({ ownerId: parent.id });
@@ -31,7 +30,7 @@ test('scoped Pi collections override only explicit provider identities and retai
   const workspaceKey = 'workspace:' + workspace;
   const parentKey = 'session:' + parent.id;
   const childKey = 'session:' + child.id;
-  await app.runtime.configuration.update([
+  await ctx.harnessProfile.update([
     scopeComposition({
       [workspaceKey]: { config: [pi('workspace-pi', 'Workspace')] },
       [parentKey]: { config: [pi('parent-pi', 'Ancestor')] },
@@ -64,7 +63,7 @@ test('scoped Pi collections override only explicit provider identities and retai
   assert.equal(ctx.harnessModels.resolve(choice), undefined);
   assert.equal(await modelName(parent.id), 'Ancestor');
   assert.equal(ctx.harnessCredentials.read('llm-pi-ai/' + id)?.kind, 'api-key');
-  await app.runtime.configuration.update([
+  await ctx.harnessProfile.update([
     scopeComposition({
       [workspaceKey]: { config: [pi('workspace-pi', 'Workspace')] },
       [parentKey]: { config: [pi('parent-pi', 'Ancestor')] },

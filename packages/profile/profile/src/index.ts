@@ -6,7 +6,7 @@ export {
   ensureProfile,
   initializeProfile,
   profileFile,
-  recreateProfile,
+  createTemplateProfile,
   manageProfilePackages,
 } from './profile.ts';
 

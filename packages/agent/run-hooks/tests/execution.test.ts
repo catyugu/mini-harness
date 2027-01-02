@@ -1,11 +1,5 @@
-import {
-  sendRun,
-  toolRecords,
-  readEventsUntil,
-  expectPresent,
-  fixture,
-  writePlugin,
-} from '@mini-harness/test-support';
+import { sendRun, readEventsUntil, expectPresent, fixture, writePlugin } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import { modelRecord } from '@mini-harness/model-journal';
 import { modelContext, modelMessages } from '@mini-harness/model-context';
 import { deliveredToolResult, toolExecution } from '@mini-harness/tool-journal';
@@ -15,7 +9,7 @@ import assert from 'node:assert/strict';
 import type { StreamEvent } from '@mini-harness/conversation-stream';
 
 test('an application plugin registers an LLM adapter and composes execution hooks without rewriting history', async (t) => {
-  const { app, paths, request, mock, base, headers } = await fixture(t);
+  const { ctx, paths, request, mock, base, headers } = await fixture(t);
   const transportEntry = writePlugin(
     paths.plugins,
     'transport',
@@ -75,18 +69,18 @@ export const apply = (ctx) => {
   };
 `,
   );
-  const { harnessModels: models, harnessProviderAdministration: adapter } = app.runtime.ctx;
+  const { harnessModels: models, harnessProviderAdministration: adapter } = ctx;
   await request.configure([
     { insert: [{ ...transportEntry, disabled: false }] },
     { insert: [{ ...pipelineEntry, disabled: false }] },
   ]);
-  assert.deepEqual(app.runtime.ctx.harnessModels.list(), models.list());
-  assert.equal(app.runtime.ctx.harnessProviderAdministration, adapter);
-  const session = await app.runtime.ctx.harnessSessions.create();
-  assert.equal(await sendRun(app.runtime.ctx, session.id, 'Use the alternate LLM'), 'Alternate response');
-  const log = modelContext(app.runtime.ctx.harnessSessions.log(session.id));
+  assert.deepEqual(ctx.harnessModels.list(), models.list());
+  assert.equal(ctx.harnessProviderAdministration, adapter);
+  const session = await ctx.harnessSessions.create();
+  assert.equal(await sendRun(ctx, session.id, 'Use the alternate LLM'), 'Alternate response');
+  const log = modelContext(ctx.harnessSessions.log(session.id));
   assert.equal(log.entries.map(({ message }) => message).filter(({ role }) => role === 'user').length, 1);
-  const sessionLog = app.runtime.ctx.harnessSessions.log(session.id);
+  const sessionLog = ctx.harnessSessions.log(session.id);
   const visible = await request('/sessions/' + session.id + '/history');
   assert.match(JSON.stringify(visible.body.timeline), /Display value/);
   assert.doesNotMatch(JSON.stringify(log), /Display value/);
@@ -133,8 +127,8 @@ export const apply = (ctx) => {
   assert.equal(delivery?.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
   const projectionEvents: StreamEvent[] = [];
-  const baseline = app.runtime.ctx.harnessConversation.snapshot(session.id);
-  const detachProjection = app.runtime.ctx.harnessConversation.watch(
+  const baseline = ctx.harnessConversation.snapshot(session.id);
+  const detachProjection = ctx.harnessConversation.watch(
     session.id,
     baseline.sequence,
     baseline.epoch,
@@ -149,16 +143,13 @@ export const apply = (ctx) => {
   assert.ok(reset?.type === 'snapshot');
   assert.match(JSON.stringify(reset.timeline), /Value transformed/);
   assert.doesNotMatch(JSON.stringify(reset.timeline), /Display value/);
-  assert.doesNotMatch(
-    JSON.stringify(app.runtime.ctx.harnessConversation.history(session.id)),
-    /Display value/,
-  );
+  assert.doesNotMatch(JSON.stringify(ctx.harnessConversation.history(session.id)), /Display value/);
   detachProjection();
-  assert.equal(await sendRun(app.runtime.ctx, session.id, 'Restore the built-in LLM'), 'Mock response');
+  assert.equal(await sendRun(ctx, session.id, 'Restore the built-in LLM'), 'Mock response');
 });
 
 test('a failed model-visible transform preserves the execution and never sends the raw result', async (t) => {
-  const { app, paths, mock, request } = await fixture(t, () => ({ tool: 'sensitive', args: {} }));
+  const { ctx, paths, mock, request } = await fixture(t, () => ({ tool: 'sensitive', args: {} }));
   const redactionEntry = writePlugin(
     paths.plugins,
     'redaction',
@@ -179,33 +170,31 @@ export const apply = (ctx) => {
 `,
   );
   await request.configure([{ insert: [{ ...redactionEntry, disabled: false }] }]);
-  const session = await app.runtime.ctx.harnessSessions.create();
+  const session = await ctx.harnessSessions.create();
   const events: unknown[] = [];
   await assert.rejects(
-    sendRun(app.runtime.ctx, session.id, 'Use the tool', (event) => events.push(event)),
+    sendRun(ctx, session.id, 'Use the tool', (event) => events.push(event)),
     /Could not transform/,
   );
-  const log = app.runtime.ctx.harnessSessions.log(session.id);
+  const log = ctx.harnessSessions.log(session.id);
   assert.equal(mock.requests.length, 1);
   assert.equal(log.entries().filter((entry) => toolExecution(entry) !== undefined).length, 1);
   assert.match(JSON.stringify(log.entries().map(toolExecution).find(Boolean)), /private value/);
   assert.doesNotMatch(
-    JSON.stringify({ events, projection: app.runtime.ctx.harnessConversation.history(session.id) }),
+    JSON.stringify({ events, projection: ctx.harnessConversation.history(session.id) }),
     /private (value|progress)/,
   );
   assert.match(
     JSON.stringify([
       modelMessages(log).at(-1),
-      toolRecords(app.runtime.ctx.harnessConversation.history(session.id).timeline).map(
-        ({ content }) => content,
-      ),
+      toolRecords(ctx.harnessConversation.history(session.id).timeline).map(({ content }) => content),
     ]),
     /"role":"toolResult".*transformation failed.*"state":"pending".*transformation failed/,
   );
 });
 
 test('an invalid transformed request fails before the provider is invoked', async (t) => {
-  const { app, paths, mock, request } = await fixture(t);
+  const { ctx, paths, mock, request } = await fixture(t);
   const invalidRequestEntry = writePlugin(
     paths.plugins,
     'invalid-request',
@@ -221,22 +210,17 @@ export const apply = (ctx) => {
       insert: [{ ...invalidRequestEntry, disabled: false }],
     },
   ]);
-  const session = await app.runtime.ctx.harnessSessions.create();
-  await assert.rejects(
-    sendRun(app.runtime.ctx, session.id, 'Use this request'),
-    /Unmatched model request tool result/,
-  );
+  const session = await ctx.harnessSessions.create();
+  await assert.rejects(sendRun(ctx, session.id, 'Use this request'), /Unmatched model request tool result/);
   assert.equal(mock.requests.length, 0);
   assert.equal(
-    modelAuditEntries(app.runtime.ctx.harnessSessions.log(session.id)).some(
-      (entry) => entry.type === 'model-request',
-    ),
+    modelAuditEntries(ctx.harnessSessions.log(session.id)).some((entry) => entry.type === 'model-request'),
     false,
   );
 });
 
 test('unloading a request hook signals cancellation and waits for cleanup', { timeout: 5000 }, async (t) => {
-  const { app, paths, request } = await fixture(t);
+  const { ctx, paths, request } = await fixture(t);
   const key = Symbol.for('mini-harness-test-hook-drain');
 
   const { promise: started, resolve: entered } = Promise.withResolvers<void>();
@@ -269,9 +253,9 @@ export const apply = (ctx) => {
       insert: [{ ...slowTransformEntry, disabled: false }],
     },
   ]);
-  const session = await app.runtime.ctx.harnessSessions.create();
+  const session = await ctx.harnessSessions.create();
   const run = assert.rejects(
-    sendRun(app.runtime.ctx, session.id, 'Unload the active hook'),
+    sendRun(ctx, session.id, 'Unload the active hook'),
     /slow-transform could not prepare transformed data/,
   );
   await started;

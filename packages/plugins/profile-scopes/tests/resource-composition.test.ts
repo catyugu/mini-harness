@@ -2,7 +2,6 @@ import { scopeDeclarations } from './scope-declarations.ts';
 import {
   scopeComposition,
   setWebRequirements,
-  toolRecords,
   sendRun,
   sessionTool,
   sessionTools,
@@ -10,6 +9,7 @@ import {
   writePlugin,
   fixture,
 } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import { runTool } from '@mini-harness/tool-invocation';
 import { Context } from '@mini-harness/cordis';
 import test from 'node:test';
@@ -19,8 +19,8 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 test('configured scopes share application resource owners', async (t) => {
-  const { app } = await fixture(t);
-  const root = app.runtime.ctx;
+  const { ctx } = await fixture(t);
+  const root = ctx;
   const workspace = root.harnessWorkspaces.defaultId!;
   const session = await root.harnessSessions.create({ workspaceId: workspace });
   const address = `session:${session.id}` as const;
@@ -32,7 +32,7 @@ test('configured scopes share application resource owners', async (t) => {
     const slot = expectPresent(root[Context.isolate][service], service + ' application slot');
     const owner = expectPresent(root.reflect.store[slot], service + ' application owner').uid;
     await assert.rejects(
-      app.runtime.configuration.update([
+      ctx.harnessProfile.update([
         scopeComposition({
           [address]: {
             isolate: { [service]: true },
@@ -53,7 +53,7 @@ test('configured scopes share application resource owners', async (t) => {
 });
 
 test('scoped plugins inherit services and contributions and release their own resources', async (t) => {
-  const { app, paths, root, request, mock } = await fixture(t, ({ messages }) =>
+  const { ctx, paths, root, request, mock } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Finished greeting' : { tool: 'scoped_greeting', args: {} },
   );
   const scopedGreetingEntry = writePlugin(
@@ -114,10 +114,10 @@ export const apply = (ctx, config) => {
   const secondWorkspace = join(root, 'other');
   mkdirSync(secondWorkspace);
   const workspace = (await request('/workspaces', 'POST', { path: secondWorkspace })).body;
-  const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
-  const sibling = await app.runtime.ctx.harnessSessions.create();
-  const outside = await app.runtime.ctx.harnessSessions.create({ workspaceId: workspace.id });
+  const parent = await ctx.harnessSessions.create();
+  const child = await ctx.harnessSessions.create({ ownerId: parent.id });
+  const sibling = await ctx.harnessSessions.create();
+  const outside = await ctx.harnessSessions.create({ workspaceId: workspace.id });
   const workspaceKey = 'workspace:' + parent.workspaceId;
   const sessionKey = 'session:' + parent.id;
   const scopes = {
@@ -157,9 +157,9 @@ export const apply = (ctx, config) => {
   );
   assert.ok(existsSync(join(instance, 'seen.json')));
   for (const id of [parent.id, child.id, sibling.id, outside.id])
-    await app.runtime.ctx.harnessProfileScopes.resolve(`session:${id}`);
-  const names = (id: string) => sessionTools(app.runtime.ctx, id).map(({ name }) => name);
-  assert.ok(!app.runtime.ctx.harnessTools.list(parent.id).some(({ name }) => name === 'scoped_greeting'));
+    await ctx.harnessProfileScopes.resolve(`session:${id}`);
+  const names = (id: string) => sessionTools(ctx, id).map(({ name }) => name);
+  assert.ok(!ctx.harnessTools.list(parent.id).some(({ name }) => name === 'scoped_greeting'));
   assert.ok(names(parent.id).includes('scoped_greeting'));
   assert.ok(
     (await request(operation(workspaceKey, 'tools'), 'POST', { input: parent.id })).body.includes(
@@ -175,9 +175,9 @@ export const apply = (ctx, config) => {
     assert.ok(!names(id).includes('scoped_greeting'));
     assert.ok(names(id).includes('read'));
   }
-  const tool = sessionTool(app.runtime.ctx, child.id, 'scoped_greeting');
+  const tool = sessionTool(ctx, child.id, 'scoped_greeting');
   assert.match(JSON.stringify(await runTool(tool, 'scope', {})), new RegExp(parent.id));
-  assert.equal(await sendRun(app.runtime.ctx, parent.id, 'Run scoped greeting'), 'Finished greeting');
+  assert.equal(await sendRun(ctx, parent.id, 'Run scoped greeting'), 'Finished greeting');
   const saved = (await request('/sessions/' + parent.id + '/history')).body;
   assert.deepEqual(
     expectPresent(toolRecords(saved.timeline)[0], 'persisted tool result').content.content?.[0],
@@ -202,14 +202,14 @@ export const apply = (ctx, config) => {
   const removed = await request.expect(200, '/workspaces/' + parent.workspaceId, 'DELETE');
   assert.ok(removed.body.deleted.includes(created.body.id));
   assert.equal(readFileSync(cleaned, 'utf8'), 'released\nreleased\n');
-  assert.deepEqual(scopeDeclarations(app.runtime.settings), []);
+  assert.deepEqual(scopeDeclarations(ctx.harnessProfile.settings), []);
   assert.equal(existsSync(instance), false);
   await request.expect(404, operation(workspaceKey), 'POST', {});
   assert.ok(names(outside.id).includes('read'));
 });
 
 test('existing sessions inherit workspace contributions after the workspace plugin is reactivated', async (t) => {
-  const { app, paths, request, mock } = await fixture(t, undefined, (paths) =>
+  const { ctx, paths, request, mock } = await fixture(t, undefined, (paths) =>
     setWebRequirements(paths, ['harnessWeb']),
   );
   const workspaceReloadEntry = writePlugin(
@@ -226,7 +226,6 @@ export function apply(ctx) {
 }
 `,
   );
-  const ctx = app.runtime.ctx;
   const parent = await ctx.harnessSessions.create();
   const child = await ctx.harnessSessions.create({ ownerId: parent.id });
   const scope = 'workspace:' + parent.workspaceId;

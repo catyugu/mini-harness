@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -26,6 +26,8 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
   assert.throws(() => cli('web', '--patch', extra, '--help'), /not-installed-server/);
   assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
+  assert.match(cli('new', '--from-default-profile', 'web', '--dump-default-config'), /core:web-server/);
+  assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
   const local = join(env.MINI_HARNESS_HOME, 'local.mjs');
   writeAtomic(local, "import '@catyugu/mini-harness/cordis'; export function apply() {}");
   const homePatch = join(env.MINI_HARNESS_HOME, 'cordis.patch.yml');
@@ -39,6 +41,8 @@ test('launcher exports effective and default YAML without importing plugins', (t
   const config = cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--dump-config');
   const gitDiff = (yaml: string) => parse(yaml).find(({ id }: { id: string }) => id === 'git-diff');
   assert.equal(gitDiff(config).disabled, true);
+  assert.equal(existsSync(join(env.MINI_HARNESS_HOME, 'profiles')), false);
+  cli('rescue', '--from-default-profile', 'web', '--init-only');
   assert.notEqual(gitDiff(cli('rescue', '--dump-default-config')).disabled, true);
   assert.equal(JSON.parse(cli('--dump-config-schema')).type, 'array');
   const file = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'cordis.patch.yml');
@@ -48,15 +52,24 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.throws(() => cli('--profile', extra, '--dump-config'), /explicit Profile/);
   const manifest = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'package.json');
   const before = readFileSync(manifest, 'utf8');
-  assert.throws(() => cli('rescue', '--from-default-profile', 'web', '--port', 'invalid'), /Invalid port/);
-  assert.equal(readFileSync(manifest, 'utf8'), before);
-  assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  assert.throws(() => cli('rescue', '--replace-profile', 'web', '--port', 'invalid'), /Invalid port/);
+  assert.throws(() => cli('rescue', '--replace-profile', 'missing'), /Unknown Profile/);
+  assert.throws(() => cli('rescue', '--replace-profile', 'web', '--dump-config'), /Conflicting dump/);
+  assert.throws(() => cli('rescue', '--replace-profile', 'web', '--help'), /Cannot combine help/);
+  assert.throws(
+    () => cli('rescue', '--replace-profile', 'web', '--from-default-profile', 'web'),
+    /one Profile template/,
+  );
+  const marker = join(env.MINI_HARNESS_HOME, 'profiles', 'user', 'keep');
+  writeAtomic(marker, 'untouched');
+  assert.throws(() => cli('user', '--from-default-profile', 'web', '--init-only'), /already exists/);
+  assert.equal(readFileSync(marker, 'utf8'), 'untouched');
   const old = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'node_modules', 'old-plugin');
   writeJson(join(old, 'package.json'), { name: 'old-plugin', type: 'module', exports: './index.mjs' });
   writeAtomic(join(old, 'index.mjs'), 'export function apply() {}');
   writeJson(extra, [{ insert: [{ id: 'old', name: 'old-plugin' }] }]);
   assert.throws(
-    () => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0'),
+    () => cli('rescue', '--replace-profile', 'web', '--patch', extra, '--port', '0'),
     /old-plugin/,
   );
   assert.equal(readFileSync(manifest, 'utf8'), before);
@@ -74,7 +87,7 @@ test('launcher exports effective and default YAML without importing plugins', (t
     },
   ]);
   assert.throws(
-    () => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0', '--no-open'),
+    () => cli('rescue', '--replace-profile', 'web', '--patch', extra, '--port', '0', '--no-open'),
     /Module belongs to the replaced Profile: .*linked-plugin/,
   );
   assert.equal(readFileSync(manifest, 'utf8'), before);
@@ -83,14 +96,22 @@ test('launcher exports effective and default YAML without importing plugins', (t
 
   const ownOverlay = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'overlay.yml');
   writeJson(ownOverlay, []);
+  const tree = () => readdirSync(env.MINI_HARNESS_HOME, { recursive: true }).sort();
+  const entries = tree();
   assert.throws(
-    () => cli('rescue', '--from-default-profile', 'web', '--patch', ownOverlay, '--dump-config'),
+    () => cli('rescue', '--replace-profile', 'web', '--patch', ownOverlay),
     /Patch belongs to the replaced Profile/,
   );
+  assert.match(
+    cli('rescue', '--from-default-profile', 'headless', '--patch', ownOverlay, '--dump-config'),
+    /id: headless/,
+  );
+  assert.match(cli('rescue', '--from-default-profile', 'web', '--dump-default-config'), /core:web-server/);
+  assert.deepEqual(tree(), entries);
   assert.equal(readFileSync(manifest, 'utf8'), before);
-  assert.ok(existsSync(ownOverlay));
-  assert.match(cli('rescue', '--from-default-profile', 'headless', '--dump-config'), /id: headless/);
-  assert.equal(readFileSync(file, 'utf8'), '[]\n');
+  assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  assert.ok(existsSync(join(linked, 'index.mjs')));
+  writeAtomic(file, '[]\n');
   const validManifest = readFileSync(manifest, 'utf8');
   for (const invalid of [
     { requires: ['entry'] },

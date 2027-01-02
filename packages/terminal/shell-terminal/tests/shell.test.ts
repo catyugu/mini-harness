@@ -1,10 +1,9 @@
+import type { ToolResult } from '@mini-harness/tools';
 import { inboxRecord } from '@mini-harness/conversation-inbox';
 import { waitFor } from '@mini-harness/abort-wait';
 import {
   scopeComposition,
   sendRun,
-  toolJson,
-  toolRecords,
   sessionTool,
   sessionTools,
   expectPresent,
@@ -13,6 +12,7 @@ import {
   waitUntil,
   editConfiguration,
 } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tool-invocation';
 import test from 'node:test';
@@ -52,9 +52,7 @@ function workspaceRoot(ctx: Context) {
 async function terminalResult(ctx: Context, id: string, name: string, args: Record<string, unknown> = {}) {
   const result = await runTool(sessionTool(ctx, id, name), name, args);
   assert.equal(result.state, 'finished', JSON.stringify(result.content));
-  const message = result.content[0];
-  assert.equal(message?.type, 'text');
-  return JSON.parse(message.text);
+  return toolJson(result);
 }
 
 interface Observation {
@@ -107,9 +105,14 @@ function killJobs(pids: Iterable<number>) {
   }
 }
 
+function toolJson(result: Pick<ToolResult, 'content'>) {
+  const part = result.content[0];
+  assert.ok(part?.type === 'text', 'Expected JSON tool output');
+  return JSON.parse(part.text);
+}
+
 test('Shell preserves workspace, environment and native interpreter output', async (t) => {
-  const { app, paths, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
+  const { ctx, paths, request } = await fixture(t);
   const previous = process.env.MINI_HARNESS_TEST_ENV;
   process.env.MINI_HARNESS_TEST_ENV = 'native-environment';
   t.after(() => {
@@ -187,9 +190,8 @@ test('Shell preserves workspace, environment and native interpreter output', asy
 });
 
 test('independent shell calls use one task, retain output channels and do not duplicate process output', async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  await app.runtime.configuration.update([{ id: 'terminal', disabled: false, config: { timeoutMs: 1000 } }]);
+  const { ctx, request } = await fixture(t);
+  await ctx.harnessProfile.update([{ id: 'terminal', disabled: false, config: { timeoutMs: 1000 } }]);
   const session = await ctx.harnessSessions.create();
   ctx.harnessApprovals.setMode(session.id, 'automatic');
   ctx.harnessSessions.log(session.id).append(inboxRecord({ type: 'pause' }));
@@ -221,7 +223,7 @@ test(
     const command =
       "node -e \"console.log('live-shell-output');const timer=setInterval(()=>{if(require('node:fs').existsSync('release-shell-test')){clearInterval(timer);console.error('final-shell-output')}},20)\"";
     const heldCommand = 'node -e "console.log(\'held-shell-ready\');setInterval(()=>{},1000)"';
-    const { app, request } = await fixture(t, ({ messages }) => {
+    const { ctx, request } = await fixture(t, ({ messages }) => {
       const last = messages.at(-1);
       if (last?.role === 'tool') return 'Done';
       if (last?.content === 'Reply after Interrupt') return 'Resumed';
@@ -229,11 +231,11 @@ test(
         return { tool: 'shell', args: { command: heldCommand, timeoutMs: 60000 } };
       return { tool: 'shell', args: { command, timeoutMs: 15000 } };
     });
-    const { harnessConversation: runs, harnessSessions: sessions } = app.runtime.ctx;
+    const { harnessConversation: runs, harnessSessions: sessions } = ctx;
     const { id } = await sessions.create();
-    const root = workspaceRoot(app.runtime.ctx);
+    const root = workspaceRoot(ctx);
     const events: StreamEvent[] = [];
-    const work = sendRun(app.runtime.ctx, id, 'Stream shell output', (event) => events.push(event));
+    const work = sendRun(ctx, id, 'Stream shell output', (event) => events.push(event));
     const release = () => writeFileSync(join(root, 'release-shell-test'), '');
     try {
       await waitUntil(
@@ -267,7 +269,7 @@ test(
     for (const mode of ['stop', 'interrupt'] as const) {
       const { id: held } = await sessions.create();
       const cancelled = assert.rejects(
-        sendRun(app.runtime.ctx, held, 'Hold shell'),
+        sendRun(ctx, held, 'Hold shell'),
         /Stopped by the user|Interrupted by a new message/,
       );
       await waitUntil(
@@ -298,8 +300,7 @@ test(
 );
 
 test('Shell grants match exact commands and Approval can be withdrawn independently', async (t) => {
-  const { app, paths, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
+  const { ctx, paths, request } = await fixture(t);
   const session = await ctx.harnessSessions.create();
   const target = join(workspaceRoot(ctx), 'approval-target');
   mkdirSync(target);
@@ -364,7 +365,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   mkdirSync(target);
   const pending = assert.rejects(run(command + ' '), { name: 'AbortError' });
   await pendingApproval(request);
-  await app.runtime.configuration.update([{ id: 'approval', disabled: true }]);
+  await ctx.harnessProfile.update([{ id: 'approval', disabled: true }]);
   await pending;
   assert.ok(existsSync(target));
   assert.equal((await run(command + ' ')).state, 'finished');
@@ -376,7 +377,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   assert.deepEqual(terminalNames(ctx, session.id), ['terminal_list', 'terminal_read']);
   ctx.harnessConversationPermissions.set(session.id, 'normal');
   assert.equal((await open()).state, 'finished');
-  await app.runtime.configuration.update([{ id: 'approval', disabled: false }]);
+  await ctx.harnessProfile.update([{ id: 'approval', disabled: false }]);
   assert.deepEqual(await terminalResult(ctx, session.id, 'terminal_list'), []);
   const opening = open();
   await decideApproval(request, (await pendingApproval(request)).id, 'deny');
@@ -396,7 +397,7 @@ export function apply(ctx) {
 }
 `,
   );
-  await app.runtime.configuration.update([
+  await ctx.harnessProfile.update([
     { id: 'terminal-approval-policy', disabled: true },
     { insert: [alwaysAskEntry] },
   ]);
@@ -412,7 +413,7 @@ test(
   'native terminals preserve workspace, REPL state and output revisions across Runs',
   { timeout: 30000 },
   async (t) => {
-    const { app, paths, request, finish } = await fixture(t, ({ messages }) => {
+    const { ctx, paths, request, finish } = await fixture(t, ({ messages }) => {
       const last = messages.at(-1);
       if (last?.role === 'user' && last.content === 'Open a terminal')
         return { tool: 'terminal_open', args: {} };
@@ -420,7 +421,6 @@ test(
         return { tool: 'terminal_list', args: {} };
       return 'Done';
     });
-    const ctx = app.runtime.ctx;
     const { id } = await ctx.harnessSessions.create();
     ctx.harnessApprovals.setMode(id, 'automatic');
     const { id: sibling } = await ctx.harnessSessions.create({ workspaceId: null });
@@ -448,7 +448,7 @@ test(
     assert.deepEqual(terminalNames(ctx, id), all);
     assert.equal(terminal.status, 'running');
     assert.equal(await realpath(terminal.cwd), await realpath(root));
-    await app.runtime.configuration.editConfig('terminal', (current) => ({ ...current, timeoutMs: 90000 }));
+    await ctx.harnessProfile.editConfig('terminal', (current) => ({ ...current, timeoutMs: 90000 }));
     assert.deepEqual(await run('List terminals'), [
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
@@ -474,7 +474,7 @@ test(
       export function apply(ctx) { ctx.provide('harnessProcess', processProvider('ordinary process')); }
     `,
     );
-    await app.runtime.configuration.update([
+    await ctx.harnessProfile.update([
       scopeComposition({
         [scoped]: {
           isolate: { harnessProcess: true },
@@ -559,8 +559,7 @@ test(
   'terminal grants are scoped to a resource or conversation and respect access changes and teardown',
   { timeout: 30000 },
   async (t) => {
-    const { app, request } = await fixture(t);
-    const ctx = app.runtime.ctx;
+    const { ctx, request } = await fixture(t);
     const session = await ctx.harnessSessions.create();
     const child = await ctx.harnessSessions.create({ ownerId: session.id });
     const permissions = ctx.harnessConversationPermissions;
@@ -650,8 +649,8 @@ test(
     const other = await ctx.harnessSessions.create();
     ctx.harnessApprovals.setMode(other.id, 'automatic');
     assert.equal((await open(other.id)).state, 'finished');
-    await app.runtime.configuration.update([{ id: 'terminal', disabled: true }]);
-    await app.runtime.configuration.update([{ id: 'terminal', disabled: false }]);
+    await ctx.harnessProfile.update([{ id: 'terminal', disabled: true }]);
+    await ctx.harnessProfile.update([{ id: 'terminal', disabled: false }]);
     assert.deepEqual(await list(other.id), []);
     assert.equal((await open(other.id)).state, 'finished');
     assert.deepEqual(await list(fork.id), []);
@@ -666,8 +665,7 @@ test(
     const jobs = new Set<number>();
     // Registered before the fixture so a failing case kills its jobs before the server drains them.
     t.after(() => killJobs(jobs));
-    const { app, paths, request } = await fixture(t);
-    const ctx = app.runtime.ctx;
+    const { ctx, paths, request } = await fixture(t);
     const sessions = ctx.harnessSessions;
     const { id, workspaceId } = await sessions.create();
     ctx.harnessApprovals.setMode(id, 'automatic');

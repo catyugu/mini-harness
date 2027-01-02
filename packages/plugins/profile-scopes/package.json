@@ -22,6 +22,7 @@
     "@mini-harness/profile": "workspace:*",
     "@mini-harness/file-io": "workspace:*",
     "@mini-harness/environment": "workspace:*",
-    "@mini-harness/config-schema": "workspace:*"
+    "@mini-harness/config-schema": "workspace:*",
+    "@mini-harness/tool-presentation": "workspace:*"
   }
 }
