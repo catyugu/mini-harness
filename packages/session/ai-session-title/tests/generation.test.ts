@@ -10,8 +10,7 @@ test(
   'conversation titles use the first accepted input and respect plugin and session lifetime',
   { timeout: 30000 },
   async (t) => {
-    const { app } = await fixture(t);
-    const ctx = app.runtime.ctx;
+    const { ctx } = await fixture(t);
     const { harnessModels: models, harnessConversation: execution, harnessSessions: sessions } = ctx;
     const model = { provider: 'title-fixture', id: 'fixture' };
     const capabilities = {
@@ -78,8 +77,7 @@ test(
         },
       },
     );
-    const toggle = (disabled: boolean) =>
-      app.runtime.configuration.update([{ id: 'conversation-title', disabled }]);
+    const toggle = (disabled: boolean) => ctx.harnessProfile.update([{ id: 'conversation-title', disabled }]);
     const titleOf = (id: string) => sessions.get(id)?.title;
     const observedTitles = new Map<string, string | undefined>();
     ctx.on('conversation/input-delivered', (event) => {

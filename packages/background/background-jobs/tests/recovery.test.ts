@@ -1,11 +1,10 @@
 import {
-  createTestHome,
+  profileFixture,
   fixture,
   waitUntil,
   expectPresent,
   sendRun,
   sessionTool,
-  createMiniHarnessServer,
   scopeComposition,
 } from '@mini-harness/test-support';
 import { inboxRecord } from '@mini-harness/conversation-inbox';
@@ -17,13 +16,9 @@ import { syncBuiltinESMExports } from 'node:module';
 import { runTool } from '@mini-harness/tool-invocation';
 
 test('Background recovers unfinished work and delivers only missed durable reports', async (t) => {
-  const { paths, close: closeHome } = await createTestHome();
-  let app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await app.close();
-    await closeHome();
-  });
-  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
+  const { runtime } = await profileFixture(t);
+  await runtime.start();
+  const { harnessSessions: sessions, harnessConversation: execution } = runtime.ctx;
   const { id } = await sessions.create();
   sessions.log(id).append(inboxRecord({ type: 'pause' }));
   const text = 'x'.repeat(1024 * 1024);
@@ -67,12 +62,12 @@ test('Background recovers unfinished work and delivers only missed durable repor
   });
 
   for (let restart = 0; restart < 2; restart++) {
-    await app.close();
-    app = await createMiniHarnessServer(paths);
-    const { harnessSessions, harnessTasks, harnessConversation } = app.runtime.ctx;
+    await runtime.stop();
+    await runtime.start();
+    const { harnessSessions, harnessTasks, harnessConversation } = runtime.ctx;
     assert.deepEqual(harnessTasks.list(), []);
     if (restart === 1) {
-      const control = sessionTool(app.runtime.ctx, id, 'background_control');
+      const control = sessionTool(runtime.ctx, id, 'background_control');
       const read = fs.readSync;
       let bytes = 0;
       const spy = t.mock.method(fs, 'readSync', ((...args: [number, Buffer, number, number, number]) => {
@@ -118,7 +113,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
 
 test('Background can wait and cancel independently with Subagents disabled', async (t) => {
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { app, request } = await fixture(t, async ({ messages }) => {
+  const { ctx, request } = await fixture(t, async ({ messages }) => {
     if (messages.at(-1)?.role !== 'tool')
       return {
         tool: 'start_background',
@@ -133,9 +128,8 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     await held;
     return 'Started';
   });
-  const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  await app.runtime.configuration.update([
+  await ctx.harnessProfile.update([
     { id: 'subagents', disabled: true },
     scopeComposition({
       [`session:${id}`]: {

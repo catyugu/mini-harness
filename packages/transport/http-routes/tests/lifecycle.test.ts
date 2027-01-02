@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 test('ordinary routes and upgrades drain on unload and can request their own removal', async (t) => {
-  const { app, base, headers, paths, root, request } = await fixture(t);
+  const { ctx, base, headers, paths, root, request } = await fixture(t);
   const trace = join(root, 'calls');
   const lifecycle = `
     import { appendFileSync } from 'node:fs';
@@ -57,12 +57,12 @@ export const apply = (ctx) => {
     };
 `,
   );
-  const session = await app.runtime.ctx.harnessSessions.create();
+  const session = await ctx.harnessSessions.create();
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
     request('/settings', 'PATCH', {
       patches: [
-        app.runtime.settings.plugins.some(({ id }) => id === 'drain')
+        ctx.harnessProfile.settings.plugins.some(({ id }) => id === 'drain')
           ? { id: 'drain', disabled: !active }
           : { insert: [{ ...drainEntry, disabled: !active }] },
         scopeComposition({
@@ -73,7 +73,7 @@ export const apply = (ctx) => {
       ],
     });
   assert.equal((await toggle(true)).status, 200);
-  await app.runtime.ctx.harnessProfileScopes.resolve(scope);
+  await ctx.harnessProfileScopes.resolve(scope);
   const current = request('/extensions/drain/wait');
   const currentScope = request('/scoped-drain/wait', 'POST', {});
   const bodyStatus = new Promise<number | undefined>((resolve, reject) => {
@@ -139,15 +139,15 @@ export const apply = (ctx) => {
   assert.equal((await toggle(true)).status, 200);
   const removed = await request.expect(200, '/extensions/drain/disable', 'POST');
   assert.equal(removed.body.disabled, true);
-  assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'drain')?.disabled, true);
+  assert.equal(ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'drain')?.disabled, true);
   await request.expect(404, '/extensions/drain/disable', 'POST');
 });
 
 test('route admission closes before the owner finishes draining its Fiber', async (t) => {
-  const { app, request } = await fixture(t);
+  const { ctx, request } = await fixture(t);
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  const owner = app.runtime.ctx.plugin({
+  const owner = ctx.plugin({
     inject: ['harnessRoutes'],
     apply(ctx) {
       ctx.harnessRoutes.raw('GET', '/api/extensions/draining', () => 'active');

@@ -89,16 +89,11 @@ export function SessionTree({
   const siblings = children.get(parent) ?? [];
   const workspace = siblings[0]?.workspaceId;
   const [order, save] = useNavigationList(orderList(workspace, parent));
-  const rank = useMemo(() => {
-    if (!order.length) return;
-    const result = new Map<string, number>();
-    order.forEach((id, i) => result.set(id, i));
-    return result;
-  }, [order]);
-  const rows = useMemo(
-    () => (rank ? [...siblings].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1)) : siblings),
-    [siblings, rank],
-  );
+  const rows = useMemo(() => {
+    if (!order.length) return siblings;
+    const rank = new Map(order.map((id, index) => [id, index]));
+    return [...siblings].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
+  }, [siblings, order]);
   const drag = useReorder(rows, !options.selected && !options.query, save);
   return (
     <ul className={css['session-branch']!}>

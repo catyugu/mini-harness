@@ -79,7 +79,7 @@ const launcherOptions = new Set([
   'dump-config',
   'dump-default-config',
 ]);
-const reserved = new Set([...launcherOptions, 'help', 'version', 'dump-config-schema', 'profile']);
+const reserved = [...launcherOptions, 'help', 'version', 'dump-config-schema', 'profile'];
 
 function usage(message: string): never {
   throw new Error(message + '\nUsage: mini-harness <profile> [options] (see --help)');
@@ -89,14 +89,13 @@ function parse(argv: string[]): Invocation {
   const [profile, ...rest] = argv;
   if (profile === undefined) return { kind: 'global', action: 'help' };
   const action = globals.get(profile);
-  if (action || profile === 'status' || profile === 'stop') {
-    if (rest.length > (action ? 0 : 1)) usage('Unexpected arguments after ' + profile);
-    if (action) return { kind: 'global', action };
-    return {
-      kind: 'control',
-      operation: profile as 'status' | 'stop',
-      ...(rest[0] === undefined ? {} : { id: rest[0] }),
-    };
+  if (action) {
+    if (rest.length) usage('Unexpected arguments after ' + profile);
+    return { kind: 'global', action };
+  }
+  if (profile === 'status' || profile === 'stop') {
+    if (rest.length > 1) usage('Unexpected arguments after ' + profile);
+    return { kind: 'control', operation: profile, ...(rest[0] === undefined ? {} : { id: rest[0] }) };
   }
   if (profile.startsWith('-') || profile === 'plugin') usage('An explicit Profile is required');
   if (!isProfileName(profile)) usage('Invalid Profile name: ' + profile);
@@ -162,11 +161,8 @@ async function preflight(
   const options: Record<string, CliDeclaration['options'][string]> = {
     help: { type: 'boolean', short: 'h', description: 'Show help' },
   };
-  const owners = new Map<string, string>();
-  const aliases = new Map([
-    ['h', 'launcher'],
-    ['V', 'launcher'],
-  ]);
+  const flags = [...reserved.map((name) => '--' + name), '-h', '-V'];
+  const owners = new Map(flags.map((flag) => [flag, 'launcher']));
   const declarations: CliDeclaration[] = [];
   for await (const { url, cli } of cliModules(inspected)) {
     const invalid = () => new Error('Invalid CLI declaration: ' + url);
@@ -190,26 +186,19 @@ async function preflight(
         (name === 'detached' && option.type !== 'boolean')
       )
         throw invalid();
-      const owner = reserved.has(name) ? 'launcher' : owners.get(name);
-      if (owner) throw new Error('Conflicting CLI option --' + name + ': ' + owner + ', ' + url);
-      if (typeof option.short === 'string') {
-        const previous = aliases.get(option.short);
-        if (previous)
-          throw new Error('Conflicting CLI alias -' + option.short + ': ' + previous + ', ' + url);
-        aliases.set(option.short, url);
+      for (const flag of option.short ? ['--' + name, '-' + option.short] : ['--' + name]) {
+        const previous = owners.get(flag);
+        if (previous) {
+          const kind = flag.startsWith('--') ? 'option' : 'alias';
+          throw new Error(`Conflicting CLI ${kind} ${flag}: ${previous}, ${url}`);
+        }
+        owners.set(flag, url);
       }
-      owners.set(name, url);
       options[name] = option as CliDeclaration['options'][string];
     }
     declarations.push(cli as unknown as CliDeclaration);
   }
-  const grammar = Object.fromEntries(
-    Object.entries(options).map(([name, { type, short }]) => [
-      name,
-      { type, ...(short === undefined ? {} : { short }) },
-    ]),
-  );
-  const { values: parsed } = parseArgs({ args, options: grammar });
+  const { values: parsed } = parseArgs({ args, options });
   const values = Object.freeze(parsed as CliValues);
   if (values.help) {
     if (template !== undefined) usage('Cannot combine help with Profile replacement');

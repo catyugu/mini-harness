@@ -20,16 +20,22 @@ export function setWebRequirements(paths: Paths, services: readonly string[]) {
   writeJson(file, manifest);
 }
 
+type WebServer = MiniHarnessRuntime['ctx']['harnessWeb'] & {
+  runtime: MiniHarnessRuntime;
+  close(): Promise<void>;
+};
+
 export class MiniHarnessRuntime {
   private app?: Awaited<ReturnType<typeof bootProfile>>;
   constructor(readonly paths: Paths) {}
-  async start() {
+  async start(): Promise<WebServer> {
     const { bootProfile, ensureProfile } = await import('@mini-harness/profile');
     ensureProfile('web', this.paths);
     this.app = await bootProfile('web', this.paths, {
       interactive: false,
       shutdown: () => void this.stop(),
     });
+    return { ...this.ctx.harnessWeb, runtime: this, close: () => this.stop() };
   }
   get ctx() {
     return this.app!.ctx;
@@ -48,10 +54,8 @@ export class MiniHarnessRuntime {
   }
 }
 
-export async function createMiniHarnessServer(paths: Paths) {
-  const runtime = new MiniHarnessRuntime(paths);
-  await runtime.start();
-  return { ...runtime.ctx.harnessWeb, runtime, close: () => runtime.stop() };
+export function createMiniHarnessServer(paths: Paths) {
+  return new MiniHarnessRuntime(paths).start();
 }
 
 export function scopeComposition(

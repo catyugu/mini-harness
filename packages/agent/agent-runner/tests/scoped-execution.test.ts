@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 test('native runs use the nearest scoped LLM provider while siblings retain the application adapter', async (t) => {
-  const { app, paths, request, mock } = await fixture(t);
+  const { ctx, paths, request, mock } = await fixture(t);
   const scopedLlmEntry = writePlugin(
     paths.plugins,
     'scoped-llm',
@@ -24,9 +24,9 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
     }); };
 `,
   );
-  const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
-  const sibling = await app.runtime.ctx.harnessSessions.create();
+  const parent = await ctx.harnessSessions.create();
+  const child = await ctx.harnessSessions.create({ ownerId: parent.id });
+  const sibling = await ctx.harnessSessions.create();
   const scope = (answer: string) => ({
     config: [
       {
@@ -42,13 +42,13 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
     ['session:' + child.id]: scope('Child adapter'),
   };
   await request.configure([scopeComposition(scopes)]);
-  assert.equal(await sendRun(app.runtime.ctx, parent.id, 'Parent task'), 'Parent adapter');
-  assert.equal(await sendRun(app.runtime.ctx, child.id, 'Child task'), 'Child adapter');
-  assert.equal(await sendRun(app.runtime.ctx, sibling.id, 'Sibling task'), 'Mock response');
+  assert.equal(await sendRun(ctx, parent.id, 'Parent task'), 'Parent adapter');
+  assert.equal(await sendRun(ctx, child.id, 'Child task'), 'Child adapter');
+  assert.equal(await sendRun(ctx, sibling.id, 'Sibling task'), 'Mock response');
   assert.equal(mock.requests.length, 1);
   assert.deepEqual(
-    app.runtime.ctx.harnessProfileScopes.context(`session:${child.id}`).get('harnessModels')!.list(),
-    app.runtime.ctx.harnessModels.list(),
+    ctx.harnessProfileScopes.context(`session:${child.id}`).get('harnessModels')!.list(),
+    ctx.harnessModels.list(),
   );
   await request.configure([
     scopeComposition({
@@ -56,12 +56,12 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
       ['session:' + child.id]: null,
     }),
   ]);
-  assert.equal(await sendRun(app.runtime.ctx, child.id, 'Use inherited adapter'), 'Parent adapter');
+  assert.equal(await sendRun(ctx, child.id, 'Use inherited adapter'), 'Parent adapter');
   assert.equal(mock.requests.length, 1);
 });
 
 test('a replacement Agent runs within the configured session scope', async (t) => {
-  const { app, paths, request } = await fixture(t);
+  const { ctx, paths, request } = await fixture(t);
   const file = join(paths.plugins, 'agent-lifetime.log');
   const customAgentEntry = writePlugin(
     paths.plugins,
@@ -91,7 +91,7 @@ export function apply(ctx) {
 }
 `,
   );
-  const root = app.runtime.ctx;
+  const root = ctx;
   const session = await root.harnessSessions.create();
   const sibling = await root.harnessSessions.create();
   await request.configure([
@@ -110,12 +110,12 @@ export function apply(ctx) {
 });
 
 test('Agent setup contributes to the Run’s resolved Tools and Prompt services', async (t) => {
-  const { app, mock, request } = await fixture(t, ({ messages }) => {
+  const { ctx, mock, request } = await fixture(t, ({ messages }) => {
     const last = messages.at(-1);
     if (last?.role === 'tool') return last.content;
     return { tool: 'run_marker', args: {} };
   });
-  const root = app.runtime.ctx;
+  const root = ctx;
   const markers: ResolvedTool[] = [];
   await root.plugin((ctx) => {
     ctx.on('runs/setup', (run, id) => {

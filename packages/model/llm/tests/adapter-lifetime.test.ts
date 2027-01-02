@@ -6,8 +6,7 @@ test(
   'unloading a streaming adapter closes the iterator before its resources',
   { timeout: 5000 },
   async (t) => {
-    const { app } = await fixture(t);
-    const ctx = app.runtime.ctx;
+    const { ctx } = await fixture(t);
 
     const { promise: cleaning, resolve: enterCleanup } = Promise.withResolvers<void>();
     const { promise: hold, resolve: releaseCleanup } = Promise.withResolvers<void>();

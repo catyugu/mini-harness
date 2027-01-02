@@ -15,6 +15,7 @@
     "@mini-harness/workspaces": "workspace:*"
   },
   "devDependencies": {
-    "@mini-harness/test-support": "workspace:*"
+    "@mini-harness/test-support": "workspace:*",
+    "@mini-harness/tool-presentation": "workspace:*"
   }
 }

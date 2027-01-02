@@ -296,6 +296,9 @@ importers:
       '@mini-harness/tool-journal':
         specifier: workspace:*
         version: link:../../tools/tool-journal
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:../../tool-presentation
 
   packages/agent/scoped-prompt:
     dependencies:
@@ -526,6 +529,9 @@ importers:
       '@mini-harness/tool-invocation':
         specifier: workspace:*
         version: link:../../tools/tool-invocation
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:../../tool-presentation
 
   packages/approval/approval-http:
     dependencies:
@@ -1224,6 +1230,9 @@ importers:
       '@mini-harness/tool-execution':
         specifier: workspace:*
         version: link:../../tools/tool-execution
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:../../tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools/tools
@@ -2310,6 +2319,9 @@ importers:
       '@mini-harness/tool-invocation':
         specifier: workspace:*
         version: link:../../tools/tool-invocation
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:../../tool-presentation
 
   packages/plugins/scopes:
     dependencies:
@@ -3112,6 +3124,9 @@ importers:
       '@mini-harness/tool-invocation':
         specifier: workspace:*
         version: link:../../tools/tool-invocation
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:../../tool-presentation
 
   packages/terminal/terminal:
     dependencies:
@@ -3199,9 +3214,6 @@ importers:
       '@mini-harness/session-store':
         specifier: workspace:*
         version: link:../session/session-store
-      '@mini-harness/tool-presentation':
-        specifier: workspace:*
-        version: link:../tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools/tools
@@ -3553,6 +3565,9 @@ importers:
       '@mini-harness/test-support':
         specifier: workspace:*
         version: link:../../test-support
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:../../tool-presentation
 
   packages/workspaces/workspace-links: {}
 

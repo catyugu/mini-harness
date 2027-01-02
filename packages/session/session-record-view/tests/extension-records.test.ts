@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 test('an extension owns its authenticated routes and native branch records without starting an agent', async (t) => {
-  const { app, paths, request } = await fixture(t);
+  const { ctx, paths, request } = await fixture(t);
   const folder = join(paths.plugins, 'records');
   mkdirSync(folder);
   writeFileSync(
@@ -29,17 +29,17 @@ export const apply = (ctx) => {
   const toggle = (enabled: boolean) =>
     request('/settings', 'PATCH', {
       patches: [
-        app.runtime.settings.plugins.some(({ id }) => id === 'records')
+        ctx.harnessProfile.settings.plugins.some(({ id }) => id === 'records')
           ? { id: 'records', disabled: !enabled }
           : { insert: [{ id: 'records', name: '../../plugins/records/plugin.js', disabled: !enabled }] },
       ],
     });
   assert.equal((await toggle(true)).status, 200);
   const { body: session } = await request('/sessions', 'POST', {});
-  await sendRun(app.runtime.ctx, session.id, 'Persist this conversation');
+  await sendRun(ctx, session.id, 'Persist this conversation');
   const route = '/extensions/records/entries';
   const value = { note: 'stored by the plugin' };
-  const beforePluginRecords = app.runtime.ctx.harnessConversation.history(session.id).leafId;
+  const beforePluginRecords = ctx.harnessConversation.history(session.id).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
   const added = await request.expect(200, route, 'POST', { id: session.id, value });
   assert.deepEqual((await request(notes)).body, [value.note]);
@@ -68,8 +68,8 @@ export const apply = (ctx) => {
     entries.map(({ id, data }: { id: string; data: unknown }) => ({ id, data })),
     [{ id: added.body, data: value }],
   );
-  assert.equal(activeRunCount(app.runtime.ctx), 0);
-  const [exported] = app.runtime.ctx.harnessSessions.export([session.id]);
+  assert.equal(activeRunCount(ctx), 0);
+  const [exported] = ctx.harnessSessions.export([session.id]);
   assert.ok(exported);
   const saved = exportHistory(exported.record, exported.log.entries());
   assert.ok(
@@ -89,8 +89,8 @@ export const apply = (ctx) => {
     fetched.timeline.some((message: { content: unknown }) => JSON.stringify(message).includes(value.note)),
     false,
   );
-  const log = app.runtime.ctx.harnessSessions.log(session.id);
-  log.select(beforePluginRecords, app.runtime.ctx.harnessConversation.history(session.id).leafId);
+  const log = ctx.harnessSessions.log(session.id);
+  log.select(beforePluginRecords, ctx.harnessConversation.history(session.id).leafId);
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(
     (await request('/sessions/' + session.id + '/history')).body.timeline.filter(

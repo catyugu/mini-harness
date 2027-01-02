@@ -35,6 +35,7 @@
     "@mini-harness/conversation-inbox": "workspace:*",
     "@mini-harness/abort-wait": "workspace:*",
     "@mini-harness/tool-invocation": "workspace:*",
-    "@mini-harness/conversation-stream": "workspace:*"
+    "@mini-harness/conversation-stream": "workspace:*",
+    "@mini-harness/tool-presentation": "workspace:*"
   }
 }

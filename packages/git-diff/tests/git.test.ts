@@ -9,9 +9,9 @@ import { GitInspection } from '../src/server/git.ts';
 
 import { fixture } from '@mini-harness/test-support';
 test('Git inspection includes staged, unstaged and untracked files', async (t) => {
-  const { paths, root, app } = await fixture(t);
-  const access = app.runtime.ctx.harnessFileAccess;
-  const processProvider = app.runtime.ctx.harnessProcess;
+  const { paths, root, ctx } = await fixture(t);
+  const access = ctx.harnessFileAccess;
+  const processProvider = ctx.harnessProcess;
   const git = (...args: string[]) => execFileSync('git', args, { cwd: paths.cwd, encoding: 'utf8' });
   git('init', '-q');
   git('config', 'user.name', 'Test');

@@ -1,11 +1,5 @@
-import {
-  scopeComposition,
-  toolRecords,
-  sendRun,
-  expectPresent,
-  writePlugin,
-  fixture,
-} from '@mini-harness/test-support';
+import { scopeComposition, sendRun, expectPresent, writePlugin, fixture } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -14,15 +8,15 @@ import { join } from 'node:path';
 const providerFixture = new URL('./scoped-providers.js', import.meta.url).href;
 
 test('native file and shell tools use scoped file and process services without changing siblings', async (t) => {
-  const { app, paths, request } = await fixture(t, ({ messages }) => {
+  const { ctx, paths, request } = await fixture(t, ({ messages }) => {
     const last = expectPresent(messages.at(-1), 'model input');
     if (last.content.startsWith('[agent ')) return 'Observed child update';
     if (last.role === 'tool') return 'Completed';
     if (last.content.startsWith('read')) return { tool: 'read', args: { path: 'note.txt' } };
     return { tool: 'shell', args: { command: 'requested command' } };
   });
-  const applicationWorkspace = app.runtime.ctx.harnessWorkspaces.get(
-    expectPresent(app.runtime.ctx.harnessWorkspaces.defaultId, 'default workspace'),
+  const applicationWorkspace = ctx.harnessWorkspaces.get(
+    expectPresent(ctx.harnessWorkspaces.defaultId, 'default workspace'),
   ).path;
   writeFileSync(join(applicationWorkspace, 'note.txt'), 'application file');
   writeFileSync(join(paths.home, 'scoped.txt'), 'scoped file');
@@ -56,9 +50,9 @@ export const provide = ["harnessProcess"];
 export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('scoped process')); };
 `,
   );
-  const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
-  const sibling = await app.runtime.ctx.harnessSessions.create();
+  const parent = await ctx.harnessSessions.create();
+  const child = await ctx.harnessSessions.create({ ownerId: parent.id });
+  const sibling = await ctx.harnessSessions.create();
   await request.configure([
     { id: 'terminal', disabled: false },
     { id: 'process', disabled: true },
@@ -85,18 +79,17 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   );
   assert.equal((await preview(sibling.id)).body.text, 'application file');
   const lastTool = (id: string) =>
-    expectPresent(toolRecords(app.runtime.ctx.harnessConversation.history(id).timeline).at(-1), 'tool result')
-      .content;
-  await sendRun(app.runtime.ctx, child.id, 'read in inherited scope');
+    expectPresent(toolRecords(ctx.harnessConversation.history(id).timeline).at(-1), 'tool result').content;
+  await sendRun(ctx, child.id, 'read in inherited scope');
   assert.match(JSON.stringify(lastTool(child.id).content), /scoped file/);
-  await sendRun(app.runtime.ctx, sibling.id, 'read in sibling');
+  await sendRun(ctx, sibling.id, 'read in sibling');
   assert.match(JSON.stringify(lastTool(sibling.id).content), /application file/);
   for (const [id, expected] of [
     [parent.id, 'parent process'],
     [child.id, 'scoped process'],
     [sibling.id, 'application process'],
   ] as const) {
-    await sendRun(app.runtime.ctx, id, 'shell execution');
+    await sendRun(ctx, id, 'shell execution');
     assert.deepEqual((await request('/approvals')).body, []);
     assert.equal(lastTool(id).state, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));

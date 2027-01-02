@@ -9,10 +9,10 @@ import {
   expectPresent,
   activeRunCount,
   sendRun,
-  toolRecords,
   sessionTool,
   sessionTools,
 } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import { sessionEvent } from '@mini-harness/session-event';
 import assert from 'node:assert/strict';
 import fs, { existsSync, readdirSync, writeFileSync } from 'node:fs';
@@ -307,12 +307,11 @@ test('reopening a log after a failed settlement does not replay accepted input',
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   t.after(() => release.resolve());
-  const { app, mock } = await fixture(t, async () => {
+  const { app, ctx, mock } = await fixture(t, async () => {
     entered.resolve();
     await release.promise;
     return 'Done';
   });
-  const ctx = app.runtime.ctx;
   const {
     harnessSessions: sessions,
     harnessConversation: execution,
@@ -375,12 +374,11 @@ test('tool call lookup ignores other branches even for the active Run', async (t
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   t.after(() => release.resolve());
-  const { app } = await fixture(t, async () => {
+  const { ctx } = await fixture(t, async () => {
     entered.resolve();
     await release.promise;
     return 'Done';
   });
-  const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const { id } = await sessions.create();
   const result = sendRun(ctx, id, 'Active branch');
@@ -411,7 +409,7 @@ test('tool call lookup ignores other branches even for the active Run', async (t
 });
 
 test('recursive waits yield the single child slot and reject a wait cycle', { timeout: 15000 }, async (t) => {
-  const { app } = await fixture(t, ({ messages }) => {
+  const { ctx } = await fixture(t, ({ messages }) => {
     const last = messages.at(-1);
     const input = messages.filter(({ role }) => role === 'user').at(-1)?.content;
     if (last?.role === 'tool' && (input === 'Root task' || input?.endsWith('] Child task'))) {
@@ -423,21 +421,20 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
     if (last?.content.endsWith('] Child task')) return { tool: 'spawn', args: { task: 'Leaf task' } };
     if (last?.content.endsWith('] Leaf task')) {
       const child = expectPresent(
-        app.runtime.ctx.harnessSessions.list().find(({ title }) => title === 'Child task'),
+        ctx.harnessSessions.list().find(({ title }) => title === 'Child task'),
         'child session',
       );
-      assert.equal(app.runtime.ctx.harnessConversation.currentRun(child.id)?.snapshot().state, 'waiting');
+      assert.equal(ctx.harnessConversation.currentRun(child.id)?.snapshot().state, 'waiting');
       return { tool: 'subagent_control', args: { action: 'wait', sessionId: child.id } };
     }
     return last?.role === 'tool' ? 'Leaf finished' : 'Notice acknowledged';
   });
-  await app.runtime.configuration.update([
+  await ctx.harnessProfile.update([
     {
       id: 'subagents',
       config: { maxDepth: 2, maxParallel: 1 },
     },
   ]);
-  const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const root = await sessions.create();
   assert.equal(await sendRun(ctx, root.id, 'Root task'), 'Root finished');
@@ -486,7 +483,7 @@ test(
     const childEntered = Promise.withResolvers<void>();
     const held = Promise.withResolvers<void>();
     t.after(() => held.resolve());
-    const { app } = await fixture(t, async ({ messages }) => {
+    const { ctx } = await fixture(t, async ({ messages }) => {
       const last = messages.at(-1);
       if (last?.content === 'start child') return { tool: 'spawn', args: { task: 'hold child' } };
       assert.match(last?.content ?? '', /\] hold child$/);
@@ -494,7 +491,6 @@ test(
       await held.promise;
       return 'Released';
     });
-    const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await sessions.create();
     let stopped = false;
@@ -525,7 +521,7 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
   const secondEntered = Promise.withResolvers<void>();
   const held = Promise.withResolvers<void>();
   t.after(() => held.resolve());
-  const { app } = await fixture(t, async ({ messages }) => {
+  const { app, ctx } = await fixture(t, async ({ messages }) => {
     const input = messages.at(-1)?.content;
     if (input?.endsWith('] First child')) firstEntered.resolve();
     else if (input?.endsWith('] Second child')) secondEntered.resolve();
@@ -533,9 +529,8 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
     await held.promise;
     return 'Done';
   });
-  const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversation: execution } = ctx;
-  await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
+  await ctx.harnessProfile.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
   const parent = await createParent(app.runtime);
   sessions.log(parent.id).append(inboxRecord({ type: 'pause' }));
   const first = await spawn(ctx, parent.id, 'First child');
@@ -563,9 +558,9 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
   assert.equal(execution.currentRun(cancelled.sessionId), undefined);
   assert.ok(execution.snapshot(cancelled.sessionId).inputs.some(({ text }) => text === 'Stay queued'));
 
-  await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 2 } }]);
+  await ctx.harnessProfile.update([{ id: 'subagents', config: { maxParallel: 2 } }]);
   await secondEntered.promise;
-  await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
+  await ctx.harnessProfile.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
   assert.equal(firstRun.snapshot().state, 'running');
   assert.equal(secondRun.snapshot().state, 'running');
   held.resolve();
@@ -585,7 +580,7 @@ test(
       held.resolve();
       followUpHeld.resolve();
     });
-    const { app } = await fixture(t, async ({ messages }) => {
+    const { app, ctx } = await fixture(t, async ({ messages }) => {
       const last = messages.at(-1)?.content;
       if (last?.endsWith('] Original child input')) {
         entered.resolve();
@@ -598,7 +593,6 @@ test(
       }
       return last?.endsWith('] Additional instruction') ? 'Steered answer' : 'Acknowledged';
     });
-    const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await createParent(app.runtime);
     sessions.log(parent.id).append(inboxRecord({ type: 'pause' }));
@@ -699,7 +693,7 @@ test(
     const held = Promise.withResolvers<void>();
     t.after(() => held.resolve());
     const note = 'n'.repeat(300);
-    const { app } = await fixture(t, async ({ messages }) => {
+    const { app, ctx } = await fixture(t, async ({ messages }) => {
       const last = messages.at(-1);
       if (last?.content.endsWith('] Write the note'))
         return {
@@ -713,7 +707,6 @@ test(
       }
       return 'Acknowledged';
     });
-    const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await createParent(app.runtime);
     sessions.log(parent.id).append(inboxRecord({ type: 'pause' }));
@@ -791,7 +784,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
   const held = Promise.withResolvers<void>();
   t.after(() => held.resolve());
   let parentId: string;
-  const { app } = await fixture(t, async ({ messages }) => {
+  const { app, ctx } = await fixture(t, async ({ messages }) => {
     const last = messages.at(-1);
     if (last?.content.endsWith('] Report to owner')) {
       return { tool: 'send_message', args: { sessionId: parentId, message: 'Work started' } };
@@ -803,7 +796,6 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
     }
     return 'Acknowledged';
   });
-  const ctx = app.runtime.ctx;
   const { harnessConversation: execution } = ctx;
   parentId = (await createParent(app.runtime)).id;
   const child = await spawn(ctx, parentId, 'Report to owner');

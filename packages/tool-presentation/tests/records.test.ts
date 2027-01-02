@@ -1,14 +1,14 @@
-import { sendRun, toolRecords, fixture, waitUntil } from '@mini-harness/test-support';
+import { sendRun, fixture, waitUntil } from '@mini-harness/test-support';
+import { toolRecords } from '../src/shared.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defineTool } from '@mini-harness/tools';
 import type { StreamEvent } from '@mini-harness/conversation-stream';
 
 test('foreground tool records preserve replay and detail boundaries when presentation unloads', async (t) => {
-  const { app, request } = await fixture(t, ({ messages }) =>
+  const { ctx, request } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'preview', args: { query: 'example' } },
   );
-  const ctx = app.runtime.ctx;
 
   const { promise: hold, resolve: finish } = Promise.withResolvers<void>();
   t.after(
@@ -44,7 +44,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     const active = (await request('/sessions/' + id + '/history')).body;
     assert.equal(active.records.length, 1);
     assert.match(JSON.stringify(active.records[0]), /Progress/);
-    await app.runtime.configuration.update([{ id: 'tool-presentation', disabled: true }]);
+    await ctx.harnessProfile.update([{ id: 'tool-presentation', disabled: true }]);
     t.after(
       ctx.on('tool-presentation/content', ({ content }) => {
         Reflect.set(content, 'length', 0);
@@ -56,7 +56,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     const { status, body: saved } = await request('/sessions/' + id + '/history');
     assert.equal(status, 200);
     assert.deepEqual(toolRecords(saved.timeline), []);
-    await app.runtime.configuration.update([{ id: 'tool-presentation', disabled: false }]);
+    await ctx.harnessProfile.update([{ id: 'tool-presentation', disabled: false }]);
     const [result] = toolRecords(ctx.harnessConversation.history(id).timeline);
     assert.ok(result);
     assert.equal(result.id, active.records[0]?.id);

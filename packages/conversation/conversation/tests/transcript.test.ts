@@ -1,12 +1,5 @@
 import { exportHistory } from '@mini-harness/session-jsonl';
-import {
-  savedInput,
-  uploadClient,
-  fixture,
-  sendRun,
-  expectPresent,
-  createMiniHarnessServer,
-} from '@mini-harness/test-support';
+import { savedInput, uploadClient, fixture, sendRun, expectPresent } from '@mini-harness/test-support';
 import {
   deliveredMessage,
   messageRecord,
@@ -28,8 +21,8 @@ const user = (content: string) => ({
 });
 
 test('transcript rejects invalid presentation and shares each immutable committed message', async (t) => {
-  const { app } = await fixture(t);
-  const sessions = app.runtime.ctx.harnessSessions;
+  const { ctx } = await fixture(t);
+  const sessions = ctx.harnessSessions;
   const log = sessions.log((await sessions.create()).id);
   for (const presentation of [{ userText: 42 }, { userText: 'note', label: false }]) {
     assert.throws(
@@ -94,8 +87,8 @@ test('transcript rejects invalid presentation and shares each immutable committe
 });
 
 test('compaction and context edits change model context without deleting conversation history', async (t) => {
-  const { app } = await fixture(t);
-  const sessions = app.runtime.ctx.harnessSessions;
+  const { ctx } = await fixture(t);
+  const sessions = ctx.harnessSessions;
   const { id } = await sessions.create();
   const log = sessions.log(id);
   log.append(
@@ -175,8 +168,8 @@ test('compaction and context edits change model context without deleting convers
 });
 
 test('context replacement resets request validation to the effective messages', async (t) => {
-  const { app, paths } = await fixture(t);
-  const sessions = app.runtime.ctx.harnessSessions;
+  const { app, ctx } = await fixture(t);
+  const sessions = ctx.harnessSessions;
   const { id } = await sessions.create();
   const log = sessions.log(id);
   const call: NativeAssistantMessage = {
@@ -209,18 +202,14 @@ test('context replacement resets request validation to the effective messages', 
   log.append(messageRecord({ message: call, runId: 'tool-run' }));
   recordToolExecution(log, 'tool-run', fact, log.leafId!, () => [], 'accepted');
   await app.close();
-  const restored = await createMiniHarnessServer(paths);
-  try {
-    const reopened = restored.runtime.ctx.harnessSessions.log(id);
-    assert.deepEqual(modelMessages(reopened), [summary, call, result]);
-  } finally {
-    await restored.close();
-  }
+  const restored = await app.runtime.start();
+  const reopened = restored.runtime.ctx.harnessSessions.log(id);
+  assert.deepEqual(modelMessages(reopened), [summary, call, result]);
 });
 
 test('tool execution stays auditable while accepted content is stored as a compact reversible delta', async (t) => {
-  const { app, paths } = await fixture(t);
-  const sessions = app.runtime.ctx.harnessSessions;
+  const { app, ctx } = await fixture(t);
+  const sessions = ctx.harnessSessions;
   const { id } = await sessions.create();
   const log = sessions.log(id);
   const content = 'x'.repeat(7200);
@@ -250,15 +239,11 @@ test('tool execution stays auditable while accepted content is stored as a compa
   assert.ok(Object.isFrozen(before.content[0]));
   assert.strictEqual(modelMessages(log)[0], before);
   await app.close();
-  const restored = await createMiniHarnessServer(paths);
-  try {
-    const reopened = restored.runtime.ctx.harnessSessions.log(id);
-    assert.deepEqual(modelMessages(reopened)[0], before);
-    assert.equal(reopened.entries().filter((entry) => toolExecution(entry) !== undefined).length, 1);
-    assert.throws(() => acceptToolResult(reopened, 'tool-run', 'a'.repeat(32), []), /missing execution/);
-  } finally {
-    await restored.close();
-  }
+  const restored = await app.runtime.start();
+  const reopened = restored.runtime.ctx.harnessSessions.log(id);
+  assert.deepEqual(modelMessages(reopened)[0], before);
+  assert.equal(reopened.entries().filter((entry) => toolExecution(entry) !== undefined).length, 1);
+  assert.throws(() => acceptToolResult(reopened, 'tool-run', 'a'.repeat(32), []), /missing execution/);
 });
 
 test('fork inherits complete context, accepted tool results and original uploads independently', async (t) => {
@@ -276,7 +261,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(permissions.effective(source.id), 'inheritedReadOnly');
   const route = '/sessions/' + source.id;
   assert.equal((await request(route + '/permissions')).body, 'inheritedReadOnly');
-  assert.equal((await request(route + '/permissions', 'PATCH', { mode: 'normal' })).status, 409);
+  await request.expect(409, route + '/permissions', 'PATCH', { mode: 'normal' });
   const bytes = Buffer.from('original upload');
   const uploads = uploadClient({ base, headers });
   const { references } = await uploads.attach({ workspaceId: source.workspaceId, sessionId: source.id }, [
@@ -370,12 +355,9 @@ test('fork inherits complete context, accepted tool results and original uploads
     leaf.id,
   );
 
-  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: call.id })).status, 201);
-  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: raw.id })).status, 201);
-  assert.equal(
-    (await request(route + '/fork', 'POST', { sourceEntryId: leaf.id, ownerId: owner.id })).status,
-    400,
-  );
+  await request.expect(201, route + '/fork', 'POST', { sourceEntryId: call.id });
+  await request.expect(201, route + '/fork', 'POST', { sourceEntryId: raw.id });
+  await request.expect(400, route + '/fork', 'POST', { sourceEntryId: leaf.id, ownerId: owner.id });
   const { status, body: fork } = await request(route + '/fork', 'POST', { sourceEntryId: leaf.id });
   assert.equal(status, 201);
   assert.equal(fork.ownerId, null);

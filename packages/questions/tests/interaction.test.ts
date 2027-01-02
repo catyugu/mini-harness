@@ -1,14 +1,8 @@
 import { messageRecord } from '@mini-harness/session-transcript';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  fixture,
-  waitUntil,
-  expectPresent,
-  sendRun,
-  toolRecords,
-  sessionTools,
-} from '@mini-harness/test-support';
+import { fixture, waitUntil, expectPresent, sendRun, sessionTools } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import { deliveredMessage, isUserRecord, transcriptMessage } from '@mini-harness/session-transcript';
 
 const tool = 'ask_user_question';
@@ -32,8 +26,7 @@ const reply = ({ messages }: { messages: { role: string; content: string }[] }) 
   messages.at(-1)?.content === 'Ask' ? { tool, args: { questions } } : 'Continued';
 
 test('a read-only root can answer a waiting tool while ordinary input remains available', async (t) => {
-  const { app, request } = await fixture(t, reply);
-  const ctx = app.runtime.ctx;
+  const { ctx, request } = await fixture(t, reply);
   const { id } = await ctx.harnessSessions.create();
   const child = await ctx.harnessSessions.create({ ownerId: id });
   const execution = ctx.harnessConversation;
@@ -113,8 +106,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
 });
 
 test('interrupt replaces the Run while a question is waiting', { timeout: 10000 }, async (t) => {
-  const { app, request, mock } = await fixture(t, reply);
-  const ctx = app.runtime.ctx;
+  const { ctx, request, mock } = await fixture(t, reply);
   const { id } = await ctx.harnessSessions.create();
   const execution = ctx.harnessConversation;
   const path = '/sessions/' + id + '/questions';
@@ -237,8 +229,8 @@ test(
 );
 
 test('an unsettled Run recovers unanswered calls and answers committed before tool delivery', async (t) => {
-  const { app, request } = await fixture(t);
-  const { harnessSessions: sessions } = app.runtime.ctx;
+  const { ctx, request } = await fixture(t);
+  const { harnessSessions: sessions } = ctx;
   const { id } = await sessions.create();
   const runId = 'interrupted-run';
   const log = sessions.log(id);
@@ -275,7 +267,7 @@ test('an unsettled Run recovers unanswered calls and answers committed before to
     namespace: 'questions/answer',
     data: { runId, callId: 'answered-call', reply: 'Committed before delivery' },
   });
-  app.runtime.ctx.emit('harness/start');
+  ctx.emit('harness/start');
   const { body } = await request('/sessions/' + id + '/questions');
   assert.deepEqual(body.batches, [
     { runId, callId: 'recorded-call', questions, state: 'pending' },

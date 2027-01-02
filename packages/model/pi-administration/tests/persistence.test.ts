@@ -1,8 +1,7 @@
 import {
-  createTestHome,
+  profileFixture,
   sendRun,
   expectPresent,
-  MiniHarnessRuntime,
   fixtureProfileFile,
   readProviderConfiguration,
   writeProviderConfiguration,
@@ -14,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { writeAtomic } from '@mini-harness/file-io';
 
 test('Pi provider edits retain private source expressions and persist the ordered catalog through restart', async (t) => {
-  const { mock, paths, close: closeHome } = await createTestHome();
+  const { mock, paths, runtime } = await profileFixture(t);
   const config = readProviderConfiguration(paths.home);
   const models = config.models;
   models.push({ ...models[0]!, id: 'second-model', name: 'Second Model', thinkingLevels: { off: null } });
@@ -39,11 +38,6 @@ test('Pi provider edits retain private source expressions and persist the ordere
     );
   assert.equal((source.match(/!!js/g) ?? []).length, 4);
   writeAtomic(file, source);
-  let runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await closeHome();
-  });
   await runtime.start();
   const store = runtime.ctx.harnessProviderAdministration;
   const { providers } = await store.directory();
@@ -75,7 +69,6 @@ test('Pi provider edits retain private source expressions and persist the ordere
   assert.match(saved, /# Keep endpoint/);
   assert.doesNotMatch(saved, /local-test-only|test-credential/);
   await runtime.stop();
-  runtime = new MiniHarnessRuntime(paths);
   await runtime.start();
   const reopened = expectPresent(
     (await runtime.ctx.harnessProviderAdministration.directory()).providers.find(

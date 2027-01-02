@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 test('prompt contributions coexist, override within a session tree and are removed with their plugins', async (t) => {
   const prompts = new Map<string, string>();
-  const { app, paths, request } = await fixture(t, ({ messages }) => {
+  const { ctx, paths, request } = await fixture(t, ({ messages }) => {
     const input = messages.at(-1);
     const system = messages.find(({ role }) => role === 'system');
     if (input?.role === 'user' && system) prompts.set(input.content, system.content);
@@ -42,12 +42,12 @@ export const apply = (ctx) => {
   };
 `,
   );
-  const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
-  const sibling = await app.runtime.ctx.harnessSessions.create();
+  const parent = await ctx.harnessSessions.create();
+  const child = await ctx.harnessSessions.create({ ownerId: parent.id });
+  const sibling = await ctx.harnessSessions.create();
   async function prompt(id: string) {
     const input = 'Inspect prompt for ' + id;
-    await sendRun(app.runtime.ctx, id, input);
+    await sendRun(ctx, id, input);
     return expectPresent(prompts.get(input), 'system message');
   }
   await request.configure([

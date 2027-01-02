@@ -1,4 +1,5 @@
-import { expectPresent, fixture, setWebRequirements, toolRecords } from '@mini-harness/test-support';
+import { expectPresent, fixture, setWebRequirements } from '@mini-harness/test-support';
+import { toolRecords } from '@mini-harness/tool-presentation/shared';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 test('workspace registration, session navigation and scoped tools leave an active run executing', async (t) => {
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
   const { promise: waiting, resolve: entered } = Promise.withResolvers<void>();
-  const { root, paths, app, request, finish, base } = await fixture(t, async ({ messages }) => {
+  const { root, paths, app, ctx, request, finish, base } = await fixture(t, async ({ messages }) => {
     const last = expectPresent(messages.at(-1), 'model message');
     if (last.content === 'Keep working') {
       entered();
@@ -18,14 +19,11 @@ test('workspace registration, session navigation and scoped tools leave an activ
       ? 'Written'
       : { tool: 'write', args: { path: 'isolated.txt', content: 'second workspace' } };
   });
-  const workspaces = app.runtime.ctx.harnessWorkspaces;
+  const workspaces = ctx.harnessWorkspaces;
   const firstId = expectPresent(workspaces.defaultId, 'default workspace');
   const firstWorkspace = workspaces.get(firstId);
   const first = '/workspaces/' + firstId;
-  await assert.rejects(
-    app.runtime.ctx.harnessSessions.create({ workspaceId: 'f'.repeat(32) }),
-    /Workspace not found/,
-  );
+  await assert.rejects(ctx.harnessSessions.create({ workspaceId: 'f'.repeat(32) }), /Workspace not found/);
   const next = join(root, 'second');
   mkdirSync(next);
   writeFileSync(join(next, 'note.txt'), 'only in second');
@@ -75,12 +73,9 @@ test('workspace registration, session navigation and scoped tools leave an activ
       assert.ok(event.revision > snapshot.revisions.sessions);
       assert.equal(event.resourceId, other.id);
       assert.equal(other.workspaceId, workspace.id);
-      assert.equal(
-        (await app.runtime.ctx.harnessSessions.create({ ownerId: other.id })).workspaceId,
-        workspace.id,
-      );
+      assert.equal((await ctx.harnessSessions.create({ ownerId: other.id })).workspaceId, workspace.id);
       await assert.rejects(
-        app.runtime.ctx.harnessSessions.create({
+        ctx.harnessSessions.create({
           ownerId: other.id,
           workspaceId: session.workspaceId,
         }),
@@ -119,7 +114,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
       );
       release();
       assert.equal((await finish(session.id)).body.run.state, 'completed');
-      const unlisten = app.runtime.ctx.on('workspaces/changed', () => {
+      const unlisten = ctx.on('workspaces/changed', () => {
         throw new Error('Faulty workspace observer');
       });
       const removal = await request(first, 'DELETE');
@@ -143,17 +138,16 @@ test('workspace registration, session navigation and scoped tools leave an activ
 });
 
 test('workspace removal requires the authoritative session provider', async (t) => {
-  const { app } = await fixture(t, undefined, (paths) =>
+  const { ctx } = await fixture(t, undefined, (paths) =>
     setWebRequirements(paths, ['harnessWeb', 'harnessWorkspaces']),
   );
-  const ctx = app.runtime.ctx;
   const workspaces = ctx.harnessWorkspaces;
   const workspaceId = expectPresent(workspaces.defaultId, 'startup workspace');
   const session = await ctx.harnessSessions.create({ workspaceId });
-  await app.runtime.configuration.update([{ id: 'sessions', disabled: true }]);
+  await ctx.harnessProfile.update([{ id: 'sessions', disabled: true }]);
   await assert.rejects(workspaces.remove(workspaceId), /Session removal authority is unavailable/);
   assert.equal(workspaces.get(workspaceId).id, workspaceId);
-  await app.runtime.configuration.update([{ id: 'sessions', disabled: false }]);
+  await ctx.harnessProfile.update([{ id: 'sessions', disabled: false }]);
   assert.equal(ctx.harnessSessions.get(session.id)?.workspaceId, workspaceId);
   assert.deepEqual((await workspaces.remove(workspaceId)).deleted, [session.id]);
   assert.equal(ctx.harnessSessions.get(session.id), undefined);

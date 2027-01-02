@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fixture } from '@mini-harness/test-support';
 
 test('explicit reads use native paths while searches and writes use the view', async (t) => {
-  const { app, root: directory } = await fixture(t);
+  const { ctx, root: directory } = await fixture(t);
   const root = realpathSync.native(directory);
   const cwd = join(root, 'project');
   const privateDir = join(root, 'private');
@@ -19,7 +19,7 @@ test('explicit reads use native paths while searches and writes use the view', a
   symlinkSync(privateDir, join(cwd, 'linked'), 'junction');
   writeFileSync(join(cwd, '.gitignore'), 'hidden.txt\n');
   writeFileSync(join(cwd, 'hidden.txt'), 'marked text');
-  const access = app.runtime.ctx.harnessFileAccess;
+  const access = ctx.harnessFileAccess;
   const workspace = fileView(access, cwd);
   const binding = {
     cwd,

@@ -9,6 +9,11 @@ export function orderList(workspace?: string | null, parent?: string | null): Na
   return workspace ? `workspace:${workspace}` : 'unbound';
 }
 
+function parentOf(item: SessionSummary, find: (id: string) => SessionSummary | undefined) {
+  const parent = item.ownerId ? find(item.ownerId) : undefined;
+  return parent?.workspaceId === item.workspaceId ? parent : undefined;
+}
+
 function readList(key: string): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -52,13 +57,7 @@ export function pruneNavigation(workspaces: readonly WorkspaceRecord[], sessions
       const kept = ids.filter((id) => {
         if (match[1] === 'collapsed-workspaces') return workspaceIds.has(id);
         const row = byId.get(id);
-        return (
-          row &&
-          orderList(
-            row.workspaceId,
-            row.ownerId && byId.get(row.ownerId)?.workspaceId === row.workspaceId ? row.ownerId : null,
-          ) === match[1]
-        );
+        return row && orderList(row.workspaceId, parentOf(row, (key) => byId.get(key))?.id) === match[1];
       });
       if (!ids.length || kept.length !== ids.length) writeList(key, kept);
     }
@@ -81,10 +80,6 @@ export function sessionHierarchy(
       id,
       group(!query || name.toLowerCase().includes(query) || path.toLowerCase().includes(query)),
     );
-  const owner = (item: SessionSummary) => {
-    const parent = item.ownerId ? find(item.ownerId) : undefined;
-    return parent?.workspaceId === item.workspaceId ? parent : undefined;
-  };
   const eligible = new Set<string>();
   const included = new Set<string>();
   for (const item of sessions) {
@@ -92,13 +87,13 @@ export function sessionHierarchy(
     if (!target || (!target.showAll && !matches.has(item.id) && !item.title.toLowerCase().includes(query)))
       continue;
     eligible.add(item.id);
-    for (let row: SessionSummary | undefined = item; row && !included.has(row.id); row = owner(row))
+    for (let row: SessionSummary | undefined = item; row && !included.has(row.id); row = parentOf(row, find))
       included.add(row.id);
   }
   for (const item of sessions) {
     const target = grouped.get(item.workspaceId);
     if (!target || (!target.showAll && !included.has(item.id))) continue;
-    const parent = owner(item)?.id ?? null;
+    const parent = parentOf(item, find)?.id ?? null;
     const siblings = target.children.get(parent);
     if (siblings) siblings.push(item);
     else target.children.set(parent, [item]);
