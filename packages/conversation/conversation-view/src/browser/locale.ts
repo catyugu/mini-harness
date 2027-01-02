@@ -58,8 +58,8 @@ export const en = {
   selectedCount: '{count} selected',
   export: 'Export',
   deleteConversations: 'Delete conversations',
-  deleteConversationsConfirm:
-    'Permanently delete {count} selected{name} and all descendants? Estimated additional child conversations: {cascaded}.',
+  deleteConversationConfirm: 'Permanently delete "{name}" and its child conversations?',
+  deleteConversationsConfirm: 'Permanently delete the selected conversations and their child conversations?',
   collapseItem: 'Collapse {name}',
   expandItem: 'Expand {name}',
   selectItem: 'Select {name}',
@@ -73,7 +73,7 @@ export const en = {
   renameWorkspace: 'Rename workspace',
   workspaceName: 'Workspace name',
   deleteWorkspaceConfirm:
-    'Permanently delete workspace "{name}" and its {count} conversations (including child conversations)? Workspace files will be kept.',
+    'Permanently delete workspace "{name}" and all its conversations? Workspace files will be kept.',
   openToExport: 'Open a conversation to export it.',
 } as const;
 export const zh = {
@@ -134,8 +134,8 @@ export const zh = {
   selectedCount: '已选择 {count} 项',
   export: '导出',
   deleteConversations: '删除对话',
-  deleteConversationsConfirm:
-    '永久删除选中的 {count} 个对话{name}及其全部子对话？预计另有 {cascaded} 个子对话会被删除。',
+  deleteConversationConfirm: '永久删除“{name}”及其子对话？',
+  deleteConversationsConfirm: '永久删除选中的对话及其子对话？',
   collapseItem: '折叠 {name}',
   expandItem: '展开 {name}',
   selectItem: '选择 {name}',
@@ -148,7 +148,7 @@ export const zh = {
   noSubdirectories: '没有子目录',
   renameWorkspace: '重命名工作区',
   workspaceName: '工作区名称',
-  deleteWorkspaceConfirm: '永久删除工作区“{name}”及其中 {count} 个对话（包括子对话）？工作区文件会保留。',
+  deleteWorkspaceConfirm: '永久删除工作区“{name}”及其全部对话？工作区文件会保留。',
   openToExport: '请先打开要导出的对话。',
 } satisfies LocaleDictOf<'conversation'>;
 declare module '@mini-harness/ui-slots' {

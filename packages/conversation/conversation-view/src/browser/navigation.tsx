@@ -143,11 +143,8 @@ export function sessionNavigation(ctx: Context) {
           saveWorkspace: (id: string, name: string) => workspaceStore.rename(id, name),
           saveSession: (id: string, title: string) => sessionStore.rename(id, title),
           async removeWorkspace(record: WorkspaceRecord) {
-            const count = sessionStore
-              .getSnapshot()
-              .filter((session) => session.workspaceId === record.id).length;
             if (
-              await miniDialogs.confirm(t('deleteWorkspaceConfirm', { name: record.name, count }), {
+              await miniDialogs.confirm(t('deleteWorkspaceConfirm', { name: record.name }), {
                 title: t('deleteWorkspace'),
                 signal,
               })
@@ -161,19 +158,8 @@ export function sessionNavigation(ctx: Context) {
           reorder: (order: string[]) => workspaceStore.reorder(order),
           exportSelection: (ids: string[], signal: AbortSignal) => exportSessions(sessionStore, ids, signal),
           async removeSelection(ids: string[], name?: string) {
-            const selection = new Set(ids);
-            const cascaded = sessionStore.getSnapshot().filter((row) => {
-              if (selection.has(row.id)) return false;
-              for (let p = row.ownerId; p; p = sessionStore.find(p)?.ownerId ?? null)
-                if (selection.has(p)) return true;
-              return false;
-            }).length;
             const confirmed = await miniDialogs.confirm(
-              t('deleteConversationsConfirm', {
-                count: ids.length,
-                cascaded,
-                name: name ? ' (' + name + ')' : '',
-              }),
+              name ? t('deleteConversationConfirm', { name }) : t('deleteConversationsConfirm'),
               {
                 title: t(name ? 'deleteConversation' : 'deleteConversations'),
                 signal,

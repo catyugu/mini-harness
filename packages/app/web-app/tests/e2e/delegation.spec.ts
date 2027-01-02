@@ -153,7 +153,7 @@ test('child trees preserve fork ownership and can be opened, exported and delete
   });
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Delete conversations' })).toContainText(
-    '2 selected and all descendants? Estimated additional child conversations: 2',
+    'Permanently delete the selected conversations and their child conversations?',
   );
   await page
     .getByRole('dialog', { name: 'Delete conversations' })

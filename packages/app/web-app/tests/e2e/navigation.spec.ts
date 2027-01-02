@@ -51,7 +51,9 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   expect((await exported).postDataJSON()).toEqual({ ids: [included] });
   await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
   const deletion = page.getByRole('dialog', { name: 'Delete conversations' });
-  await expect(deletion).toContainText('1 selected');
+  await expect(deletion).toContainText(
+    'Permanently delete the selected conversations and their child conversations?',
+  );
   await deletion.getByRole('button', { name: 'Cancel' }).click();
   await expect(drawer.getByText('1 selected')).toBeVisible();
   const target = '**/api/sessions/delete';
