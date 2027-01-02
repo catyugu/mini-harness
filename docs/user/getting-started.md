@@ -11,7 +11,7 @@ npm install -g @catyugu/mini-harness@alpha
 mini-harness web --detached
 ```
 
-Open the printed URL. It includes a private credential; do not share it. A new launch invalidates old links. One instance owns `~/.mini-harness` or the directory selected by `MINI_HARNESS_HOME`. Run these commands from an environment where your tools are on `PATH`:
+Open the private URL printed by the host. Each instance has its own credential, valid until it stops. Instances may share the same Home (`~/.mini-harness` or `MINI_HARNESS_HOME`); do not share their URLs or raw status output. Run these commands from an environment where your tools are on `PATH`:
 
 | Command                                       | Effect                                                                                                                 |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ Open the printed URL. It includes a private credential; do not share it. A new l
 
 Run `mini-harness web --port 0` twice to open independent instances with different free ports. They can use the same Profile alongside Headless. A fixed port in use blocks only the new listener. Each session can have one writer: close its owner before continuing it elsewhere. Use the same `MINI_HARNESS_HOME` for control. If verification fails, check Home ownership and retry after startup or shutdown. Do not delete live control files or leases.
 
-Closing the terminal does not stop a detached instance. **Stop all instances with their original CLI before upgrading**: this version cannot control an older process. Stop all instances in the Home before plugin package operations, template replacement or uninstall. Repeat the install command to update or run `npm uninstall -g @catyugu/mini-harness` to remove the package. npm leaves your Home intact. Inspect a Profile with `mini-harness web --dump-config`; only explicit `--replace-profile` replaces its directory.
+Closing the terminal does not stop a detached instance. **Stop all instances with their original CLI before upgrading**: this version cannot control an older process. Stop all instances in the Home before plugin package operations, template replacement or uninstall. Repeat the install command to update or run `npm uninstall -g @catyugu/mini-harness` to remove the package. npm leaves your Home intact. When upgrading from an npm-managed Profile, [migrate its dependencies to pnpm](../profiles.md) without replacing the Profile or its patches. Inspect a Profile with `mini-harness web --dump-config`; only explicit `--replace-profile` replaces its directory.
 
 ## First conversation
 

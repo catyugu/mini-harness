@@ -159,6 +159,8 @@ async function checkExamples({ installed, published, tarball, paths }: Installed
   const buildExample = async (id: string) => {
     const directory = join(examples, id);
     await cp(join(published, 'examples', id), directory, { recursive: true });
+    const manifest = await readJsonFile(join(directory, 'package.json'));
+    assert.equal(manifest.peerDependencies?.[name], '^' + version, id + ' must target the candidate host');
     await pnpm(
       directory,
       'add',
